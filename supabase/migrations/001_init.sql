@@ -32,6 +32,8 @@ begin
 end;
 $$;
 
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
@@ -111,6 +113,7 @@ begin
 end;
 $$;
 
+revoke execute on function public.submit_score(double precision, int, int) from public, anon;
 grant execute on function public.submit_score(double precision, int, int) to authenticated;
 
 -- ---------- Classement ----------
@@ -138,4 +141,5 @@ begin
 end;
 $$;
 
+revoke execute on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;

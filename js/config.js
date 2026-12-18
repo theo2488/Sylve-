@@ -5,6 +5,6 @@
 // La clé « anon » est faite pour être publique : la sécurité repose sur les règles d'accès (RLS)
 // définies dans supabase/migrations/001_init.sql. Ne mets JAMAIS ici la clé « service_role ».
 window.SYLVE_CONFIG = {
-  supabaseUrl: '',
-  supabaseAnonKey: ''
+  supabaseUrl: 'https://edpqnhzarycebpbgxznh.supabase.co',
+  supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVkcHFuaHphcnljZWJwYmd4em5oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2MTYxNjUsImV4cCI6MjExMzE5MjE2NX0.6rVyLG2fzWQOFIQP4buBWFmOgBP7gPtUD4Gy5Zgg8jU'
 };

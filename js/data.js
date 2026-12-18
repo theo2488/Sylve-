@@ -1,0 +1,132 @@
+// Données de Sylve : biomes, plantes, animaux.
+// Scores A/R/S/C de 0 à 5 : Approvisionnement, Régulation, Soutien, Culturel.
+// Valeurs de jeu = exemples de prototype.
+window.SYLVE = {
+  services: [
+    { k: 'S', nom: 'Soutien', res: 'Sève', col: '#3f9d3c' },
+    { k: 'A', nom: 'Approvisionnement', res: 'Récoltes', col: '#e8892a' },
+    { k: 'R', nom: 'Régulation', res: 'Équilibre', col: '#2b93d1' },
+    { k: 'C', nom: 'Culturel', res: 'Émerveillement', col: '#9b5fd6' }
+  ],
+
+  biomes: [
+    { id: 'friche', nom: 'Friche', A: 1, R: 2, S: 3, C: 1, signe: 'Formation du sol',
+      contre: 'Aucune (milieu de départ)',
+      eco: "Un sol nu que colonisent les espèces pionnières : mousses, légumineuses et plantes rudérales. Elles fabriquent le premier humus et préparent l'arrivée des autres milieux." },
+    { id: 'prairie', nom: 'Prairie fleurie', A: 4, R: 3, S: 3, C: 2, signe: 'Fourrage et pollinisation',
+      contre: 'Érosion',
+      eco: "Les graminées tiennent le sol avec un réseau dense de racines, et les fleurs nourrissent bourdons et papillons. Une prairie diversifiée produit plus et résiste mieux à la sécheresse qu'une prairie à une seule espèce." },
+    { id: 'mare', nom: 'Mare', A: 1, R: 5, S: 3, C: 4, signe: "Épuration de l'eau",
+      contre: 'Sécheresse',
+      eco: "Les plantes de berge filtrent l'eau et retiennent les nutriments en excès. Une mare accueille amphibiens, libellules et oiseaux, et garde de l'humidité quand tout s'assèche." },
+    { id: 'bocage', nom: 'Bocage et haies', A: 3, R: 4, S: 4, C: 3, signe: 'Multiservice, brise-vent',
+      contre: 'Ravageurs, grâce aux auxiliaires',
+      eco: "Les haies coupent le vent, freinent le ruissellement et servent de couloir à la faune. Elles abritent mésanges, hérissons et coccinelles, qui mangent chenilles, limaces et pucerons." },
+    { id: 'foret', nom: 'Forêt tempérée', A: 3, R: 5, S: 5, C: 4, signe: 'Stock de carbone, habitat',
+      contre: 'Canicule (ombre et fraîcheur)',
+      eco: "Les arbres stockent du carbone pendant des siècles et rafraîchissent l'air sous leur couvert. Le bois mort et la litière nourrissent une foule d'insectes et de champignons." },
+    { id: 'ripisylve', nom: 'Ripisylve', A: 3, R: 5, S: 4, C: 3, signe: 'Tenue des berges',
+      contre: 'Crue',
+      eco: "La forêt du bord de rivière fixe les berges avec ses racines, ombrage l'eau et ralentit les crues. Elle filtre aussi ce qui ruisselle des terres voisines." },
+    { id: 'tourbiere', nom: 'Tourbière', A: 1, R: 5, S: 5, C: 3, signe: 'Stock de carbone millénaire',
+      contre: 'Toutes : elle amortit les chocs',
+      eco: "Gorgée d'eau, la tourbe se décompose à peine et accumule le carbone pendant des milliers d'années. Les tourbières couvrent environ 3 % des terres et stockent deux fois plus de carbone que toutes les forêts du monde (PNUE)." },
+    { id: 'montagne', nom: 'Montagne', A: 3, R: 4, S: 3, C: 4, signe: 'Protection contre les chutes de pierres',
+      contre: 'Avalanche, glissement de terrain',
+      eco: "Les forêts de pente retiennent la neige et les pierres. Plus haut, les pelouses d'altitude abritent une flore adaptée au froid, souvent rare et protégée." }
+  ],
+
+  plantes: [
+    // Friche
+    { id: 'polytric', nom: 'Polytric commun', latin: 'Polytrichum commune', biome: 'friche', A: 0, R: 2, S: 4, C: 1,
+      eco: "Mousse pionnière des sols acides et humides. Ses tapis retiennent l'eau et stabilisent le sol nu.", role: 'Première plante : production de Sève de base.' },
+    { id: 'trefle', nom: 'Trèfle blanc', latin: 'Trifolium repens', biome: 'friche', A: 2, R: 2, S: 4, C: 1,
+      eco: "Fixe l'azote de l'air grâce aux bactéries logées dans les nodosités de ses racines, et enrichit le sol pour ses voisines.", role: '+10 % de Sève pour les plantes voisines.' },
+    { id: 'pissenlit', nom: 'Pissenlit', latin: 'Taraxacum officinale', biome: 'friche', A: 2, R: 3, S: 1, C: 2,
+      eco: "Fleurit tôt au printemps et offre pollen et nectar aux premiers insectes de l'année.", role: "Débloque les rencontres d'insectes." },
+    { id: 'ortie', nom: 'Ortie dioïque', latin: 'Urtica dioica', biome: 'friche', A: 3, R: 1, S: 3, C: 1,
+      eco: "Plante hôte des chenilles du Paon-du-jour et du Vulcain. Elle signale un sol riche en azote.", role: "Débloque les papillons dans l'herbier." },
+    // Prairie
+    { id: 'dactyle', nom: 'Dactyle aggloméré', latin: 'Dactylis glomerata', biome: 'prairie', A: 4, R: 3, S: 3, C: 1,
+      eco: "Graminée fourragère aux touffes denses : ses racines fasciculées tiennent le sol face à l'érosion.", role: 'Meilleur rendement de Récoltes du début.' },
+    { id: 'luzerne', nom: 'Luzerne', latin: 'Medicago sativa', biome: 'prairie', A: 4, R: 3, S: 4, C: 1,
+      eco: "Fixe l'azote et plonge ses racines à plusieurs mètres de profondeur, ce qui l'aide à traverser les sécheresses.", role: "Récolter la luzerne coûte moins d'Équilibre.", sensible: 'Fusariose (champignon du sol)' },
+    { id: 'sauge', nom: 'Sauge des prés', latin: 'Salvia pratensis', biome: 'prairie', A: 1, R: 4, S: 2, C: 3,
+      eco: "Ses étamines basculent comme un levier et déposent le pollen sur le dos des bourdons qui butinent.", role: 'Pollinisation : +Équilibre.' },
+    { id: 'marguerite', nom: 'Marguerite', latin: 'Leucanthemum vulgare', biome: 'prairie', A: 1, R: 3, S: 2, C: 3,
+      eco: "Son capitule ouvert est accessible à une grande variété d'insectes, des mouches aux coléoptères.", role: '+Émerveillement.' },
+    { id: 'coquelicot', nom: 'Coquelicot', latin: 'Papaver rhoeas', biome: 'prairie', A: 1, R: 2, S: 1, C: 4,
+      eco: "Plante des moissons. Ses graines peuvent rester des décennies dans le sol avant de germer quand on le retourne.", role: "Pic d'Émerveillement à la floraison." },
+    // Mare
+    { id: 'roseau', nom: 'Roseau commun', latin: 'Phragmites australis', biome: 'mare', A: 2, R: 5, S: 3, C: 2,
+      eco: "Les roselières filtrent l'eau : on les utilise en phytoépuration pour traiter les eaux usées.", role: "Gros apport d'Équilibre." },
+    { id: 'iris', nom: 'Iris des marais', latin: 'Iris pseudacorus', biome: 'mare', A: 1, R: 4, S: 2, C: 4,
+      eco: "Absorbe les nutriments en excès dans l'eau et offre une floraison jaune spectaculaire en mai et juin.", role: 'Équilibre et Émerveillement.' },
+    { id: 'massette', nom: 'Massette', latin: 'Typha latifolia', biome: 'mare', A: 2, R: 4, S: 3, C: 1,
+      eco: "Ses rhizomes stabilisent les berges et ses peuplements abritent les oiseaux d'eau.", role: 'Réduit les dégâts de sécheresse.' },
+    { id: 'nenuphar', nom: 'Nénuphar blanc', latin: 'Nymphaea alba', biome: 'mare', A: 0, R: 2, S: 3, C: 5,
+      eco: "Ses feuilles flottantes ombragent l'eau, limitent son réchauffement et servent de reposoir aux libellules et aux grenouilles.", role: 'Débloque libellules et amphibiens.' },
+    // Bocage
+    { id: 'aubepine', nom: 'Aubépine', latin: 'Crataegus monogyna', biome: 'bocage', A: 2, R: 4, S: 4, C: 3,
+      eco: "Floraison mellifère au printemps, puis des baies rouges, les cenelles, qui nourrissent les oiseaux en hiver.", role: 'Plante multiservice : bonus de diversité ×1,1.', sensible: 'Feu bactérien' },
+    { id: 'noisetier', nom: 'Noisetier', latin: 'Corylus avellana', biome: 'bocage', A: 4, R: 3, S: 3, C: 2,
+      eco: "Ses chatons libèrent du pollen dès la fin de l'hiver, et ses noisettes nourrissent écureuils, geais et humains.", role: 'Récoltes régulières.' },
+    { id: 'sureau', nom: 'Sureau noir', latin: 'Sambucus nigra', biome: 'bocage', A: 3, R: 3, S: 3, C: 3,
+      eco: "Ses fleurs parfumées se cuisinent, et ses baies se consomment cuites. Elles attirent aussi de nombreux oiseaux.", role: 'Plante équilibrée.' },
+    { id: 'prunellier', nom: 'Prunellier', latin: 'Prunus spinosa', biome: 'bocage', A: 2, R: 3, S: 4, C: 2,
+      eco: "Haie épineuse où les oiseaux nichent à l'abri des prédateurs. Ses prunelles sont meilleures après les premières gelées.", role: 'Protège des ravageurs grâce aux auxiliaires.' },
+    // Forêt
+    { id: 'chene', nom: 'Chêne pédonculé', latin: 'Quercus robur', biome: 'foret', A: 3, R: 5, S: 5, C: 4,
+      eco: "L'un des arbres européens qui abritent le plus d'espèces d'insectes. Il stocke du carbone pendant plusieurs siècles.", role: 'Meilleure plante du milieu de partie.', sensible: 'Processionnaire du chêne' },
+    { id: 'hetre', nom: 'Hêtre', latin: 'Fagus sylvatica', biome: 'foret', A: 4, R: 4, S: 3, C: 4,
+      eco: "Son ombre dense façonne les hêtraies, où peu de plantes poussent au sol en été. Son bois est très utilisé.", role: 'Contre la canicule.' },
+    { id: 'lierre', nom: 'Lierre grimpant', latin: 'Hedera helix', biome: 'foret', A: 0, R: 4, S: 3, C: 1,
+      eco: "Il fleurit en automne et offre l'une des dernières sources de nectar de l'année. Ce n'est pas un parasite : il s'accroche, sans se nourrir de l'arbre.", role: 'Pas de baisse de production en saison froide.' },
+    { id: 'ail', nom: 'Ail des ours', latin: 'Allium ursinum', biome: 'foret', A: 3, R: 1, S: 1, C: 3,
+      eco: "Il tapisse les sous-bois frais au printemps. Ses feuilles se mangent, mais on peut les confondre avec celles du muguet ou du colchique, qui sont toxiques.", role: 'Récolte saisonnière.' },
+    // Ripisylve
+    { id: 'saule', nom: 'Saule blanc', latin: 'Salix alba', biome: 'ripisylve', A: 3, R: 5, S: 3, C: 3,
+      eco: "Ses racines tiennent les berges. Son écorce contient de la salicine, et ses rameaux souples servent à la vannerie.", role: 'Contre les crues.', sensible: 'Chrysomèle du saule' },
+    { id: 'aulne', nom: 'Aulne glutineux', latin: 'Alnus glutinosa', biome: 'ripisylve', A: 2, R: 5, S: 4, C: 2,
+      eco: "Il fixe l'azote grâce à une bactérie de ses racines (Frankia) et supporte les sols gorgés d'eau.", role: '+Sève pour tout le biome.' },
+    { id: 'peuplier', nom: 'Peuplier noir', latin: 'Populus nigra', biome: 'ripisylve', A: 3, R: 4, S: 3, C: 2,
+      eco: "Pionnier des bancs de sable et de galets des rivières. Il est devenu rare à l'état sauvage.", role: 'Production rapide mais fragile.' },
+    { id: 'reine', nom: 'Reine-des-prés', latin: 'Filipendula ulmaria', biome: 'ripisylve', A: 2, R: 2, S: 2, C: 4,
+      eco: "Elle contient des dérivés salicylés. Son ancien nom, Spiraea, a donné le mot « aspirine ».", role: "Anecdote débloquée dans l'herbier." },
+    // Montagne
+    { id: 'sapin', nom: 'Sapin pectiné', latin: 'Abies alba', biome: 'montagne', A: 4, R: 5, S: 3, C: 3,
+      eco: "Il forme des forêts de protection qui retiennent la neige et les pierres sur les pentes.", role: 'Contre les avalanches.', sensible: 'Scolytes' },
+    { id: 'myrtille', nom: 'Myrtille', latin: 'Vaccinium myrtillus', biome: 'montagne', A: 4, R: 2, S: 3, C: 3,
+      eco: "Elle couvre les sous-bois acides. Ses baies nourrissent les oiseaux, les mammifères et les cueilleurs.", role: 'Récoltes en altitude.' },
+    { id: 'gentiane', nom: 'Gentiane jaune', latin: 'Gentiana lutea', biome: 'montagne', A: 3, R: 1, S: 1, C: 4,
+      eco: "Elle peut vivre plus de cinquante ans. Sa racine sert aux liqueurs, et sa cueillette est réglementée.", role: 'Rendement élevé mais lent.' },
+    { id: 'arnica', nom: 'Arnica', latin: 'Arnica montana', biome: 'montagne', A: 3, R: 1, S: 1, C: 4,
+      eco: "Plante médicinale des prairies d'altitude acides, dont la cueillette est réglementée.", role: 'Récolte limitée par jour (quota).' },
+    // Tourbière
+    { id: 'sphaigne', nom: 'Sphaigne', latin: 'Sphagnum spp.', biome: 'tourbiere', A: 0, R: 5, S: 5, C: 2,
+      eco: "Elle retient jusqu'à une vingtaine de fois son poids en eau et construit la tourbe, couche après couche.", role: 'Valeur qui croît avec le temps.' },
+    { id: 'linaigrette', nom: 'Linaigrette', latin: 'Eriophorum angustifolium', biome: 'tourbiere', A: 0, R: 3, S: 3, C: 4,
+      eco: "Ses houppes blanches et cotonneuses signalent les tourbières de loin.", role: '+Émerveillement.' },
+    { id: 'canneberge', nom: 'Canneberge', latin: 'Vaccinium oxycoccos', biome: 'tourbiere', A: 3, R: 2, S: 2, C: 3,
+      eco: "Petite baie sauvage qui rampe sur les sphaignes. Elle diffère de la canneberge cultivée d'Amérique.", role: 'Seule source de Récoltes du biome.' },
+    { id: 'drosera', nom: 'Droséra', latin: 'Drosera rotundifolia', biome: 'tourbiere', A: 0, R: 1, S: 1, C: 5,
+      eco: "Plante carnivore protégée en France. Ses poils gluants capturent des insectes, ce qui compense la pauvreté du sol en azote.", role: "Légendaire de l'herbier végétal." }
+  ],
+
+  animaux: [
+    { id: 'machaon', nom: 'Machaon', latin: 'Papilio machaon', biome: 'prairie', rarete: 'Rare', A: 0, R: 3, S: 1, C: 5,
+      eco: "Grand papillon dont la chenille vit sur la carotte sauvage et le fenouil. L'adulte butine les fleurs des prairies.", role: 'Pollinisation et forte hausse de l’Émerveillement.' },
+    { id: 'bourdon', nom: 'Bourdon terrestre', latin: 'Bombus terrestris', biome: 'prairie', rarete: 'Commune', A: 1, R: 5, S: 1, C: 3,
+      eco: "Il vole même par temps frais grâce à sa fourrure, ce qui en fait un pollinisateur précieux au début du printemps.", role: 'Pollinisation : +Équilibre.' },
+    { id: 'libellule', nom: 'Anax empereur', latin: 'Anax imperator', biome: 'mare', rarete: 'Peu commune', A: 0, R: 4, S: 1, C: 4,
+      eco: "Larve aquatique puis adulte, elle chasse d'autres insectes, dont les moustiques.", role: 'Contre les nuées de moustiques.' },
+    { id: 'grenouille', nom: 'Grenouille verte', latin: 'Pelophylax kl. esculentus', biome: 'mare', rarete: 'Commune', A: 0, R: 3, S: 2, C: 3,
+      eco: "Elle consomme de nombreux insectes. Sa présence témoigne d'une eau de bonne qualité.", role: "Indique la santé de la mare." },
+    { id: 'herisson', nom: "Hérisson d'Europe", latin: 'Erinaceus europaeus', biome: 'bocage', rarete: 'Peu commune', A: 0, R: 4, S: 2, C: 4,
+      eco: "Il chasse la nuit les limaces, les escargots et les insectes. Il a besoin de haies et de passages entre les jardins.", role: 'Contre les limaces.' },
+    { id: 'mesange', nom: 'Mésange charbonnière', latin: 'Parus major', biome: 'bocage', rarete: 'Commune', A: 0, R: 4, S: 1, C: 4,
+      eco: "Elle nourrit ses petits de milliers de chenilles. On installe des nichoirs pour lutter contre la processionnaire du pin.", role: 'Contre la processionnaire du chêne.' },
+    { id: 'chevreuil', nom: 'Chevreuil', latin: 'Capreolus capreolus', biome: 'foret', rarete: 'Épique', A: 1, R: 2, S: 3, C: 4,
+      eco: "Il disperse des graines en se déplaçant. Trop nombreux, il broute les jeunes arbres et freine la régénération de la forêt.", role: 'Dissémine les graines entre biomes.' }
+  ]
+};

@@ -1,0 +1,141 @@
+# Sylve : document de conception
+
+Ce document rassemble toutes les décisions de conception prises jusqu'ici. Les tableaux de chiffres (biomes, plantes, animaux, coûts) sont dans [`matrices.md`](matrices.md), généré depuis le code.
+
+## 1. Le concept
+
+Sylve est un jeu incrémental (type *Cookie Clicker*) jouable dans le navigateur. Le joueur part d'une friche et la transforme, chantier après chantier, en un paysage vivant de huit milieux.
+
+Le moteur du jeu, ce sont les **services écosystémiques**, dans la classification du *Millennium Ecosystem Assessment* (2005) :
+
+| Famille | Ressource en jeu | Rôle |
+|---|---|---|
+| Soutien | **Sève** | Monnaie principale, produite en continu par chaque plante et chaque animal |
+| Approvisionnement | **Récoltes** | Deuxième monnaie, nécessaire pour financer les chantiers |
+| Régulation | **Équilibre** (%) | Jauge de stabilité du milieu |
+| Culturel | **Émerveillement** | Fréquence et rareté des rencontres (butin), à développer |
+
+Le jeu est **anthropocentré** : chaque nouveau milieu se gagne par une intervention humaine cohérente (semer, creuser, planter, renaturer, réhumidifier). La seule exception est la montagne, que seul le temps géologique peut faire naître.
+
+## 2. La progression : huit milieux, sept chantiers
+
+1. **Friche** (départ).
+2. **Prairie fleurie** : *Semer une prairie fleurie*. Des graines tombent en pluie dorée.
+3. **Mare** : *Creuser la mare*. Une pelleteuse creuse, un tas de terre grossit, puis l'eau monte.
+4. **Bocage et haies** : *Planter une haie*. Les piquets se posent un à un, puis les arbustes poussent.
+5. **Forêt tempérée** : *Planter une forêt*. Des manchons protègent les plants, puis les arbres grandissent.
+6. **Ripisylve** : *Renaturer la rivière*. Une pelleteuse rouvre le lit, et l'eau avance jusqu'à la mare.
+7. **Tourbière** : *Réhumidifier la tourbière*. De petits barrages de bois bouchent les drains.
+8. **Montagne** : *Le temps long*. C'est une cinématique, pas un chantier.
+
+Le cycle d'un chantier :
+1. Le chantier est **révélé** quand le total de sève récoltée atteint un seuil.
+2. Il se **lance** contre un coût en sève et en récoltes.
+3. Il dure de 20 à 55 secondes de **travaux**. Pendant ce temps, une clairière s'ouvre dans la brume, depuis le centre du chantier, et les engins se voient au travail.
+4. À la fin, la **brume se lève** et la transition propre au milieu se joue (l'eau qui monte, la rivière qui coule, les plantes qui poussent).
+
+Les milieux non atteints restent cachés sous une mer de nuages bas. Leurs plantes et animaux sont invisibles et ne se cliquent pas.
+
+## 3. La cinématique de la montagne
+
+Avant la cinématique, l'emplacement de la montagne est une plaine. La séquence dure environ 25 secondes. Elle a des bandes noires, un compteur d'années (de « il y a 100 millions d'années » à « Aujourd'hui »), un bouton « Passer » et la touche Échap pour sortir.
+
+| Temps | Récit | 3D |
+|---|---|---|
+| 0 s | Aucune pelleteuse ne fait naître une montagne : seul le temps géologique en est capable. | La caméra passe en vue rasante, toute la brume se dissipe. |
+| 2,6 s | Deux plaques de la croûte terrestre se rapprochent, de quelques millimètres à quelques centimètres par an. | Deux plaques glissent l'une vers l'autre sous l'île. Le jour et la nuit défilent en accéléré, en douceur et sans flash. |
+| 8 s | Elles se percutent. Les roches se plissent, se fracturent et se soulèvent. | La montagne se soulève, avec des secousses et de la poussière. |
+| 12,5 s | Le relief monte sur des millions d'années, comme les Alpes nées de la rencontre des plaques africaine et eurasienne. | La caméra s'approche du sommet, la neige apparaît. |
+| 17 s | Le gel, l'eau et le vent sculptent les pentes. La vie s'installe. | Les plaques s'enfoncent. Les sapins, la myrtille et les fleurs d'altitude poussent. |
+| 21 s | Aujourd'hui. | Retour à la vue d'ensemble. |
+
+Si le joueur a demandé moins de mouvement : ni secousses ni cycle jour/nuit, et la séquence est accélérée.
+
+## 4. Le système punitif : contre la monoculture
+
+On mesure la concentration avec l'indice de dominance de Simpson, D = Σ pᵢ², calculé sur les plantes des milieux révélés.
+
+- **Bonus de diversité** : la production est multipliée par 1 + min(1/D, 30)/60.
+- **Pénalité par espèce** selon sa part dans la parcelle :
+
+| Part de l'espèce | Stade | Effet sur le rendement de l'espèce |
+|---|---|---|
+| ≤ 35 % | Équilibre | ×1 |
+| 35 à 50 % | Vigilance | ×0,85 |
+| 50 à 65 % | Stress | ×0,6 |
+| > 65 % | Dégradation | ×0,3 |
+
+**Prévu, pas encore codé :**
+- les ravageurs spécifiques et leur propagation à la même famille ;
+- le Basculement : plus de 80 % de concentration maintenue 60 minutes en jeu actif, avec 3 alertes avant, jamais hors ligne ; le biome régresse d'un stade ;
+- la mort de plantes, réservée au mode Exigeant ;
+- les modes de difficulté Paisible, Équilibré et Exigeant.
+
+**Retiré** : la surfréquentation.
+
+## 5. Le butin et la psychologie de la récompense (à développer)
+
+| Principe | Application |
+|---|---|
+| Erreur de prédiction de la récompense (Schultz, Dayan et Montague, 1997) | Mise en scène graduée des raretés |
+| Renforcement à ratio variable (Skinner) | Rencontres à intervalle et rareté aléatoires |
+| « Vouloir » ≠ « aimer » (Berridge et Robinson) | Une collection belle et utile, pas seulement compulsive |
+| Gradient d'objectif (Kivetz et al., 2006) | Barres de progression vers l'achat et vers le chantier |
+| Effet Zeigarnik | Espèces inconnues visibles dans l'herbier |
+| Autodétermination (Deci et Ryan) | Choix des achats, chantiers maîtrisables, classement |
+
+**Garde-fous** :
+- aucun argent réel ;
+- probabilités affichées ;
+- compteur de pitié : un objet Rare ou mieux est garanti en 40 rencontres au plus ;
+- pas de « presque gagné » truqué ;
+- pas de punition à l'absence ;
+- rappel de pause après 2 h, désactivable.
+
+Raretés : Commune 70 % ●, Peu commune 22 % ◆, Rare 6,5 % ★, Épique 1,3 % ⬢, Légendaire 0,2 % ✿.
+
+## 6. L'économie
+
+Les valeurs sont dans [`js/economy.js`](../js/economy.js) :
+- rendement d'un objet = max(S, 0,5) × palier du biome, en sève par minute ;
+- paliers : friche 0,1 · prairie 0,3 · mare 1 · bocage 3 · forêt 8 · ripisylve 20 · tourbière 50 · montagne 120 ;
+- prix du premier achat = rendement × 25 ; chaque achat suivant coûte 15 % de plus.
+
+Résultat de `node tools/simulate.js` (stratégie d'achat raisonnable, sans accélération) :
+
+| Milieu | Atteint après |
+|---|---|
+| Prairie fleurie | ≈ 3 min |
+| Mare | ≈ 8 min |
+| Bocage et haies | ≈ 19 min |
+| Forêt tempérée | ≈ 55 min |
+| Ripisylve | ≈ 1 h 50 |
+| Tourbière | ≈ 3 h 45 |
+| Montagne | ≈ 4 h 30 |
+
+## 7. La direction artistique : « heure dorée »
+
+- **3D stylisée** en formes géométriques simples (three.js r128), sous une lumière chaude de fin d'après-midi.
+- Une **île flottante** avec sa coupe de sol, posée sur une mer de nuages, avec des îlots et des reliefs lointains, pour qu'il n'y ait aucun vide dans l'image.
+- **Panneaux** : vert sous-bois #1F3326, avec un texte crème #F6ECD6.
+- **Accents** : Pollen #F2B33D et Coquelicot #E8573A.
+- **Couleurs des services** : Soutien #8FD05A, Approvisionnement #F5A94A, Régulation #5CB6E2, Culturel #BF9BEC.
+- **Typographie** : *Cabin Sketch* 700, effet craie, pour les titres de 20 px et plus ; *Inter* 500/600/700 pour l'interface.
+- **Animations** :
+  - au survol : rebond, lueur dorée de toute l'espèce, anneau au sol, réaction des animaux ;
+  - entre les vues : l'île qui monte, la pousse en cascade, les vols de caméra, les fondus dorés entre scènes, l'ouverture circulaire des vues.
+- **Une scène 3D par biome**, ouverte par « Visiter ce milieu ».
+- **Caméra adaptative** : elle cadre seulement les milieux révélés, et se décale quand un panneau latéral est ouvert.
+
+## 8. L'accessibilité
+
+- Objectif WCAG 2.2 niveau AA : contraste vérifié, et la couleur n'est jamais le seul indice (formes et libellés).
+- Clavier :
+  - la liste « Tous les éléments » donne accès à toutes les fiches sans la 3D ;
+  - Échap ferme les panneaux et passe la cinématique.
+- Cibles de 44 px, `aria-label` sur les boutons-icônes, et zones `aria-live` pour la progression et le récit.
+- `prefers-reduced-motion` coupe le vent, les animaux, les secousses, les cycles jour/nuit et les vols de caméra.
+
+## 9. Ce qui reste à faire
+
+Voir la feuille de route dans le [README](../README.md#feuille-de-route).

@@ -1,0 +1,100 @@
+# Sylve
+
+Sylve est un jeu incrémental en 3D, jouable dans le navigateur. Tu fais d'une friche un paysage vivant en t'appuyant sur les **services écosystémiques** :
+- chaque plante produit de la sève ;
+- une pépinière permet d'en acheter d'autres ;
+- des chantiers humains (semer, creuser une mare, planter une haie, renaturer une rivière…) révèlent un à un huit milieux cachés sous la brume ;
+- la montagne, elle, naît d'une cinématique sur le temps géologique.
+
+- **Univers** : nature de France tempérée, 8 biomes, 32 plantes et 7 animaux, chacun avec sa fiche écologique.
+- **Technique** : site statique, HTML, CSS et JavaScript sans étape de build, avec three.js r128 chargé depuis un CDN.
+- **Comptes** (facultatifs) : Supabase, pour la connexion par lien e-mail ou GitHub, la sauvegarde en ligne et le classement.
+- **Hébergement** : GitHub Pages, déployé automatiquement à chaque push sur `main`.
+
+## Jouer en local
+
+N'importe quel petit serveur web suffit. Les fichiers doivent être servis, pas ouverts en `file://` :
+
+```bash
+python3 -m http.server 8000
+# puis ouvrir http://localhost:8000
+```
+
+Sans configuration, la partie est enregistrée sur l'appareil (localStorage) toutes les 10 secondes.
+
+## Mettre le jeu en ligne (GitHub Pages)
+
+1. Crée un dépôt sur GitHub, par exemple `sylve`, et pousse ce dossier sur la branche `main` :
+   ```bash
+   git init
+   git add .
+   git commit -m "Sylve : première version"
+   git branch -M main
+   git remote add origin https://github.com/TON-COMPTE/sylve.git
+   git push -u origin main
+   ```
+2. Sur GitHub : **Settings › Pages › Build and deployment › Source : GitHub Actions**.
+3. Le workflow `.github/workflows/deploy.yml` vérifie les scripts, puis publie le site. L'adresse s'affiche dans l'onglet **Actions**, sous la forme `https://TON-COMPTE.github.io/sylve/`.
+
+## Activer les comptes (Supabase, facultatif)
+
+1. Crée un projet gratuit sur [supabase.com](https://supabase.com).
+2. Dans **SQL Editor**, colle le contenu de `supabase/migrations/001_init.sql` et exécute-le. Il crée les profils, les sauvegardes, les scores, les règles d'accès, le contrôle des scores et le classement.
+3. Dans **Authentication › URL Configuration**, mets l'adresse de ton site GitHub Pages en *Site URL* et dans les *Redirect URLs*.
+4. (Facultatif) Dans **Authentication › Providers**, active GitHub en suivant les instructions de Supabase.
+5. Dans **Project Settings › API**, copie l'**URL du projet** et la clé **anon public** dans `js/config.js`.
+
+La clé `anon` est faite pour être publique : chaque joueur ne peut lire et écrire que ses propres données, grâce aux règles RLS. Ne mets **jamais** la clé `service_role` dans le dépôt.
+
+À savoir : sur l'offre gratuite, Supabase met en pause un projet resté inactif une semaine. Il suffit alors de le relancer depuis le tableau de bord.
+
+## Structure
+
+```
+index.html                    page du jeu (interface, styles, HUD)
+js/config.js                  configuration Supabase (vide = jeu hors ligne)
+js/data.js                    biomes, plantes, animaux : profils A/R/S/C et textes écologiques
+js/economy.js                 règles économiques partagées : rendements, prix, chantiers, pénalités
+js/scene.js                   moteur 3D : île, scènes de biome, brume, chantiers, cinématique
+js/cloud.js                   comptes, sauvegarde en ligne, classement (Supabase)
+js/app.js                     interface, boucle de jeu, pépinière, fiches, herbier, arbre
+supabase/migrations/001_init.sql   schéma de la base et règles d'accès
+tools/simulate.js             simulation d'équilibrage (node tools/simulate.js)
+tools/tables.js               génère docs/matrices.md depuis les données
+docs/conception.md            document de conception
+docs/matrices.md              matrices de valeur environnementale (générées)
+PROMPT.md                     prompt pour recréer ou poursuivre le projet avec une IA
+CLAUDE.md                     conventions pour Claude Code
+```
+
+## Équilibrage
+
+Toute l'économie est dans `js/economy.js`. Après une modification :
+
+```bash
+node tools/simulate.js     # durée simulée jusqu'à chaque milieu
+node tools/tables.js       # met à jour docs/matrices.md
+```
+
+Durées actuelles (simulation) : prairie ≈ 3 min, mare ≈ 8 min, haie ≈ 19 min, forêt ≈ 55 min, ripisylve ≈ 1 h 50, tourbière ≈ 3 h 45, montagne ≈ 4 h 30.
+
+## Feuille de route
+
+- [x] Île 3D, 8 biomes, scènes de biome, brume, pépinière, herbier, arbre (aperçu)
+- [x] Chantiers de transition animés et cinématique de la montagne
+- [x] Sauvegarde locale, comptes Supabase, sauvegarde en ligne, classement
+- [ ] Rencontres (butin d'animaux) avec raretés, pitié et effets sur les ravageurs
+- [ ] Ravageurs et Basculement (système punitif complet), modes Paisible, Équilibré et Exigeant
+- [ ] Renouveau (prestige) et Humus ; arbre de compétences jouable
+- [ ] Fiches naturalistes complètes avec sources (INPN, Tela Botanica, publications)
+- [ ] Gains hors ligne plafonnés, pseudo modifiable, page de confidentialité (RGPD)
+- [ ] Extensions vers des biomes du monde
+
+## Crédits
+
+- [three.js](https://threejs.org) (licence MIT), [supabase-js](https://github.com/supabase/supabase-js) (licence MIT).
+- Polices Cabin Sketch et Inter (Google Fonts, SIL Open Font License).
+
+## Licence
+
+À choisir avant de rendre le dépôt public : par exemple MIT pour le code et CC BY-SA pour les textes.

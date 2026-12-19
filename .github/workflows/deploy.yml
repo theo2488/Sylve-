@@ -38,7 +38,7 @@ jobs:
       - name: Préparer le site statique
         run: |
           mkdir _site
-          cp -r index.html js _site/
+          cp -r index.html confidentialite.html js vendor fonts _site/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

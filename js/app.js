@@ -137,7 +137,7 @@
           <div>Dans ta parcelle (${n})<b style="color:${SV.S}">+${num(y * (o.kind === 'plante' ? effCount(n, G.bought[id] || 0) : n) * pen * h.mult)} /min</b></div></div>
           ${o.kind === 'plante' ? `<p class="note">${esc(mileTxt(id))} Les pieds présents au départ produisent moitié moins que ceux que tu plantes.</p>` : ''}
           ${pen < 1 ? `<p class="note warn">Cette espèce domine ta parcelle : son rendement est réduit (×${fr(pen, 2)}).</p>` : ''}
-          ${o.kind === 'animal' ? `<p class="note">${esc(o.role)}</p>` : ''}</div>`;
+          ${o.kind === 'animal' ? `<p class="note">Quand tu l’observes : ${esc(o.role)}</p>` : ''}</div>`;
       } else {
         const pl = D.plantes.filter(p => p.biome === id), an = D.animaux.filter(a => a.biome === id);
         body += `<div class="sec"><h3>Service signature</h3><p>${esc(o.signe)}</p></div>
@@ -145,8 +145,18 @@
           <div class="sec"><h3>Espèces de ce milieu</h3><div class="tags">${pl.concat(an).map(p => `<button class="tag" type="button" data-open="${p.id}">${esc(p.nom)}</button>`).join('')}</div></div>`;
       }
       body += `<div class="sec"><h3>Écologie</h3><p>${esc(o.eco)}</p></div>`;
-      if (o.sensible) body += `<div class="sec"><h3>Sensible à</h3><p class="warn">${esc(o.sensible)}, si l'espèce devient trop dominante.</p></div>`;
-      if (o.role && o.kind === 'plante') body += `<div class="sec"><h3>Rôle dans le jeu</h3><p>${esc(o.role)}</p></div>`;
+      if (o.kind === 'plante') {
+        // rôle tiré du profil, tel que le calcule l'économie : rien d'annoncé qui ne soit codé
+        const best = ['S', 'A', 'R', 'C'].reduce((m, q) => o[q] > o[m] ? q : m, 'S');
+        const what = { S: 'beaucoup de sève', A: 'des récoltes, utiles aux chantiers', R: 'de la stabilité, qui freine les ravageurs', C: 'de l’Émerveillement, qui paie les sorties naturalistes' }[best];
+        body += `<div class="sec"><h3>Rôle dans le jeu</h3><p>Son point fort (${SN[best]}) : elle apporte ${what}.</p></div>`;
+        body += `<div class="sec"><h3>Sensible à</h3><p class="warn">${esc(pestName(id))}, si l’espèce dépasse 35 % de la parcelle.</p></div>`;
+      }
+      const rf = D.ref && D.ref[id];
+      if (rf) body += `<details class="sec nat"><summary>Fiche naturaliste et sources</summary>
+        <dl><dt>Nom scientifique</dt><dd><i>${esc(rf[3])}</i></dd><dt>Famille</dt><dd>${esc(rf[2])}</dd>
+        <dt>Protection, répartition, habitats</dt><dd>Voir la fiche de l’INPN, tenue à jour par le Muséum national d’Histoire naturelle.</dd></dl>
+        <p class="srcs">Sources : <a href="https://inpn.mnhn.fr/espece/cd_nom/${rf[0]}" target="_blank" rel="noopener">INPN, fiche ${rf[0]}</a> · <a href="https://www.gbif.org/species/${rf[1]}" target="_blank" rel="noopener">GBIF</a> · nomenclature TAXREF (MNHN et OFB).</p></details>`;
       if (o.kind === 'biome') body += inScene === id ? `<button class="go" type="button" data-back="1">Revenir à la parcelle</button>` : `<button class="go" type="button" data-visit="${id}">Visiter ce milieu</button>`;
       else body += `<button class="go" type="button" data-go="${id}">${inScene === 'ile' ? 'Voir dans la parcelle' : 'Voir de près'}</button>`;
       fB.innerHTML = body; fB.scrollTop = 0; fB.classList.remove('swap');
@@ -491,7 +501,10 @@
   // ---------- ravageurs ----------
   // Une espèce trop dominante attire une pullulation : sa production baisse jusqu'à ce que la diversité revienne,
   // que la pullulation passe, ou qu'on installe des auxiliaires (payés en récoltes).
-  const pestName = id => WOODY.has(id) ? 'Chenilles' : 'Pucerons';
+  // ravageur de l'espèce : celui des données écologiques s'il est connu, sinon pucerons ou chenilles
+  const pestName = id => byId[id].sensible || (WOODY.has(id) ? 'Chenilles' : 'Pucerons');
+  // maladies (bactérie, champignon) : on assainit ; insectes : on accueille leurs prédateurs
+  const isDisease = id => /feu bactérien|fusariose/i.test(byId[id].sensible || '');
   const pestDur = () => PEST.dur * (has('genie') ? SKILL.genie : 1);
   const cureCost = () => Math.max(20, Math.round(rates().A * PEST.cure));
   function pestTick(dt) {
@@ -520,22 +533,23 @@
     if (Math.random() >= p) return;
     G.pest = { id: h.maxId, left: pestDur() };
     const o = byId[h.maxId];
-    toast(`${pestName(o.id)} sur ${o.nom}`, `Trop de ${o.nom} au même endroit : sa production baisse de moitié. Varie tes plantes ou installe des auxiliaires.`, 'Voir', () => openFiche(o.id));
+    toast(`${pestName(o.id)} sur ${o.nom}`, `Trop de ${o.nom} au même endroit : sa production baisse de moitié. Varie tes plantes, ou ${isDisease(o.id) ? 'assainis les pieds atteints' : 'installe des auxiliaires'}.`, 'Voir', () => openFiche(o.id));
     SylveScene.highlight(o.id, true); setTimeout(() => SylveScene.highlight(o.id, false), 2500);
     drawPest();
   }
   function endPest(msg) { if (!G.pest) return; G.pest = null; announce(msg); drawPest(); }
   function cure() {
     const c = cureCost(); if (!G.pest || G.rec < c) return;
-    G.rec -= c; endPest('Haies, nichoirs et bandes fleuries installés : les auxiliaires régulent la pullulation.'); draw();
+    G.rec -= c; endPest(isDisease(G.pest.id) ? 'Parties atteintes taillées et évacuées : la maladie recule.' : 'Haies, nichoirs et bandes fleuries installés : les auxiliaires régulent la pullulation.'); draw();
   }
   function drawPest() {
     const b = $('pestBtn');
     if (!G.pest) { b.hidden = true; return; }
     const o = byId[G.pest.id], c = cureCost();
     b.hidden = false; b.disabled = G.rec < c;
-    b.innerHTML = `${pestName(o.id)} sur ${esc(o.nom)} · Auxiliaires : ${big(c)} récoltes`;
-    b.title = G.rec < c ? 'Récoltes insuffisantes : diversifie tes plantes pour réduire la pullulation.' : 'Installer haies, nichoirs et bandes fleuries pour accueillir les prédateurs des ravageurs.';
+    const dis = isDisease(o.id);
+    b.innerHTML = `${esc(pestName(o.id))} sur ${esc(o.nom)} · ${dis ? 'Assainir' : 'Auxiliaires'} : ${big(c)} récoltes`;
+    b.title = G.rec < c ? 'Récoltes insuffisantes : diversifie tes plantes pour faire reculer le problème.' : dis ? 'Tailler et évacuer les parties atteintes.' : 'Installer haies, nichoirs et bandes fleuries pour accueillir les prédateurs des ravageurs.';
   }
 
 

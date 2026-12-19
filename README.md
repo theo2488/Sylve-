@@ -92,7 +92,8 @@ Durées actuelles (simulation, premier cycle sans savoirs) : prairie ≈ 3 min 3
 - [x] Renouveau (prestige), Humus et Arbre des savoirs jouable (16 savoirs, 4 pivots)
 - [x] Gains hors ligne plafonnés, pseudo modifiable, page de confidentialité, guide des premiers pas
 - [x] Qualité 3D automatique, polices et bibliothèques hébergées dans le dépôt, politique de sécurité du contenu
-- [ ] Fiches naturalistes complètes avec sources (INPN, Tela Botanica, publications)
+- [x] Fiches avec nomenclature TAXREF, famille et liens vers l'INPN et GBIF pour les 40 espèces
+- [ ] Textes écologiques détaillés, sourcés phrase par phrase (INPN, Tela Botanica, publications)
 - [ ] Saisons
 - [ ] Extensions vers des biomes du monde
 

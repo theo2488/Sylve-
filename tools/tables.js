@@ -32,7 +32,7 @@ D.biomes.forEach(b => {
     md += `| ${p.nom} | *${p.latin}* | ${p.A} | ${p.R} | ${p.S} | ${p.C} | ${p.A + p.R + p.S + p.C} | ${n1(E.yieldS(p) * 60)} | ${nb(E.baseCost(p))} | ${p.sensible || '—'} | ${p.eco} |\n`;
   });
 });
-md += `\n## Animaux (rencontres)\n\n| Espèce | Nom latin | Biome | Rareté | A | R | S | C | Rôle dans le jeu | Écologie |\n|---|---|---|---|---|---|---|---|---|---|\n`;
+md += `\n## Animaux (rencontres)\n\n| Espèce | Nom latin | Biome | Rareté | A | R | S | C | Effet d'une observation | Écologie |\n|---|---|---|---|---|---|---|---|---|---|\n`;
 D.animaux.forEach(a => { md += `| ${a.nom} | *${a.latin}* | ${D.biomes.find(b => b.id === a.biome).nom} | ${a.rarete} | ${a.A} | ${a.R} | ${a.S} | ${a.C} | ${a.role} | ${a.eco} |\n`; });
 fs.writeFileSync(path.join(__dirname, '..', 'docs', 'matrices.md'), md);
 console.log('docs/matrices.md écrit.');

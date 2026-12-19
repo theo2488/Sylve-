@@ -172,3 +172,11 @@ Hors ligne, la parcelle produit à 50 % pendant 8 h au plus (100 % pendant 24 h 
 - La sauvegarde locale est validée au chargement : valeurs non numériques, espèces inconnues et achats au-delà de la limite sont écartés. Une sauvegarde illisible est mise de côté (`sylve-save-corrupt`), jamais écrasée.
 - Connecté, si le compte et l'appareil ont deux parties différentes, le joueur choisit laquelle garder ; rien ne se recharge sans lui.
 - Le serveur refuse un score dont la progression dépasse 2 millions de sève par minute depuis la création du compte ou depuis le dernier envoi, et ignore les envois espacés de moins de 30 s.
+
+## Fiches naturalistes (déc. 2026)
+
+- Chaque espèce porte sa référence TAXREF (identifiant INPN `cd_nom`, clé GBIF, famille, nom scientifique complet), relevée le 19 décembre 2026 dans la copie de TAXREF publiée sur GBIF. Voir `window.SYLVE.ref` dans `js/data.js`.
+- La fiche affiche un volet dépliable « Fiche naturaliste et sources » avec liens vers l'INPN et GBIF.
+- « Rôle dans le jeu » est désormais calculé depuis le profil de l'espèce : la fiche n'annonce plus d'effet qui n'est pas codé. Les animaux affichent l'effet réel de leur observation.
+- Le ravageur d'une espèce reprend son champ `sensible` (processionnaire, feu bactérien, scolytes…) ; à défaut, pucerons ou chenilles. Les maladies s'assainissent, les insectes se régulent par les auxiliaires.
+- Correction : la grenouille verte est une espèce plutôt tolérante ; elle n'est plus présentée comme indicatrice d'une eau de bonne qualité.

@@ -81,6 +81,6 @@ Rencontres et sorties naturalistes, ravageurs, Basculement et modes de difficult
 
 ## Prochaines étapes (dans l'ordre)
 
-1. Les fiches naturalistes complètes, sourcées, avec un volet dépliable.
+1. Les textes écologiques détaillés, sourcés phrase par phrase (les références TAXREF, INPN et GBIF sont déjà en place).
 2. Les saisons (floraisons, migrations, sommeil hivernal), sans rien qui sanctionne une absence.
 3. Des biomes du monde, après la France.

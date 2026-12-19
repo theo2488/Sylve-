@@ -97,12 +97,12 @@ Rendement en sève par minute et par pied ; prix du premier achat (chaque achat 
 
 ## Animaux (rencontres)
 
-| Espèce | Nom latin | Biome | Rareté | A | R | S | C | Rôle dans le jeu | Écologie |
+| Espèce | Nom latin | Biome | Rareté | A | R | S | C | Effet d'une observation | Écologie |
 |---|---|---|---|---|---|---|---|---|---|
-| Machaon | *Papilio machaon* | Prairie fleurie | Rare | 0 | 3 | 1 | 5 | Pollinisation et forte hausse de l’Émerveillement. | Grand papillon dont la chenille vit sur la carotte sauvage et le fenouil. L'adulte butine les fleurs des prairies. |
-| Bourdon terrestre | *Bombus terrestris* | Prairie fleurie | Commune | 1 | 5 | 1 | 3 | Pollinisation : +Équilibre. | Il vole même par temps frais grâce à sa fourrure, ce qui en fait un pollinisateur précieux au début du printemps. |
-| Anax empereur | *Anax imperator* | Mare | Peu commune | 0 | 4 | 1 | 4 | Contre les nuées de moustiques. | Larve aquatique puis adulte, elle chasse d'autres insectes, dont les moustiques. |
-| Grenouille verte | *Pelophylax kl. esculentus* | Mare | Commune | 0 | 3 | 2 | 3 | Indique la santé de la mare. | Elle consomme de nombreux insectes. Sa présence témoigne d'une eau de bonne qualité. |
-| Hérisson d'Europe | *Erinaceus europaeus* | Bocage et haies | Peu commune | 0 | 4 | 2 | 4 | Contre les limaces. | Il chasse la nuit les limaces, les escargots et les insectes. Il a besoin de haies et de passages entre les jardins. |
-| Mésange charbonnière | *Parus major* | Bocage et haies | Commune | 0 | 4 | 1 | 4 | Contre la processionnaire du chêne. | Elle nourrit ses petits de milliers de chenilles. Elle consomme aussi des chenilles processionnaires : on installe des nichoirs pour l'attirer contre ces ravageurs. |
-| Chevreuil | *Capreolus capreolus* | Forêt tempérée | Épique | 1 | 2 | 3 | 4 | Dissémine les graines entre biomes. | Il disperse des graines en se déplaçant. Trop nombreux, il broute les jeunes arbres et freine la régénération de la forêt. |
+| Machaon | *Papilio machaon* | Prairie fleurie | Rare | 0 | 3 | 1 | 5 | Prairie +40 % pendant 10 min et 10 min d’Émerveillement. | Grand papillon dont la chenille vit sur la carotte sauvage et le fenouil. L'adulte butine les fleurs des prairies. |
+| Bourdon terrestre | *Bombus terrestris* | Prairie fleurie | Commune | 1 | 5 | 1 | 3 | Prairie +15 % pendant 5 min. | Il vole même par temps frais grâce à sa fourrure, ce qui en fait un pollinisateur précieux au début du printemps. |
+| Anax empereur | *Anax imperator* | Mare | Peu commune | 0 | 4 | 1 | 4 | Mare +25 % pendant 10 min. | Larve aquatique puis adulte, elle chasse d'autres insectes, dont les moustiques. |
+| Grenouille verte | *Pelophylax kl. esculentus* | Mare | Commune | 0 | 3 | 2 | 3 | Mare +15 % pendant 5 min. | Elle consomme de nombreux insectes autour de la mare, et sert elle-même de proie aux hérons et aux couleuvres. |
+| Hérisson d'Europe | *Erinaceus europaeus* | Bocage et haies | Peu commune | 0 | 4 | 2 | 4 | Friche et prairie +25 % pendant 10 min. | Il chasse la nuit les limaces, les escargots et les insectes. Il a besoin de haies et de passages entre les jardins. |
+| Mésange charbonnière | *Parus major* | Bocage et haies | Commune | 0 | 4 | 1 | 4 | Haie et forêt +10 % pendant 5 min. | Elle nourrit ses petits de milliers de chenilles. Elle consomme aussi des chenilles processionnaires : on installe des nichoirs pour l'attirer contre ces ravageurs. |
+| Chevreuil | *Capreolus capreolus* | Forêt tempérée | Épique | 1 | 2 | 3 | 4 | 5 jeunes pieds plantés dans chaque milieu, parmi les espèces les plus rares. | Il disperse des graines en se déplaçant. Trop nombreux, il broute les jeunes arbres et freine la régénération de la forêt. |

@@ -16,13 +16,23 @@
   const bName = id => byId[id] ? byId[id].nom : id;
 
   // ---------- économie (voir js/economy.js) ----------
-  const { TIER, PROJ, yieldS, baseCost, costOf, penalty, effCount, level, nextMile, MILES, MS, AF, CAP } = window.SYLVE_ECO;
+  const { TIER, PROJ, yieldS, baseCost, effCount, level, nextMile, MILES, MS, AF, CAP, HUMUS_BONUS, RENEW_AT, humusFor, NODE_COST, PIVOT_COST, SKILL, OFFLINE, PEST, MODES, TIP, DEATH_EVERY } = window.SYLVE_ECO;
+  const has = id => G.nodes.includes(id);
+  // prix et pénalité, une fois appliqués les savoirs acquis
+  const costOf = (o, k) => Math.ceil(window.SYLVE_ECO.costOf(o, k) * (has('pepiniere') ? SKILL.pepiniere : 1));
+  const penalty = q => window.SYLVE_ECO.penalty(q - (has('seuils') ? SKILL.seuils : 0));
+  const WOODY = new Set(['chene', 'hetre', 'sapin', 'saule', 'aulne', 'peuplier', 'aubepine', 'noisetier', 'sureau', 'prunellier', 'myrtille']);
   const UNLOCK = {}; for (const b in PROJ) UNLOCK[b] = PROJ[b].reveal;
   const ORDER = D.biomes.map(b => b.id);
   const costN = (o, n) => { let c = 0; for (let i = 0; i < n; i++) c += costOf(o, (G.bought[o.id] || 0) + i); return c; };
 
   const hot = window.claude && window.claude.hot;
-  let G = { seve: 0, rec: 0, emerv: 0, total: 0, bought: {}, unl: ['friche'], proj: null, seen: [], time: 0, enc: null };
+  // total : sève récoltée pendant ce cycle ; life : pendant les cycles précédents (le classement additionne les deux).
+  const fresh = () => ({ seve: 0, rec: 0, emerv: 0, total: 0, bought: {}, unl: ['friche'], proj: null, seen: [], time: 0, enc: null,
+    life: 0, humus: 0, humusAll: 0, nodes: [], runs: 0, pest: null, pestT: 0, rainT: 0, read: [], uid: null, fast: false,
+    mode: 'equilibre', tipT: 0, tipA: 0, deg: {} });
+  const mode = () => MODES[G.mode] || MODES.equilibre;
+  let G = fresh();
   const newEnc = () => ({ next: 150, pending: null, pity: 0, seen: {}, buffs: [], outings: 0, coll: 0 });
   G.enc = newEnc();
   let counts = {}, unlocked = new Set(['friche']), speed = 1, qty = 1;
@@ -41,13 +51,22 @@
   }
   function rates() {
     const h = health(), bm = buffMap();
-    let s = 0, a = 0, c = 0, r = 0, n = 0;
+    let s = 0, a = 0, c = 0, r = 0, n = 0, kinds = 0;
     for (const o of objs()) {
       const plant = byId[o.id].kind === 'plante', raw = counts[o.id] || 0, t = TIER[o.biome];
       const k = plant ? effCount(raw, G.bought[o.id] || 0) : raw, pen = plant ? penalty(h.share[o.id] || 0) : 1;
-      s += k * yieldS(o) * pen * (bm[o.biome] || 1); a += k * o.A * t / 60 * AF * pen; c += k * o.C * t / 60 * .3; r += raw * o.R; n += raw;
+      const pest = G.pest && G.pest.id === o.id ? 1 - PEST.hit * (has('resilience') ? SKILL.resilience : 1) : 1;
+      const hv = has('humus_vivant') && (o.biome === 'friche' || o.biome === 'prairie') ? SKILL.humus_vivant : 1;
+      const agro = has('agroforesterie') && WOODY.has(o.id) ? SKILL.agroforesterie : 1;
+      if (plant && raw > 0) kinds++;
+      const dg = G.deg[o.biome] ? TIP.hit : 1;
+      s += k * yieldS(o) * pen * pest * hv * dg * (bm[o.biome] || 1); a += k * o.A * t / 60 * AF * (has('haies') ? 1 : pen) * pest * agro * dg; c += k * o.C * t / 60 * .3; r += raw * o.R; n += raw;
     }
-    return { S: s * h.mult * (1 + G.enc.coll), A: a * h.mult, C: c * h.mult, R: n ? Math.min(100, r / n * 20 * (1 - Math.max(0, h.max - .35))) : 0, h };
+    const coll = G.enc.coll * (has('grand_herbier') ? SKILL.grand_herbier : 1);
+    const sci = has('sciences') ? SKILL.sciences * Object.keys(G.enc.seen).length : 0;
+    const myco = has('mycorhize') ? SKILL.mycorhize * kinds : 0;
+    const perm = (1 + coll + sci + myco) * (1 + G.humusAll * HUMUS_BONUS);
+    return { S: s * h.mult * perm, A: a * h.mult * (has('recolte') ? SKILL.recolte : 1), C: c * h.mult, R: n ? Math.min(100, r / n * 20 * (1 - Math.max(0, h.max - .35))) : 0, h, perm };
   }
 
   function radar(o, size) {
@@ -85,7 +104,7 @@
     return `<h2 id="fN">${esc(P.t)}</h2><p class="latin">Pour révéler : ${esc(bName(b))}</p>
       <div class="sec"><h3>${P.cine ? 'Ce qui se passe' : 'Ce que tu fais'}</h3><p>${esc(P.what)}</p></div>
       <div class="sec"><h3>Pourquoi</h3><p>${esc(P.why)}</p></div>
-      ${P.cine ? '' : `<div class="sec"><h3>Coût</h3><div class="gain"><div>Sève<b style="color:${SV.S}">${big(P.cost[0])}</b></div><div>Récoltes<b style="color:${SV.A}">${big(P.cost[1])}</b></div></div><p class="note">Durée des travaux : ${P.dur} s.</p></div>`}
+      ${P.cine ? '' : `<div class="sec"><h3>Coût</h3><div class="gain"><div>Sève<b style="color:${SV.S}">${big(P.cost[0])}</b></div><div>Récoltes<b style="color:${SV.A}">${big(P.cost[1])}</b></div></div><p class="note">Durée des travaux : ${fr(projDur(b))} s.</p></div>`}
       ${act}`;
   }
   function openProject(b) {
@@ -105,6 +124,7 @@
     const render = () => {
       ficheId = id;
       if (lk) { $('fK').textContent = 'Brume'; fB.innerHTML = lockedFiche(b); fB.classList.remove('swap'); return; }
+      if (has('carnet') && !G.read.includes(id)) { G.read.push(id); const g = rates().C * SKILL.carnet; G.emerv += g; announce(`Carnet de terrain : +${big(g)} Émerveillement.`); }
       const n = counts[id] || 0, inScene = SylveScene.current();
       $('fK').textContent = o.kind === 'biome' ? 'Biome' : o.kind === 'plante' ? 'Plante · ' + bName(o.biome) : 'Animal · ' + bName(o.biome) + ' · ' + o.rarete;
       const rows = ['S', 'A', 'R', 'C'].map(q => `<div class="row"><span>${SN[q]}</span><span>${o[q]}/5</span><div class="b"><i style="width:${o[q] * 20}%;background:${SV[q]}"></i></div></div>`).join('');
@@ -245,7 +265,7 @@
       const lv = level(G.bought[o.id]), was = level(G.bought[o.id] - got);
       floatAt(b, lv > was ? `Palier ${lv} : ${o.nom} ×${fr(Math.pow(MS, lv), 1)}` : '+' + got + ' ' + o.nom);
       if (lv > was) SylveScene.highlight(o.id, true), setTimeout(() => SylveScene.highlight(o.id, false), 1500);
-      draw(); drawShop();
+      announceBuy(o, got); draw(); drawShop(); tutoTick();
     }
   });
   $('shopList').addEventListener('mouseover', e => { const it = e.target.closest('.it'); if (it) SylveScene.highlight(it.dataset.id, true); });
@@ -268,7 +288,7 @@
     $('hBar').style.width = r.h.pct + '%';
     $('hTxt').textContent = '≈ ' + fr(r.h.eff) + ' espèces équivalentes · ×' + fr(r.h.mult, 2);
     const nx = ORDER.find(b => !isOpen(b)), gb = $('goBtn');
-    if (!nx) { $('nxL').textContent = 'Tous les milieux sont révélés'; $('nxB').style.width = '100%'; $('nxT').textContent = big(G.total) + ' sève récoltée'; gb.hidden = true; return; }
+    if (!nx) { $('ready').hidden = true; $('nxL').textContent = 'Tous les milieux sont révélés'; $('nxB').style.width = '100%'; $('nxT').textContent = big(G.total) + ' sève récoltée'; gb.hidden = true; return; }
     const P = PROJ[nx], st = projState(nx);
     gb.hidden = st === 'hidden';
     if (st === 'run') { $('nxL').textContent = 'Travaux : ' + P.t; $('nxB').style.width = G.proj.p * 100 + '%'; $('nxT').textContent = fr(G.proj.p * 100) + ' %'; gb.textContent = 'Voir'; gb.disabled = false; }
@@ -280,6 +300,8 @@
       $('nxT').textContent = P.cine ? 'Prêt' : big(P.cost[0]) + ' sève' + (P.cost[1] ? ' · ' + big(P.cost[1]) + ' récoltes' : '');
       gb.textContent = P.cine ? 'Remonter le temps' : 'Lancer'; gb.disabled = !canStart(nx);
     }
+    const rd = $('ready'), ok = st === 'ready' && canStart(nx) && view === 'parcelle';
+    if (rd.hidden === ok) { rd.hidden = !ok; if (ok) { rd.textContent = (P.cine ? 'Remonter le temps' : 'Lancer : ' + P.t); announce('Chantier prêt : ' + P.t + '.'); } }
   }
   // L'accélération ×20 sert aux tests : elle n'apparaît qu'avec ?debug dans l'adresse (le score part au classement).
   if (!/[?&]debug\b/.test(location.search)) $('demo').hidden = true;
@@ -291,6 +313,7 @@
     if (ORDER.find(x => !isOpen(x)) !== b) return 'wait';
     return G.total >= PROJ[b].reveal ? 'ready' : 'hidden';
   }
+  const projDur = b => PROJ[b].dur * (has('succession') ? SKILL.succession : 1);
   const canStart = b => projState(b) === 'ready' && G.seve >= PROJ[b].cost[0] && G.rec >= PROJ[b].cost[1];
   // le message reste tant qu'on le survole ou qu'il a le focus (WCAG 2.2.1)
   function toastHide() { clearTimeout(toast.t); toast.t = setTimeout(() => { const t = $('toast'); if (t.matches(':hover,:focus-within')) toastHide(); else t.classList.remove('on'); }, 12000); }
@@ -320,7 +343,7 @@
     const nx = ORDER.find(b => !isOpen(b));
     if (!nx) return;
     if (G.proj && G.proj.b === nx) {
-      G.proj.p = Math.min(1, G.proj.p + dt / PROJ[nx].dur);
+      G.proj.p = Math.min(1, G.proj.p + dt / projDur(nx));
       SylveScene.setWorks(nx, G.proj.p);
       if (G.proj.p >= 1) { G.proj = null; SylveScene.finishWorks(nx); reveal(nx); }
     } else if (projState(nx) === 'ready' && !G.seen.includes(nx)) {
@@ -333,6 +356,7 @@
     if (projState(nx) === 'run') { if (SylveScene.current() !== 'ile') visit('ile'); else { setView('parcelle'); SylveScene.flyToBiome(nx); } }
     else startProject(nx);
   });
+  $('ready').addEventListener('click', () => { const nx = ORDER.find(b => !isOpen(b)); if (nx) startProject(nx); });
   $('nxL').addEventListener('click', () => { const nx = ORDER.find(b => !isOpen(b)); if (nx) openProject(nx); });
 
   // ---------- cinématique de la montagne ----------
@@ -376,7 +400,7 @@
   // Raretés affichées au joueur : nom, probabilité, symbole, secondes de production offertes, bonus permanent à la 1re observation.
   const RAR = [['Commune', .70, '●', 30, .005], ['Peu commune', .22, '◆', 60, .01], ['Rare', .065, '★', 180, .02], ['Épique', .013, '⬢', 480, .04], ['Légendaire', .002, '✿', 1200, .08]];
   const RIDX = Object.fromEntries(RAR.map((x, i) => [x[0], i]));
-  const PITY = 40;
+  const pityMax = () => has('oeil') ? SKILL.oeil : 40;
   // Effet de chaque animal : milieux renforcés (b), multiplicateur (m), durée en secondes (d), Émerveillement offert, plants offerts.
   const ENC = {
     bourdon: { b: ['prairie'], m: 1.15, d: 300, txt: 'Prairie +15 % pendant 5 min' },
@@ -392,9 +416,10 @@
   function rollEnc() {
     const pool = r => D.animaux.filter(a => isOpen(a.biome) && RIDX[a.rarete] === r);
     if (!D.animaux.some(a => isOpen(a.biome))) return null;
-    const lo = G.enc.pity >= PITY - 1 ? 2 : 0, tab = RAR.slice(lo), sum = tab.reduce((s, x) => s + x[1], 0);
+    const lo = G.enc.pity >= pityMax() - 1 ? 2 : 0, w = i => RAR[i][1] * (has('mare_peda') && i >= 2 ? 2 : 1);
+    let sum = 0; for (let i = lo; i < RAR.length; i++) sum += w(i);
     let x = Math.random() * sum, r = lo;
-    for (let i = 0; i < tab.length; i++) { x -= tab[i][1]; if (x <= 0) { r = lo + i; break; } }
+    for (let i = lo; i < RAR.length; i++) { x -= w(i); if (x <= 0) { r = i; break; } }
     let p = pool(r);
     while (!p.length && r > 0) { r--; p = pool(r); }
     if (!p.length) { r = 0; while (!p.length && r < RAR.length - 1) { r++; p = pool(r); } }
@@ -406,7 +431,7 @@
     if (document.hidden || G.enc.pending) return;
     G.enc.next -= dt;
     if (G.enc.next > 0) return;
-    G.enc.next = 120 + Math.random() * 120;
+    G.enc.next = (120 + Math.random() * 120) * (has('floraison') ? SKILL.floraison : 1);
     const e = rollEnc(); if (!e) return;
     G.enc.pending = e; drawEnc();
     const o = byId[e.id], R0 = RAR[e.r];
@@ -428,7 +453,7 @@
     if (first) G.enc.coll += R0[4];
     counts = SylveScene.counts();
     if (view === 'parcelle') SylveScene.focus(e.id);
-    toast(`${R0[2]} ${o.nom}`, `+${big(gain)} sève · ${fx.txt || ''}${first ? ` · Nouvelle espèce : +${fr(R0[4] * 100, 1)} % de sève pour toujours` : ''}`, 'Fiche', () => openFiche(e.id));
+    toast(`${R0[2]} ${o.nom}`, `+${big(gain)} sève · ${fx.txt || ''}${first ? ` · Nouvelle espèce : +${fr(R0[4] * 100 * (has('grand_herbier') ? 2 : 1), 1)} % de sève pour toujours` : ''}`, 'Fiche', () => openFiche(e.id));
     drawEnc(); draw();
   }
   function outing() {
@@ -444,13 +469,153 @@
     if (any && G.emerv >= c) { b.hidden = false; b.dataset.mode = 'out'; b.className = 'encb'; b.textContent = `Sortie naturaliste · ${big(c)} Émerveillement`; b.removeAttribute('aria-label'); }
     else b.hidden = true;
   }
+  // ---------- annonces pour lecteur d'écran (états seulement, jamais les compteurs) ----------
+  function announce(t) { const el = $('live'); el.textContent = ''; setTimeout(() => { el.textContent = t; }, 60); }
+  let buyMsg = null;
+  function announceBuy(o, n) {
+    buyMsg = buyMsg && buyMsg.id === o.id ? { id: o.id, n: buyMsg.n + n } : { id: o.id, n };
+    clearTimeout(announceBuy.t);
+    announceBuy.t = setTimeout(() => { announce(`${buyMsg.n} ${o.nom} planté${buyMsg.n > 1 ? 's' : ''}. Production : ${num(rates().S * 60)} sève par minute.`); buyMsg = null; }, 1000);
+  }
+
+  // ---------- pluie d'été (savoir Approvisionnement) ----------
+  function rainTick(dt) {
+    if (!has('pluie')) return;
+    G.rainT += dt;
+    if (G.rainT < SKILL.pluie[0]) return;
+    G.rainT = 0;
+    G.enc.buffs.push({ b: ORDER.slice(), m: SKILL.pluie[2], until: G.time + SKILL.pluie[1] });
+    toast("Pluie d'été", `Toute la parcelle produit ×${SKILL.pluie[2]} pendant ${SKILL.pluie[1]} s.`, 'Compris', null);
+  }
+
+  // ---------- ravageurs ----------
+  // Une espèce trop dominante attire une pullulation : sa production baisse jusqu'à ce que la diversité revienne,
+  // que la pullulation passe, ou qu'on installe des auxiliaires (payés en récoltes).
+  const pestName = id => WOODY.has(id) ? 'Chenilles' : 'Pucerons';
+  const pestDur = () => PEST.dur * (has('genie') ? SKILL.genie : 1);
+  const cureCost = () => Math.max(20, Math.round(rates().A * PEST.cure));
+  function pestTick(dt) {
+    if (!mode().pest) { if (G.pest) endPest('Mode Paisible : la pullulation disparaît.'); return; }
+    const h = health();
+    if (G.pest) {
+      G.pest.left -= dt;
+      if (mode().death) {
+        G.pest.dead = (G.pest.dead || 0) + dt;
+        if (G.pest.dead >= DEATH_EVERY && (G.bought[G.pest.id] || 0) > 0) {
+          G.pest.dead = 0;
+          const id = G.pest.id;
+          if (SylveScene.removePlant(id)) { G.bought[id]--; counts = SylveScene.counts(); announce(`Un plant de ${byId[id].nom} est mort.`); floatMsg(`−1 ${byId[id].nom}`); }
+        }
+      }
+      const q = h.share[G.pest.id] || 0;
+      if (G.pest.left <= 0 || q < PEST.from - .05) endPest(q < PEST.from - .05 ? 'La diversité a repris le dessus : la pullulation recule.' : 'La pullulation est passée.');
+      return;
+    }
+    G.pestT += dt; if (G.pestT < PEST.every) return;
+    G.pestT = 0;
+    const from = PEST.from + (has('seuils') ? SKILL.seuils : 0);
+    if (!h.maxId || h.max <= from || (counts[h.maxId] || 0) < PEST.minN) return;
+    const stab = rates().R / 100;
+    const p = (h.max - from) * PEST.k * (1 - stab / 2) * (has('auxiliaires') ? SKILL.auxiliaires : 1);
+    if (Math.random() >= p) return;
+    G.pest = { id: h.maxId, left: pestDur() };
+    const o = byId[h.maxId];
+    toast(`${pestName(o.id)} sur ${o.nom}`, `Trop de ${o.nom} au même endroit : sa production baisse de moitié. Varie tes plantes ou installe des auxiliaires.`, 'Voir', () => openFiche(o.id));
+    SylveScene.highlight(o.id, true); setTimeout(() => SylveScene.highlight(o.id, false), 2500);
+    drawPest();
+  }
+  function endPest(msg) { if (!G.pest) return; G.pest = null; announce(msg); drawPest(); }
+  function cure() {
+    const c = cureCost(); if (!G.pest || G.rec < c) return;
+    G.rec -= c; endPest('Haies, nichoirs et bandes fleuries installés : les auxiliaires régulent la pullulation.'); draw();
+  }
+  function drawPest() {
+    const b = $('pestBtn');
+    if (!G.pest) { b.hidden = true; return; }
+    const o = byId[G.pest.id], c = cureCost();
+    b.hidden = false; b.disabled = G.rec < c;
+    b.innerHTML = `${pestName(o.id)} sur ${esc(o.nom)} · Auxiliaires : ${big(c)} récoltes`;
+    b.title = G.rec < c ? 'Récoltes insuffisantes : diversifie tes plantes pour réduire la pullulation.' : 'Installer haies, nichoirs et bandes fleuries pour accueillir les prédateurs des ravageurs.';
+  }
+
+
+  // ---------- Basculement ----------
+  function tipTick(dt) {
+    for (const b in G.deg) if (G.deg[b].left != null) { G.deg[b].left -= dt; if (G.deg[b].left <= 0) { delete G.deg[b]; toast(bName(b) + ' restauré', 'Le milieu produit de nouveau normalement.', 'Compris', null); } }
+    if (!mode().tip || document.hidden) return;
+    const h = health();
+    if (h.max > TIP.share && h.maxId) {
+      G.tipT += dt;
+      const n = TIP.alerts.filter(x => G.tipT >= x).length;
+      if (n > G.tipA) {
+        G.tipA = n;
+        const o = byId[h.maxId], left = Math.ceil((TIP.time - G.tipT) / 60);
+        toast(`Alerte ${n} sur 3 : ${o.nom}`, `${o.nom} occupe ${fr(h.max * 100)} % de ta parcelle. Dans ${left} min, ${bName(o.biome)} basculera si rien ne change.`, 'Voir', () => openFiche(o.id));
+      }
+      if (G.tipT >= TIP.time) {
+        const b = byId[h.maxId].biome;
+        G.tipT = 0; G.tipA = 0;
+        if (!G.deg[b]) { G.deg[b] = { left: null }; toast(`${bName(b)} a basculé`, 'Trop uniforme, le milieu s’est appauvri : il produit moitié moins jusqu’à sa restauration.', 'Voir', () => openFiche(b)); }
+      }
+    } else if (G.tipT > 0) {
+      G.tipT = Math.max(0, G.tipT - dt * TIP.back);
+      G.tipA = TIP.alerts.filter(x => G.tipT >= x).length;
+    }
+  }
+  const restoreCost = () => Math.max(TIP.minCost, Math.round(rates().A * TIP.cure));
+  const degNow = () => Object.keys(G.deg).find(b => G.deg[b].left == null) || Object.keys(G.deg)[0];
+  function restore() {
+    const b = degNow(), c = restoreCost();
+    if (!b || G.deg[b].left != null || G.rec < c) return;
+    G.rec -= c; G.deg[b].left = TIP.dur * (has('genie') ? SKILL.genie : 1);
+    announce(`Restauration de ${bName(b)} lancée.`); drawTip(); draw();
+  }
+  function drawTip() {
+    const el = $('tipBtn'), b = degNow();
+    if (b) {
+      const d = G.deg[b], c = restoreCost();
+      el.hidden = false;
+      if (d.left != null) { el.disabled = true; el.textContent = `Restauration de ${bName(b)} : ${Math.ceil(d.left)} s`; }
+      else { el.disabled = G.rec < c; el.textContent = `${bName(b)} a basculé · Restaurer : ${big(c)} récoltes`; }
+      return;
+    }
+    if (G.tipA > 0 && mode().tip) { el.hidden = false; el.disabled = true; el.textContent = `Concentration trop forte : bascule dans ${Math.ceil((TIP.time - G.tipT) / 60)} min`; return; }
+    el.hidden = true;
+  }
+  function floatMsg(t) { const f = document.createElement('div'); f.className = 'float'; f.style.fontSize = '18px'; f.textContent = t; f.style.left = '50%'; f.style.top = '40%'; document.body.appendChild(f); setTimeout(() => f.remove(), 1200); }
+
+  // ---------- Renouveau (prestige) ----------
+  const humusGain = () => humusFor(G.total);
+  const canRenew = () => isOpen(RENEW_AT) && humusGain() >= 1 && !G.proj && !document.body.classList.contains('cine');
+  let renewArm = false;
+  function renew() {
+    if (!canRenew()) return;
+    if (!renewArm) { renewArm = true; drawRenew(); setTimeout(() => { renewArm = false; drawRenew(); }, 6000); return; }
+    const gain = humusGain(), n = fresh();
+    Object.assign(n, {
+      life: G.life + G.total, humus: G.humus + gain, humusAll: G.humusAll + gain, nodes: G.nodes, runs: G.runs + 1,
+      enc: Object.assign(newEnc(), { seen: G.enc.seen, coll: G.enc.coll, pity: G.enc.pity }), read: G.read, uid: G.uid, fast: G.fast,
+      rec: has('greniers') ? G.rec : 0, emerv: 0, mode: G.mode
+    });
+    noSave = true;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(Object.assign(n, { v: SAVE_V, t: Date.now() }))); } catch (e) { /* rien */ }
+    pushCloud(n).finally(() => location.reload());
+  }
+  function drawRenew() {
+    const g = humusGain(), b = $('renewBtn');
+    $('humusN').textContent = fr(G.humus);
+    $('humusInfo').textContent = `Humus gagné en tout : ${fr(G.humusAll)}, soit +${fr(G.humusAll * HUMUS_BONUS * 100)} % de sève pour toujours. Cycles terminés : ${G.runs}.`;
+    if (!isOpen(RENEW_AT)) { b.disabled = true; b.textContent = `Renouveau possible après « ${PROJ[RENEW_AT].t} »`; return; }
+    b.disabled = !canRenew();
+    b.textContent = renewArm ? `Confirmer : repartir de la friche (+${g} Humus)` : g >= 1 ? `Faire un Renouveau : +${g} Humus` : `Renouveau : encore ${big(window.SYLVE_ECO.HUMUS_K - G.total)} sève à récolter dans ce cycle`;
+  }
   let last = performance.now(), tick = 0;
   setInterval(() => {
     const now = performance.now(), dt = (now - last) / 1000 * speed; last = now;
     const r = rates(); G.seve += r.S * dt; G.total += r.S * dt; G.rec += r.A * dt; G.emerv += r.C * dt;
-    G.time += dt; encTick(dt);
+    G.time += dt; encTick(dt); pestTick(dt); tipTick(dt); rainTick(dt);
     stepProject(dt); draw();
-    if (++tick % 2 === 0) { drawShop(); drawEnc(); }
+    if (++tick % 2 === 0) { drawShop(); drawEnc(); drawPest(); drawTip(); if (view === 'arbre') drawRenew(); tutoTick(); }
   }, 250);
 
   // petites bulles de sève au-dessus des plantes
@@ -468,7 +633,9 @@
   function setView(v) {
     if (v === view) return;
     view = v;
-    document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.v === v));
+    document.querySelectorAll('.tab').forEach(t => { if (t.dataset.v === v) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
+    if (v === 'arbre') buildTree();
+    tutoTick();
     const tb = $('t-' + v).getBoundingClientRect();
     for (const k in views) { views[k].style.setProperty('--ox', (tb.left + tb.width / 2 - 12) + 'px'); views[k].classList.toggle('on', k === v); }
     if (v !== 'parcelle') { closeFiche(); toggleList(false); shopOpen(false); }
@@ -502,13 +669,16 @@
   const ACOL = { machaon: '#f6d34a', bourdon: '#f2c230', libellule: '#4fa9d6', grenouille: '#7dbe4a', herisson: '#b08a64', mesange: '#f2d34a', chevreuil: '#c98a5a' };
   function buildHerb() {
     const all = D.plantes.concat(D.animaux), seen = all.filter(o => isOpen(o.biome)).length;
-    $('herbCount').textContent = `${seen} espèces découvertes sur ${all.length}. Rencontres : ${RAR.map(x => x[2] + ' ' + x[0].toLowerCase() + ' ' + fr(x[1] * 100, 1) + ' %').join(', ')}. Rare garanti dans ${PITY - G.enc.pity} rencontres au plus.`;
-    $('herbTabs').innerHTML = D.biomes.map(b => `<button type="button" role="tab" data-hb="${b.id}" aria-selected="${b.id === herbB}" class="${isOpen(b.id) ? '' : 'fog'}">${esc(b.nom)}</button>`).join('');
+    $('herbCount').textContent = `${seen} espèces découvertes sur ${all.length}. Rencontres : ${RAR.map(x => x[2] + ' ' + x[0].toLowerCase() + ' ' + fr(x[1] * 100, 1) + ' %').join(', ')}. Rare garanti dans ${pityMax() - G.enc.pity} rencontres au plus.`;
+    $('herbTabs').innerHTML = D.biomes.map(b => `<button type="button" data-hb="${b.id}" aria-pressed="${b.id === herbB}" class="${isOpen(b.id) ? '' : 'fog'}">${esc(b.nom)}</button>`).join('');
+    const items = D.plantes.filter(p => p.biome === herbB).concat(D.animaux.filter(a => a.biome === herbB));
     if (!isOpen(herbB)) {
-      $('herbList').innerHTML = `<div class="fogc" style="max-width:520px"><b>${esc(bName(herbB))}</b>Ses espèces sont encore cachées par la brume. ${esc(lockTxt(herbB))}</div>`;
+      // milieu dans la brume : on montre combien d'espèces attendent, sans les nommer
+      $('herbList').innerHTML = `<div class="fogc" style="max-width:520px"><b>${esc(bName(herbB))}</b>${items.length} espèces attendent sous la brume. ${esc(lockTxt(herbB))}</div>
+        <div class="hgrid">${items.map((o, i) => `<div class="it pop ghost" style="--i:${i}" aria-hidden="true"><span class="ico">?</span><span class="nm">Espèce inconnue</span></div>`).join('')}</div>
+        <p class="sr">${items.length} espèces inconnues.</p>`;
       return;
     }
-    const items = D.plantes.filter(p => p.biome === herbB).concat(D.animaux.filter(a => a.biome === herbB));
     $('herbList').innerHTML = '<div class="hgrid">' + items.map((o, i) => {
       const an = byId[o.id].kind === 'animal';
       return `<div class="it pop" style="--i:${i}"><button class="ico" type="button" data-open="${o.id}" aria-label="Fiche : ${esc(o.nom)}">${an ? animIcon(ACOL[o.id] || '#d9c9a8') : icon(o.id)}</button>
@@ -520,33 +690,60 @@
   $('herbList').addEventListener('click', e => { const c = e.target.closest('[data-open]'); if (c) openFiche(c.dataset.open, { focus: true }); });
 
   // ---------- arbre des savoirs ----------
+  // Chaque nœud s'achète avec l'Humus du Renouveau ; il faut le nœud précédent de sa branche.
+  // Un pivot demande les deux premiers nœuds des deux branches qu'il relie.
   const TREE = [
-    { k: 'S', nom: 'Soutien', a: -90, n: [['Humus vivant', 'lock', '+15 % de Sève produite par les plantes pionnières.'], ['Réseau mycorhizien', 'lock', 'Chaque espèce différente augmente les autres de 1 %.'], ['Dormance', 'lock', 'Les gains hors ligne sont plafonnés à 24 h au lieu de 8 h.'], ['Succession rapide', 'lock', 'Les biomes mûrissent 20 % plus vite.']] },
-    { k: 'A', nom: 'Approvisionnement', a: 0, n: [['Récolte raisonnée', 'lock', "Récolter coûte 25 % d'Équilibre en moins."], ['Pépinière', 'lock', 'Les plantes coûtent 10 % de sève en moins.'], ["Pluie d'été", 'lock', 'La production est multipliée par 7 pendant 10 s, une fois par heure.'], ['Greniers', 'lock', 'Les Récoltes ne se perdent plus au Renouveau.']] },
-    { k: 'R', nom: 'Régulation', a: 90, n: [['Auxiliaires', 'lock', 'Les animaux de ta parcelle éliminent 30 % de ravageurs en plus.'], ['Génie écologique', 'lock', 'Restaurer un biome dégradé coûte 2 fois moins de temps.'], ['Seuils retardés', 'lock', 'Les alertes de concentration arrivent 5 points plus tard.'], ['Résilience', 'lock', 'Les perturbations font 40 % de dégâts en moins.']] },
-    { k: 'C', nom: 'Culturel', a: 180, n: [['Floraison', 'lock', 'Les rencontres sont 20 % plus fréquentes.'], ['Œil de naturaliste', 'lock', 'La rareté minimale garantie augmente.'], ['Carnet de terrain', 'lock', 'Chaque fiche lue rapporte de l’Émerveillement.'], ['Grand herbier', 'lock', 'Une série complète double son bonus.']] }
+    { k: 'S', nom: 'Soutien', a: -90, n: [['humus_vivant', 'Humus vivant', 'Les plantes de la friche et de la prairie produisent 15 % de sève en plus.'], ['mycorhize', 'Réseau mycorhizien', 'Chaque espèce de plante présente augmente toute la sève de 1 %.'], ['dormance', 'Dormance', 'Hors ligne, la parcelle produit à 100 % pendant 24 h, au lieu de 50 % pendant 8 h.'], ['succession', 'Succession rapide', 'Les chantiers durent deux fois moins longtemps.']] },
+    { k: 'A', nom: 'Approvisionnement', a: 0, n: [['recolte', 'Récolte raisonnée', 'Les récoltes augmentent de 25 %.'], ['pepiniere', 'Pépinière', 'Les plantes coûtent 10 % de sève en moins.'], ['pluie', "Pluie d'été", 'Toutes les heures de jeu, une averse multiplie la production par 7 pendant 10 s.'], ['greniers', 'Greniers', 'Les récoltes sont conservées au Renouveau.']] },
+    { k: 'R', nom: 'Régulation', a: 90, n: [['auxiliaires', 'Auxiliaires', 'Les pullulations de ravageurs sont 30 % moins probables.'], ['genie', 'Génie écologique', 'Les pullulations durent deux fois moins longtemps.'], ['seuils', 'Seuils retardés', 'La concentration ne pénalise qu’à partir de 5 points de plus.'], ['resilience', 'Résilience', 'Une pullulation fait perdre 40 % de production en moins.']] },
+    { k: 'C', nom: 'Culturel', a: 180, n: [['floraison', 'Floraison', 'Les rencontres sont 20 % plus fréquentes.'], ['oeil', 'Œil de naturaliste', 'Une rencontre rare est garantie toutes les 25 rencontres au lieu de 40.'], ['carnet', 'Carnet de terrain', 'Chaque fiche ouverte pour la première fois rapporte 1 min d’Émerveillement.'], ['grand_herbier', 'Grand herbier', 'Le bonus de collection des animaux observés est doublé.']] }
   ];
-  const PIV = [['Agroforesterie', -45, 'Relie Soutien et Approvisionnement : les arbres fruitiers comptent dans les deux.'], ['Haies productives', 45, 'Relie Approvisionnement et Régulation : les haies donnent des Récoltes sans perte d’Équilibre.'], ['Mare pédagogique', 135, 'Relie Régulation et Culturel : la mare attire des rencontres rares.'], ['Sciences participatives', -135, 'Relie Culturel et Soutien : chaque espèce observée enrichit le sol.']];
+  const PIV = [['agroforesterie', 'Agroforesterie', -45, 'S', 'A', 'Les arbres et arbustes donnent 50 % de récoltes en plus.'], ['haies', 'Haies productives', 45, 'A', 'R', 'La concentration ne réduit plus les récoltes.'], ['mare_peda', 'Mare pédagogique', 135, 'R', 'C', 'Les rencontres rares, épiques et légendaires sont deux fois plus probables.'], ['sciences', 'Sciences participatives', -135, 'C', 'S', 'Chaque espèce animale observée augmente la sève de 2 %.']];
+  const NODE = {};
+  TREE.forEach(br => br.n.forEach((nd, j) => { NODE[nd[0]] = { id: nd[0], nom: nd[1], d: nd[2], cost: NODE_COST[j], need: j ? [br.n[j - 1][0]] : [], br: br.nom }; }));
+  PIV.forEach(pv => { const A = TREE.find(b => b.k === pv[3]), B = TREE.find(b => b.k === pv[4]); NODE[pv[0]] = { id: pv[0], nom: pv[1], d: pv[5], cost: PIVOT_COST, need: [A.n[0][0], A.n[1][0], B.n[0][0], B.n[1][0]], br: 'pivot ' + A.nom + ' et ' + B.nom }; });
+  const nodeState = id => has(id) ? 'got' : NODE[id].need.every(has) ? (G.humus >= NODE[id].cost ? 'dispo' : 'need') : 'lock';
+  let treeSel = null;
   function buildTree() {
     const el = $('tree'), P = (a, d) => [50 + Math.cos(a * Math.PI / 180) * d, 50 + Math.sin(a * Math.PI / 180) * d];
     let svg = '<svg viewBox="0 0 100 100" aria-hidden="true">', nodes = '', i = 0;
+    const btn = (id, p, color, extra) => {
+      const st = nodeState(id), N = NODE[id], lab = { got: 'acquis', dispo: 'disponible, ' + N.cost + ' Humus', need: N.cost + ' Humus', lock: 'verrouillé' }[st];
+      const ic = st === 'got' ? 'M6 12l4 4 8-9' : st === 'lock' ? 'M7 11h10v8H7zM9 11V8a3 3 0 0 1 6 0v3' : 'M12 6v12M6 12h12';
+      return `<button class="node ${st === 'need' ? 'lock' : st} ${extra || ''}" type="button" style="left:${p[0]}%;top:${p[1]}%;color:${color};--i:${i++}" data-n="${id}" aria-label="${esc(N.nom)}, ${esc(N.br)}, ${lab}"${id === treeSel ? ' aria-current="true"' : ''}>${extra ? '' : `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="${ic}" fill="none" stroke="${st === 'got' ? '#1f3326' : 'currentColor'}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`}</button>`;
+    };
     TREE.forEach(br => {
       const pts = [[50, 50]].concat(br.n.map((_, j) => P(br.a + (j % 2 ? 5 : -5) * (j > 0), 13 + j * 9.2)));
       svg += `<path d="M${pts.map(p => p.join(' ')).join(' L')}" stroke="${SV[br.k]}" style="--len:60;--i:${i}" vector-effect="non-scaling-stroke" pathLength="60"/>`;
-      br.n.forEach((nd, j) => {
-        const p = pts[j + 1];
-        nodes += `<button class="node ${nd[1]}" type="button" style="left:${p[0]}%;top:${p[1]}%;color:${SV[br.k]};--i:${i++}" data-t="${esc(nd[0])}" data-d="${esc(nd[2])}" data-s="${nd[1]}" aria-label="${esc(nd[0])}, branche ${br.nom}, à venir"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="${nd[1] === 'lock' ? 'M7 11h10v8H7zM9 11V8a3 3 0 0 1 6 0v3' : nd[1] === 'got' ? 'M6 12l4 4 8-9' : 'M12 6v12M6 12h12'}" fill="none" stroke="${nd[1] === 'got' ? '#1f3326' : 'currentColor'}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
-      });
+      br.n.forEach((nd, j) => { nodes += btn(nd[0], pts[j + 1], SV[br.k]); });
       const lp = { '-90': [50, 3], '0': [86, 37], '90': [50, 97], '180': [14, 37] }[br.a];
-      nodes += `<span class="blab" style="left:${lp[0]}%;top:${lp[1]}%;color:${SV[br.k]}">${br.nom}</span>`;
+      nodes += `<span class="blab" style="left:${lp[0]}%;top:${lp[1]}%;color:${SV[br.k]}">${br.nom.replace('Approvisionnement', 'Approvision&shy;nement')}</span>`;
     });
-    PIV.forEach(pv => { const p = P(pv[1], 25); nodes += `<button class="node piv lock" type="button" style="left:${p[0]}%;top:${p[1]}%;color:#f2b33d;--i:${i++}" data-t="${esc(pv[0])}" data-d="${esc(pv[2])}" data-s="lock" aria-label="Pivot ${esc(pv[0])}, verrouillé"></button>`; });
+    PIV.forEach(pv => { nodes += btn(pv[0], P(pv[2], 25), '#f2b33d', 'piv'); });
     svg += '</svg>';
-    nodes += `<button class="node core got" type="button" style="left:50%;top:50%;--i:0" data-t="Germe" data-d="Le point de départ de l’arbre. Il est acquis dès la première partie." data-s="got" aria-label="Germe, acquis"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-8M12 13c-4 0-7-3-7-7 4 0 7 3 7 7zM12 11c0-4 3-6 6-6 0 4-3 6-6 6z" fill="#1f3326"/></svg></button>`;
+    nodes += `<button class="node core got" type="button" style="left:50%;top:50%;--i:0" data-n="germe" aria-label="Germe, acquis"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-8M12 13c-4 0-7-3-7-7 4 0 7 3 7 7zM12 11c0-4 3-6 6-6 0 4-3 6-6 6z" fill="#1f3326"/></svg></button>`;
     el.innerHTML = svg + nodes;
-    const info = n => { $('ninfo').innerHTML = `<b>${esc(n.dataset.t)}</b> <small style="color:var(--gold);font-weight:700">${n.dataset.t === 'Germe' ? 'Acquis' : 'À venir, avec le Renouveau'}</small><p>${esc(n.dataset.d)}</p>`; };
-    ['mouseover', 'focusin', 'click'].forEach(ev => el.addEventListener(ev, e => { const n = e.target.closest('.node'); if (n) info(n); }));
+    if (treeSel) info(treeSel);
+    drawRenew();
   }
+  function info(id) {
+    treeSel = id;
+    if (id === 'germe') { $('ninfo').innerHTML = `<b>Germe</b> <small class="nst">Acquis</small><p>Le point de départ de l’arbre. Chaque Renouveau rapporte de l’Humus, qui achète les savoirs.</p>`; return; }
+    const N = NODE[id], st = nodeState(id);
+    const need = N.need.filter(x => !has(x)).map(x => NODE[x].nom);
+    $('ninfo').innerHTML = `<b>${esc(N.nom)}</b> <small class="nst">${st === 'got' ? 'Acquis' : N.cost + ' Humus'}</small><p>${esc(N.d)}</p>` +
+      (st === 'got' ? '' : st === 'lock' ? `<p class="note">Il faut d’abord : ${esc(need.join(', '))}.</p>` : `<button class="go" type="button" data-buy-node="${id}" ${st === 'dispo' ? '' : 'disabled'}>${st === 'dispo' ? 'Acquérir' : 'Humus insuffisant'} · ${N.cost} Humus</button>`);
+  }
+  ['mouseover', 'focusin', 'click'].forEach(ev => $('tree').addEventListener(ev, e => { const n = e.target.closest('.node'); if (n) info(n.dataset.n); }));
+  $('ninfo').addEventListener('click', e => {
+    const b = e.target.closest('[data-buy-node]'); if (!b) return;
+    const id = b.dataset.buyNode, N = NODE[id];
+    if (nodeState(id) !== 'dispo') return;
+    G.humus -= N.cost; G.nodes.push(id);
+    announce(`${N.nom} acquis.`); buildTree(); buildShop(); draw();
+    const nb = $('tree').querySelector(`[data-n="${id}"]`); if (nb) nb.focus();
+  });
+  $('renewBtn').addEventListener('click', renew);
 
   // ---------- liste et biomes ----------
   const list = $('list');
@@ -573,7 +770,7 @@
   $('bioBtn').addEventListener('click', () => { toggleList(false); bioPop(); });
   $('scene').addEventListener('pointerdown', () => { if ($('biomes').classList.contains('on')) bioPop(false); });
   function buildChips() {
-    $('biomes').innerHTML = D.biomes.map(b => `<button type="button" data-b="${b.id}" ${isOpen(b.id) ? '' : 'style="opacity:.6" aria-label="' + esc(b.nom) + ', dans la brume"'}><span style="background:${isOpen(b.id) ? BCOL[b.id] : 'transparent'};${isOpen(b.id) ? '' : 'border:2px dashed #d9c9a8'}"></span>${esc(b.nom)}</button>`).join('');
+    $('biomes').innerHTML = D.biomes.map(b => `<button type="button" data-b="${b.id}" ${isOpen(b.id) ? '' : 'data-fog aria-label="' + esc(b.nom) + ', dans la brume"'}><span style="background:${isOpen(b.id) ? BCOL[b.id] : 'transparent'};${isOpen(b.id) ? '' : 'border:2px dashed #d9c9a8'}"></span>${esc(b.nom)}</button>`).join('');
   }
   $('biomes').addEventListener('click', e => {
     const c = e.target.closest('[data-b]'); if (!c) return;
@@ -612,11 +809,43 @@
 
   // ---------- sauvegarde locale ----------
   const SAVE_KEY = 'sylve-save-v1';
-  const snapshot = () => ({ v: 2, t: Date.now(), seve: G.seve, rec: G.rec, emerv: G.emerv, total: G.total, bought: G.bought, unl: G.unl, proj: G.proj, seen: G.seen, time: G.time, enc: G.enc, fast: !!G.fast });
+  const SAVE_V = 3;
+  const snapshot = () => Object.assign({}, G, { v: SAVE_V, t: Date.now() });
+  // Remet une sauvegarde dans la forme attendue ; écarte tout ce qui est invalide au lieu de planter.
+  function migrate(s) {
+    if (!s || typeof s !== 'object') return null;
+    const n = fresh(), fin = (x, d) => Number.isFinite(+x) && +x >= 0 ? +x : d;
+    for (const k of ['seve', 'rec', 'emerv', 'total', 'time', 'life', 'humus', 'humusAll', 'runs', 'pestT', 'rainT']) n[k] = fin(s[k], 0);
+    for (const id in s.bought || {}) if (byId[id] && byId[id].kind === 'plante') n.bought[id] = Math.min(CAP, Math.floor(fin(s.bought[id], 0)));
+    n.unl = ['friche'].concat((Array.isArray(s.unl) ? s.unl : []).filter(b => ORDER.includes(b) && b !== 'friche'));
+    n.seen = (Array.isArray(s.seen) ? s.seen : []).filter(b => ORDER.includes(b));
+    n.nodes = (Array.isArray(s.nodes) ? s.nodes : []).filter(id => NODE[id]);
+    n.read = (Array.isArray(s.read) ? s.read : []).filter(id => byId[id]);
+    if (s.proj && ORDER.includes(s.proj.b) && !n.unl.includes(s.proj.b)) n.proj = { b: s.proj.b, p: Math.min(1, fin(s.proj.p, 0)) };
+    if (s.pest && byId[s.pest.id]) n.pest = { id: s.pest.id, left: fin(s.pest.left, 0), dead: fin(s.pest.dead, 0) };
+    n.enc = Object.assign(newEnc(), s.enc && typeof s.enc === 'object' ? s.enc : {});
+    n.enc.buffs = Array.isArray(n.enc.buffs) ? n.enc.buffs.filter(x => x && Array.isArray(x.b) && Number.isFinite(x.m)) : [];
+    if (n.enc.pending && !byId[n.enc.pending.id]) n.enc.pending = null;
+    n.uid = typeof s.uid === 'string' ? s.uid : null; n.fast = !!s.fast;
+    n.mode = MODES[s.mode] ? s.mode : 'equilibre';
+    n.tipT = Math.min(TIP.time, fin(s.tipT, 0)); n.tipA = Math.min(3, Math.floor(fin(s.tipA, 0)));
+    for (const b in s.deg || {}) if (ORDER.includes(b)) n.deg[b] = { left: s.deg[b] && Number.isFinite(s.deg[b].left) ? s.deg[b].left : null };
+    n.t = fin(s.t, 0);
+    return n;
+  }
   let lastSave = null;
   let noSave = false; // posé juste avant un rechargement voulu, pour qu'aucune sauvegarde n'écrase l'état choisi
   function saveLocal() { if (noSave) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot())); lastSave = new Date(); } catch (e) { /* stockage indisponible : la partie continue */ } }
-  function loadLocal() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && typeof s.seve === 'number' ? s : null; } catch (e) { return null; } }
+  function loadLocal() {
+    let raw = null;
+    try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { return null; }
+    if (!raw) return null;
+    try { const s = migrate(JSON.parse(raw)); if (s) return s; } catch (e) { /* illisible */ }
+    // Sauvegarde abîmée : on la met de côté au lieu de l'écraser.
+    try { localStorage.setItem('sylve-save-corrupt', raw); } catch (e) { /* rien */ }
+    loadLocal.broken = true;
+    return null;
+  }
   setInterval(saveLocal, 10000);
   addEventListener('visibilitychange', () => { if (document.hidden) saveLocal(); });
   addEventListener('pagehide', saveLocal);
@@ -637,17 +866,32 @@
     else {
       const p = await Cloud.profile().catch(() => null);
       h += `<p>Connecté${p ? ' : <b>' + esc(p.pseudo) + '</b>' : ''}<br><small>${esc(u.email || '')}</small></p>
+        <form id="pseudoForm" class="pseudo"><label for="pseudoIn">Pseudo au classement</label><div><input id="pseudoIn" maxlength="24" minlength="3" required pattern="[\\p{L}\\p{N} _.\\-]{3,24}" value="${p ? esc(p.pseudo) : ''}" autocomplete="nickname"><button class="go alt" type="submit">Changer</button></div></form>
         <button class="go" type="button" data-act="sync">Synchroniser maintenant</button><button class="go alt" type="button" data-act="out">Se déconnecter</button>
         <h3>Classement</h3><ol class="lb" id="lb"><li>Chargement…</li></ol>`;
     }
     if (acctMsg) h += `<p class="note" role="status">${esc(acctMsg)}</p>`;
+    h += `<fieldset class="modes"><legend>Mode de jeu</legend>${Object.entries(MODES).map(([k, m]) => `<label><input type="radio" name="mode" value="${k}" ${G.mode === k ? 'checked' : ''}> <b>${m.nom}</b><small>${esc(m.d)}</small></label>`).join('')}</fieldset>`;
     h += `<p class="note">${lastSave ? 'Partie enregistrée sur cet appareil à ' + lastSave.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '.' : 'La partie s’enregistre toutes les 10 secondes sur cet appareil.'}</p>
-      <button class="go danger" type="button" data-act="erase">${eraseArm ? 'Confirmer : tout effacer' : 'Effacer ma partie'}</button>`;
+      <button class="go danger" type="button" data-act="erase">${eraseArm ? 'Confirmer : tout effacer' : 'Effacer ma partie'}</button>
+      <p class="note"><a href="confidentialite.html">Données et confidentialité</a></p>`;
     acct.innerHTML = h;
     if (u) Cloud.leaderboard(10).then(rows => { const el = $('lb'); if (el) el.innerHTML = rows.length ? rows.map(r => `<li><span>${esc(r.pseudo)}</span><b>${big(r.total)}</b></li>`).join('') : '<li>Aucun score pour l’instant.</li>'; }).catch(() => { const el = $('lb'); if (el) el.textContent = 'Classement indisponible.'; });
   }
+  acct.addEventListener('change', e => {
+    if (e.target.name !== 'mode' || !MODES[e.target.value]) return;
+    G.mode = e.target.value; if (!mode().pest && G.pest) endPest('Mode Paisible : la pullulation disparaît.');
+    if (!mode().tip) { G.tipT = 0; G.tipA = 0; }
+    announce('Mode ' + mode().nom + '.'); saveLocal(); draw();
+  });
   acct.addEventListener('submit', async e => {
     e.preventDefault();
+    if (e.target.id === 'pseudoForm') {
+      const v = $('pseudoIn').value.trim();
+      try { await Cloud.setPseudo(v); acctMsg = 'Pseudo enregistré.'; }
+      catch (err) { acctMsg = /duplicate|unique|23505/i.test(err.message || '') ? 'Ce pseudo est déjà pris.' : 'Pseudo refusé : 3 à 24 caractères.'; }
+      renderAcct(); return;
+    }
     const email = $('acctEmail').value.trim(); if (!email) return;
     try { await Cloud.loginEmail(email); acctMsg = 'Lien envoyé : ouvre ton e-mail pour te connecter.'; } catch (err) { acctMsg = 'Envoi impossible : ' + err.message; }
     renderAcct();
@@ -657,8 +901,8 @@
     if (p) { try { await Cloud.loginProvider(p.dataset.prov); } catch (err) { acctMsg = err.message; renderAcct(); } return; }
     if (!b) return;
     const act = b.dataset.act;
-    if (act === 'sync') { await pushCloud(); acctMsg = 'Partie synchronisée.'; renderAcct(); }
-    if (act === 'out') { await Cloud.logout(); acctMsg = ''; renderAcct(); }
+    if (act === 'sync') { if (cloudHold) { await pullCloud(); return; } await pushCloud(); acctMsg = 'Partie synchronisée.'; renderAcct(); }
+    if (act === 'out') { await Cloud.logout(); G.uid = null; acctMsg = ''; renderAcct(); }
     if (act === 'erase') {
       if (!eraseArm) { eraseArm = true; renderAcct(); setTimeout(() => { eraseArm = false; if (acct.classList.contains('on')) renderAcct(); }, 5000); return; }
       try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* rien */ }
@@ -666,23 +910,44 @@
       noSave = true; location.reload();
     }
   });
-  async function pushCloud() {
-    if (!cloudOn || !Cloud.user()) return;
-    try { await Cloud.save(snapshot()); if (!G.fast) await Cloud.submitScore(G.total, unlocked.size, discovered()); } catch (e) { console.warn(e); }
+  const score = s => (s.life || 0) + (s.total || 0);
+  let cloudHold = false; // tant que le joueur n'a pas choisi entre deux parties, rien n'est envoyé
+  async function pushCloud(state) {
+    if (!cloudOn || !Cloud.user() || cloudHold) return;
+    const s = state || snapshot(); s.uid = G.uid = Cloud.user().id;
+    try { await Cloud.save(s); if (!s.fast) await Cloud.submitScore(score(s), s.unl.length, discovered()); } catch (e) { console.warn(e); }
   }
   async function pullCloud() {
-    try {
-      const r = await Cloud.load();
-      if (r && r.state && (r.state.total || 0) > G.total + 1) { noSave = true; localStorage.setItem(SAVE_KEY, JSON.stringify(r.state)); location.reload(); return; }
-    } catch (e) { console.warn(e); }
+    const u = Cloud.user(); if (!u) return;
+    let r = null;
+    try { r = await Cloud.load(); } catch (e) { console.warn(e); return; }
+    const cs = r && r.state ? migrate(r.state) : null;
+    const foreign = G.uid && G.uid !== u.id, differ = cs && Math.abs(score(cs) - score(G)) > 1;
+    if ((cs && (differ || foreign)) || (!cs && foreign && score(G) > 50)) { cloudHold = true; askChoice(cs, foreign); return; }
     pushCloud();
+  }
+  // Deux parties existent : le joueur choisit, rien ne se recharge sans lui.
+  function askChoice(cs, foreign) {
+    const d = $('choice'), sum = s => `${big(score(s))} sève récoltée en tout, ${s.unl.length} milieu${s.unl.length > 1 ? 'x' : ''} sur 8`;
+    $('chTxt').textContent = foreign ? 'Cette partie a été jouée avec un autre compte.' : 'Ton compte contient une autre partie que celle de cet appareil.';
+    $('chDev').textContent = 'Sur cet appareil : ' + sum(G);
+    $('chCloud').textContent = cs ? 'Sur ton compte : ' + sum(cs) : 'Sur ton compte : aucune partie';
+    $('chKeepCloud').textContent = cs ? 'Reprendre la partie du compte' : 'Commencer une partie neuve';
+    d.onclose = () => {
+      cloudHold = false;
+      if (d.returnValue === 'cloud') { noSave = true; try { localStorage.setItem(SAVE_KEY, JSON.stringify(cs ? Object.assign(cs, { uid: Cloud.user().id }) : Object.assign(fresh(), { v: SAVE_V, t: Date.now(), uid: Cloud.user().id }))); } catch (e) { /* rien */ } location.reload(); }
+      else if (d.returnValue === 'device') pushCloud();
+      else cloudHold = true; // fermé sans choisir : on ne synchronise pas, on redemandera à la prochaine connexion
+    };
+    if (d.showModal) d.showModal(); else d.setAttribute('open', '');
   }
   async function cloudInit() {
     cloudOn = await Cloud.init();
     if (!cloudOn) return;
-    Cloud.onChange(u => { if (acct.classList.contains('on')) renderAcct(); if (u) pullCloud(); });
+    // Seule une vraie connexion déclenche la comparaison (pas le rafraîchissement du jeton toutes les heures).
+    Cloud.onChange((u, ev) => { if (acct.classList.contains('on')) renderAcct(); if (u && ev === 'SIGNED_IN') pullCloud(); });
     if (Cloud.user()) pullCloud();
-    setInterval(pushCloud, 60000);
+    setInterval(() => pushCloud(), 60000);
   }
 
   // Remplaçant de SylveScene quand la 3D est indisponible : mêmes méthodes, sans affichage.
@@ -692,6 +957,7 @@
     return {
       counts: () => Object.assign({}, c), current: () => mode, enter(m) { mode = m; },
       addPlant(id) { c[id] = (c[id] || 0) + 1; return true; },
+      removePlant(id) { if (!c[id]) return false; c[id]--; return true; },
       unlock: noop, flyToBiome: noop, home: noop, setView: noop, clearSel: noop, setNight: noop, setInset: noop, highlight: noop,
       startWorks: noop, setWorks: noop, finishWorks: noop, focus: () => true, sample: () => null,
       oroTime: () => oro ? (performance.now() - oro.t0) / 1000 : null,
@@ -705,10 +971,61 @@
     };
   }
 
+  // ---------- guide des premiers pas ----------
+  // Cinq bulles, une à la fois, ancrées sur l'élément concerné ; « Passer le guide » les coupe toutes.
+  const TUTO = [
+    { at: () => $('vS').closest('.chip'), t: 'Bienvenue sur ta friche. Chaque plante produit de la sève en continu, même quand tu ne fais rien.', ok: 'Compris' },
+    { at: () => $('shopList').querySelector('.buy:not([disabled])') || $('shopBtn'), t: 'Plante ici : chaque pied augmente ta production. Le badge « Meilleur choix » montre l’achat le plus rentable.', until: () => Object.keys(G.bought).length > 0, prep: () => { if (!shop.classList.contains('on')) shopOpen(true); } },
+    { at: () => $('next'), t: 'La sève récoltée fait avancer cette carte. Au bout, un chantier se révèle et ouvre un nouveau milieu.', ok: 'Compris' },
+    { at: () => $('goBtn'), t: 'Le chantier est prêt : lance les travaux pour lever la brume sur la prairie.', when: () => projState('prairie') === 'ready' || isOpen('prairie'), until: () => !!G.proj || isOpen('prairie') },
+    { at: () => $('next'), t: 'Varie tes plantes : une parcelle diversifiée produit plus, et une espèce trop présente attire les ravageurs.', when: () => Object.values(G.bought).some(n => n >= 3), ok: 'Compris' }
+  ];
+  let tutoStep = (() => { try { const v = localStorage.getItem('sylve-tuto'); return v === 'done' ? TUTO.length : +v || 0; } catch (e) { return 0; } })();
+  let tutoShown = -1;
+  function tutoSave() { try { localStorage.setItem('sylve-tuto', tutoStep >= TUTO.length ? 'done' : String(tutoStep)); } catch (e) { /* rien */ } }
+  function tutoNext() { tutoStep++; tutoSave(); $('tuto').hidden = true; tutoShown = -1; tutoTick(); }
+  function tutoTick() {
+    const el = $('tuto');
+    if (tutoStep >= TUTO.length || view !== 'parcelle' || document.body.classList.contains('cine') || $('toast').classList.contains('on') || $('choice').open) { el.hidden = true; tutoShown = -1; return; }
+    const S = TUTO[tutoStep];
+    if (S.until && S.until()) { tutoNext(); return; }
+    if (S.when && !S.when()) { el.hidden = true; return; }
+    if (tutoShown !== tutoStep) {
+      if (S.prep) S.prep();
+      $('tutoT').textContent = S.t; $('tutoN').textContent = `${tutoStep + 1} / ${TUTO.length}`;
+      $('tutoOk').hidden = !S.ok; $('tutoOk').textContent = S.ok || '';
+      el.hidden = false; tutoShown = tutoStep; announce(S.t);
+    }
+    const tg = S.at(); if (!tg) return;
+    const r = tg.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
+    let x = r.left + r.width / 2 - w / 2, y = r.bottom + 12, up = false;
+    if (y + h > innerHeight - 80) { y = r.top - h - 12; up = true; }
+    el.style.left = Math.max(10, Math.min(innerWidth - w - 10, x)) + 'px'; el.style.top = Math.max(10, y) + 'px';
+    el.classList.toggle('up', up); el.style.setProperty('--ax', (r.left + r.width / 2 - Math.max(10, Math.min(innerWidth - w - 10, x))) + 'px');
+  }
+  $('tutoOk').addEventListener('click', tutoNext);
+  $('tutoSkip').addEventListener('click', () => { tutoStep = TUTO.length; tutoSave(); $('tuto').hidden = true; announce('Guide fermé.'); });
+  addEventListener('resize', () => { tutoShown = -1; tutoTick(); });
+
+  // ---------- gains hors ligne ----------
+  function offline(sec) {
+    if (sec < 60 || sec > 3.2e7) return;
+    const [hMax, part] = has('dormance') ? SKILL.dormance : OFFLINE, s = Math.min(sec, hMax * 3600), r = rates();
+    const gs = r.S * s * part, ga = r.A * s * part, gc = r.C * s * part;
+    G.seve += gs; G.total += gs; G.rec += ga; G.emerv += gc;
+    if (G.proj) G.proj.p = Math.min(1, G.proj.p + s / projDur(G.proj.b));
+    if (G.pest) G.pest.left = Math.max(0, G.pest.left - s);
+    for (const b in G.deg) if (G.deg[b].left != null) G.deg[b].left = Math.max(.1, G.deg[b].left - s);
+    if (gs < 1) return;
+    const dur = s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}` : `${Math.round(s / 60)} min`;
+    setTimeout(() => toast('Pendant ton absence', `${dur} de pousse${sec > s ? ' (plafond atteint)' : ''} : +${big(gs)} sève, +${big(ga)} récoltes.`, 'Merci', null), 1400);
+  }
+
   // ---------- démarrage ----------
   function start(saved) {
-    if (!saved || typeof saved.seve !== 'number') saved = loadLocal();
-    if (saved && typeof saved.seve === 'number') G = Object.assign(G, saved, { bought: saved.bought || {}, unl: saved.unl || ['friche'], seen: saved.seen || [], time: saved.time || 0, enc: Object.assign(newEnc(), saved.enc || {}) });
+    saved = saved && typeof saved.seve === 'number' ? migrate(saved) : loadLocal();
+    if (saved) G = saved;
+    const away = saved && saved.t ? (Date.now() - saved.t) / 1000 : 0;
     G.unl.forEach(b => unlocked.add(b));
     if (innerWidth > 1100) shopOpen(true);
     let flat = !window.THREE || !THREE.OrbitControls;
@@ -721,8 +1038,13 @@
     for (const id in G.bought) for (let i = 0; i < G.bought[id]; i++) SylveScene.addPlant(id);
     if (G.proj) SylveScene.startWorks(G.proj.b);
     counts = SylveScene.counts();
-    applyTheme(); buildHerb(); buildTree(); buildList(); buildChips(); buildShop(); draw(); drawEnc();
+    if ((G.total > 2000 || G.runs) && tutoStep === 0) tutoStep = TUTO.length; // joueur déjà avancé : pas de guide
+    offline(away);
+    applyTheme(); buildHerb(); buildTree(); buildList(); buildChips(); buildShop(); draw(); drawEnc(); drawPest(); tutoTick();
+    if (loadLocal.broken) setTimeout(() => toast('Sauvegarde illisible', 'Elle a été mise de côté sur cet appareil et une nouvelle partie commence.', 'Compris', null), 1200);
     $('encBtn').addEventListener('click', () => { $('encBtn').dataset.mode === 'obs' ? observe() : outing(); });
+    $('pestBtn').addEventListener('click', cure);
+    $('tipBtn').addEventListener('click', restore);
     setTimeout(() => $('load').classList.add('off'), 250);
     if (flat) setTimeout(() => toast('Mode sans 3D', "Ton navigateur n'affiche pas la 3D : la pépinière, les chantiers, l'herbier et la liste restent jouables.", 'Compris', null), 900);
     cloudInit();

@@ -42,5 +42,47 @@
     sphaigne: 26, linaigrette: 22, canneberge: 12, drosera: 12, sapin: 9, myrtille: 5, gentiane: 12, arnica: 14,
     machaon: 1, bourdon: 2, libellule: 1, grenouille: 1, herisson: 1, mesange: 1, chevreuil: 1
   };
-  root.SYLVE_ECO = { TIER, PROJ, START, yieldS, baseCost, costOf, penalty, WILD, MILES, MS, level, nextMile, effCount, AF, CAP };
+  // Renouveau (prestige) : on repart de la friche avec de l'Humus, calculé sur la sève récoltée pendant le cycle.
+  // Il devient possible dès qu'il rapporte au moins 1 Humus et que la haie est plantée.
+  const HUMUS_K = 3000, HUMUS_BONUS = .02, RENEW_AT = 'bocage';
+  const humusFor = total => Math.floor(Math.sqrt(Math.max(0, total) / HUMUS_K));
+  // Arbre des savoirs : coût en Humus de chaque nœud (rang 1 à 4 dans sa branche), pivots à 6.
+  const NODE_COST = [1, 2, 4, 8], PIVOT_COST = 6;
+  const SKILL = {
+    humus_vivant: 1.15,     // friche et prairie
+    mycorhize: .01,         // par espèce de plante présente
+    dormance: [24, 1],      // gains hors ligne : heures, part
+    succession: .5,         // durée des chantiers
+    recolte: 1.25,          // récoltes
+    pepiniere: .9,          // prix des plantes
+    pluie: [3600, 10, 7],   // toutes les heures de jeu, 10 s, ×7
+    auxiliaires: .7,        // probabilité d'une pullulation
+    genie: .5,              // durée d'une pullulation
+    seuils: .05,            // seuils de concentration repoussés
+    resilience: .6,         // dégâts d'une pullulation
+    floraison: .8,          // intervalle entre deux rencontres
+    oeil: 25,               // rencontre rare garantie
+    carnet: 60,             // secondes d'Émerveillement par fiche lue la 1re fois
+    grand_herbier: 2,       // bonus de collection
+    agroforesterie: 1.5,    // récoltes des arbres et arbustes
+    sciences: .02           // sève par espèce animale observée
+  };
+  // Hors ligne : 8 h au plus, à 50 % de la production.
+  const OFFLINE = [8, .5];
+  // Ravageurs : une espèce qui dépasse 35 % des plantes (et compte au moins 10 pieds) peut subir une pullulation.
+  // Vérification toutes les 30 s ; probabilité = (part - 0,35) × 0,6 ; durée 240 s ; production de l'espèce ×0,5.
+  const PEST = { every: 30, from: .35, minN: 10, k: .6, dur: 240, hit: .5, cure: 180 };
+  // Modes de difficulté : Paisible sans ravageurs ni Basculement ; Exigeant ajoute la mort de plantes.
+  const MODES = {
+    paisible: { nom: 'Paisible', pest: false, tip: false, death: false, d: 'Ni ravageurs ni Basculement : on plante à son rythme.' },
+    equilibre: { nom: 'Équilibré', pest: true, tip: true, death: false, d: 'Les ravageurs et le Basculement sanctionnent une parcelle trop uniforme.' },
+    exigeant: { nom: 'Exigeant', pest: true, tip: true, death: true, d: 'En plus, une pullulation fait mourir un plant acheté par minute.' }
+  };
+  // Basculement : une espèce au-delà de 80 % des plantes pendant 60 min de jeu actif (jamais hors ligne),
+  // avec une alerte à 15, 30 et 45 min. Le milieu de cette espèce produit alors moitié moins jusqu'à sa restauration.
+  // Sous le seuil, le compteur redescend deux fois plus vite qu'il ne monte.
+  const TIP = { share: .8, time: 3600, alerts: [900, 1800, 2700], hit: .5, back: 2, cure: 600, dur: 60, minCost: 50 };
+  const DEATH_EVERY = 60;
+  root.SYLVE_ECO = { TIER, PROJ, START, yieldS, baseCost, costOf, penalty, WILD, MILES, MS, level, nextMile, effCount, AF, CAP,
+    HUMUS_K, HUMUS_BONUS, RENEW_AT, humusFor, NODE_COST, PIVOT_COST, SKILL, OFFLINE, PEST, MODES, TIP, DEATH_EVERY };
 })(typeof window !== 'undefined' ? window : globalThis);

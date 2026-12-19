@@ -17,9 +17,9 @@ Le ton est pédagogique et juste sur le plan écologique, sans jamais faire la m
 ## Contraintes techniques
 
 - **Site statique sans étape de build** : `index.html` et des scripts classiques dans `js/`, sans module ni bundler. Il doit fonctionner servi par n'importe quel serveur statique et par GitHub Pages.
-- **3D** : three.js **r128**, en build UMD depuis cdnjs, plus `OrbitControls` depuis jsdelivr (`three@0.128.0/examples/js/controls/OrbitControls.js`). Style low-poly géométrique : `flatShading`, sortie sRGB, couleurs converties avec `convertSRGBToLinear()`.
+- **3D** : three.js **r128**, en build UMD copié dans `vendor/`, plus `OrbitControls` (`three@0.128.0/examples/js/controls/OrbitControls.js`). Style low-poly géométrique : `flatShading`, sortie sRGB, couleurs converties avec `convertSRGBToLinear()`.
 - **Polices** : Cabin Sketch 700, effet craie, pour les titres de 20 px et plus ; Inter 500/600/700 pour le reste.
-- **Comptes facultatifs** : Supabase, avec supabase-js 2 en build UMD depuis jsdelivr, en version figée. Si `js/config.js` est vide, le jeu fonctionne hors ligne avec `localStorage`.
+- **Comptes facultatifs** : Supabase, avec supabase-js 2.49.10 en build UMD copié dans `vendor/`. Si `js/config.js` est vide, le jeu fonctionne hors ligne avec `localStorage`.
 - **Accessibilité** :
   - WCAG 2.2 AA ;
   - de vrais `<button>` et `aria-label` sur les boutons-icônes ;
@@ -75,10 +75,12 @@ Le ton est pédagogique et juste sur le plan écologique, sans jamais faire la m
 - N'invente aucun fait écologique. Chaque texte doit être vérifiable (INPN, Tela Botanica, publications), et les sources seront ajoutées aux fiches complètes.
 - Ne mets jamais de secret dans le dépôt : seule la clé `anon` de Supabase est autorisée.
 
+## Déjà fait (déc. 2026)
+
+Rencontres et sorties naturalistes, ravageurs, Basculement et modes de difficulté, Renouveau et Arbre des savoirs jouable, gains hors ligne, pseudo modifiable, page de confidentialité, guide des premiers pas, choix de partie en cas de conflit avec le compte. Détails dans docs/conception.md.
+
 ## Prochaines étapes (dans l'ordre)
 
-1. Les rencontres : un animal apparaît à intervalle aléatoire. Raretés à 70 / 22 / 6,5 / 1,3 / 0,2 %, compteur de pitié à 40, effet de l'animal contre un ravageur précis.
-2. Les ravageurs et le Basculement : plus de 80 % de concentration pendant 60 min de jeu actif, 3 alertes avant, jamais hors ligne. Modes Paisible, Équilibré et Exigeant (mort de plantes en Exigeant seulement).
-3. Le Renouveau (prestige) avec l'Humus, et un arbre de compétences jouable à 4 branches, une par service, avec pivots.
-4. Les fiches naturalistes complètes, sourcées, avec un volet dépliable.
-5. Le pseudo modifiable, une page de confidentialité, les gains hors ligne plafonnés à 8 h.
+1. Les fiches naturalistes complètes, sourcées, avec un volet dépliable.
+2. Les saisons (floraisons, migrations, sommeil hivernal), sans rien qui sanctionne une absence.
+3. Des biomes du monde, après la France.

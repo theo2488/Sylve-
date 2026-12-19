@@ -113,6 +113,7 @@
   let R = null;
   let world, pick, herbs, groups, animals, species, solids, ripples, sparks, fogs, bvis, taken, streamCurve, pollen, hoverRing, selRing, sel, introT;
   let flight = null, night = false, insetPx = 0, insetCur = 0;
+  let frameN = 0, lastHit = 0, veiled = false, quality = 2, perfT = 0, perfN = 0, perfS = 0;
   const homeDir = new T.Vector3(.5, .62, .78).normalize();
 
   function useWorld(r) {
@@ -300,6 +301,21 @@
     return g;
   }
 
+  // Fusionne les pièces d'un modèle qui partagent un matériau : un arbuste passe d'une vingtaine d'appels de dessin à deux.
+  function mergeParts(g) {
+    const byMat = new Map();
+    g.children.slice().forEach(o => { if (!o.isMesh) return; o.updateMatrix(); (byMat.get(o.material) || byMat.set(o.material, []).get(o.material)).push(o); });
+    byMat.forEach((list, mat) => {
+      if (list.length < 2) return;
+      let n = 0; const parts = list.map(o => { const gg = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix); n += gg.attributes.position.count; return gg; });
+      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let k = 0;
+      parts.forEach(gg => { pos.set(gg.attributes.position.array, k * 3); if (gg.attributes.normal) nor.set(gg.attributes.normal.array, k * 3); k += gg.attributes.position.count; gg.dispose(); });
+      const m = new T.BufferGeometry(); m.setAttribute('position', new T.BufferAttribute(pos, 3)); m.setAttribute('normal', new T.BufferAttribute(nor, 3)); m.computeBoundingSphere(); m.userData.merged = true;
+      list.forEach(o => g.remove(o)); g.add(mesh(m, mat));
+    });
+    return g;
+  }
+
   // ---------- modèles de plantes ----------
   function tree(id, p) {
     const s = spOf(id, 'plante'), g = new T.Group();
@@ -326,7 +342,7 @@
       add(geo(G.cyl, .12, 1.4, .17), '#8a8275', 0, .7, 0);
       add(geo(G.ico, .55, 1.6, .55), '#6fae4a', 0, 2.5, 0); add(geo(G.ico, .45, 1.1, .45), '#7cbb50', .1, 3.5, 0);
     }
-    return addGroup(id, 'plante', g, p, { sc: rr(.85, 1.15), sway: 1 });
+    return addGroup(id, 'plante', mergeParts(g), p, { sc: rr(.85, 1.15), sway: 1 });
   }
 
   function shrub(id, p) {
@@ -343,7 +359,7 @@
       else if (id === 'sureau') add(geo(G.disc, .16, .04, .16), pal[1], x, y + .02, z);
       else add(geo(G.sph, .06, .06, .06), pal[1], x, y, z);
     }
-    return addGroup(id, 'plante', g, p, { sc: rr(.85, 1.15), sway: .5 });
+    return addGroup(id, 'plante', mergeParts(g), p, { sc: rr(.85, 1.15), sway: .5 });
   }
 
   const rep = (f, n) => { const a = []; for (let i = 0; i < n; i++) { const p = f(); if (p) a.push(p); } return a; };
@@ -739,7 +755,8 @@
     const r = renderer.domElement.getBoundingClientRect();
     ndc.set((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hits = ray.intersectObjects(pick.concat(solids), true);
+    if (!R.pickAll || R.pickN !== pick.length + solids.length) { R.pickAll = pick.concat(solids); R.pickN = R.pickAll.length; }
+    const hits = ray.intersectObjects(R.pickAll, true);
     for (const h of hits) {
       let o = h.object, res = null;
       if (o.isInstancedMesh && o.userData.sp) res = { sp: o.userData.sp, H: o.userData.H, inst: h.instanceId, point: h.point };
@@ -843,7 +860,8 @@
     if (document.hidden) return;
     const raw = clock.getDelta(), dt = Math.min(raw, .05), t = clock.elapsedTime;
     introT += dt;
-    if (pend) { const e = pend; pend = null; if (!down) setHover(hitAt(e.clientX, e.clientY), e.clientX, e.clientY); }
+    frameN++;
+    if (pend && t - lastHit > 1 / 15) { const e = pend; pend = null; lastHit = t; if (!down) setHover(hitAt(e.clientX, e.clientY), e.clientX, e.clientY); }
 
     world.position.y = RM ? 0 : -9 * (1 - easeOut(clamp(introT / 1.6, 0, 1)));
 
@@ -894,6 +912,9 @@
 
     for (const H of herbs) {
       const vb = visOf(H.bio);
+      if (vb === 0) { if (!H.zero) { for (const im of H.meshes) im.count = 0; H.zero = true; } continue; }
+      H.zero = false;
+      if (veiled && (frameN & 3)) continue; // sous un panneau, l'animation tourne au ralenti
       for (let i = 0; i < H.base.length; i++) {
         const b = H.base[i], tg = H.hover === i ? 1 : 0;
         if (RM) H.hv[i] = tg; else { H.hvv[i] += (tg - H.hv[i]) * 240 * dt; H.hvv[i] *= Math.pow(.0009, dt); H.hv[i] += H.hvv[i] * dt; }
@@ -923,7 +944,9 @@
     }
     for (const id in species) {
       const s = species[id], tg = s.glowT || 0;
+      if (!tg && !s.glow) continue;
       s.glow += (tg - s.glow) * Math.min(1, dt * 8);
+      if (!tg && s.glow < .002) s.glow = 0;
       const gi = s.glow * (night ? .45 : .3) * (RM ? 1 : .8 + .2 * Math.sin(t * 6));
       for (const m of s.mats) { if (!m.userData.e0) { m.userData.e0 = m.emissive.clone(); m.userData.i0 = m.emissiveIntensity; } if (gi > .002) { m.emissive.setRGB(1, .86, .45); m.emissiveIntensity = gi; } else { m.emissive.copy(m.userData.e0); m.emissiveIntensity = m.userData.i0; } }
     }
@@ -945,7 +968,20 @@
       env.g.rotation.y += dt * .004;
       env.isl.forEach(o => { o.position.y = o.userData.y + Math.sin(t * .35 + o.userData.ph) * .5; });
     }
-    renderer.render(scene, camera);
+    autoQuality(raw);
+    if (!veiled || flight || (frameN & 3) === 0) renderer.render(scene, camera);
+  }
+  // Qualité automatique : si l'image met plus de 25 ms en moyenne, on allège (une seule fois par niveau, jamais l'inverse).
+  function autoQuality(raw) {
+    perfT += raw; if (perfT < 4) return; // laisse passer le chargement
+    perfS += raw; perfN++;
+    if (perfS < 2) return;
+    const avg = perfS / perfN; perfS = 0; perfN = 0;
+    if (avg <= .025 || quality === 0) return;
+    quality--;
+    if (quality === 1) { renderer.setPixelRatio(1); sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } renderer.shadowMap.type = T.PCFShadowMap; }
+    else { renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); }); if (pollen) pollen.visible = false; }
+    resize();
   }
 
   function setNight(on) {
@@ -1158,6 +1194,24 @@
     return ok;
   }
 
+  // Retire le dernier pied ajouté d'une espèce (mort de plantes en mode Exigeant).
+  function removeIn(r, id) {
+    const s = r.species[id]; if (!s || s.count <= 0) return false;
+    const last = s.pos[s.pos.length - 1];
+    const g = s.groups.find(gr => gr.position === last);
+    if (g) {
+      r.world.remove(g);
+      [r.pick, r.groups, s.groups].forEach(arr => { const i = arr.indexOf(g); if (i >= 0) arr.splice(i, 1); });
+      g.traverse(o => { if (o.geometry && o.geometry.userData.merged) o.geometry.dispose(); });
+    } else {
+      const H = (s.herbList || []).find(h => h.base[h.base.length - 1] === last);
+      if (!H) return false;
+      H.base.pop(); if (H.hover >= H.base.length) H.hover = -1;
+    }
+    s.pos.pop(); s.count--; r.pickAll = null;
+    return true;
+  }
+
   // ---------- API ----------
   const _v = new T.Vector3();
   window.SylveScene = {
@@ -1213,13 +1267,15 @@
     focus(id) {
       const s = species[id]; if (!s || !s.pos.length || locked(s.bio)) return false;
       const p = s.pos[0];
-      flyTo(new T.Vector3(p.x, (p.y || 0) + .6, p.z), s.kind === 'animal' ? 7 : 9, null, 1.4);
+      flyTo(new T.Vector3(p.x, (p.y || 0) + .6, p.z), s.kind === 'animal' ? 7 : 9, homeDir, 1.4);
       select(p, s.groups.length && s.kind === 'plante' ? 1.6 : 1);
       s.glowT = 1; setTimeout(() => { if (!hov || hov.sp !== s) s.glowT = 0; }, 1600);
       return true;
     },
     home() { flyTo(homeT(), homeDist(), homeDir, 1.4); select(null); controls.autoRotate = false; },
+    quality() { return quality; },
     setView(v) {
+      veiled = v !== 'parcelle';
       if (v === 'parcelle') { controls.autoRotate = false; flyTo(homeT(), homeDist(), homeDir, 1.5); }
       else { select(null); flyTo(homeT(), homeDist() * 1.25, new T.Vector3(.2, .9, .5), 1.5); controls.autoRotate = !RM; }
     },
@@ -1235,6 +1291,11 @@
       const ok = addIn(worlds.ile, id);
       const m = GEO.mode;
       if (m !== 'ile' && BIO[id] === m) { addIn(worlds[m], id); const e = extra[m] || (extra[m] = {}); e[id] = (e[id] || 0) + 1; }
+      return ok;
+    },
+    removePlant(id) {
+      const ok = removeIn(worlds.ile, id), m = GEO.mode;
+      if (m !== 'ile' && worlds[m]) { removeIn(worlds[m], id); const e = extra[m]; if (e && e[id]) e[id]--; }
       return ok;
     },
     highlight(id, on) { const s = species[id]; if (s && (!on || !locked(s.bio))) s.glowT = on ? 1 : 0; },

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'">
+<title>Sylve : données et confidentialité</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face{font-family:'Inter';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/inter-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Cabin Sketch';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/cabin-sketch-latin-700-normal.woff2) format('woff2')}
+body{margin:0;background:#1f3326;color:#f6ecd6;font:500 17px/1.6 Inter,system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:40px 20px 80px}
+h1,h2{font-family:'Cabin Sketch',Inter,sans-serif;color:#f2b33d;line-height:1.2}
+h1{font-size:40px;margin:0 0 8px}h2{font-size:26px;margin:36px 0 8px}
+a{color:#f2b33d}
+table{border-collapse:collapse;width:100%;margin:12px 0}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid rgba(246,236,214,.18)}
+th{color:#d9c9a8}
+code{background:rgba(246,236,214,.1);padding:1px 5px;border-radius:5px}
+.back{display:inline-block;min-height:44px;line-height:44px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="./">← Revenir au jeu</a>
+<h1>Données et confidentialité</h1>
+<p>Sylve se joue sans compte. Le compte est facultatif : il sert seulement à retrouver sa partie sur un autre appareil et à figurer au classement. Le jeu n’affiche aucune publicité, ne pose aucun traceur et ne charge aucun service tiers en dehors de Supabase pour les joueurs connectés.</p>
+
+<h2>Sans compte</h2>
+<p>Tout reste dans ton navigateur, dans son stockage local :</p>
+<table>
+<tr><th>Clé</th><th>Contenu</th></tr>
+<tr><td><code>sylve-save-v1</code></td><td>ta partie : sève, plantes achetées, milieux révélés, savoirs, mode de jeu</td></tr>
+<tr><td><code>sylve-tuto</code></td><td>l’étape atteinte dans le guide des premiers pas</td></tr>
+<tr><td><code>sylve-save-corrupt</code></td><td>seulement si une sauvegarde est devenue illisible : sa copie, gardée pour ne rien perdre</td></tr>
+</table>
+<p>Ces données ne quittent pas ton appareil. Le bouton « Effacer ma partie » du panneau Compte les supprime, tout comme l’effacement des données du site dans ton navigateur.</p>
+
+<h2>Avec un compte</h2>
+<table>
+<tr><th>Donnée</th><th>Pourquoi</th></tr>
+<tr><td>adresse e-mail (ou identifiant GitHub)</td><td>te connecter par un lien envoyé par e-mail ou par GitHub</td></tr>
+<tr><td>pseudo</td><td>t’afficher au classement ; il est attribué automatiquement et modifiable dans le panneau Compte</td></tr>
+<tr><td>sauvegarde de la partie</td><td>la retrouver sur un autre appareil</td></tr>
+<tr><td>score (sève récoltée, milieux, espèces)</td><td>le classement, visible par tous avec ton pseudo, jamais avec ton e-mail</td></tr>
+</table>
+<p>Ces données sont hébergées par <a href="https://supabase.com/privacy">Supabase</a>, dans un centre de données situé à Paris (région eu-west-3). Les règles d’accès de la base empêchent un joueur de lire la sauvegarde ou l’adresse e-mail d’un autre. Le navigateur garde aussi le jeton de connexion de Supabase dans son stockage local tant que tu restes connecté.</p>
+
+<h2>Supprimer ses données</h2>
+<p>Connecté, le bouton « Effacer ma partie » supprime ton compte, ta sauvegarde en ligne et ton score, puis la partie de cet appareil. La suppression est immédiate et définitive.</p>
+
+<h2>Hébergement du site</h2>
+<p>Le site est servi par <a href="https://docs.github.com/fr/site-policy/privacy-policies/github-general-privacy-statement">GitHub Pages</a>. Comme tout hébergeur, GitHub peut enregistrer l’adresse IP des visiteurs pour la sécurité du service. Les polices et les bibliothèques (three.js, supabase-js) sont copiées dans le dépôt : leur chargement ne contacte aucun autre service.</p>
+
+<h2>Contact</h2>
+<p>Pour toute question sur tes données, ouvre une discussion sur le <a href="https://github.com/theo2488/Sylve-/issues">dépôt du projet</a>.</p>
+</main>
+</body>
+</html>

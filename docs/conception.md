@@ -65,11 +65,17 @@ On mesure la concentration avec l'indice de dominance de Simpson, D = Σ pᵢ²,
 | 50 à 65 % | Stress | ×0,6 |
 | > 65 % | Dégradation | ×0,3 |
 
-**Prévu, pas encore codé :**
-- les ravageurs spécifiques et leur propagation à la même famille ;
-- le Basculement : plus de 80 % de concentration maintenue 60 minutes en jeu actif, avec 3 alertes avant, jamais hors ligne ; le biome régresse d'un stade ;
-- la mort de plantes, réservée au mode Exigeant ;
-- les modes de difficulté Paisible, Équilibré et Exigeant.
+**Ravageurs** : toutes les 30 s, l'espèce dominante (plus de 35 % des plantes, au moins 10 pieds) peut subir une pullulation. Probabilité : (part − 0,35) × 0,6, réduite par la stabilité (Régulation). Effet : production et récoltes de l'espèce ×0,5 pendant 4 min. La pullulation recule d'elle-même si la part de l'espèce retombe sous 30 %. On peut aussi installer des auxiliaires (haies, nichoirs, bandes fleuries) pour 3 min de récoltes.
+
+**Basculement** : une espèce au-delà de 80 % des plantes pendant 60 min de jeu actif (jamais hors ligne), avec une alerte à 15, 30 et 45 min. Sous le seuil, le compteur redescend deux fois plus vite. Le milieu de cette espèce produit alors moitié moins jusqu'à sa restauration : 10 min de récoltes et 60 s de travaux.
+
+**Modes** (panneau Compte, modifiables à tout moment) :
+
+| Mode | Ravageurs | Basculement | Mort de plantes |
+|---|---|---|---|
+| Paisible | non | non | non |
+| Équilibré (défaut) | oui | oui | non |
+| Exigeant | oui | oui | un plant acheté de l'espèce touchée meurt chaque minute de pullulation |
 
 **Retiré** : la surfréquentation.
 
@@ -148,3 +154,21 @@ Voir la feuille de route dans le [README](../README.md#feuille-de-route).
 - La première observation d'une espèce ajoute un bonus permanent de sève (0,5 % à 8 %).
 - L'Émerveillement paie une « sortie naturaliste », qui provoque une rencontre à la demande ; son coût augmente de 25 % à chaque sortie.
 - La pépinière signale le « Meilleur choix » : le prochain plant qui rapporte le plus de sève par sève dépensée.
+
+
+## Renouveau, Humus et Arbre des savoirs (déc. 2026)
+
+- Le Renouveau devient possible une fois la haie plantée, s'il rapporte au moins 1 Humus. Humus = ⌊√(sève récoltée pendant le cycle / 3 000)⌋ : 1 à la haie, 2 à la forêt, 8 à la ripisylve, 23 à la tourbière, 60 à la montagne.
+- On repart de la friche. On garde l'Humus, les savoirs, les animaux observés (et leur bonus), le mode, et le score du classement (sève de tous les cycles).
+- Chaque Humus gagné ajoute 2 % de sève, pour toujours.
+- L'arbre compte 4 branches de 4 savoirs (1, 2, 4 et 8 Humus) et 4 pivots (6 Humus, qui demandent les deux premiers savoirs des deux branches reliées). Effets : voir `SKILL` dans `js/economy.js`.
+
+## Hors ligne
+
+Hors ligne, la parcelle produit à 50 % pendant 8 h au plus (100 % pendant 24 h avec le savoir Dormance). Les travaux et la restauration continuent ; les rencontres, les ravageurs et le Basculement s'arrêtent.
+
+## Sauvegarde et compte
+
+- La sauvegarde locale est validée au chargement : valeurs non numériques, espèces inconnues et achats au-delà de la limite sont écartés. Une sauvegarde illisible est mise de côté (`sylve-save-corrupt`), jamais écrasée.
+- Connecté, si le compte et l'appareil ont deux parties différentes, le joueur choisit laquelle garder ; rien ne se recharge sans lui.
+- Le serveur refuse un score dont la progression dépasse 2 millions de sève par minute depuis la création du compte ou depuis le dernier envoi, et ignore les envois espacés de moins de 30 s.

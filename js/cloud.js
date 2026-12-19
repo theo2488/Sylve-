@@ -4,7 +4,7 @@
   'use strict';
   const C = window.SYLVE_CONFIG || {};
   const enabled = !!(C.supabaseUrl && C.supabaseAnonKey);
-  const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.10/dist/umd/supabase.js';
+  const SDK = 'vendor/supabase.js'; // copie locale de @supabase/supabase-js 2.49.10 (voir vendor/)
   let sb = null, user = null;
   const subs = [];
 
@@ -23,7 +23,7 @@
         sb = window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey);
         const { data } = await sb.auth.getSession();
         user = data.session ? data.session.user : null;
-        sb.auth.onAuthStateChange((_e, session) => { user = session ? session.user : null; subs.forEach(f => f(user)); });
+        sb.auth.onAuthStateChange((ev, session) => { user = session ? session.user : null; subs.forEach(f => f(user, ev)); });
         return true;
       } catch (e) { console.warn('Sylve : connexion indisponible', e); return false; }
     },

@@ -57,8 +57,12 @@ js/data.js                    biomes, plantes, animaux : profils A/R/S/C et text
 js/economy.js                 règles économiques partagées : rendements, prix, chantiers, pénalités
 js/scene.js                   moteur 3D : île, scènes de biome, brume, chantiers, cinématique
 js/cloud.js                   comptes, sauvegarde en ligne, classement (Supabase)
-js/app.js                     interface, boucle de jeu, pépinière, fiches, herbier, arbre
+js/app.js                     interface, boucle de jeu, pépinière, fiches, herbier, arbre, Renouveau
+vendor/                       three.js r128, OrbitControls, supabase-js 2.49.10 (copies locales, licence MIT)
+fonts/                        polices Cabin Sketch et Inter (copies locales, licence OFL)
+confidentialite.html          données et confidentialité
 supabase/migrations/001_init.sql   schéma de la base et règles d'accès
+supabase/migrations/002_scores_stricts.sql   contrôles du classement et des sauvegardes
 tools/simulate.js             simulation d'équilibrage (node tools/simulate.js)
 tools/tables.js               génère docs/matrices.md depuis les données
 docs/conception.md            document de conception
@@ -76,23 +80,25 @@ node tools/simulate.js     # durée simulée jusqu'à chaque milieu
 node tools/tables.js       # met à jour docs/matrices.md
 ```
 
-Durées actuelles (simulation) : prairie ≈ 3 min, mare ≈ 8 min, haie ≈ 19 min, forêt ≈ 55 min, ripisylve ≈ 1 h 50, tourbière ≈ 3 h 45, montagne ≈ 4 h 30.
+Durées actuelles (simulation, premier cycle sans savoirs) : prairie ≈ 3 min 30, mare ≈ 9 min, haie ≈ 26 min, forêt ≈ 1 h 03, ripisylve ≈ 1 h 41, tourbière ≈ 2 h 53, montagne ≈ 4 h 21.
 
 ## Feuille de route
 
-- [x] Île 3D, 8 biomes, scènes de biome, brume, pépinière, herbier, arbre (aperçu)
+- [x] Île 3D, 8 biomes, scènes de biome, brume, pépinière, herbier
 - [x] Chantiers de transition animés et cinématique de la montagne
-- [x] Sauvegarde locale, comptes Supabase, sauvegarde en ligne, classement
-- [ ] Rencontres (butin d'animaux) avec raretés, pitié et effets sur les ravageurs
-- [ ] Ravageurs et Basculement (système punitif complet), modes Paisible, Équilibré et Exigeant
-- [ ] Renouveau (prestige) et Humus ; arbre de compétences jouable
+- [x] Sauvegarde locale validée, comptes Supabase, sauvegarde en ligne avec choix en cas de conflit, classement contrôlé côté serveur
+- [x] Rencontres (butin d'animaux) avec raretés, pitié, collection et sorties naturalistes
+- [x] Ravageurs, Basculement, modes Paisible, Équilibré et Exigeant (mort de plantes)
+- [x] Renouveau (prestige), Humus et Arbre des savoirs jouable (16 savoirs, 4 pivots)
+- [x] Gains hors ligne plafonnés, pseudo modifiable, page de confidentialité, guide des premiers pas
+- [x] Qualité 3D automatique, polices et bibliothèques hébergées dans le dépôt, politique de sécurité du contenu
 - [ ] Fiches naturalistes complètes avec sources (INPN, Tela Botanica, publications)
-- [ ] Gains hors ligne plafonnés, pseudo modifiable, page de confidentialité (RGPD)
+- [ ] Saisons
 - [ ] Extensions vers des biomes du monde
 
 ## Crédits
 
-- [three.js](https://threejs.org) (licence MIT), [supabase-js](https://github.com/supabase/supabase-js) (licence MIT).
+- [three.js](https://threejs.org) (licence MIT), [supabase-js](https://github.com/supabase/supabase-js) (licence MIT), polices [Inter](https://rsms.me/inter/) et [Cabin Sketch](https://fonts.google.com/specimen/Cabin+Sketch) (licence SIL OFL), via Fontsource.
 - Polices Cabin Sketch et Inter (Google Fonts, SIL Open Font License).
 
 ## Licence

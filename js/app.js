@@ -568,24 +568,45 @@
     setInterval(pushCloud, 60000);
   }
 
+  // Remplaçant de SylveScene quand la 3D est indisponible : mêmes méthodes, sans affichage.
+  function flatScene() {
+    const c = Object.assign({}, window.SYLVE_ECO.START); let mode = 'ile', oro = null;
+    const noop = () => {};
+    return {
+      counts: () => Object.assign({}, c), current: () => mode, enter(m) { mode = m; },
+      addPlant(id) { c[id] = (c[id] || 0) + 1; return true; },
+      unlock: noop, flyToBiome: noop, home: noop, setView: noop, clearSel: noop, setNight: noop, setInset: noop, highlight: noop,
+      startWorks: noop, setWorks: noop, finishWorks: noop, focus: () => true, sample: () => null,
+      oroTime: () => oro ? (performance.now() - oro.t0) / 1000 : null,
+      orogeny(cbs) {
+        oro = { t0: performance.now(), cbs };
+        [0, 2.6, 8, 12.5, 17, 21].forEach((t, i) => setTimeout(() => { if (oro && cbs.beat) cbs.beat(i); }, t * 1000));
+        oro.end = setTimeout(() => this.skipOrogeny(), 25000);
+        return true;
+      },
+      skipOrogeny() { if (!oro) return; const cbs = oro.cbs; clearTimeout(oro.end); oro = null; if (cbs.done) cbs.done(); }
+    };
+  }
+
   // ---------- démarrage ----------
   function start(saved) {
     if (!saved || typeof saved.seve !== 'number') saved = loadLocal();
     if (saved && typeof saved.seve === 'number') G = Object.assign(G, saved, { bought: saved.bought || {}, unl: saved.unl || ['friche'], seen: saved.seen || [] });
     G.unl.forEach(b => unlocked.add(b));
-    if (!window.THREE || !THREE.OrbitControls) { $('loadmsg').textContent = "La 3D n'a pas pu se charger. Vérifie ta connexion puis recharge la page."; return; }
     if (innerWidth > 1100) shopOpen(true);
-    try {
-      SylveScene.init($('scene'), { hover: onHover, pick: h => { toggleList(false); openFiche(h.id); } }, [...unlocked]);
-    } catch (err) {
-      $('loadmsg').textContent = "Ton navigateur n'affiche pas la 3D (WebGL). La liste « Tous les éléments » reste utilisable.";
-      console.error(err); return;
+    let flat = !window.THREE || !THREE.OrbitControls;
+    if (!flat) {
+      try { SylveScene.init($('scene'), { hover: onHover, pick: h => { toggleList(false); openFiche(h.id); } }, [...unlocked]); }
+      catch (err) { console.error(err); flat = true; }
     }
+    // Sans 3D (WebGL absent ou bibliothèque non chargée), le jeu reste entièrement jouable.
+    if (flat) { window.SylveScene = flatScene(); document.body.classList.add('flat'); }
     for (const id in G.bought) for (let i = 0; i < G.bought[id]; i++) SylveScene.addPlant(id);
     if (G.proj) SylveScene.startWorks(G.proj.b);
     counts = SylveScene.counts();
     applyTheme(); buildHerb(); buildTree(); buildList(); buildChips(); buildShop(); draw();
     setTimeout(() => $('load').classList.add('off'), 250);
+    if (flat) setTimeout(() => toast('Mode sans 3D', "Ton navigateur n'affiche pas la 3D : la pépinière, les chantiers, l'herbier et la liste restent jouables.", 'Compris', null), 900);
     cloudInit();
     if (hot) hot.snapshot(snapshot);
   }

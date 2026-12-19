@@ -10,14 +10,8 @@ require('../js/data.js');
 require('../js/economy.js');
 const D = window.SYLVE, E = window.SYLVE_ECO;
 
-// Nombre d'objets présents au départ sur l'île (valeurs nominales de js/scene.js ; le placement réel peut en perdre quelques-uns).
-const START = {
-  polytric: 26, trefle: 22, pissenlit: 22, ortie: 16, dactyle: 26, luzerne: 18, sauge: 20, marguerite: 24, coquelicot: 26,
-  roseau: 22, massette: 14, iris: 14, nenuphar: 13, aubepine: 4, noisetier: 3, sureau: 3, prunellier: 3,
-  chene: 7, hetre: 5, lierre: 20, ail: 22, saule: 4, aulne: 4, peuplier: 3, reine: 16,
-  sphaigne: 26, linaigrette: 22, canneberge: 12, drosera: 12, sapin: 9, myrtille: 5, gentiane: 12, arnica: 14,
-  machaon: 1, bourdon: 2, libellule: 1, grenouille: 1, herisson: 1, mesange: 1, chevreuil: 1
-};
+// Nombre d'objets présents au départ sur l'île : voir START dans js/economy.js.
+const START = E.START;
 const ORDER = D.biomes.map(b => b.id);
 const all = D.plantes.map(p => ({ ...p, kind: 'plante' })).concat(D.animaux.map(a => ({ ...a, kind: 'animal' })));
 const maxH = +(process.argv[2] || 12);

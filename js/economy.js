@@ -19,5 +19,14 @@
   const costOf = (o, k) => Math.ceil(baseCost(o) * Math.pow(1.15, k)); // +15 % à chaque achat
   // Système punitif : une espèce trop dominante rapporte moins (part = fraction des plantes).
   const penalty = q => q > .65 ? .3 : q > .5 ? .6 : q > .35 ? .85 : 1;
-  root.SYLVE_ECO = { TIER, PROJ, yieldS, baseCost, costOf, penalty };
+  // Nombre d'objets présents au départ sur l'île (valeurs nominales de js/scene.js ;
+  // le placement réel peut en perdre quelques-uns). Sert à la simulation et au mode sans 3D.
+  const START = {
+    polytric: 26, trefle: 22, pissenlit: 22, ortie: 16, dactyle: 26, luzerne: 18, sauge: 20, marguerite: 24, coquelicot: 26,
+    roseau: 22, massette: 14, iris: 14, nenuphar: 13, aubepine: 4, noisetier: 3, sureau: 3, prunellier: 3,
+    chene: 7, hetre: 5, lierre: 20, ail: 22, saule: 4, aulne: 4, peuplier: 3, reine: 16,
+    sphaigne: 26, linaigrette: 22, canneberge: 12, drosera: 12, sapin: 9, myrtille: 5, gentiane: 12, arnica: 14,
+    machaon: 1, bourdon: 2, libellule: 1, grenouille: 1, herisson: 1, mesange: 1, chevreuil: 1
+  };
+  root.SYLVE_ECO = { TIER, PROJ, START, yieldS, baseCost, costOf, penalty };
 })(typeof window !== 'undefined' ? window : globalThis);

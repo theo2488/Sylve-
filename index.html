@@ -297,7 +297,8 @@ body.cine .hud,body.cine .dock,body.cine .shop,body.cine .where,body.cine #hint{
 .bpop button{min-height:44px;padding:0 12px;border:0;border-radius:11px;background:var(--panel2);font-weight:600;display:flex;align-items:center;gap:8px;text-align:left}
 .bpop button:hover{background:#38553f}
 .bpop button span{width:11px;height:11px;border-radius:50%;flex:none}
-@media(max-width:700px){.dock .lbl{display:none}.tab,.tool{padding:0 10px}}
+@media(max-width:700px){.dock .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.tab,.tool{padding:0 10px}}
+body.flat #scene,body.flat #hint{display:none}
 </style>
 <div class="bpop pill" id="biomes" role="dialog" aria-label="Aller à un milieu"></div>
 <nav class="dock pill" aria-label="Navigation">

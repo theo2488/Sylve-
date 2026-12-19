@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'">
+<link rel="icon" href="data:,">
+<title>Sylve : essai de la faune et des mises en scène</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #e9dcc4; font: 14px/1.4 Georgia, 'Times New Roman', serif; color: #1f2a1c; }
+  canvas#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #panneau { position: fixed; left: 14px; top: 14px; width: 290px; max-height: calc(100% - 28px); overflow: auto; background: rgba(250, 246, 236, .94); border: 1px solid #b9ad92; border-radius: 6px; padding: 12px 14px; box-sizing: border-box; }
+  #panneau h1 { font-size: 17px; margin: 0 0 4px; }
+  #panneau h2 { font-size: 14px; margin: 12px 0 5px; border-top: 1px solid #d6cbb2; padding-top: 9px; }
+  #panneau p { margin: 0 0 6px; }
+  button, select { font: inherit; color: #1f2a1c; background: #fffdf6; border: 1px solid #7d7460; border-radius: 4px; padding: 4px 9px; margin: 0 4px 5px 0; cursor: pointer; }
+  button:hover { background: #f1ead6; }
+  button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #1f5a2a; outline-offset: 2px; }
+  button[aria-pressed="true"] { background: #2f5a2c; color: #fff; border-color: #2f5a2c; }
+  label { display: block; margin: 4px 0; }
+  input[type=range] { width: 100%; }
+  a { color: #1f5a2a; }
+  #mesures { position: fixed; left: 14px; bottom: 12px; background: rgba(250, 246, 236, .94); border: 1px solid #b9ad92; border-radius: 4px; padding: 4px 9px; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+  #etiquette { position: fixed; pointer-events: none; background: rgba(31, 42, 28, .9); color: #fff; padding: 3px 8px; border-radius: 4px; display: none; }
+  body.nu #panneau, body.nu #mesures { display: none; }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Scène d'essai en trois dimensions : animaux, brume, chantiers, orogenèse"></canvas>
+<div id="panneau">
+  <h1>Faune et mises en scène</h1>
+  <p>Faites tourner la vue à la souris. Survolez un animal pour voir sa réaction.</p>
+  <h2>Vues</h2>
+  <div id="vues">
+    <button type="button" data-vue="large">Ensemble</button>
+    <button type="button" data-vue="faune">Faune</button>
+    <button type="button" data-vue="brume">Brume</button>
+    <button type="button" data-vue="chantier">Chantier</button>
+    <button type="button" data-vue="orogenese">Orogenèse</button>
+  </div>
+  <label for="animal">Gros plan sur un animal</label>
+  <select id="animal">
+    <option value="">Aucun</option>
+    <option value="machaon">Machaon</option>
+    <option value="bourdon">Bourdon terrestre</option>
+    <option value="libellule">Anax empereur</option>
+    <option value="grenouille">Grenouille verte</option>
+    <option value="herisson">Hérisson d'Europe</option>
+    <option value="mesange">Mésange charbonnière</option>
+    <option value="chevreuil">Chevreuil</option>
+  </select>
+  <button type="button" id="survol" aria-pressed="false">Simuler le survol</button>
+  <h2>Brume</h2>
+  <button type="button" id="dissiper">Dissiper la brume</button>
+  <button type="button" id="clairiere" aria-pressed="false">Ouvrir une clairière</button>
+  <h2>Chantier</h2>
+  <label for="chantier">Milieu en travaux</label>
+  <select id="chantier">
+    <option value="prairie">Prairie : semis</option>
+    <option value="mare">Mare : creusement</option>
+    <option value="bocage">Bocage : plantation d'une haie</option>
+    <option value="foret">Forêt : jeunes arbres en manchons</option>
+    <option value="ripisylve">Ripisylve : reméandrage</option>
+    <option value="tourbiere">Tourbière : barrages de bois</option>
+  </select>
+  <label for="progression">Progression : <span id="pourcent">50</span> %</label>
+  <input type="range" id="progression" min="0" max="100" value="50">
+  <button type="button" id="finir">Terminer le chantier</button>
+  <h2>Orogenèse</h2>
+  <button type="button" id="oro">Lancer la naissance de la montagne</button>
+  <p id="oroEtat" aria-live="polite">En attente.</p>
+  <h2>Qualité</h2>
+  <p><a href="?q=2">Normale</a> · <a href="?q=1">Moyenne</a> · <a href="?q=0">Basse</a></p>
+</div>
+<div id="mesures" aria-live="off"></div>
+<div id="etiquette"></div>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="js/moteur/faune.js"></script>
+<script src="js/moteur/effets.js"></script>
+<script src="js/moteur/essai-effets.js"></script>
+</body>
+</html>

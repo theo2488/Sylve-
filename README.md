@@ -55,7 +55,7 @@ index.html                    page du jeu (interface, styles, HUD)
 js/config.js                  configuration Supabase (vide = jeu hors ligne)
 js/data.js                    biomes, plantes, animaux : profils A/R/S/C et textes écologiques
 js/economy.js                 règles économiques partagées : rendements, prix, chantiers, pénalités
-js/scene.js                   moteur 3D : île, scènes de biome, brume, chantiers, cinématique
+js/moteur/                    moteur 3D : noyau, ciel, terrain, eau, flore, faune, effets, scene3 (façade SylveScene)
 js/cloud.js                   comptes, sauvegarde en ligne, classement (Supabase)
 js/app.js                     interface, boucle de jeu, pépinière, fiches, herbier, arbre, Renouveau
 vendor/                       three.js r128, OrbitControls, supabase-js 2.49.10 (copies locales, licence MIT)

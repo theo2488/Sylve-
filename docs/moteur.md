@@ -1,0 +1,69 @@
+# Nouveau moteur 3D de Sylve : contrat entre les trois lots
+
+Direction validée le 19 décembre 2026 : **les visuels et le style de la direction A (« Naturaliste réaliste ») avec l'ambiance lumineuse de la direction C (« Lumière cinématographique »)**, claire, dorée et agréable.
+
+- Prototype A (référence pour les matières, la flore, l'eau, la roche, la brume) : `/home/claude/da/a/` (sources dans `src/p1.js` à `p6.js`).
+- Prototype C (référence pour le ciel, le soleil bas, l'étalonnage, le halo, les rayons, le pollen) : `/home/claude/da/c/proto.js`.
+- Ces deux dossiers sont en lecture seule : on en reprend le code utile, on ne les modifie pas.
+
+## Règles communes
+
+- three.js r128 UMD (`vendor/three.min.js`), scripts classiques, pas de modules ES, pas de bundler, aucune ressource externe, aucune image téléchargée (textures peintes dans des canvas ou calculées en shader). La page a une politique de sécurité `script-src 'self'` : pas de script en ligne, pas de `eval`.
+- Commentaires et textes en français, sans emoji. Lire `CLAUDE.md`.
+- `prefers-reduced-motion` : aucune animation continue (vent, vol, particules figés ; rendu à la demande).
+- Unités et repère : ceux de `js/scene.js` actuel (Y vers le haut, un chêne mesure environ 2,5 à 3 unités, une herbe 0,2 à 0,5). Les fonctions `height(x,z)`, `biomeAt(x,z)`, les centres des milieux et l'emprise de l'île sont repris de `js/scene.js`.
+- Budget, île entière, 7 milieux révélés, qualité normale : **au plus 700 000 triangles par passe et 250 appels de dessin**. Qualité basse : au plus 250 000 triangles, sans post-traitement ni ombres ni reflet. Tout modèle a donc deux niveaux de détail.
+- Trois niveaux de qualité : 2 (normale), 1 (moyenne), 0 (basse). Chaque lot reçoit le niveau à l'initialisation et doit fonctionner aux trois.
+- Chaque lot n'écrit que dans ses propres fichiers (liste ci-dessous) et dans sa page d'essai. Personne ne modifie `js/app.js`, `js/data.js`, `js/economy.js`, `index.html` ni `js/scene.js`, sauf le lot 1 pour l'intégration finale. Pas de `git commit`, pas de `git push`, pas de Supabase.
+- Uniformes partagés, créés par le lot 1 et lus par tous : `window.SylveGfx.u = { uTemps: {value}, uVent: {value: Vector2}, uSoleilDir: {value: Vector3}, uSoleilCouleur: {value: Color}, uNuit: {value: 0..1} }`. Dans une page d'essai, un lot crée cet objet lui-même s'il n'existe pas.
+
+## Lot 1 — Socle (fichiers : `js/moteur/noyau.js`, `ciel.js`, `terrain.js`, `eau.js`, `scene3.js`, page `essai-moteur.html`)
+
+Rendu (cible HDR, halo discret, ACES, étalonnage et vignette), ciel et lumière de C en version claire, mode nuit, ombres, terrain de l'île entière et de ses flancs rocheux, eau (mare, rivière, tourbière) avec reflet, relief de la montagne animable, caméra et cadrage, qualité automatique, sélection à la souris (volumes de clic élargis), scènes de milieu (« Visiter ce milieu »), placement et instanciation de la flore, et **la façade `window.SylveScene`** avec exactement les méthodes actuelles : `init, counts, current, unlock, enter, flyToBiome, focus, home, setView, clearSel, addPlant, removePlant, highlight, startWorks, setWorks, finishWorks, orogeny, oroTime, skipOrogeny, setInset, setNight, sample, quality`.
+
+Le lot 1 consomme les lots 2 et 3 par les interfaces ci-dessous, avec des remplaçants simples tant qu'ils ne sont pas livrés.
+
+## Lot 2 — Flore (fichier : `js/moteur/flore.js`, page `essai-flore.html`)
+
+Les 33 plantes de `js/data.js` et l'herbe de fond, dans le style de A.
+
+```js
+window.SylveFlore = {
+  init(T, { qualite }) {},                 // prépare textures et matériaux
+  especes: { trefle: { type: 'herbe' | 'arbuste' | 'arbre' | 'flottante', hauteur, emprise, rayonClic }, ... },
+  geometrie(id, lod) {},                   // BufferGeometry d'UN individu, pied à l'origine ; lod 0 = proche, 1 = lointain
+  materiau(id) {},                         // un seul matériau par espèce, compatible InstancedMesh, vent par SylveGfx.u
+  herbe(lod) {},                           // { geometrie, materiau } de la touffe d'herbe de fond
+  solTeinte(biome) {}                      // couleur dominante de l'herbe du milieu (THREE.Color)
+};
+```
+
+- Une géométrie fusionnée et un matériau par espèce : une espèce = un appel de dessin par niveau de détail.
+- Attributs : `position`, `normal`, `uv`, `color`. Le matériau accepte `instanceColor` pour varier la teinte.
+- Budget indicatif par individu : herbe ou fleur 60 à 250 triangles (lod 0), 12 à 40 (lod 1) ; arbuste 1 500 (lod 0), 300 (lod 1) ; arbre 5 000 (lod 0), 800 (lod 1).
+
+## Lot 3 — Faune et mises en scène (fichiers : `js/moteur/faune.js`, `js/moteur/effets.js`, page `essai-effets.html`)
+
+```js
+window.SylveFaune = {
+  init(T, { qualite }) {},
+  creer(id) {}                             // { objet: Object3D, rayonClic, maj(t, dt, survol) } pour les 7 animaux de data.js
+};
+window.SylveEffets = {
+  init(T, { qualite }) {},
+  // brume des milieux cachés : nappe volumétrique crédible, en maillages (pas de passe plein écran)
+  brume({ zones: { prairie: [{ x, z, r }, ...], ... }, hauteurSol(x, z) }) {},
+      // -> { objet, opacite(biome, a), clairiere(biome, x, z, rayon), maj(t, dt) }
+  chantier(biome, { x, z, hauteurSol }) {},   // -> { objet, maj(t, dt, progression 0..1), fin() } : engins et travaux des 6 chantiers
+  orogenese({ centre, definirMontagne(k), secousse(force) }) {},
+      // -> { objet, maj(t, dt) -> étape 0..5, fini } : plaques, plis, poussière ; temps des étapes : 0, 2.6, 8, 12.5, 17, 21 s, fin à 25 s
+  ambiance({ emprise }) {}                 // -> { objet, maj(t, dt) } : pollen, rayons de lumière, insectes
+};
+```
+
+- Les chantiers et l'orogenèse reprennent la mise en scène de `js/scene.js` (`buildWorks`, `startOrogeny`, `stepOrogeny`), dans le nouveau style.
+- La brume se dissipe (opacité de 1 à 0) et s'ouvre en clairière autour d'un chantier, comme aujourd'hui.
+
+## Intégration
+
+Le lot 1 livre `essai-moteur.html` : une copie de `index.html` qui charge le nouveau moteur à la place de `js/scene.js`. `index.html` ne bascule qu'après vérification complète.

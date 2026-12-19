@@ -36,7 +36,7 @@
     const share = {};
     for (const p of ps) { const q = (counts[p.id] || 0) / (n || 1); share[p.id] = q; d += q * q; if (q > max) { max = q; maxId = p.id; } }
     const eff = d ? 1 / d : 0;
-    const stage = max > .65 ? ['Dégradation', '#ff7a5c'] : max > .5 ? ['Stress', '#f5a94a'] : max > .35 ? ['Vigilance', '#f2d34a'] : ['Équilibre', '#8fd05a'];
+    const stage = max > .65 ? ['Diversité dégradée', '#ff7a5c'] : max > .5 ? ['Diversité sous stress', '#f5a94a'] : max > .35 ? ['Diversité à surveiller', '#f2d34a'] : ['Diversité bonne', '#8fd05a'];
     return { eff, max, maxId, share, stage, pct: Math.round(Math.min(1, eff / 24) * 100), mult: 1 + Math.min(eff, 30) / 60 };
   }
   function rates() {
@@ -90,10 +90,16 @@
   }
   function openProject(b) {
     $('fK').textContent = 'Chantier'; fB.innerHTML = projFiche(b); fB.scrollTop = 0; ficheId = 'proj:' + b;
-    fiche.classList.add('on'); inset();
+    fiche.classList.add('on'); inset(); onOpenFiche();
+  }
+  let ficheFrom = null;
+  function onOpenFiche() { // sur petit écran, la fiche remplace la pépinière au lieu de s'y superposer
+    if (!fiche.contains(document.activeElement)) ficheFrom = document.activeElement;
+    if (innerWidth <= 700 && shop.classList.contains('on')) shopOpen(false);
   }
   function openFiche(id, opts) {
     const o = byId[id]; if (!o) return;
+    onOpenFiche();
     const b = o.kind === 'biome' ? o.id : o.biome, lk = !isOpen(b);
     const already = fiche.classList.contains('on');
     const render = () => {
@@ -123,7 +129,6 @@
       if (o.role && o.kind === 'plante') body += `<div class="sec"><h3>Rôle dans le jeu</h3><p>${esc(o.role)}</p></div>`;
       if (o.kind === 'biome') body += inScene === id ? `<button class="go" type="button" data-back="1">Revenir à la parcelle</button>` : `<button class="go" type="button" data-visit="${id}">Visiter ce milieu</button>`;
       else body += `<button class="go" type="button" data-go="${id}">${inScene === 'ile' ? 'Voir dans la parcelle' : 'Voir de près'}</button>`;
-      body += `<p class="note">Valeurs d'exemple du prototype. La fiche naturaliste complète, avec ses sources, viendra ensuite.</p>`;
       fB.innerHTML = body; fB.scrollTop = 0; fB.classList.remove('swap');
     };
     if (already && ficheId !== id) { fB.classList.add('swap'); setTimeout(render, 180); } else render();
@@ -186,7 +191,7 @@
     bs.forEach(b => {
       h += `<div class="bh">${esc(bName(b))}</div><div class="tiles">` + D.plantes.filter(p => p.biome === b).map(p => `<div class="it" data-id="${p.id}">
         <span class="own" data-k="own"></span><span class="over" data-k="dom" hidden>Trop présente</span>
-        <button class="ico" type="button" data-open="${p.id}" aria-label="Fiche : ${esc(p.nom)}">${icon(p.id)}</button>
+        <button class="ico" type="button" data-open="${p.id}" tabindex="-1" aria-hidden="true">${icon(p.id)}</button>
         <button class="nm" type="button" data-open="${p.id}">${esc(p.nom)}</button>
         <span class="y">${yTxt(p)}</span>
         <span class="lv" data-k="lv"></span>
@@ -214,6 +219,16 @@
       const dom = el.querySelector('[data-k=dom]'); dom.hidden = q <= .35;
       dom.title = q > .35 ? `Cette espèce domine (${fr(q * 100)} %) : son rendement baisse.` : '';
     });
+    // « Meilleur choix » : le plus de sève gagnée par sève dépensée pour le prochain plant, pénalité de concentration comprise
+    let best = null, bv = 0;
+    $('shopList').querySelectorAll('.it').forEach(el => {
+      const o = byId[el.dataset.id], b0 = G.bought[o.id] || 0, raw = counts[o.id] || 0;
+      if (!isOpen(o.biome) || b0 >= CAP) return;
+      const v = yieldS(o) * penalty(h.share[o.id] || 0) * (effCount(raw + 1, b0 + 1) - effCount(raw, b0)) / costN(o, 1);
+      if (v > bv) { bv = v; best = el; }
+    });
+    $('shopList').querySelectorAll('.it.best').forEach(el => { if (el !== best) el.classList.remove('best'); });
+    if (best) best.classList.add('best');
   }
   $('shopList').addEventListener('click', e => {
     const info = e.target.closest('[data-open]'); if (info) { openFiche(info.dataset.open); if (view === 'parcelle') SylveScene.focus(info.dataset.open); return; }
@@ -277,9 +292,11 @@
     return G.total >= PROJ[b].reveal ? 'ready' : 'hidden';
   }
   const canStart = b => projState(b) === 'ready' && G.seve >= PROJ[b].cost[0] && G.rec >= PROJ[b].cost[1];
+  // le message reste tant qu'on le survole ou qu'il a le focus (WCAG 2.2.1)
+  function toastHide() { clearTimeout(toast.t); toast.t = setTimeout(() => { const t = $('toast'); if (t.matches(':hover,:focus-within')) toastHide(); else t.classList.remove('on'); }, 12000); }
   function toast(title, sub, label, fn) {
     $('toastN').textContent = title; $('toastP').textContent = sub; $('toastGo').textContent = label; toast.fn = fn;
-    $('toast').classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('on'), 7000);
+    $('toast').classList.add('on'); clearTimeout(toast.t); toastHide();
   }
   $('toastGo').addEventListener('click', () => { $('toast').classList.remove('on'); if (toast.fn) toast.fn(); });
   function reveal(b) {
@@ -570,12 +587,16 @@
     if (e.key !== 'Escape') return;
     if (document.body.classList.contains('cine')) { SylveScene.skipOrogeny(); return; }
     if (acct.classList.contains('on')) { acctOpen(false); return; }
-    if ($('biomes').classList.contains('on')) bioPop(false);
-    else if (list.classList.contains('on')) toggleList(false);
-    else if (fiche.classList.contains('on')) closeFiche();
+    if ($('biomes').classList.contains('on')) { bioPop(false); $('bioBtn').focus(); }
+    else if (list.classList.contains('on')) { toggleList(false); $('allBtn').focus(); }
+    else if (fiche.classList.contains('on')) { closeFiche(); if (ficheFrom && document.contains(ficheFrom)) ficheFrom.focus(); }
+    else if (shop.classList.contains('on')) { shopOpen(false); $('shopBtn').focus(); }
     else if (view !== 'parcelle') setView('parcelle');
     else if (SylveScene.current() !== 'ile') visit('ile');
   });
+
+  // hauteur réelle du HUD, pour placer les panneaux juste dessous
+  if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--hud-h', Math.round(document.querySelector('.hud').getBoundingClientRect().bottom) + 'px')).observe(document.querySelector('.hud'));
 
   // ---------- thème ----------
   const dm = matchMedia('(prefers-color-scheme: dark)');
@@ -610,7 +631,7 @@
   async function renderAcct() {
     const u = cloudOn && Cloud.user();
     let h = '<h3>Compte</h3>';
-    if (!cloudOn) h += `<p class="note">${Cloud.enabled ? 'Connexion indisponible pour le moment.' : 'Les comptes ne sont pas encore activés (voir js/config.js).'} Ta partie est gardée sur cet appareil.</p>`;
+    if (!cloudOn) h += `<p class="note">${Cloud.enabled ? 'Connexion indisponible pour le moment.' : 'Les comptes ne sont pas disponibles sur cette version.'} Ta partie est gardée sur cet appareil.</p>`;
     else if (!u) h += `<form id="acctForm"><label for="acctEmail">Ton adresse e-mail</label><input id="acctEmail" type="email" autocomplete="email" required placeholder="toi@exemple.fr"><button class="go" type="submit">Recevoir un lien de connexion</button></form>
       <button class="go alt" type="button" data-prov="github">Continuer avec GitHub</button>`;
     else {

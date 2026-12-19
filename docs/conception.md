@@ -139,3 +139,12 @@ Résultat de `node tools/simulate.js` (stratégie d'achat raisonnable, sans acc�
 ## 9. Ce qui reste à faire
 
 Voir la feuille de route dans le [README](../README.md#feuille-de-route).
+
+## Rencontres et sorties naturalistes (déc. 2026)
+
+- Une rencontre d'animal survient toutes les 2 à 4 min de jeu actif (onglet visible), parmi les animaux des milieux révélés.
+- Raretés affichées dans l'herbier : commune 70 %, peu commune 22 %, rare 6,5 %, épique 1,3 %, légendaire 0,2 %. Une rencontre rare ou mieux est garantie au plus tard à la 40e.
+- Observer donne 30 s à 20 min de production selon la rareté, plus un effet propre à l'animal (bonus temporaire d'un milieu, Émerveillement, plants offerts).
+- La première observation d'une espèce ajoute un bonus permanent de sève (0,5 % à 8 %).
+- L'Émerveillement paie une « sortie naturaliste », qui provoque une rencontre à la demande ; son coût augmente de 25 % à chaque sortie.
+- La pépinière signale le « Meilleur choix » : le prochain plant qui rapporte le plus de sève par sève dépensée.

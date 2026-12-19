@@ -268,7 +268,7 @@
   }
   // L'accélération ×20 sert aux tests : elle n'apparaît qu'avec ?debug dans l'adresse (le score part au classement).
   if (!/[?&]debug\b/.test(location.search)) $('demo').hidden = true;
-  $('demo').addEventListener('click', e => { speed = speed === 1 ? 20 : 1; e.currentTarget.setAttribute('aria-pressed', speed > 1); });
+  $('demo').addEventListener('click', e => { speed = speed === 1 ? 20 : 1; G.fast = true; e.currentTarget.setAttribute('aria-pressed', speed > 1); });
 
   function projState(b) {
     if (isOpen(b)) return 'done';
@@ -334,18 +334,21 @@
     return y >= 1 ? `il y a ${fr(Math.round(y))} million${Math.round(y) > 1 ? 's' : ''} d'années` : "il y a quelques centaines de milliers d'années";
   }
   function startCine() {
+    if (document.body.classList.contains('cine')) return;
     closeFiche(); toggleList(false); bioPop(false); shopOpen(false); setView('parcelle');
     const go = () => {
       document.body.classList.add('cine'); $('story').classList.add('on');
+      document.querySelectorAll('.hud,.dock,.shop,.where').forEach(el => { el.inert = true; });
       $('stTxt').textContent = STORY[0]; $('stYear').textContent = "Aujourd'hui";
       SylveScene.orogeny({ beat: i => { const el = $('stTxt'); el.classList.add('swap'); setTimeout(() => { el.textContent = STORY[i]; el.classList.remove('swap'); }, 250); }, done: endCine });
-      cineTimer = setInterval(() => { $('stYear').textContent = yearsAt(SylveScene.oroTime()); }, 100);
+      clearInterval(cineTimer); cineTimer = setInterval(() => { $('stYear').textContent = yearsAt(SylveScene.oroTime()); }, 100);
       setTimeout(() => $('skip').focus(), 300);
     };
     if (SylveScene.current() !== 'ile') { visit('ile'); setTimeout(go, 1400); } else go();
   }
   function endCine() {
     clearInterval(cineTimer); $('stYear').textContent = "Aujourd'hui";
+    document.querySelectorAll('.hud,.dock,.shop,.where').forEach(el => { el.inert = false; });
     setTimeout(() => { $('story').classList.remove('on'); document.body.classList.remove('cine'); }, 600);
     reveal('montagne');
   }
@@ -501,10 +504,10 @@
 
   // ---------- arbre des savoirs ----------
   const TREE = [
-    { k: 'S', nom: 'Soutien', a: -90, n: [['Humus vivant', 'got', '+15 % de Sève produite par les plantes pionnières.'], ['Réseau mycorhizien', 'got', 'Chaque espèce différente augmente les autres de 1 %.'], ['Dormance', '', 'Les gains hors ligne sont plafonnés à 24 h au lieu de 8 h.'], ['Succession rapide', 'lock', 'Les biomes mûrissent 20 % plus vite.']] },
-    { k: 'A', nom: 'Approvisionnement', a: 0, n: [['Récolte raisonnée', 'got', "Récolter coûte 25 % d'Équilibre en moins."], ['Pépinière', '', 'Les plantes coûtent 10 % de sève en moins.'], ["Pluie d'été", 'lock', 'La production est multipliée par 7 pendant 10 s, une fois par heure.'], ['Greniers', 'lock', 'Les Récoltes ne se perdent plus au Renouveau.']] },
-    { k: 'R', nom: 'Régulation', a: 90, n: [['Auxiliaires', 'got', 'Les animaux de ta parcelle éliminent 30 % de ravageurs en plus.'], ['Génie écologique', '', 'Restaurer un biome dégradé coûte 2 fois moins de temps.'], ['Seuils retardés', 'lock', 'Les alertes de concentration arrivent 5 points plus tard.'], ['Résilience', 'lock', 'Les perturbations font 40 % de dégâts en moins.']] },
-    { k: 'C', nom: 'Culturel', a: 180, n: [['Floraison', '', 'Les rencontres sont 20 % plus fréquentes.'], ['Œil de naturaliste', 'lock', 'La rareté minimale garantie augmente.'], ['Carnet de terrain', 'lock', 'Chaque fiche lue rapporte de l’Émerveillement.'], ['Grand herbier', 'lock', 'Une série complète double son bonus.']] }
+    { k: 'S', nom: 'Soutien', a: -90, n: [['Humus vivant', 'lock', '+15 % de Sève produite par les plantes pionnières.'], ['Réseau mycorhizien', 'lock', 'Chaque espèce différente augmente les autres de 1 %.'], ['Dormance', 'lock', 'Les gains hors ligne sont plafonnés à 24 h au lieu de 8 h.'], ['Succession rapide', 'lock', 'Les biomes mûrissent 20 % plus vite.']] },
+    { k: 'A', nom: 'Approvisionnement', a: 0, n: [['Récolte raisonnée', 'lock', "Récolter coûte 25 % d'Équilibre en moins."], ['Pépinière', 'lock', 'Les plantes coûtent 10 % de sève en moins.'], ["Pluie d'été", 'lock', 'La production est multipliée par 7 pendant 10 s, une fois par heure.'], ['Greniers', 'lock', 'Les Récoltes ne se perdent plus au Renouveau.']] },
+    { k: 'R', nom: 'Régulation', a: 90, n: [['Auxiliaires', 'lock', 'Les animaux de ta parcelle éliminent 30 % de ravageurs en plus.'], ['Génie écologique', 'lock', 'Restaurer un biome dégradé coûte 2 fois moins de temps.'], ['Seuils retardés', 'lock', 'Les alertes de concentration arrivent 5 points plus tard.'], ['Résilience', 'lock', 'Les perturbations font 40 % de dégâts en moins.']] },
+    { k: 'C', nom: 'Culturel', a: 180, n: [['Floraison', 'lock', 'Les rencontres sont 20 % plus fréquentes.'], ['Œil de naturaliste', 'lock', 'La rareté minimale garantie augmente.'], ['Carnet de terrain', 'lock', 'Chaque fiche lue rapporte de l’Émerveillement.'], ['Grand herbier', 'lock', 'Une série complète double son bonus.']] }
   ];
   const PIV = [['Agroforesterie', -45, 'Relie Soutien et Approvisionnement : les arbres fruitiers comptent dans les deux.'], ['Haies productives', 45, 'Relie Approvisionnement et Régulation : les haies donnent des Récoltes sans perte d’Équilibre.'], ['Mare pédagogique', 135, 'Relie Régulation et Culturel : la mare attire des rencontres rares.'], ['Sciences participatives', -135, 'Relie Culturel et Soutien : chaque espèce observée enrichit le sol.']];
   function buildTree() {
@@ -515,7 +518,7 @@
       svg += `<path d="M${pts.map(p => p.join(' ')).join(' L')}" stroke="${SV[br.k]}" style="--len:60;--i:${i}" vector-effect="non-scaling-stroke" pathLength="60"/>`;
       br.n.forEach((nd, j) => {
         const p = pts[j + 1];
-        nodes += `<button class="node ${nd[1]}" type="button" style="left:${p[0]}%;top:${p[1]}%;color:${SV[br.k]};--i:${i++}" data-t="${esc(nd[0])}" data-d="${esc(nd[2])}" data-s="${nd[1]}" aria-label="${esc(nd[0])}, branche ${br.nom}, ${nd[1] === 'got' ? 'acquis' : nd[1] === 'lock' ? 'verrouillé' : 'disponible'}"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="${nd[1] === 'lock' ? 'M7 11h10v8H7zM9 11V8a3 3 0 0 1 6 0v3' : nd[1] === 'got' ? 'M6 12l4 4 8-9' : 'M12 6v12M6 12h12'}" fill="none" stroke="${nd[1] === 'got' ? '#1f3326' : 'currentColor'}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+        nodes += `<button class="node ${nd[1]}" type="button" style="left:${p[0]}%;top:${p[1]}%;color:${SV[br.k]};--i:${i++}" data-t="${esc(nd[0])}" data-d="${esc(nd[2])}" data-s="${nd[1]}" aria-label="${esc(nd[0])}, branche ${br.nom}, à venir"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="${nd[1] === 'lock' ? 'M7 11h10v8H7zM9 11V8a3 3 0 0 1 6 0v3' : nd[1] === 'got' ? 'M6 12l4 4 8-9' : 'M12 6v12M6 12h12'}" fill="none" stroke="${nd[1] === 'got' ? '#1f3326' : 'currentColor'}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
       });
       const lp = { '-90': [50, 3], '0': [86, 37], '90': [50, 97], '180': [14, 37] }[br.a];
       nodes += `<span class="blab" style="left:${lp[0]}%;top:${lp[1]}%;color:${SV[br.k]}">${br.nom}</span>`;
@@ -524,7 +527,7 @@
     svg += '</svg>';
     nodes += `<button class="node core got" type="button" style="left:50%;top:50%;--i:0" data-t="Germe" data-d="Le point de départ de l’arbre. Il est acquis dès la première partie." data-s="got" aria-label="Germe, acquis"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-8M12 13c-4 0-7-3-7-7 4 0 7 3 7 7zM12 11c0-4 3-6 6-6 0 4-3 6-6 6z" fill="#1f3326"/></svg></button>`;
     el.innerHTML = svg + nodes;
-    const info = n => { $('ninfo').innerHTML = `<b>${esc(n.dataset.t)}</b> <small style="color:var(--gold);font-weight:700">${n.dataset.s === 'got' ? 'Acquis' : n.dataset.s === 'lock' ? 'Verrouillé' : 'Disponible'}</small><p>${esc(n.dataset.d)}</p>`; };
+    const info = n => { $('ninfo').innerHTML = `<b>${esc(n.dataset.t)}</b> <small style="color:var(--gold);font-weight:700">${n.dataset.t === 'Germe' ? 'Acquis' : 'À venir, avec le Renouveau'}</small><p>${esc(n.dataset.d)}</p>`; };
     ['mouseover', 'focusin', 'click'].forEach(ev => el.addEventListener(ev, e => { const n = e.target.closest('.node'); if (n) info(n); }));
   }
 
@@ -588,9 +591,10 @@
 
   // ---------- sauvegarde locale ----------
   const SAVE_KEY = 'sylve-save-v1';
-  const snapshot = () => ({ v: 2, t: Date.now(), seve: G.seve, rec: G.rec, emerv: G.emerv, total: G.total, bought: G.bought, unl: G.unl, proj: G.proj, seen: G.seen, time: G.time, enc: G.enc });
+  const snapshot = () => ({ v: 2, t: Date.now(), seve: G.seve, rec: G.rec, emerv: G.emerv, total: G.total, bought: G.bought, unl: G.unl, proj: G.proj, seen: G.seen, time: G.time, enc: G.enc, fast: !!G.fast });
   let lastSave = null;
-  function saveLocal() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot())); lastSave = new Date(); } catch (e) { /* stockage indisponible : la partie continue */ } }
+  let noSave = false; // posé juste avant un rechargement voulu, pour qu'aucune sauvegarde n'écrase l'état choisi
+  function saveLocal() { if (noSave) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot())); lastSave = new Date(); } catch (e) { /* stockage indisponible : la partie continue */ } }
   function loadLocal() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && typeof s.seve === 'number' ? s : null; } catch (e) { return null; } }
   setInterval(saveLocal, 10000);
   addEventListener('visibilitychange', () => { if (document.hidden) saveLocal(); });
@@ -638,17 +642,17 @@
       if (!eraseArm) { eraseArm = true; renderAcct(); setTimeout(() => { eraseArm = false; if (acct.classList.contains('on')) renderAcct(); }, 5000); return; }
       try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* rien */ }
       if (cloudOn && Cloud.user()) await Cloud.eraseMyData().catch(() => {});
-      removeEventListener('pagehide', saveLocal); location.reload();
+      noSave = true; location.reload();
     }
   });
   async function pushCloud() {
     if (!cloudOn || !Cloud.user()) return;
-    try { await Cloud.save(snapshot()); await Cloud.submitScore(G.total, unlocked.size, discovered()); } catch (e) { console.warn(e); }
+    try { await Cloud.save(snapshot()); if (!G.fast) await Cloud.submitScore(G.total, unlocked.size, discovered()); } catch (e) { console.warn(e); }
   }
   async function pullCloud() {
     try {
       const r = await Cloud.load();
-      if (r && r.state && (r.state.total || 0) > G.total + 1) { localStorage.setItem(SAVE_KEY, JSON.stringify(r.state)); removeEventListener('pagehide', saveLocal); location.reload(); return; }
+      if (r && r.state && (r.state.total || 0) > G.total + 1) { noSave = true; localStorage.setItem(SAVE_KEY, JSON.stringify(r.state)); location.reload(); return; }
     } catch (e) { console.warn(e); }
     pushCloud();
   }

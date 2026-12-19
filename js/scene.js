@@ -109,7 +109,7 @@
 
   // ---------- état partagé et état du monde courant ----------
   let renderer, scene, camera, controls, sun, hemi, amb, cb = {}, clouds = [];
-  const worlds = {};
+  const worlds = {}, extra = {};
   let R = null;
   let world, pick, herbs, groups, animals, species, solids, ripples, sparks, fogs, bvis, taken, streamCurve, pollen, hoverRing, selRing, sel, introT;
   let flight = null, night = false, insetPx = 0, insetCur = 0;
@@ -132,7 +132,11 @@
     cyl: new T.CylinderGeometry(1, 1, 1, 6), cone: new T.ConeGeometry(1, 1, 6), cone4: new T.ConeGeometry(1, 1, 4),
     sph: new T.SphereGeometry(1, 7, 5), disc: new T.CylinderGeometry(1, 1, 1, 10), box: new T.BoxGeometry(1, 1, 1)
   };
-  const geo = (g, sx, sy, sz, tx, ty, tz, rx) => { const c = g.clone(); c.scale(sx, sy, sz); if (rx) c.rotateX(rx); c.translate(tx || 0, ty || 0, tz || 0); return c; };
+  const GC = new Map();
+  const geo = (g, sx, sy, sz, tx, ty, tz, rx) => {
+    const k = g.uuid + '|' + [sx, sy, sz, tx || 0, ty || 0, tz || 0, rx || 0].map(v => +(+v).toFixed(3)).join(',');
+    let c = GC.get(k); if (c) return c;
+    c = g.clone(); GC.set(k, c); c.scale(sx, sy, sz); if (rx) c.rotateX(rx); c.translate(tx || 0, ty || 0, tz || 0); return c; };
 
   // ---------- terrain ----------
   function buildTerrain() {
@@ -290,7 +294,7 @@
     const s = spOf(id, kind);
     g.position.set(p.x, p.y, p.z); g.rotation.y = opt.yaw != null ? opt.yaw : rnd() * 6.28;
     g.userData = { sp: s, hv: 0, hvv: 0, sc: opt.sc || 1, ph: rnd() * 6.28, d: Math.hypot(p.x, p.z), bt: birth(Math.hypot(p.x, p.z)), sway: opt.sway == null ? 1 : opt.sway, upd: opt.upd };
-    g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    g.traverse(o => { if (o.isMesh) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.castShadow = o.geometry.boundingSphere.radius > .12; o.receiveShadow = true; } });
     world.add(g); pick.push(g); s.groups.push(g); s.count++; s.pos.push(g.position);
     (kind === 'animal' ? animals : groups).push(g);
     return g;
@@ -969,8 +973,21 @@
     if (R && R.geo.mode === mode) return;
     if (hov) setHover(null);
     saveWorld();
-    if (R) scene.remove(world);
-    const r = worlds[mode] || (worlds[mode] = makeWorld(mode));
+    if (R) {
+      scene.remove(world);
+      const old = R.geo.mode;
+      if (old !== 'ile') { // on ne garde en mémoire que l'île ; un milieu se reconstruit à la visite suivante
+        const keep = new Set(GC.values());
+        world.traverse(o => { if (o.geometry && !keep.has(o.geometry)) o.geometry.dispose(); });
+        delete worlds[old];
+      }
+    }
+    let r = worlds[mode];
+    if (!r) { // reconstruit le milieu, puis rejoue les plants achetés pendant les visites précédentes
+      r = worlds[mode] = makeWorld(mode);
+      const e = extra[mode] || {};
+      for (const id in e) for (let i = 0; i < Math.min(e[id], 80); i++) addIn(r, id);
+    }
     useWorld(r);
     scene.add(world);
     introT = 0; sel = null;
@@ -1210,14 +1227,14 @@
     startWorks(b) { withIsle(() => { if (R.works) world.remove(R.works.g); R.works = buildWorks(b); world.add(R.works.g); }); },
     setWorks(b, p) { const w = worlds.ile.works; if (w && w.b === b) w.p = p; },
     finishWorks(b) { const w = worlds.ile.works; if (w && w.b === b) w.ending = true; this.unlock(b, GEO.mode === 'ile'); },
-    orogeny(cbs) { if (GEO.mode !== 'ile') return false; startOrogeny(cbs); return true; },
+    orogeny(cbs) { if (oro || GEO.mode !== 'ile') return false; startOrogeny(cbs); return true; },
     oroTime() { return oro ? oro.t : null; },
-    skipOrogeny() { if (oro) { oro.unlocked = oro.unlocked || false; endOrogeny(); } },
+    skipOrogeny() { if (oro) endOrogeny(); },
     setInset(px) { if (px === insetPx) return; insetPx = px; },
     addPlant(id) {
       const ok = addIn(worlds.ile, id);
       const m = GEO.mode;
-      if (m !== 'ile' && BIO[id] === m) addIn(worlds[m], id);
+      if (m !== 'ile' && BIO[id] === m) { addIn(worlds[m], id); const e = extra[m] || (extra[m] = {}); e[id] = (e[id] || 0) + 1; }
       return ok;
     },
     highlight(id, on) { const s = species[id]; if (s && (!on || !locked(s.bio))) s.glowT = on ? 1 : 0; },

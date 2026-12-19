@@ -80,7 +80,7 @@ h1,h2,h3{font-family:var(--chalk);font-weight:700;line-height:1.05;margin:0;lett
 <div class="chip" title="Émerveillement : attire les rencontres rares"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4l3 8.6L28 16l-9 3.4L16 28l-3-8.6L4 16l9-3.4z" fill="#bf9bec"/></svg><div><span class="sr">Émerveillement</span><b id="vC">0</b><small id="rC">+0/min</small></div></div>
 </div>
 <button type="button" class="encb" id="encBtn" hidden></button><span class="sr" id="encLive" aria-live="polite"></span>
-<div class="goal pill" id="next" aria-live="polite">
+<div class="goal pill" id="next">
 <button type="button" class="l" id="nxL">Prochain milieu</button>
 <button type="button" class="gob" id="goBtn" hidden>Lancer</button>
 <button type="button" class="demo" id="demo" aria-pressed="false" aria-label="Accélérer le temps ×20 (démo)" title="Accélérer ×20 (démo)"><svg width="20" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="M2 2l7 6-7 6zM10 2l7 6-7 6z" fill="currentColor"/></svg></button>
@@ -267,7 +267,7 @@ body.cine .hud,body.cine .dock,body.cine .shop,body.cine .where,body.cine #hint{
 .stb p.swap{opacity:0}
 .skip{position:absolute;right:18px;top:calc(11vh + 14px);pointer-events:auto;min-height:44px;padding:0 18px;border:1px solid rgba(255,241,214,.5);border-radius:12px;background:rgba(18,13,10,.55);color:#fff1d6;font-weight:700}
 </style>
-<div class="story" id="story" aria-live="polite"><div class="stb"><h2 id="stYear">Aujourd'hui</h2><p id="stTxt"></p></div><button type="button" class="skip" id="skip">Passer</button></div>
+<div class="story" id="story"><div class="stb"><h2 id="stYear">Aujourd'hui</h2><p id="stTxt" aria-live="polite"></p></div><button type="button" class="skip" id="skip">Passer</button></div>
 <div class="toast pill" id="toast" role="status"><div><h3 id="toastN"></h3><p id="toastP">La brume se lève.</p></div><button type="button" id="toastGo">Visiter</button></div>
 <style>
 .list{position:absolute;z-index:16;left:10px;bottom:72px;width:min(340px,calc(100% - 24px));max-height:calc(100% - 200px);overflow:auto;padding:16px;border-radius:20px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--sh);transform:translateY(16px) scale(.97);opacity:0;visibility:hidden;transition:transform .3s cubic-bezier(.2,1.3,.4,1),opacity .2s,visibility 0s .3s}
@@ -320,7 +320,7 @@ body.flat #scene,body.flat #hint{display:none}
 <button class="tool" id="acctBtn" type="button" aria-expanded="false" aria-controls="acct" aria-label="Compte et sauvegarde"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6" fill="currentColor"/></svg></button>
 <button class="tool" id="homeBtn" type="button" aria-label="Recentrer la vue"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg></button>
 </nav>
-<style>#hint{position:absolute;z-index:5;left:50%;transform:translateX(-50%);white-space:nowrap;bottom:68px;transition:opacity .6s}#hint.off{opacity:0}margin:0;font-size:13px;font-weight:600;color:var(--ink2);background:var(--panel);padding:6px 12px;border-radius:12px}@media(max-width:900px){#hint{display:none}}</style>
+<style>#hint{position:absolute;z-index:5;left:50%;transform:translateX(-50%);white-space:nowrap;bottom:68px;transition:opacity .6s;margin:0;font-size:13px;font-weight:600;color:var(--ink2);background:var(--panel);padding:6px 12px;border-radius:12px}#hint.off{opacity:0}@media(max-width:900px){#hint{display:none}}</style>
 <p id="hint">Glisser pour tourner · molette pour zoomer</p>
 </div>
 

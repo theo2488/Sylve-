@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sylve, essai du lot 2 : la flore</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'">
+<link rel="icon" href="data:,">
+<style>
+html,body{height:100%;margin:0}
+body{background:#cfd8cf;color:#22301f;font:500 15px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.panneau{position:absolute;left:12px;top:12px;max-width:340px;background:rgba(246,244,236,.94);border:1px solid rgba(34,48,31,.25);border-radius:10px;padding:10px 14px;box-shadow:0 6px 20px rgba(30,40,20,.18)}
+.panneau h1{font-size:17px;margin:0 0 4px}
+.panneau p{margin:4px 0}
+.panneau nav{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px}
+.panneau a{color:#1f5a22}
+.panneau a:focus-visible,.panneau button:focus-visible{outline:3px solid #b9770a;outline-offset:2px}
+.panneau a[aria-current=true]{font-weight:700;text-decoration:none;color:#22301f}
+#etat{position:absolute;left:12px;bottom:12px;background:rgba(246,244,236,.94);border:1px solid rgba(34,48,31,.25);border-radius:8px;padding:4px 10px;font:500 13px/1.4 ui-monospace,Menlo,Consolas,monospace}
+#test{position:absolute;right:12px;top:12px;bottom:12px;overflow:auto;background:rgba(246,244,236,.97);border:1px solid rgba(34,48,31,.25);border-radius:10px;padding:10px 14px;font:500 13px/1.35 ui-monospace,Menlo,Consolas,monospace}
+#test table{border-collapse:collapse}
+#test th,#test td{padding:1px 8px;text-align:right}
+#test th:first-child,#test td:first-child{text-align:left}
+#test .non{color:#a01818;font-weight:700}
+#atlas{position:absolute;inset:0;overflow:auto;background:#6f7a6a}
+#atlas canvas{display:block;background-image:linear-gradient(45deg,#7d8878 25%,transparent 25%,transparent 75%,#7d8878 75%),linear-gradient(45deg,#7d8878 25%,#6f7a6a 25%,#6f7a6a 75%,#7d8878 75%);background-size:32px 32px;background-position:0 0,16px 16px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Présentoir des 33 plantes de Sylve, rangées par milieu"></canvas>
+<div id="atlas" hidden></div>
+<div class="panneau">
+  <h1>Flore de Sylve : présentoir</h1>
+  <p>Pour chaque espèce : le niveau proche à gauche, le niveau lointain à droite, un massif derrière. Faites tourner la vue à la souris.</p>
+  <nav id="milieux" aria-label="Cadrer un milieu"></nav>
+  <nav id="options" aria-label="Qualité et outils"></nav>
+</div>
+<div id="etat" role="status"></div>
+<div id="test" hidden></div>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="js/data.js"></script>
+<script src="js/moteur/flore.js"></script>
+<script src="js/moteur/essai-flore.js"></script>
+</body>
+</html>

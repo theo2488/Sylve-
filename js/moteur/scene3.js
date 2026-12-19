@@ -1,0 +1,881 @@
+// Sylve, moteur 3D, lot 1 : les scènes et la façade window.SylveScene.
+// Un « monde » = l'île complète ('ile') ou la scène d'un milieu ('mare', 'foret'…).
+// Ce fichier assemble le terrain, l'eau, la flore (window.SylveFlore), la faune (window.SylveFaune)
+// et les effets (window.SylveEffets), gère la caméra, la sélection et la qualité automatique.
+// Même interface que js/scene.js, que ce moteur remplace.
+(function () {
+  'use strict';
+  const T = window.THREE, D = window.SYLVE, G = window.SylveGfx;
+  if (!T || !D || !G || !G.creerRendu) return;
+  const { RNG, clamp, lisse, lerp, fbm2, easeIO, easeOut, easeBack } = G.outils, u = G.u;
+  const WATER_Y = G.WATER_Y, CENTERS = G.CENTERS;
+  const BIO = {};
+  D.plantes.concat(D.animaux).forEach(o => { BIO[o.id] = o.biome; });
+
+  // ---------- état ----------
+  let rendu, renderer, scene, camera, controls, ciel, ilots, cb = {};
+  const worlds = {}, extra = {};
+  let R = null;
+  let flight = null, night = false, insetPx = 0, insetCur = 0;
+  let frameN = 0, lastHit = 0, veiled = false, quality = 2, qFixe = false, perfT = 0, perfN = 0, perfS = 0, besoin = 6, temps = 0;
+  const homeDir = new T.Vector3(.5, .62, .78).normalize();
+  const demande = n => { besoin = Math.max(besoin, n || 3); };
+
+  // ---------- lots 2 et 3 : interfaces du contrat, avec remplaçants si un lot manque ou échoue ----------
+  let Flore = null, Faune = null, Effets = null, floreS = null, fauneS = null, effetsS = null;
+  const avert = (quoi, e) => { if (window.console) console.warn('Sylve : ' + quoi + ' indisponible, remplaçant utilisé.', e || ''); };
+  const secFlore = () => floreS || (floreS = G.remplacants.flore(), floreS.init(T, { qualite: quality }), floreS);
+  const secFaune = () => fauneS || (fauneS = G.remplacants.faune(), fauneS.init(T, { qualite: quality }), fauneS);
+  const secEffets = () => effetsS || (effetsS = G.remplacants.effets(), effetsS.init(T, { qualite: quality }), effetsS);
+  // Les effets du lot 3 attendent une couleur de soleil entre 0 et 1, la flore du lot 2 une couleur qui porte l'intensité.
+  // Les effets lisent l'uniforme à leur création : on leur présente la teinte pendant cet appel seulement.
+  function avecTeinte(f) { const c = u.uSoleilCouleur; u.uSoleilCouleur = u.uSoleilTeinte; try { return f(); } finally { u.uSoleilCouleur = c; } }
+  function brancher() {
+    const essai = (nom, o, ok, sec) => { if (!o || !ok(o)) return sec(); try { if (o.init) o.init(T, { qualite: quality, mouvementReduit: G.params.get('rm') === '1' }); return o; } catch (e) { avert(nom, e); return sec(); } };
+    Flore = essai('la flore', window.SylveFlore, o => o.geometrie && o.materiau && o.especes, secFlore);
+    Faune = essai('la faune', window.SylveFaune, o => o.creer, secFaune);
+    Effets = avecTeinte(() => essai('les effets', window.SylveEffets, o => o.brume || o.chantier || o.orogenese || o.ambiance, secEffets));
+  }
+  // appelle un effet du lot 3 ; en cas d'absence ou d'erreur, celui du remplaçant
+  function fx(nom, a, b) {
+    if (Effets[nom]) { try { const r = avecTeinte(() => Effets[nom](a, b)); if (r && r.objet) return r; } catch (e) { avert('effet « ' + nom + ' »', e); } }
+    return secEffets()[nom](a, b);
+  }
+  // Tout ce qu'il faut pour instancier une espèce : fiche, géométries des deux niveaux de détail, matériaux.
+  const FL = {}, HL = new Map();
+  function surligne(m, force) { // copie d'un matériau, éclairée de l'intérieur (survol et mise en évidence)
+    const k = m.uuid + '|' + force; if (HL.has(k)) return HL.get(k);
+    let h = m;
+    try {
+      h = m.clone(); h.onBeforeCompile = m.onBeforeCompile;
+      if (m.customProgramCacheKey !== T.Material.prototype.customProgramCacheKey) h.customProgramCacheKey = m.customProgramCacheKey;
+      if (h.emissive) { h.emissive = new T.Color(1, .8, .42); h.emissiveIntensity = force; }
+      if (h.color && force > .3) h.color = h.color.clone().multiplyScalar(1.25);
+      h.userData = { force };
+    } catch (e) { h = m; }
+    HL.set(k, h); return h;
+  }
+  function floreDe(id) {
+    if (FL[id]) return FL[id];
+    const lire = F => {
+      const def = F.especes[id]; if (!def) throw new Error('espèce inconnue : ' + id);
+      const g = [F.geometrie(id, 0), F.geometrie(id, 1)], mat = F.materiau(id);
+      if (!g[0] || !g[1] || !mat || !g[0].attributes.position) throw new Error('modèle incomplet : ' + id);
+      g.forEach(x => { if (!x.boundingSphere) x.computeBoundingSphere(); });
+      let ombre = null;
+      if (F.materiauOmbre) { try { ombre = F.materiauOmbre(id); } catch (e) { ombre = null; } }
+      if (!ombre && mat.map && mat.alphaTest > 0) ombre = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: mat.map, alphaTest: mat.alphaTest, side: T.DoubleSide });
+      const tri = x => (x.index ? x.index.count : x.attributes.position.count) / 3;
+      return { def: Object.assign({ type: 'herbe', hauteur: .4, emprise: .2, rayonClic: .25 }, def), g, mat, ombre, tris: [tri(g[0]), tri(g[1])], matHL: surligne(mat, .55), matGlow: surligne(mat, .28) };
+    };
+    try { FL[id] = lire(Flore); } catch (e) { avert('plante « ' + id + ' »', e); FL[id] = lire(secFlore()); }
+    return FL[id];
+  }
+  let HB = null;
+  function herbeDeFond() {
+    if (HB) return HB;
+    const lire = F => { const a = F.herbe(0), b = F.herbe(1); if (!a || !b || !a.geometrie || !b.geometrie) throw new Error('herbe'); const tri = x => (x.index ? x.index.count : x.attributes.position.count) / 3; return { g: [a.geometrie, b.geometrie], mat: [a.materiau, b.materiau], tris: [tri(a.geometrie), tri(b.geometrie)], F }; };
+    try { HB = lire(Flore); } catch (e) { avert("l'herbe de fond", e); HB = lire(secFlore()); }
+    return HB;
+  }
+  function teinteSol(b) { try { const c = HB.F.solTeinte(b); if (c && c.isColor) return c; } catch (e) { /* remplaçant ci-dessous */ } return secFlore().solTeinte(b); }
+
+  // ---------- monde courant : raccourcis ----------
+  const locked = b => !!(R.bvis[b] && R.bvis[b].t < 1);
+  const grow = (r, bt) => G.RM ? 1 : Math.max(0, easeBack(clamp((r.introT - bt) / .75, 0, 1)));
+  const visOf = (r, b) => { const v = r.bvis[b]; if (!v) return 1; return G.RM ? (v.t ? 1 : 0) : Math.max(0, easeBack(clamp(v.v, 0, 1))); };
+  const birth = (r, d) => r.building ? 1.1 + d * .045 : r.introT;
+
+  // ---------- placement (règles de buildPlants et spot de l'ancien moteur) ----------
+  function spot(r, biome, test, minD, essais) {
+    const tk = r.taken;
+    const p = r.geo.lieu(r.rnd, biome, (x, z, h) => {
+      if (test ? !test(x, z, h) : h < WATER_Y + .1) return false;
+      if (minD) for (let i = 0; i < tk.length; i++) if (Math.hypot(tk[i][0] - x, tk[i][1] - z) < minD + tk[i][2]) return false;
+      return true;
+    }, essais);
+    if (p && minD) tk.push([p.x, p.z, minD * .5]);
+    return p;
+  }
+  function spOf(r, id, kind) {
+    let s = r.species[id]; if (s) return s;
+    s = r.species[id] = { id, kind: kind || 'plante', bio: BIO[id], inst: [], count: 0, glowT: 0, glow: 0, sale: true, animFin: 0, lods: null, cap: 0, n0: 0, montre: [false, false] };
+    r.liste.push(s);
+    if (s.kind === 'plante') { s.F = floreDe(id); s.def = s.F.def; }
+    return s;
+  }
+  const _m4 = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _p = new T.Vector3(), _s = new T.Vector3(1, 1, 1), _v = new T.Vector3();
+  function ajoute(r, s, p) {
+    const ty = s.def.type, rnd = r.rnd, ligneux = ty === 'arbre' || ty === 'arbuste';
+    const sc = ligneux ? lerp(.85, 1.15, rnd()) : .8 + rnd() * .45, incl = ty === 'arbre' ? .03 : ty === 'arbuste' ? .05 : ty === 'flottante' || s.id === 'lierre' ? 0 : .11;
+    _e.set((rnd() - .5) * 2 * incl, p.yaw != null ? p.yaw : rnd() * 6.283, (rnd() - .5) * 2 * incl, 'YXZ'); _m4.makeRotationFromEuler(_e);
+    const e = _m4.elements, k = .88 + rnd() * .24, d = Math.hypot(p.x, p.z), bt = birth(r, d);
+    const it = { x: p.x, y: p.y, z: p.z, sc, m: [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10]], tint: [k, k, k * (.94 + rnd() * .12)], d, bt };
+    s.inst.push(it); s.count++; s.sale = true; s.animFin = Math.max(s.animFin, bt + .8);
+    if (s.lods && s.inst.length > s.cap) monter(r, s, s.cap * 2);
+    return it;
+  }
+  // deux maillages instanciés par espèce : niveau proche et niveau lointain
+  function monter(r, s, cap) {
+    if (s.lods) s.lods.forEach(im => { r.grp.remove(im); im.dispose(); });
+    s.cap = cap; const ty = s.def.type, ligneux = ty === 'arbre' || ty === 'arbuste';
+    s.lods = [0, 1].map(l => {
+      const im = new T.InstancedMesh(s.F.g[l], s.F.mat, cap);
+      im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+      im.instanceMatrix.setUsage(T.DynamicDrawUsage); im.instanceColor.setUsage(T.DynamicDrawUsage);
+      im.count = 0; im.visible = false; im.frustumCulled = false; im.receiveShadow = true;
+      im.castShadow = ligneux || (l === 0 && s.def.hauteur > .55);
+      if (s.F.ombre) im.customDepthMaterial = s.F.ombre;
+      if (ligneux || s.bio === 'mare') im.layers.enable(1); // visibles dans le reflet de la mare
+      im.userData.sp = s; r.grp.add(im); return im;
+    });
+    s.sale = true;
+  }
+
+  function semerPlantes(r) {
+    const g = r.geo, isle = g.ile, F = isle ? 1 : 2.3, N = n => Math.round(n * F), has = b => isle || g.mode === b, rnd = r.rnd, rr = (a, b) => a + (b - a) * rnd();
+    const PL = r.place;
+    const large = (b, test, d) => () => spot(r, b, test, d, 500) || spot(r, b, test, d * .6, 400) || spot(r, b, test, d * .3, 300) || spot(r, b, test);
+    const sem = (id, n, placer) => { PL[id] = placer; const s = spOf(r, id); for (let i = 0; i < n; i++) { const p = placer(); if (p) ajoute(r, s, p); } };
+    if (has('friche')) { const f = () => spot(r, 'friche'); sem('polytric', N(26), f); sem('trefle', N(22), f); sem('pissenlit', N(22), f); sem('ortie', N(16), f); }
+    if (has('prairie')) { const f = () => spot(r, 'prairie'); sem('dactyle', N(26), f); sem('luzerne', N(18), f); sem('sauge', N(20), f); sem('marguerite', N(24), f); sem('coquelicot', N(26), f); }
+    if (has('mare')) {
+      const bank = (lo, hi) => () => spot(r, 'mare', (x, z) => { const d = g.dPond(x, z); return d > lo && d < hi; });
+      sem('roseau', N(22), bank(2.3, 3.4)); sem('massette', N(14), bank(2.4, 3.3)); sem('iris', N(14), bank(2.6, 3.6));
+      // nénuphars : espacés tant qu'il reste de la place, serrés ensuite
+      const pad = () => { const p = spot(r, 'mare', (x, z) => g.dPond(x, z) < 2.3, .42, 200) || spot(r, 'mare', (x, z) => g.dPond(x, z) < 2.3); return p && { x: p.x, y: WATER_Y + .012, z: p.z }; };
+      sem('nenuphar', N(13), pad);
+    }
+    if (has('bocage')) {
+      const hk = ['aubepine', 'noisetier', 'sureau', 'prunellier'];
+      const hedgeSpot = () => {
+        for (let k = 0; k < 60; k++) {
+          const row = g.rows[Math.floor(rnd() * g.rows.length)], x = rr(g.hx0, g.hx1), z = g.hedgeZ(x) + row + rr(-.2, .2);
+          if (g.sdBox(x, z) > -.8 || g.dPath(x, z) < .7 || r.taken.some(t => Math.hypot(t[0] - x, t[1] - z) < .75)) continue;
+          r.taken.push([x, z, .4]); return { x, y: g.height(x, z), z };
+        }
+        return null;
+      };
+      hk.forEach(id => { PL[id] = hedgeSpot; spOf(r, id); });
+      let k = 0;
+      g.rows.forEach((row, ri) => {
+        for (let x = g.hx0 + ri * .4; x < g.hx1; x += 1.15) {
+          const z = g.hedgeZ(x) + row + rr(-.15, .15);
+          if (g.sdBox(x, z) > -.8 || g.dPath(x, z) < .7) continue;
+          ajoute(r, spOf(r, hk[k++ % 4]), { x, y: g.height(x, z), z }); r.taken.push([x, z, .6]);
+        }
+      });
+    }
+    if (has('foret')) {
+      const clear = (x, z) => Math.hypot(x - g.clear.x, z - g.clear.z) > 1.5;
+      sem('chene', N(7), large('foret', (x, z, h) => h > -.2 && clear(x, z), 1.7));
+      sem('hetre', N(5), large('foret', (x, z, h) => h > -.2 && clear(x, z), 1.6));
+      // le lierre tapisse le pied des chênes
+      const tronc = floreDe('chene').def.rayonTronc || (Flore.simple ? .2 : .3);
+      const ivy = () => { const oaks = spOf(r, 'chene').inst; if (!oaks.length) return null; const o = oaks[Math.floor(rnd() * oaks.length)], a = rnd() * 6.283, d = tronc * o.sc + rr(.12, .5), x = o.x + Math.cos(a) * d, z = o.z + Math.sin(a) * d; return { x, y: g.height(x, z), z }; };
+      sem('lierre', N(20), ivy);
+      sem('ail', N(22), () => spot(r, 'foret', (x, z, h) => h > -.2 && clear(x, z)));
+    }
+    if (has('ripisylve')) {
+      const wet = (x, z, h) => g.dStream(x, z) > .75 && h > WATER_Y + .05 && (isle || g.dStream(x, z) < 4.5);
+      sem('saule', N(4), large('ripisylve', wet, 1.4)); sem('aulne', N(4), large('ripisylve', wet, 1.3)); sem('peuplier', N(3), large('ripisylve', wet, 1.3));
+      sem('reine', N(16), () => spot(r, 'ripisylve', wet));
+    }
+    if (has('montagne')) {
+      sem('sapin', N(9), large('montagne', (x, z, h) => h > .6 && h < 3.9, 1.1));
+      sem('myrtille', N(5), large('montagne', (x, z, h) => h > .2 && h < 1.6, .8));
+      sem('gentiane', N(12), () => spot(r, 'montagne', (x, z, h) => h > 1.3 && h < 2.8));
+      sem('arnica', N(14), () => spot(r, 'montagne', (x, z, h) => h > 1.2 && h < 2.7));
+    }
+    if (has('tourbiere')) {
+      const peat = () => spot(r, 'tourbiere', (x, z, h) => h > WATER_Y);
+      sem('sphaigne', N(26), peat); sem('linaigrette', N(22), peat); sem('canneberge', N(12), peat); sem('drosera', N(12), peat);
+    }
+    r.liste.forEach(s => { if (s.kind === 'plante') { s.n0 = s.inst.length; monter(r, s, s.n0 + 88); } });
+  }
+
+  // ---------- herbe de fond : touffes instanciées par milieu, denses seulement près de la caméra ----------
+  const HERBE_N = { ile: [9000, 17000, 26000], milieu: [5000, 9000, 14000] };
+  function semerHerbe(r) {
+    const g = r.geo, isle = g.ile, total = (isle ? HERBE_N.ile : HERBE_N.milieu)[quality], rnd = RNG(isle ? 77 : 170 + r.mode.length * 7), hb = herbeDeFond();
+    const L = {}, jaune = [1.35, 1.2, .72];
+    let n = 0;
+    for (let k = 0; k < total * 4 && n < total; k++) {
+      const x = lerp(-g.W + .3, g.W - .3, rnd()), z = lerp(-g.DP + .3, g.DP - .3, rnd());
+      if (g.sdBox(x, z) > -.22) continue;
+      const h = g.height(x, z); if (h < WATER_Y + .04) continue;
+      const b = g.biomeAt(x, z), dp = g.dPath(x, z); if (dp < .42) continue;
+      let dens = 1, s = 1, sy = 1, ton = fbm2(x * .35 + 50, z * .35 + 9, 3);
+      if (b === 'friche') { const nu = lisse(.38, .62, fbm2(x * .45 + 20, z * .45 + 4, 3)); dens = .8 - nu * .66; s = .62 + rnd() * .35; sy = .8 + rnd() * .5; ton = clamp(ton * 1.3 - .25 + nu * .3, 0, 1); }
+      else if (b === 'prairie') { s = .95 + rnd() * .5; sy = 1 + rnd() * .55; }
+      else if (b === 'mare') { const pr = 1 - lisse(WATER_Y + .1, WATER_Y + .7, h); s = 1 + rnd() * .45 + pr * .3; sy = 1.1 + rnd() * .5; if (h < WATER_Y + .1) dens = .45; }
+      else if (b === 'foret') { dens = .5; s = .7 + rnd() * .4; sy = .8 + rnd() * .4; }
+      else if (b === 'ripisylve') { dens = g.dStream(x, z) < .75 ? .25 : .95; s = .95 + rnd() * .45; sy = 1 + rnd() * .5; }
+      else if (b === 'tourbiere') { dens = .32; s = .7 + rnd() * .4; sy = 1 + rnd() * .6; }
+      else if (b === 'montagne') { if (h > 2.4) continue; const m = g.matiere(x, z, h); if (m.roche > .3) continue; dens = .8 - lisse(1.2, 2.4, h) * .4; s = .6 + rnd() * .35; sy = .7 + rnd() * .4; }
+      else { dens = .9; s = .9 + rnd() * .4; }
+      if (dp < .7) dens *= .4;
+      if (rnd() > dens) continue;
+      const c = teinteSol(b), kk = .84 + rnd() * .32, t = clamp(ton * 1.7 - .5 + (rnd() - .5) * .35, 0, 1) * (b === 'foret' ? .3 : .55);
+      (L[b] = L[b] || []).push(x, h - .012, z, rnd() * 6.283, (rnd() - .5) * .22, (rnd() - .5) * .22, s, sy, c.r * lerp(1, jaune[0], t) * kk, c.g * lerp(1, jaune[1], t) * kk, c.b * lerp(1, jaune[2], t) * kk);
+      n++;
+    }
+    r.herbeN = n;
+    for (const b in L) {
+      const A = L[b], m = A.length / 11, M0 = new Float32Array(m * 16), col = new Float32Array(m * 3);
+      for (let i = 0; i < m; i++) {
+        const o = i * 11; _e.set(A[o + 4], A[o + 3], A[o + 5], 'YXZ'); _q.setFromEuler(_e);
+        _m4.compose(_p.set(A[o], A[o + 1], A[o + 2]), _q, _v.set(A[o + 6], A[o + 6] * A[o + 7], A[o + 6])); M0.set(_m4.elements, i * 16);
+        col[i * 3] = A[o + 8]; col[i * 3 + 1] = A[o + 9]; col[i * 3 + 2] = A[o + 10];
+      }
+      const mk = (l, cap) => { const im = new T.InstancedMesh(hb.g[l], hb.mat[l], Math.max(1, cap)); im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(Math.max(1, cap) * 3), 3); im.instanceMatrix.setUsage(T.DynamicDrawUsage); im.count = 0; im.visible = false; im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; r.grp.add(im); return im; };
+      r.herbes[b] = { n: m, M0, col, im: [mk(0, m), mk(1, m)], sale: true, montre: [false, false] };
+    }
+  }
+  // budgets de triangles de l'herbe (lointain, proche) et distances de détail selon la qualité
+  const HERBE_TRI = [[60000, 0], [105000, 110000], [165000, 220000]];
+  const D_HERBE = [0, 12, 17], D_PLANTE = { arbre: [0, 18, 26], arbuste: [0, 14, 20], herbe: [0, 9, 13], flottante: [0, 30, 45] }, MAX0 = { arbre: 14, arbuste: 18, herbe: 60, flottante: 95 };
+  function majHerbe(r, cam, force) {
+    const hb = HB, pas = Math.max(1, Math.round(r.herbeN / Math.max(1, HERBE_TRI[quality][0] / hb.tris[1]))), gros = Math.min(1.9, 1 + (pas - 1) * .22);
+    let reste = Math.floor(HERBE_TRI[quality][1] / hb.tris[0]); const dn = D_HERBE[quality], dn2 = dn * dn;
+    for (const b in r.herbes) {
+      const H = r.herbes[b], v = r.bvis[b], anime = v && v.v !== v.t;
+      if (!H.sale && !force && !anime) continue;
+      H.sale = false;
+      const vb = visOf(r, b), a0 = H.im[0], a1 = H.im[1];
+      if (vb <= .001) { a0.count = a1.count = 0; H.montre[0] = H.montre[1] = false; continue; }
+      const e0 = a0.instanceMatrix.array, e1 = a1.instanceMatrix.array, c0 = a0.instanceColor.array, c1 = a1.instanceColor.array, M0 = H.M0, col = H.col;
+      let n0 = 0, n1 = 0;
+      for (let i = 0; i < H.n; i++) {
+        const o = i * 16, dx = M0[o + 12] - cam.x, dy = M0[o + 13] - cam.y, dz = M0[o + 14] - cam.z, pres = dn2 > 0 && reste > 0 && dx * dx + dy * dy + dz * dz < dn2;
+        if (!pres && i % pas) continue;
+        const e = pres ? e0 : e1, c = pres ? c0 : c1, w = (pres ? n0 : n1), q = w * 16, k = pres ? vb : vb * gros;
+        for (let j = 0; j < 12; j++) e[q + j] = M0[o + j] * k;
+        e[q + 3] = e[q + 7] = e[q + 11] = 0; e[q + 12] = M0[o + 12]; e[q + 13] = M0[o + 13]; e[q + 14] = M0[o + 14]; e[q + 15] = 1;
+        c[w * 3] = col[i * 3]; c[w * 3 + 1] = col[i * 3 + 1]; c[w * 3 + 2] = col[i * 3 + 2];
+        if (pres) { n0++; reste--; } else n1++;
+      }
+      a0.count = n0; a1.count = n1; H.montre[0] = n0 > 0; H.montre[1] = n1 > 0;
+      a0.instanceMatrix.needsUpdate = a1.instanceMatrix.needsUpdate = a0.instanceColor.needsUpdate = a1.instanceColor.needsUpdate = true;
+    }
+  }
+  // répartit les pieds d'une espèce entre le niveau proche et le niveau lointain, avec pousse et dévoilement
+  function majEspece(r, s, cam) {
+    s.sale = false;
+    const vb = visOf(r, s.bio), a0 = s.lods[0], a1 = s.lods[1];
+    if (vb <= .001) { a0.count = a1.count = 0; s.montre[0] = s.montre[1] = false; return; }
+    const ty = s.def.type, dl = D_PLANTE[ty] ? D_PLANTE[ty][quality] : 0, d2 = dl * dl, max0 = MAX0[ty] || 40;
+    const e0 = a0.instanceMatrix.array, e1 = a1.instanceMatrix.array, c0 = a0.instanceColor.array, c1 = a1.instanceColor.array;
+    let n0 = 0, n1 = 0;
+    for (let i = 0; i < s.inst.length; i++) {
+      const it = s.inst[i], k = it.sc * grow(r, it.bt) * vb; it.k = k;
+      if (k <= .002) continue;
+      const dx = it.x - cam.x, dy = it.y - cam.y, dz = it.z - cam.z, pres = d2 > 0 && n0 < max0 && dx * dx + dy * dy + dz * dz < d2;
+      const e = pres ? e0 : e1, c = pres ? c0 : c1, w = pres ? n0++ : n1++, q = w * 16, m = it.m;
+      e[q] = m[0] * k; e[q + 1] = m[1] * k; e[q + 2] = m[2] * k; e[q + 3] = 0; e[q + 4] = m[3] * k; e[q + 5] = m[4] * k; e[q + 6] = m[5] * k; e[q + 7] = 0;
+      e[q + 8] = m[6] * k; e[q + 9] = m[7] * k; e[q + 10] = m[8] * k; e[q + 11] = 0; e[q + 12] = it.x; e[q + 13] = it.y; e[q + 14] = it.z; e[q + 15] = 1;
+      c[w * 3] = it.tint[0]; c[w * 3 + 1] = it.tint[1]; c[w * 3 + 2] = it.tint[2];
+    }
+    a0.count = n0; a1.count = n1; s.montre[0] = n0 > 0; s.montre[1] = n1 > 0;
+    a0.instanceMatrix.needsUpdate = a1.instanceMatrix.needsUpdate = a0.instanceColor.needsUpdate = a1.instanceColor.needsUpdate = true;
+  }
+
+  // ---------- animaux ----------
+  function animal(r, id, x, y, z, yaw, graine) {
+    const s = spOf(r, id, 'animal'), opt = { hauteurSol: (px, pz) => r.terrain.hauteur(px, pz), graine };
+    let a = null;
+    try { a = Faune.creer(id, opt); } catch (e) { avert('animal « ' + id + ' »', e); }
+    if (!a || !a.objet) a = secFaune().creer(id, opt);
+    const o = a.objet; o.position.set(x, y, z); if (yaw != null) o.rotation.y = yaw;
+    const it = { sp: s, a, o, corps: a.corps || o, s0: o.scale.x || 1, rc: a.rayonClic || .4, hv: 0, hvv: 0, ht: 0, x, y, z };
+    s.inst.push(it); s.count++; r.animaux.push(it); r.grp.add(o);
+    if (a.materiaux && !s.mats) s.mats = a.materiaux.filter(m => m && m.emissive);
+    return it;
+  }
+  function poserAnimaux(r) {
+    const g = r.geo, isle = g.ile, has = b => isle || g.mode === b, sol = (x, z) => g.height(x, z);
+    if (has('prairie')) {
+      const mc = isle ? { x: -3, z: -5.5 } : { x: 0, z: 0 };
+      animal(r, 'machaon', mc.x, sol(mc.x, mc.z), mc.z, null, 1);
+      for (let b = 0; b < (isle ? 2 : 3); b++) { const c = isle ? { x: -4 + b * 3, z: -6.5 + b * 2 } : { x: -3 + b * 3, z: -2 + b * 2 }; animal(r, 'bourdon', c.x, sol(c.x, c.z), c.z, null, 2 + b); }
+    }
+    if (has('mare')) {
+      animal(r, 'libellule', g.POND.x, WATER_Y, g.POND.z, null, 5);
+      const pads = spOf(r, 'nenuphar').inst, p = pads[0] || { x: g.POND.x, z: g.POND.z };
+      animal(r, 'grenouille', p.x, WATER_Y + .02, p.z, r.rnd() * 6.28, 6);
+    }
+    if (has('bocage')) {
+      const x = (g.walk[0] + g.walk[1]) / 2, z = g.hedgeZ(x) + g.rows[0] + 1.05;
+      animal(r, 'herisson', x, sol(x, z), z, Math.PI / 2, 7);
+      const perch = ['aubepine', 'noisetier', 'sureau', 'prunellier'].map(id => spOf(r, id)).filter(s => s.inst.length).map(s => ({ it: s.inst[0], h: s.def.hauteur }))[0];
+      if (perch) animal(r, 'mesange', perch.it.x, perch.it.y + perch.h * perch.it.sc * .92, perch.it.z, null, 8); else animal(r, 'mesange', x, sol(x, z) + 1, z, null, 8);
+    }
+    if (has('foret')) { const c = g.clear; animal(r, 'chevreuil', c.x, sol(c.x, c.z), c.z, .6, 9); }
+  }
+
+  // ---------- emprise des milieux : cadrage, brume, élimination hors champ ----------
+  function zoner(r) {
+    const g = r.geo, pts = {}, rnd = r.rnd;
+    for (let x = -g.W + .4; x < g.W; x += 1.35) for (let z = -g.DP + .4; z < g.DP; z += 1.35) {
+      const jx = x + lerp(-.45, .45, rnd()), jz = z + lerp(-.45, .45, rnd());
+      if (g.sdBox(jx, jz) > -.3) continue;
+      const b = g.biomeAt(jx, jz); (pts[b] = pts[b] || []).push({ x: jx, z: jz, r: 1.15 });
+    }
+    r.bbox = {}; r.sph = {}; r.zones = pts;
+    for (const b in pts) {
+      const bb = r.bbox[b] = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 };
+      pts[b].forEach(p => { bb.x0 = Math.min(bb.x0, p.x); bb.x1 = Math.max(bb.x1, p.x); bb.z0 = Math.min(bb.z0, p.z); bb.z1 = Math.max(bb.z1, p.z); });
+      const haut = b === 'montagne' ? 3.5 : 1.5;
+      r.sph[b] = { c: new T.Vector3((bb.x0 + bb.x1) / 2, haut, (bb.z0 + bb.z1) / 2), r: Math.hypot(bb.x1 - bb.x0, bb.z1 - bb.z0) / 2 + 5 + haut, vu: true };
+    }
+  }
+
+  // ---------- anneaux au sol et copie surlignée (survol, sélection) ----------
+  function anneau(couleur, k) {
+    const m = new T.Mesh(new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new T.ShaderMaterial({
+      transparent: true, depthWrite: false, depthTest: false, fog: false, uniforms: { uCol: { value: couleur }, uA: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }',
+      fragmentShader: 'varying vec2 vUv; uniform vec3 uCol; uniform float uA; void main(){ float r = length( vUv - .5 ) * 2.; float a = smoothstep( 1., .97, r ) * smoothstep( ' + k.toFixed(2) + ', ' + (k + .06).toFixed(2) + ', r ) * .8 + smoothstep( 1., .2, r ) * .10; gl_FragColor = vec4( uCol, a * uA );\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}'
+    }));
+    m.visible = false; m.renderOrder = 3; m.frustumCulled = false; return m;
+  }
+
+  function makeWorld(mode) {
+    const g = G.geo(mode), isle = g.ile, rnd = RNG(isle ? 11 : 97 + mode.length * 13);
+    const r = { mode, geo: g, rnd, grp: new T.Group(), species: {}, liste: [], animaux: [], herbes: {}, herbeN: 0, bvis: {}, taken: [], place: {}, works: null, sel: null, introT: 0, building: true, lodPos: new T.Vector3(1e9, 0, 0), brume: null, fogA: {}, fogForce: null };
+    r.terrain = G.terrain.creer(g, { qualite: quality, rnd }); r.grp.add(r.terrain.objet);
+    r.eau = G.eau.creer(g, r.terrain, { qualite: quality }); r.grp.add(r.eau.objet);
+    D.biomes.forEach(b => { r.bvis[b.id] = { v: isle ? 0 : 1, t: isle ? 0 : 1, delay: 0 }; });
+    semerPlantes(r); semerHerbe(r); poserAnimaux(r); zoner(r);
+    r.hoverRing = anneau(new T.Color(1.9, 1.7, 1.2), .88); r.selRing = anneau(new T.Color(1.9, 1.9, 1.9), .9); r.grp.add(r.hoverRing, r.selRing);
+    r.surb = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial()); r.surb.visible = false; r.surb.matrixAutoUpdate = false; r.surb.frustumCulled = false; r.grp.add(r.surb);
+    const sol = (x, z) => Math.max(r.terrain.hauteur(x, z), WATER_Y);
+    if (isle) { r.brume = fx('brume', { zones: r.zones, hauteurSol: sol, geo: g }); r.grp.add(r.brume.objet); for (const b in r.zones) r.fogA[b] = 1; }
+    const dedans = (x, z) => g.sdBox(x, z) < -.4;
+    r.ambiance = fx('ambiance', { emprise: { x0: -g.W, x1: g.W, z0: -g.DP, z1: g.DP, y0: .3, y1: 4.8 }, hauteurSol: sol, dedans, geo: g }); r.grp.add(r.ambiance.objet);
+    r.building = false; r.eau.pondT = r.eau.pondK = 1; r.eau.streamT = r.eau.streamK = 1; r.eau.peatT = r.eau.peatK = 1;
+    return r;
+  }
+
+  // ---------- interaction : rayon de la souris contre des volumes de clic élargis, puis contre le sol ----------
+  const ray = new T.Raycaster(), ndc = new T.Vector2();
+  let hov = null, pend = null, down = null;
+  const keyOf = h => !h ? '' : h.biome ? 'b:' + h.biome : h.sp.id + ':' + (h.sp.kind === 'animal' ? h.sp.inst.indexOf(h.it) : h.idx);
+  function surface(x, z) {
+    let h = R.terrain.hauteur(x, z);
+    const m = R.eau.mare; if (m && m.visible && R.geo.dPond(x, z) < 3.4) h = Math.max(h, m.position.y);
+    return h;
+  }
+  function toucheSol(o, d) {
+    const g = R.geo, haut = 8.5, bas = -1.6;
+    if (d.y >= 0 && o.y > haut) return null;
+    let t = d.y < 0 && o.y > haut ? (haut - o.y) / d.y : 0, tp = t;
+    const fin = Math.min(260, d.y < 0 ? (bas - o.y) / d.y : 260);
+    for (; t <= fin; t += .2) {
+      const x = o.x + d.x * t, z = o.z + d.z * t;
+      if (g.sdBox(x, z) < 0 && o.y + d.y * t <= surface(x, z)) {
+        let a = tp, b = t;
+        for (let i = 0; i < 7; i++) { const m = (a + b) / 2, mx = o.x + d.x * m, mz = o.z + d.z * m; if (g.sdBox(mx, mz) < 0 && o.y + d.y * m <= surface(mx, mz)) b = m; else a = m; }
+        return b;
+      }
+      tp = t;
+    }
+    return null;
+  }
+  function sphere(o, d, cx, cy, cz, rad) { // distance le long du rayon, ou -1
+    const ox = cx - o.x, oy = cy - o.y, oz = cz - o.z, tca = ox * d.x + oy * d.y + oz * d.z; if (tca < 0) return -1;
+    const d2 = ox * ox + oy * oy + oz * oz - tca * tca, r2 = rad * rad; if (d2 > r2) return -1;
+    return tca - Math.sqrt(r2 - d2);
+  }
+  function hitAt(cx, cy) {
+    const rc = renderer.domElement.getBoundingClientRect();
+    ndc.set((cx - rc.left) / rc.width * 2 - 1, -(cy - rc.top) / rc.height * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const o = ray.ray.origin.clone().sub(R.grp.position), d = ray.ray.direction;
+    const tSol = toucheSol(o, d), px = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, rc.height);
+    let best = null, tBest = tSol == null ? 1e9 : tSol + .12;
+    for (const s of R.liste) {
+      if (locked(s.bio)) continue;
+      if (s.kind === 'plante') {
+        const def = s.def, petit = def.type === 'herbe' || def.type === 'flottante';
+        for (let i = 0; i < s.inst.length; i++) {
+          const it = s.inst[i]; if (!(it.k > .3)) continue;
+          const ox = it.x - o.x, oy = it.y - o.y, oz = it.z - o.z, tca = ox * d.x + oy * d.y + oz * d.z; if (tca < 0) continue;
+          const H = def.hauteur * it.k, rad = Math.max((def.rayonClic || def.emprise || .25) * it.k, petit ? Math.min(.4, tca * px * 9) : 0);
+          const d2 = ox * ox + oy * oy + oz * oz - tca * tca; if (d2 > (H + rad) * (H + rad)) continue;
+          const y0 = Math.min(rad * .8, H * .5), y1 = Math.max(H - rad * .8, H * .5), n = Math.max(1, Math.ceil((y1 - y0) / rad) + 1);
+          for (let k = 0; k < n; k++) { const t = sphere(o, d, it.x, it.y + (n > 1 ? lerp(y0, y1, k / (n - 1)) : (y0 + y1) / 2), it.z, rad); if (t >= 0 && t < tBest) { tBest = t; best = { sp: s, it, idx: i }; } }
+        }
+      } else if (visOf(R, s.bio) > .5) for (const it of s.inst) {
+        it.corps.getWorldPosition(_v).sub(R.grp.position);
+        const dist = _v.distanceTo(o), t = sphere(o, d, _v.x, _v.y, _v.z, Math.max(it.rc * it.o.scale.x / it.s0, Math.min(.6, dist * px * 13)));
+        if (t >= 0 && t < tBest) { tBest = t; best = { sp: s, it }; }
+      }
+    }
+    if (best) { best.point = o.clone().addScaledVector(d, tBest); return best; }
+    if (tSol == null) return null;
+    const p = o.clone().addScaledVector(d, tSol), b = R.geo.biomeAt(p.x, p.z);
+    return { biome: b, locked: locked(b), point: p };
+  }
+  function anchorOf(h) {
+    if (!h) return null;
+    if (h.biome) return h.point;
+    if (h.sp.kind === 'animal') { h.it.corps.getWorldPosition(_v).sub(R.grp.position); return { x: _v.x, y: surface(_v.x, _v.z), z: _v.z }; }
+    return h.it;
+  }
+  function setHover(h, cx, cy) {
+    const k = keyOf(h), changed = k !== keyOf(hov);
+    if (changed) {
+      if (hov && hov.sp) { hov.sp.glowT = 0; if (hov.sp.kind === 'animal') hov.it.ht = 0; }
+      hov = h; R.surb.visible = false;
+      if (h && h.sp) { h.sp.glowT = 1; if (h.sp.kind === 'animal') h.it.ht = 1; }
+      renderer.domElement.style.cursor = h ? 'pointer' : 'grab'; demande();
+    }
+    if (h) { const a = anchorOf(h); R.hoverRing.position.set(a.x, Math.max(a.y || 0, h.biome ? -9 : WATER_Y) + .04, a.z); R.hoverRing.userData.r = h.biome ? 1.7 : h.sp.kind === 'animal' ? Math.max(.4, h.it.rc * 1.1) : Math.max(.3, (h.sp.def.emprise || .25) * h.it.sc * 1.35); }
+    if (cb.hover) cb.hover(h ? (h.biome ? { id: h.biome, kind: 'biome', locked: h.locked } : { id: h.sp.id, kind: h.sp.kind }) : null, cx, cy);
+  }
+  function onMove(e) { pend = e; }
+  function onDown(e) { down = { x: e.clientX, y: e.clientY }; }
+  function onUp(e) {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) { down = null; return; }
+    down = null;
+    const h = hitAt(e.clientX, e.clientY);
+    if (!h) return;
+    const a = anchorOf(h), p = { x: a.x, y: a.y || 0, z: a.z };
+    select(p, h.biome ? 2.6 : h.sp.kind === 'animal' ? 1 : Math.max(.5, (h.sp.def.emprise || .3) * 2.2));
+    if (cb.pick) cb.pick(h.biome ? { id: h.biome, kind: 'biome', locked: h.locked } : { id: h.sp.id, kind: h.sp.kind });
+    const t = new T.Vector3(p.x, p.y + .5, p.z);
+    flyTo(controls.target.clone().lerp(t, .35), camera.position.distanceTo(controls.target), null, .9);
+  }
+  function select(a, size) {
+    demande();
+    if (!a) { R.sel = null; return; }
+    R.sel = { a, size: size || 1 };
+    R.selRing.position.set(a.x, Math.max(a.y || 0, WATER_Y) + .05, a.z);
+  }
+
+  // ---------- caméra ----------
+  function flyTo(target, dist, dir, dur) {
+    const tg = target.clone();
+    const d = (dir ? dir.clone() : camera.position.clone().sub(controls.target)).normalize();
+    const pos = tg.clone().addScaledVector(d, dist);
+    demande(4);
+    if (G.RM) { controls.target.copy(tg); camera.position.copy(pos); controls.update(); return; }
+    flight = { t: 0, dur: dur || 1.6, p0: camera.position.clone(), p1: pos, q0: controls.target.clone(), q1: tg, arc: dist * .12 };
+  }
+  // Cadrage : sur l'île, la caméra englobe seulement les milieux débloqués.
+  function frameBox() {
+    if (!R.geo.ile || !R.bbox) return null;
+    const bb = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; let any = false, mt = false;
+    for (const b in R.bbox) if (R.bvis[b] && R.bvis[b].t) { const q = R.bbox[b]; any = true; if (b === 'montagne') mt = true; bb.x0 = Math.min(bb.x0, q.x0); bb.x1 = Math.max(bb.x1, q.x1); bb.z0 = Math.min(bb.z0, q.z0); bb.z1 = Math.max(bb.z1, q.z1); }
+    if (!any) return null;
+    bb.mt = mt; return bb;
+  }
+  const homeT = () => {
+    const bb = frameBox();
+    if (bb) return new T.Vector3((bb.x0 + bb.x1) / 2, bb.mt ? 1 : .2, (bb.z0 + bb.z1) / 2);
+    return new T.Vector3(0, R.geo.mode === 'montagne' ? 1.6 : .3, 0);
+  };
+  const homeDist = () => {
+    const bb = frameBox(), el = renderer.domElement.parentElement, asp = Math.max(.5, (el.clientWidth - insetPx) / (el.clientHeight || 1));
+    if (bb) { const w = bb.x1 - bb.x0 + 3, d = bb.z1 - bb.z0 + 3, need = Math.max(w / Math.min(asp, 1.8), d * 1.2) * 1.05 + 3; return clamp(need, 15, R.geo.home * Math.max(1, 1.55 / asp)); }
+    return R.geo.home * Math.max(1, 1.55 / asp);
+  };
+  function intro(fromFar) {
+    controls.target.copy(homeT());
+    const d = homeDist();
+    camera.position.copy(homeT()).addScaledVector(homeDir, d * (fromFar ? 1.9 : 1.5)).add(new T.Vector3(fromFar ? -10 : -6, fromFar ? 10 : 6, 0));
+    flight = null;
+    flyTo(homeT(), d, homeDir, fromFar ? 2.8 : 2.2);
+  }
+  function applyInset() {
+    const el = renderer.domElement.parentElement, w = el.clientWidth, h = el.clientHeight;
+    if (insetCur > .5) camera.setViewOffset(w + insetCur, h, insetCur, 0, w, h); else camera.clearViewOffset();
+  }
+  function resize() {
+    const el = renderer.domElement.parentElement, w = el.clientWidth || 2, h = el.clientHeight || 2;
+    rendu.taille(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); applyInset(); demande(4);
+  }
+
+  // ---------- relief de la montagne (0 = plaine, 1 = montagne) ----------
+  function setMountain(k) {
+    const r = worlds.ile; if (!r) return;
+    r.terrain.definirMontagne(k); r.eau.definirMontagne(k); demande();
+  }
+
+  // ---------- chantiers ----------
+  function retireChantier(r) { const w = r.works; if (!w) return; r.grp.remove(w.ch.objet); if (w.ch.liberer) { try { w.ch.liberer(); } catch (e) { /* rien */ } } if (r.brume && r.brume.clairiere) r.brume.clairiere(w.b, 0, 0, 0); r.works = null; }
+  function startWorks(b) {
+    const r = worlds.ile, c = CENTERS[b]; if (!r || !c) return;
+    retireChantier(r);
+    const arbres = b === 'foret' ? r.species.chene.inst.concat(r.species.hetre.inst).map(i => ({ x: i.x, y: i.y, z: i.z })) : [];
+    const g = r.geo; let trace;
+    if (b === 'ripisylve') trace = g.STREAM.map(p => [p[0], p[1]]);
+    if (b === 'bocage') { trace = []; for (let x = g.hx0 + .4; x <= g.hx1; x += 1.2) trace.push([x, g.hedgeZ(x)]); }
+    const ch = fx('chantier', b, { x: c[0], z: c[1], hauteurSol: (x, z) => r.terrain.hauteur(x, z, true), trace, geo: g, arbres, niveauEau: WATER_Y });
+    r.works = { b, ch, p: 0, fade: 1, ending: false }; r.grp.add(ch.objet); demande();
+  }
+
+  // ---------- cinématique : la naissance de la montagne ----------
+  let oro = null;
+  const BEATS = [0, 2.6, 8, 12.5, 17, 21];
+  function startOrogeny(cbs) {
+    const r = worlds.ile, MT = r.geo.MT;
+    oro = { t: 0, fx: null, beat: -1, cbs: cbs || {}, unlocked: false, shake: 0, mtVu: false };
+    oro.fx = fx('orogenese', { centre: { x: MT.x, y: 0, z: MT.z }, definirMontagne: k => { oro.mtVu = true; setMountain(k); }, secousse: f => { oro.shake = f || 0; }, hauteurSol: (x, z) => r.terrain.hauteur(x, z), profondeur: -15.5, geo: r.geo }); // les plaques passent sous les pointes du dessous de l'île
+    r.grp.add(oro.fx.objet);
+    setMountain(0); r.fogForce = 0;
+    flyTo(new T.Vector3(4, -3.5, 0), 50, new T.Vector3(.12, .14, 1), G.RM ? .1 : 2.4);
+  }
+  function endOrogeny() {
+    if (!oro) return;
+    const done = oro.cbs.done, r = worlds.ile;
+    if (oro.fx.terminer) { try { oro.fx.terminer(); } catch (e) { /* rien */ } }
+    r.grp.remove(oro.fx.objet); if (oro.fx.liberer) { try { oro.fx.liberer(); } catch (e) { /* rien */ } }
+    setMountain(1); r.fogForce = null;
+    if (!oro.unlocked) { r.bvis.montagne.t = 1; r.bvis.montagne.delay = 0; }
+    r.grp.position.x = r.grp.position.z = 0;
+    oro = null; ciel.soleilLibre(null);
+    if (R === worlds.ile) flyTo(homeT(), homeDist(), homeDir, G.RM ? .1 : 2.2);
+    if (done) done();
+  }
+  function stepOrogeny(t, dt) {
+    const o = oro, RM = G.RM, r = worlds.ile; o.t += dt * (RM ? 3 : 1);
+    const T0 = o.t; o.mtVu = false;
+    try { o.fx.maj(t, dt); } catch (e) { avert("l'orogenèse", e); }
+    if (!oro) return; // la mise en scène a pu demander la fin
+    if (!o.mtVu) setMountain(easeIO(clamp((T0 - 8) / 9, 0, 1)));
+    for (let i = BEATS.length - 1; i >= 0; i--) if (T0 >= BEATS[i]) { if (o.beat < i) { o.beat = i; if (o.cbs.beat) o.cbs.beat(i); } break; }
+    const shake = RM ? 0 : clamp(o.shake, 0, .3);
+    r.grp.position.x = Math.sin(t * 43) * shake; r.grp.position.z = Math.cos(t * 37) * shake;
+    // cycle jour/nuit accéléré (doux, sans flash)
+    if (!RM && T0 < 20) {
+      const a = T0 * 1.6, day = (Math.sin(a) + 1) / 2, fade = clamp((20 - T0) / 3, 0, 1);
+      ciel.soleilLibre(_v.set(Math.cos(a) * 22, Math.max(4, 6 + Math.sin(a) * 16), 8), 1 - fade + fade * (.35 + .65 * day), 1 - fade + fade * (.55 + .45 * day));
+    } else ciel.soleilLibre(null);
+    if (T0 >= 17 && !o.unlocked) { o.unlocked = true; r.bvis.montagne.t = 1; r.bvis.montagne.delay = .3; }
+    if (T0 >= 9.5 && !o.up) { o.up = true; flyTo(new T.Vector3(r.geo.MT.x - 2, 2.5, r.geo.MT.z + 2), 30, new T.Vector3(.35, .32, 1), RM ? .1 : 4); }
+    if (T0 >= 21 && !o.home) { o.home = true; flyTo(homeT(), homeDist(), homeDir, RM ? .1 : 3); }
+    if (T0 >= 25) endOrogeny();
+  }
+
+  // ---------- achats : ajouter ou retirer une plante dans un monde ----------
+  function addIn(r, id) {
+    const s = r.species[id];
+    if (!s || s.kind !== 'plante' || (r.bvis[s.bio] && r.bvis[s.bio].t < 1)) return false;
+    const ty = s.def.type, herbe = ty === 'herbe' || ty === 'flottante';
+    if (herbe && s.inst.length >= s.n0 + 80) return false;
+    const p = (r.place[id] && r.place[id]()) || spot(r, s.bio);
+    if (!p) return false;
+    ajoute(r, s, p); demande(); return true;
+  }
+  // Retire le dernier pied ajouté d'une espèce (mort de plantes en mode Exigeant).
+  function removeIn(r, id) {
+    const s = r.species[id]; if (!s || s.kind !== 'plante' || s.count <= 0 || !s.inst.length) return false;
+    const it = s.inst.pop(); s.count--; s.sale = true;
+    if (hov && hov.it === it) { hov = null; r.surb.visible = false; }
+    demande(); return true;
+  }
+
+  // ---------- changement de monde ----------
+  function enterWorld(mode) {
+    if (R && R.mode === mode) return;
+    if (hov) setHover(null);
+    if (R) {
+      scene.remove(R.grp);
+      const old = R.mode;
+      if (old !== 'ile') { // on ne garde en mémoire que l'île ; un milieu se reconstruit à la visite suivante
+        R.terrain.liberer(); R.eau.liberer();
+        R.liste.forEach(s => { if (s.lods) s.lods.forEach(im => im.dispose()); });
+        for (const b in R.herbes) R.herbes[b].im.forEach(im => im.dispose());
+        delete worlds[old];
+      }
+    }
+    let r = worlds[mode];
+    if (!r) { // reconstruit le milieu, puis rejoue les plants achetés pendant les visites précédentes
+      r = worlds[mode] = makeWorld(mode);
+      const e = extra[mode] || {};
+      for (const id in e) for (let i = 0; i < Math.min(e[id], 80); i++) addIn(r, id);
+    }
+    R = r; scene.add(R.grp);
+    R.introT = 0; R.sel = null; R.lodPos.set(1e9, 0, 0);
+    R.liste.forEach(s => { if (s.kind !== 'plante') return; s.animFin = 0; s.inst.forEach(it => { it.bt = 1.1 + it.d * .045; s.animFin = Math.max(s.animFin, it.bt + .8); }); s.sale = true; });
+    ciel.ombres(R.geo.ile ? 21 : 12.5, 0, 0);
+    intro(false); demande(6);
+  }
+
+  // ---------- qualité ----------
+  function appliquerQualite(q) {
+    quality = clamp(q, 0, rendu.qMax);
+    rendu.definirQualite(quality); ciel.ombres(R && !R.geo.ile ? 12.5 : 21, 0, 0); ciel.qualite();
+    if (quality === 0) for (const k in worlds) worlds[k].eau.sansReflet();
+    for (const k in worlds) { const r = worlds[k]; r.lodPos.set(1e9, 0, 0); if (r.ambiance) r.ambiance.objet.visible = quality > 0; }
+    scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
+    demande(6);
+  }
+  // Qualité automatique : si l'image met plus de 25 ms en moyenne, on allège (une seule fois par niveau, jamais l'inverse).
+  function autoQuality(raw) {
+    if (qFixe) return;
+    perfT += raw; if (perfT < 4) return; // laisse passer le chargement
+    perfS += raw; perfN++;
+    if (perfS < 2) return;
+    const avg = perfS / perfN; perfS = 0; perfN = 0;
+    if (avg <= .025 || quality === 0) return;
+    appliquerQualite(quality - 1);
+  }
+
+  // ---------- boucle ----------
+  const clock = new T.Clock(), frustum = new T.Frustum(), _pv = new T.Matrix4(), _sph = new T.Sphere(), camL = new T.Vector3();
+  let simule = false;
+  function frame() {
+    requestAnimationFrame(frame);
+    if (document.hidden) return;
+    const raw = clock.getDelta();
+    avance(Math.min(raw, .05), raw); dessine();
+  }
+  function avance(dt, raw) {
+    const RM = G.RM, r = R;
+    if (!RM) { temps += dt; u.uTemps.value = temps; }
+    const t = temps;
+    r.introT += dt; frameN++;
+    let actif = !RM;
+    if (pend && clock.elapsedTime - lastHit > 1 / 15) { const e = pend; pend = null; lastHit = clock.elapsedTime; if (!down) setHover(hitAt(e.clientX, e.clientY), e.clientX, e.clientY); }
+
+    r.grp.position.y = RM ? 0 : -9 * (1 - easeOut(clamp(r.introT / 1.6, 0, 1)));
+
+    if (flight) {
+      flight.t += dt / flight.dur; const k = easeIO(clamp(flight.t, 0, 1));
+      camera.position.lerpVectors(flight.p0, flight.p1, k); camera.position.y += Math.sin(k * Math.PI) * flight.arc;
+      controls.target.lerpVectors(flight.q0, flight.q1, k);
+      if (flight.t >= 1) flight = null;
+      actif = true;
+    }
+    { const g = r.geo, bb = frameBox(); if (bb && !flight) { controls.target.x = clamp(controls.target.x, bb.x0 - 1, bb.x1 + 1); controls.target.z = clamp(controls.target.z, bb.z0 - 1, bb.z1 + 1); controls.maxDistance = homeDist() * 1.35; } else if (!bb) { controls.target.x = clamp(controls.target.x, -g.W, g.W); controls.target.z = clamp(controls.target.z, -g.DP, g.DP); controls.maxDistance = 60; } }
+    controls.target.y = clamp(controls.target.y, -1, 6);
+    const enOro = oro && r === worlds.ile;
+    controls.enabled = !flight && !enOro; controls.enableDamping = !RM;
+    controls.update();
+    if (enOro) { stepOrogeny(t, Math.min(raw, .25)); actif = true; }
+    camera.updateMatrixWorld();
+    camL.copy(camera.position).sub(r.grp.position);
+
+    // eau : la mare se remplit, la rivière s'écoule, la tourbière se gorge d'eau
+    if (r.eau.maj(dt, r.grp.position)) actif = true;
+    // chantier en cours
+    if (r.works) {
+      const w = r.works; actif = true;
+      if (w.ending) { w.fade -= dt / 1.6; if (!w.ch.fin) w.ch.objet.scale.setScalar(Math.max(.001, RM ? 0 : w.fade)); try { w.ch.maj(t, dt, 1); } catch (e) { /* rien */ } if (w.fade <= 0 || RM || w.ch.fini === true) retireChantier(r); }
+      else {
+        try { w.ch.maj(t, dt, w.p); } catch (e) { avert('le chantier', e); }
+        if (w.b === 'ripisylve') r.eau.streamT = w.p * .85;
+        if (r.brume && r.brume.clairiere) r.brume.clairiere(w.b, CENTERS[w.b][0], CENTERS[w.b][1], w.p * 7.5);
+      }
+    }
+    if (Math.abs(insetPx - insetCur) > .5) { insetCur += (insetPx - insetCur) * (RM ? 1 : Math.min(1, dt * 5)); applyInset(); actif = true; }
+
+    // visibilité des milieux (la brume se lève, puis la végétation pousse)
+    let dev = false;
+    for (const b in r.bvis) {
+      const v = r.bvis[b]; if (v.v === v.t) continue;
+      dev = true;
+      if (v.delay > 0) { v.delay -= dt; continue; }
+      v.v += (v.t - v.v) * Math.min(1, dt * (v.t ? .9 : 3));
+      if (Math.abs(v.t - v.v) < .002 || RM) v.v = v.t;
+    }
+    if (r.brume) {
+      for (const b in r.fogA) {
+        const tgt = r.bvis[b] && r.bvis[b].t ? 0 : r.fogForce != null ? r.fogForce : 1, a = r.fogA[b];
+        if (a !== tgt) { let n = a + (tgt - a) * Math.min(1, dt * (RM ? 99 : 1.1)); if (Math.abs(tgt - n) < .004) n = tgt; r.fogA[b] = n; dev = true; }
+        r.brume.opacite(b, r.fogA[b]);
+      }
+      try { r.brume.maj(t, dt, camera); } catch (e) { /* rien */ }
+    }
+    if (dev) actif = true;
+
+    // niveaux de détail : réévalués quand la caméra a bougé
+    let lod = false;
+    if (camL.distanceToSquared(r.lodPos) > 1.44) { r.lodPos.copy(camL); lod = true; }
+    majHerbe(r, camL, lod);
+    for (const s of r.liste) {
+      if (s.kind !== 'plante') continue;
+      const v = r.bvis[s.bio], pousse = r.introT < s.animFin;
+      if (s.sale || lod || pousse || (v && v.v !== v.t)) { majEspece(r, s, camL); if (pousse) actif = true; }
+      const gm = s.glowT ? s.F.matGlow : s.F.mat;
+      if (s.lods[0].material !== gm) { s.lods[0].material = s.lods[1].material = gm; demande(); }
+    }
+    // élimination hors champ, milieu par milieu
+    _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(_pv);
+    for (const b in r.sph) { const s = r.sph[b]; _sph.center.copy(s.c).add(r.grp.position); _sph.radius = s.r; s.vu = frustum.intersectsSphere(_sph); }
+    for (const s of r.liste) if (s.kind === 'plante') { const vu = !r.sph[s.bio] || r.sph[s.bio].vu; s.lods[0].visible = vu && s.montre[0]; s.lods[1].visible = vu && s.montre[1]; }
+    for (const b in r.herbes) { const H = r.herbes[b], vu = !r.sph[b] || r.sph[b].vu; H.im[0].visible = vu && H.montre[0]; H.im[1].visible = vu && H.montre[1]; }
+
+    // animaux
+    const gi = (night ? .5 : .32) * (RM ? 1 : .8 + .2 * Math.sin(t * 6));
+    for (const it of r.animaux) {
+      const s = it.sp, vb = visOf(r, s.bio);
+      it.o.visible = vb > .005; if (!it.o.visible) continue;
+      if (RM) it.hv = it.ht; else { it.hvv += (it.ht - it.hv) * 200 * dt; it.hvv *= Math.pow(.0009, dt); it.hv += it.hvv * dt; }
+      it.o.scale.setScalar(it.s0 * grow(r, 1.1) * vb * (1 + .25 * it.hv));
+      try { it.a.maj(t, RM ? 0 : dt, clamp(it.hv, 0, 1)); } catch (e) { /* rien */ }
+    }
+    for (const s of r.liste) {
+      if (s.kind !== 'animal' || !s.mats) continue;
+      s.glow += ((s.glowT || 0) - s.glow) * Math.min(1, dt * 8); if (!s.glowT && s.glow < .004) s.glow = 0;
+      for (const m of s.mats) { if (!m.userData.e0) { m.userData.e0 = m.emissive.clone(); m.userData.i0 = m.emissiveIntensity; } if (s.glow > .004) { m.emissive.setRGB(1, .86, .45); m.emissiveIntensity = gi * s.glow; } else { m.emissive.copy(m.userData.e0); m.emissiveIntensity = m.userData.i0; } }
+    }
+    HL.forEach(h => { if (h.userData && h.userData.force && h.emissive) h.emissiveIntensity = h.userData.force * (night ? 1.3 : 1) * (RM ? 1 : .85 + .15 * Math.sin(t * 6)); });
+
+    // survol : copie surlignée du pied visé, anneau au sol
+    const hr = r.hoverRing, sr = r.selRing;
+    if (hov && hov.sp && hov.sp.kind === 'plante') {
+      const it = hov.it, k = (it.k || it.sc) * 1.1, m = it.m, e = r.surb.matrix.elements;
+      e[0] = m[0] * k; e[1] = m[1] * k; e[2] = m[2] * k; e[4] = m[3] * k; e[5] = m[4] * k; e[6] = m[5] * k; e[8] = m[6] * k; e[9] = m[7] * k; e[10] = m[8] * k; e[12] = it.x; e[13] = it.y; e[14] = it.z;
+      r.surb.geometry = hov.sp.F.g[quality === 0 ? 1 : 0]; r.surb.material = hov.sp.F.matHL; r.surb.matrixWorldNeedsUpdate = true; r.surb.visible = true;
+    } else r.surb.visible = false;
+    if (hov && hov.sp && hov.sp.kind === 'animal') { const a = anchorOf(hov); hr.position.set(a.x, a.y + .04, a.z); }
+    const ha = hr.material.uniforms.uA, sa = sr.material.uniforms.uA;
+    { const c = hov ? 1 : 0, n = RM ? c : ha.value + (c - ha.value) * Math.min(1, dt * 10); if (Math.abs(n - ha.value) > .002) actif = true; ha.value = Math.abs(c - n) < .003 ? c : n; hr.visible = ha.value > .01; }
+    { const c = r.sel ? 1 : 0, n = RM ? c : sa.value + (c - sa.value) * Math.min(1, dt * 8); if (Math.abs(n - sa.value) > .002) actif = true; sa.value = Math.abs(c - n) < .003 ? c : n; sr.visible = sa.value > .01; }
+    hr.scale.setScalar((hr.userData.r || 1) * (RM ? 1 : 1 + Math.sin(t * 5) * .06));
+    if (r.sel) sr.scale.setScalar(r.sel.size * .78 * (RM ? 1 : 1 + Math.sin(t * 3) * .08));
+
+    if (r.ambiance && quality > 0) { try { r.ambiance.maj(t, RM ? 0 : dt); } catch (e) { /* rien */ } }
+    if (ilots) ilots.maj(t);
+    if (ciel.maj(dt, camera)) actif = true;
+    if (!simule) autoQuality(raw);
+    if (actif) besoin = Math.max(besoin, 1);
+  }
+  function dessine() {
+    const r = R, RM = G.RM;
+    if (besoin <= 0) return; // « moins d'animations » : rendu à la demande
+    if (veiled && !flight && (frameN & 3) !== 0) return; // sous un panneau, l'animation tourne au ralenti
+    besoin--;
+    const eau = r.eau, miroir = quality > 0 && eau.mare && eau.mare.visible && camera.position.y > eau.mare.position.y + r.grp.position.y + .25 && (!r.sph.mare || r.sph.mare.vu);
+    if (!miroir) eau.sansReflet();
+    rendu.rendre(scene, camera, { ombres: quality === 2 || (frameN & 1) === 0 || RM, reflet: miroir ? rd => eau.reflet(rd, scene, camera, quality) : null });
+  }
+
+  // ---------- API ----------
+  window.SylveScene = {
+    init(canvas, callbacks, unlocked) {
+      cb = callbacks || {};
+      rendu = G.creerRendu(canvas); renderer = rendu.renderer; // lève une exception sans WebGL : app.js passe alors en mode sans 3D
+      quality = rendu.qualite;
+      const qp = G.params.get('q'); if (qp !== null && qp !== '' && !isNaN(+qp)) { qFixe = true; quality = clamp(Math.round(+qp), 0, rendu.qMax); rendu.definirQualite(quality); }
+      scene = new T.Scene();
+      camera = new T.PerspectiveCamera(35, 1.5, .1, 800);
+      ciel = G.ciel.creer(scene, rendu); ciel.ombres(21, 0, 0);
+      brancher();
+      ilots = G.terrain.ilots(); scene.add(ilots.objet);
+      const r = worlds.ile = makeWorld('ile');
+      (unlocked || []).forEach(b => { if (r.bvis[b]) { r.bvis[b].t = 1; r.bvis[b].v = 1; } });
+      r.eau.pondK = r.eau.pondT = r.bvis.mare.t; r.eau.streamK = r.eau.streamT = r.bvis.ripisylve.t; r.eau.peatK = r.eau.peatT = r.bvis.tourbiere.t;
+      R = r; setMountain(r.bvis.montagne.t ? 1 : 0);
+      scene.add(r.grp);
+      for (const b in r.fogA) { if (r.bvis[b] && r.bvis[b].t) r.fogA[b] = 0; r.brume.opacite(b, r.fogA[b], true); }
+      ciel.definirNuit(false, true);
+      controls = new T.OrbitControls(camera, canvas);
+      Object.assign(controls, { enableDamping: true, dampingFactor: .08, minDistance: 7, maxDistance: 60, maxPolarAngle: 1.3, minPolarAngle: .3, screenSpacePanning: false, rotateSpeed: .6, zoomSpeed: .8, autoRotateSpeed: .35 });
+      controls.addEventListener('change', () => demande(2));
+      resize();
+      new ResizeObserver(resize).observe(canvas.parentElement);
+      G.surRM(() => demande(6));
+      intro(true);
+      canvas.addEventListener('pointermove', onMove);
+      canvas.addEventListener('pointerdown', onDown);
+      canvas.addEventListener('pointerup', onUp);
+      canvas.addEventListener('pointerleave', () => { pend = null; setHover(null); });
+      canvas.style.cursor = 'grab';
+      // mesures et accès pour les essais
+      G.debug = {
+        monde: () => R, mondes: worlds, rendu, camera: () => camera, controls: () => controls, scene: () => scene,
+        qualite(q) { qFixe = true; appliquerQualite(q); }, lots: () => ({ flore: Flore !== floreS, faune: Faune !== fauneS, effets: Effets !== effetsS, secours: { flore: !!floreS, faune: !!fauneS, effets: !!effetsS } }),
+        vue(px, py, pz, tx, ty, tz) { flight = null; camera.position.set(px, py, pz); controls.target.set(tx, ty, tz); controls.update(); demande(6); },
+        mesures: () => JSON.parse(JSON.stringify(rendu.mesures)),
+        // position à l'écran d'un pied ou d'un animal (essais de survol et de clic)
+        ecran(id, i) {
+          const s = R.species[id]; if (!s || !s.inst.length) return null; const it = s.inst[i || 0];
+          if (s.kind === 'animal') it.corps.getWorldPosition(_v); else _v.set(it.x, it.y + s.def.hauteur * it.sc * .5, it.z).add(R.grp.position);
+          _v.project(camera); const rc = renderer.domElement.getBoundingClientRect();
+          return { x: rc.left + (_v.x + 1) / 2 * rc.width, y: rc.top + (1 - _v.y) / 2 * rc.height, z: _v.z };
+        },
+        // mesure chaque passe à part : la scène sans les ombres, puis avec (la différence est la passe d'ombres), puis le reflet
+        mesurer() {
+          const eau = R.eau, mir = quality > 0 && eau.mare && eau.mare.visible ? rd => eau.reflet(rd, scene, camera, quality) : null;
+          rendu.rendre(scene, camera, { ombres: false, reflet: mir }); rendu.rendre(scene, camera, { ombres: true, reflet: mir });
+          const m = JSON.parse(JSON.stringify(rendu.mesures)); m.qualite = quality; m.herbe = R.herbeN; return m;
+        }, pas(sec) { simule = true; for (let i = 0, n = Math.round(sec / .05); i < n; i++) avance(.05, .05); simule = false; demande(6); }, touche: (x, y) => { const h = hitAt(x, y); return h ? (h.biome ? { biome: h.biome, locked: h.locked } : { id: h.sp.id, kind: h.sp.kind }) : null; }
+      };
+      frame();
+    },
+    // nombre d'objets par espèce sur l'île (base de la production)
+    counts() { const c = {}, sp = worlds.ile.species; for (const id in sp) c[id] = sp[id].count; return c; },
+    current() { return R.mode; },
+    unlock(b, show) {
+      const r = worlds.ile, v = r.bvis[b]; if (!v || v.t) return;
+      v.t = 1; v.delay = G.RM ? 0 : 1.1;
+      if (b === 'mare') r.eau.pondT = 1;
+      if (b === 'ripisylve') r.eau.streamT = 1;
+      if (b === 'tourbiere') r.eau.peatT = 1;
+      demande(6);
+      if (R.mode === 'ile' && show) setTimeout(() => flyTo(homeT(), homeDist(), homeDir, 2.2), G.RM ? 0 : 300);
+    },
+    enter(mode) { enterWorld(mode); },
+    flyToBiome(id) {
+      if (R.mode !== 'ile') return;
+      const c = CENTERS[id]; if (!c) return;
+      flyTo(new T.Vector3(c[0], id === 'montagne' ? 2.5 : 0, c[1]), 15, null, 1.5); select({ x: c[0], y: R.terrain.hauteur(c[0], c[1]), z: c[1] }, 2.6);
+    },
+    focus(id) {
+      const s = R.species[id]; if (!s || !s.inst.length || locked(s.bio)) return false;
+      let p = s.inst[0];
+      if (s.kind === 'animal') { p.corps.getWorldPosition(_v).sub(R.grp.position); p = { x: _v.x, y: surface(_v.x, _v.z), z: _v.z }; }
+      const ligneux = s.kind === 'plante' && (s.def.type === 'arbre' || s.def.type === 'arbuste');
+      flyTo(new T.Vector3(p.x, (p.y || 0) + .6, p.z), s.kind === 'animal' ? 7 : 9, homeDir, 1.4);
+      select({ x: p.x, y: p.y || 0, z: p.z }, ligneux ? Math.max(1.2, s.def.emprise * 2.2) : 1);
+      s.glowT = 1; setTimeout(() => { if (!hov || hov.sp !== s) s.glowT = 0; demande(); }, 1600);
+      return true;
+    },
+    home() { flyTo(homeT(), homeDist(), homeDir, 1.4); select(null); controls.autoRotate = false; },
+    quality() { return quality; },
+    setView(v) {
+      veiled = v !== 'parcelle';
+      if (v === 'parcelle') { controls.autoRotate = false; flyTo(homeT(), homeDist(), homeDir, 1.5); }
+      else { select(null); flyTo(homeT(), homeDist() * 1.25, new T.Vector3(.2, .9, .5), 1.5); controls.autoRotate = !G.RM; }
+    },
+    clearSel() { select(null); },
+    startWorks(b) { startWorks(b); },
+    setWorks(b, p) { const w = worlds.ile.works; if (w && w.b === b) w.p = p; },
+    finishWorks(b) {
+      const r = worlds.ile, w = r.works;
+      if (w && w.b === b && !w.ending) { w.ending = true; if (w.ch.fin) { try { w.ch.fin(); } catch (e) { /* rien */ } } if (r.brume && r.brume.clairiere) r.brume.clairiere(b, 0, 0, 0); }
+      this.unlock(b, R.mode === 'ile');
+    },
+    orogeny(cbs) { if (oro || R.mode !== 'ile') return false; startOrogeny(cbs); return true; },
+    oroTime() { return oro ? oro.t : null; },
+    skipOrogeny() { if (oro) endOrogeny(); },
+    setInset(px) { if (px === insetPx) return; insetPx = px; demande(); },
+    addPlant(id) {
+      const ok = addIn(worlds.ile, id), m = R.mode;
+      if (m !== 'ile' && BIO[id] === m) { addIn(worlds[m], id); const e = extra[m] || (extra[m] = {}); e[id] = (e[id] || 0) + 1; }
+      return ok;
+    },
+    removePlant(id) {
+      const ok = removeIn(worlds.ile, id), m = R.mode;
+      if (m !== 'ile' && worlds[m]) { removeIn(worlds[m], id); const e = extra[m]; if (e && e[id]) e[id]--; }
+      return ok;
+    },
+    highlight(id, on) { const s = R.species[id]; if (s && (!on || !locked(s.bio))) { s.glowT = on ? 1 : 0; demande(); } },
+    setNight(on) { night = !!on; ciel.definirNuit(night); demande(6); },
+    // position à l'écran d'un objet visible qui produit de la sève
+    sample(weights) {
+      const sp = R.species, ids = Object.keys(sp).filter(id => sp[id].kind === 'plante' && !locked(sp[id].bio) && (weights[id] || 0) > 0 && sp[id].inst.length);
+      if (!ids.length || flight) return null;
+      const id = ids[Math.floor(Math.random() * ids.length)], s = sp[id], p = s.inst[Math.floor(Math.random() * s.inst.length)];
+      _v.set(p.x, (p.y || 0) + Math.min(2.2, s.def.hauteur * p.sc * .8 + .15), p.z).add(R.grp.position).project(camera);
+      if (Math.abs(_v.x) > .95 || Math.abs(_v.y) > .95 || _v.z > 1) return null;
+      const rc = renderer.domElement.getBoundingClientRect();
+      return { id, x: rc.left + (_v.x + 1) / 2 * rc.width, y: rc.top + (1 - _v.y) / 2 * rc.height };
+    }
+  };
+})();

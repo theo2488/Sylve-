@@ -53,6 +53,10 @@ h1,h2,h3{font-family:var(--chalk);font-weight:700;line-height:1.05;margin:0;lett
 .chip svg{width:22px;height:22px;flex:none}
 .chip b{display:block;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
 .chip small{display:block;font-size:13px;color:var(--ink2);font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.encb{align-self:center;min-height:44px;padding:0 14px;border-radius:14px;border:2px solid var(--gold);background:var(--panel);color:var(--ink);font-weight:700;font-size:14px;box-shadow:var(--sh);margin-right:auto;animation:encp 2.4s ease-in-out infinite}
+.encb span{color:var(--gold);margin-right:4px}
+.encb.r1{border-color:#8fd05a}.encb.r2{border-color:#5cb6e2}.encb.r3{border-color:#bf9bec}.encb.r4{border-color:#ff9a7a}
+@keyframes encp{50%{box-shadow:0 0 0 6px rgba(242,179,61,.25),var(--sh)}}
 .goal{width:330px;padding:8px 8px 8px 14px;border-radius:16px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 6px;align-items:center}
 .goal .l{border:0;background:none;padding:0;text-align:left;color:inherit;text-decoration:underline dotted rgba(246,236,214,.45);text-underline-offset:3px;min-height:36px}
 .gob{min-height:36px;padding:0 12px;border:0;border-radius:10px;background:var(--S);color:var(--dark);font-weight:700;font-size:13px;white-space:nowrap}
@@ -75,6 +79,7 @@ h1,h2,h3{font-family:var(--chalk);font-weight:700;line-height:1.05;margin:0;lett
 <div class="chip" title="Équilibre : la stabilité du milieu, qui protège des perturbations"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4c5 6 7 9 7 13a7 7 0 0 1-14 0c0-4 2-7 7-13z" fill="#5cb6e2"/><path d="M8 28h16" stroke="#5cb6e2" stroke-width="2.6" stroke-linecap="round"/></svg><div><span class="sr">Équilibre</span><b id="vR">0 %</b><small id="rR">stabilité</small></div></div>
 <div class="chip" title="Émerveillement : attire les rencontres rares"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4l3 8.6L28 16l-9 3.4L16 28l-3-8.6L4 16l9-3.4z" fill="#bf9bec"/></svg><div><span class="sr">Émerveillement</span><b id="vC">0</b><small id="rC">+0/min</small></div></div>
 </div>
+<button type="button" class="encb" id="encBtn" hidden></button><span class="sr" id="encLive" aria-live="polite"></span>
 <div class="goal pill" id="next" aria-live="polite">
 <button type="button" class="l" id="nxL">Prochain milieu</button>
 <button type="button" class="gob" id="goBtn" hidden>Lancer</button>
@@ -212,6 +217,7 @@ h1,h2,h3{font-family:var(--chalk);font-weight:700;line-height:1.05;margin:0;lett
 .it:hover .ico{transform:scale(1.1) rotate(-4deg)}
 .it .nm{border:0;background:none;padding:0;font-weight:700;font-size:14px;line-height:1.2;min-height:34px;display:flex;align-items:center}
 .it .y{font-size:13px;font-weight:700;color:var(--S)}
+.it .lv{--m:0%;font-size:13px;font-weight:600;color:var(--ink2);padding-bottom:4px;background:linear-gradient(90deg,var(--gold) var(--m),rgba(246,236,214,.15) var(--m)) bottom/100% 3px no-repeat;width:100%}
 .own{position:absolute;top:8px;right:10px;font-size:12px;font-weight:700;color:var(--ink2);font-variant-numeric:tabular-nums}
 .over{position:absolute;top:8px;left:10px;font-size:11px;font-weight:700;color:#2b2118;background:#ff9a7a;border-radius:999px;padding:2px 7px}
 .buy{--p:0%;width:100%;min-height:44px;border:0;border-radius:12px;font-weight:700;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--dark);background:var(--gold);transition:transform .15s,filter .2s}

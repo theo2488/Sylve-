@@ -125,7 +125,7 @@ window.SYLVE = {
     { id: 'herisson', nom: "Hérisson d'Europe", latin: 'Erinaceus europaeus', biome: 'bocage', rarete: 'Peu commune', A: 0, R: 4, S: 2, C: 4,
       eco: "Il chasse la nuit les limaces, les escargots et les insectes. Il a besoin de haies et de passages entre les jardins.", role: 'Contre les limaces.' },
     { id: 'mesange', nom: 'Mésange charbonnière', latin: 'Parus major', biome: 'bocage', rarete: 'Commune', A: 0, R: 4, S: 1, C: 4,
-      eco: "Elle nourrit ses petits de milliers de chenilles. On installe des nichoirs pour lutter contre la processionnaire du pin.", role: 'Contre la processionnaire du chêne.' },
+      eco: "Elle nourrit ses petits de milliers de chenilles. Elle consomme aussi des chenilles processionnaires : on installe des nichoirs pour l'attirer contre ces ravageurs.", role: 'Contre la processionnaire du chêne.' },
     { id: 'chevreuil', nom: 'Chevreuil', latin: 'Capreolus capreolus', biome: 'foret', rarete: 'Épique', A: 1, R: 2, S: 3, C: 4,
       eco: "Il disperse des graines en se déplaçant. Trop nombreux, il broute les jeunes arbres et freine la régénération de la forêt.", role: 'Dissémine les graines entre biomes.' }
   ]

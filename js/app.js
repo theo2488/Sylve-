@@ -16,13 +16,15 @@
   const bName = id => byId[id] ? byId[id].nom : id;
 
   // ---------- économie (voir js/economy.js) ----------
-  const { TIER, PROJ, yieldS, baseCost, costOf, penalty } = window.SYLVE_ECO;
+  const { TIER, PROJ, yieldS, baseCost, costOf, penalty, effCount, level, nextMile, MILES, MS, AF, CAP } = window.SYLVE_ECO;
   const UNLOCK = {}; for (const b in PROJ) UNLOCK[b] = PROJ[b].reveal;
   const ORDER = D.biomes.map(b => b.id);
   const costN = (o, n) => { let c = 0; for (let i = 0; i < n; i++) c += costOf(o, (G.bought[o.id] || 0) + i); return c; };
 
   const hot = window.claude && window.claude.hot;
-  let G = { seve: 0, rec: 0, emerv: 0, total: 0, bought: {}, unl: ['friche'], proj: null, seen: [] };
+  let G = { seve: 0, rec: 0, emerv: 0, total: 0, bought: {}, unl: ['friche'], proj: null, seen: [], time: 0, enc: null };
+  const newEnc = () => ({ next: 150, pending: null, pity: 0, seen: {}, buffs: [], outings: 0, coll: 0 });
+  G.enc = newEnc();
   let counts = {}, unlocked = new Set(['friche']), speed = 1, qty = 1;
   const isOpen = b => unlocked.has(b);
   const objs = () => D.plantes.concat(D.animaux).filter(o => isOpen(o.biome));
@@ -38,13 +40,14 @@
     return { eff, max, maxId, share, stage, pct: Math.round(Math.min(1, eff / 24) * 100), mult: 1 + Math.min(eff, 30) / 60 };
   }
   function rates() {
-    const h = health();
+    const h = health(), bm = buffMap();
     let s = 0, a = 0, c = 0, r = 0, n = 0;
     for (const o of objs()) {
-      const k = counts[o.id] || 0, pen = o.kind === 'plante' || byId[o.id].kind === 'plante' ? penalty(h.share[o.id] || 0) : 1, t = TIER[o.biome];
-      s += k * yieldS(o) * pen; a += k * o.A * t / 60 * .5 * pen; c += k * o.C * t / 60 * .3; r += k * o.R; n += k;
+      const plant = byId[o.id].kind === 'plante', raw = counts[o.id] || 0, t = TIER[o.biome];
+      const k = plant ? effCount(raw, G.bought[o.id] || 0) : raw, pen = plant ? penalty(h.share[o.id] || 0) : 1;
+      s += k * yieldS(o) * pen * (bm[o.biome] || 1); a += k * o.A * t / 60 * AF * pen; c += k * o.C * t / 60 * .3; r += raw * o.R; n += raw;
     }
-    return { S: s * h.mult, A: a * h.mult, C: c * h.mult, R: n ? Math.min(100, r / n * 20 * (1 - Math.max(0, h.max - .35))) : 0, h };
+    return { S: s * h.mult * (1 + G.enc.coll), A: a * h.mult, C: c * h.mult, R: n ? Math.min(100, r / n * 20 * (1 - Math.max(0, h.max - .35))) : 0, h };
   }
 
   function radar(o, size) {
@@ -105,7 +108,8 @@
         const h = health(), pen = o.kind === 'plante' ? penalty(h.share[id] || 0) : 1, y = yieldS(o) * 60;
         body += `<div class="sec"><h3>Ce qu'${o.kind === 'plante' ? 'elle' : 'il'} rapporte</h3><div class="gain">
           <div>Par ${o.kind === 'plante' ? 'pied' : 'individu'}<b style="color:${SV.S}">+${num(y)} sève/min</b></div>
-          <div>Dans ta parcelle (${n})<b style="color:${SV.S}">+${num(y * n * pen * h.mult)} /min</b></div></div>
+          <div>Dans ta parcelle (${n})<b style="color:${SV.S}">+${num(y * (o.kind === 'plante' ? effCount(n, G.bought[id] || 0) : n) * pen * h.mult)} /min</b></div></div>
+          ${o.kind === 'plante' ? `<p class="note">${esc(mileTxt(id))} Les pieds présents au départ produisent moitié moins que ceux que tu plantes.</p>` : ''}
           ${pen < 1 ? `<p class="note warn">Cette espèce domine ta parcelle : son rendement est réduit (×${fr(pen, 2)}).</p>` : ''}
           ${o.kind === 'animal' ? `<p class="note">${esc(o.role)}</p>` : ''}</div>`;
       } else {
@@ -172,6 +176,7 @@
     return `<svg width="40" height="40" viewBox="0 0 38 38" aria-hidden="true">${p}</svg>`;
   }
   const drop = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1c3 4 5 6 5 9a5 5 0 0 1-10 0c0-3 2-5 5-9z" fill="currentColor"/></svg>';
+  const mileTxt = id => { const b0 = G.bought[id] || 0, nm = nextMile(b0), l = level(b0); return `Palier ${l}/${MILES.length} (×${fr(Math.pow(MS, l), 2)}).` + (nm ? ` Encore ${nm - b0} achat${nm - b0 > 1 ? 's' : ''} pour ×${fr(Math.pow(MS, l + 1), 2)}.` : ''); };
   const yTxt = o => '+' + num(yieldS(o) * 60) + ' /min';
   function buildShop() {
     const here = SylveScene.current();
@@ -184,6 +189,7 @@
         <button class="ico" type="button" data-open="${p.id}" aria-label="Fiche : ${esc(p.nom)}">${icon(p.id)}</button>
         <button class="nm" type="button" data-open="${p.id}">${esc(p.nom)}</button>
         <span class="y">${yTxt(p)}</span>
+        <span class="lv" data-k="lv"></span>
         <button class="buy" type="button" data-buy="${p.id}">${drop}<span data-k="cost"></span></button></div>`).join('') + '</div>';
     });
     const nx = ORDER.find(b => !isOpen(b));
@@ -201,6 +207,10 @@
       const btn = el.querySelector('.buy'); btn.disabled = !can; btn.setAttribute('aria-label', `Acheter ${qty} ${o.nom} pour ${big(c)} sève`);
       btn.style.setProperty('--p', Math.min(100, G.seve / c * 100) + '%');
       el.classList.toggle('can', can);
+      const b0 = G.bought[o.id] || 0, nm = nextMile(b0), lv = el.querySelector('[data-k=lv]');
+      lv.textContent = b0 >= CAP ? 'Plus de place' : nm ? `×${fr(MS, 1)} dans ${nm - b0} achat${nm - b0 > 1 ? 's' : ''}` : `Palier max · ×${fr(Math.pow(MS, MILES.length), 1)}`;
+      lv.style.setProperty('--m', nm ? Math.round((b0 - (MILES[MILES.indexOf(nm) - 1] || 0)) / (nm - (MILES[MILES.indexOf(nm) - 1] || 0)) * 100) + '%' : '100%');
+      if (b0 >= CAP) { btn.disabled = true; }
       const dom = el.querySelector('[data-k=dom]'); dom.hidden = q <= .35;
       dom.title = q > .35 ? `Cette espèce domine (${fr(q * 100)} %) : son rendement baisse.` : '';
     });
@@ -211,11 +221,17 @@
     const o = byId[b.dataset.buy]; let got = 0;
     for (let i = 0; i < qty; i++) {
       const c = costOf(o, G.bought[o.id] || 0);
-      if (G.seve < c) break;
+      if (G.seve < c || (G.bought[o.id] || 0) >= CAP) break;
       if (!SylveScene.addPlant(o.id)) { floatAt(b, 'Plus de place dans ce milieu'); break; }
       G.seve -= c; G.bought[o.id] = (G.bought[o.id] || 0) + 1; got++;
     }
-    if (got) { counts = SylveScene.counts(); floatAt(b, '+' + got + ' ' + o.nom); draw(); drawShop(); }
+    if (got) {
+      counts = SylveScene.counts();
+      const lv = level(G.bought[o.id]), was = level(G.bought[o.id] - got);
+      floatAt(b, lv > was ? `Palier ${lv} : ${o.nom} ×${fr(Math.pow(MS, lv), 1)}` : '+' + got + ' ' + o.nom);
+      if (lv > was) SylveScene.highlight(o.id, true), setTimeout(() => SylveScene.highlight(o.id, false), 1500);
+      draw(); drawShop();
+    }
   });
   $('shopList').addEventListener('mouseover', e => { const it = e.target.closest('.it'); if (it) SylveScene.highlight(it.dataset.id, true); });
   $('shopList').addEventListener('mouseout', e => { const it = e.target.closest('.it'); if (it && !it.contains(e.relatedTarget)) SylveScene.highlight(it.dataset.id, false); });
@@ -250,6 +266,8 @@
       gb.textContent = P.cine ? 'Remonter le temps' : 'Lancer'; gb.disabled = !canStart(nx);
     }
   }
+  // L'accélération ×20 sert aux tests : elle n'apparaît qu'avec ?debug dans l'adresse (le score part au classement).
+  if (!/[?&]debug\b/.test(location.search)) $('demo').hidden = true;
   $('demo').addEventListener('click', e => { speed = speed === 1 ? 20 : 1; e.currentTarget.setAttribute('aria-pressed', speed > 1); });
 
   function projState(b) {
@@ -333,12 +351,86 @@
   }
   $('skip').addEventListener('click', () => SylveScene.skipOrogeny());
 
+
+  // ---------- rencontres (butin d'animaux) ----------
+  // Raretés affichées au joueur : nom, probabilité, symbole, secondes de production offertes, bonus permanent à la 1re observation.
+  const RAR = [['Commune', .70, '●', 30, .005], ['Peu commune', .22, '◆', 60, .01], ['Rare', .065, '★', 180, .02], ['Épique', .013, '⬢', 480, .04], ['Légendaire', .002, '✿', 1200, .08]];
+  const RIDX = Object.fromEntries(RAR.map((x, i) => [x[0], i]));
+  const PITY = 40;
+  // Effet de chaque animal : milieux renforcés (b), multiplicateur (m), durée en secondes (d), Émerveillement offert, plants offerts.
+  const ENC = {
+    bourdon: { b: ['prairie'], m: 1.15, d: 300, txt: 'Prairie +15 % pendant 5 min' },
+    grenouille: { b: ['mare'], m: 1.15, d: 300, txt: 'Mare +15 % pendant 5 min' },
+    mesange: { b: ['bocage', 'foret'], m: 1.1, d: 300, txt: 'Haie et forêt +10 % pendant 5 min' },
+    libellule: { b: ['mare'], m: 1.25, d: 600, txt: 'Mare +25 % pendant 10 min' },
+    herisson: { b: ['friche', 'prairie'], m: 1.25, d: 600, txt: 'Friche et prairie +25 % pendant 10 min' },
+    machaon: { b: ['prairie'], m: 1.4, d: 600, emerv: 600, txt: 'Prairie +40 % pendant 10 min et 10 min d’Émerveillement' },
+    chevreuil: { seed: 5, txt: '5 jeunes pieds plantés dans chaque milieu, parmi les espèces les plus rares' }
+  };
+  function buffMap() { const m = {}; (G.enc.buffs || []).forEach(x => { if (x.until > G.time) x.b.forEach(b => { m[b] = (m[b] || 1) * x.m; }); }); return m; }
+  const outingCost = () => Math.round(30 * Math.pow(1.25, G.enc.outings));
+  function rollEnc() {
+    const pool = r => D.animaux.filter(a => isOpen(a.biome) && RIDX[a.rarete] === r);
+    if (!D.animaux.some(a => isOpen(a.biome))) return null;
+    const lo = G.enc.pity >= PITY - 1 ? 2 : 0, tab = RAR.slice(lo), sum = tab.reduce((s, x) => s + x[1], 0);
+    let x = Math.random() * sum, r = lo;
+    for (let i = 0; i < tab.length; i++) { x -= tab[i][1]; if (x <= 0) { r = lo + i; break; } }
+    let p = pool(r);
+    while (!p.length && r > 0) { r--; p = pool(r); }
+    if (!p.length) { r = 0; while (!p.length && r < RAR.length - 1) { r++; p = pool(r); } }
+    if (!p.length) return null;
+    G.enc.pity = r >= 2 ? 0 : G.enc.pity + 1;
+    return { id: p[Math.floor(Math.random() * p.length)].id, r };
+  }
+  function encTick(dt) {
+    if (document.hidden || G.enc.pending) return;
+    G.enc.next -= dt;
+    if (G.enc.next > 0) return;
+    G.enc.next = 120 + Math.random() * 120;
+    const e = rollEnc(); if (!e) return;
+    G.enc.pending = e; drawEnc();
+    const o = byId[e.id], R0 = RAR[e.r];
+    $('encLive').textContent = `Rencontre ${R0[0].toLowerCase()} : ${o.nom}.`;
+  }
+  function observe() {
+    const e = G.enc.pending; if (!e) return;
+    G.enc.pending = null;
+    const o = byId[e.id], R0 = RAR[e.r], fx = ENC[e.id] || {}, gain = rates().S * R0[3];
+    G.seve += gain; G.total += gain;
+    if (fx.b) G.enc.buffs = G.enc.buffs.filter(x => x.until > G.time).concat([{ b: fx.b, m: fx.m, until: G.time + fx.d * ((G.enc.seen[e.id] || 0) >= 5 ? 1.5 : 1) }]);
+    if (fx.emerv) G.emerv += rates().C * fx.emerv;
+    if (fx.seed) D.biomes.filter(b => isOpen(b.id)).forEach(b => {
+      const ps = D.plantes.filter(p => p.biome === b.id).sort((x, y) => (counts[x.id] || 0) - (counts[y.id] || 0));
+      if (ps[0]) for (let i = 0; i < fx.seed; i++) SylveScene.addPlant(ps[0].id);
+    });
+    const first = !G.enc.seen[e.id];
+    G.enc.seen[e.id] = (G.enc.seen[e.id] || 0) + 1;
+    if (first) G.enc.coll += R0[4];
+    counts = SylveScene.counts();
+    if (view === 'parcelle') SylveScene.focus(e.id);
+    toast(`${R0[2]} ${o.nom}`, `+${big(gain)} sève · ${fx.txt || ''}${first ? ` · Nouvelle espèce : +${fr(R0[4] * 100, 1)} % de sève pour toujours` : ''}`, 'Fiche', () => openFiche(e.id));
+    drawEnc(); draw();
+  }
+  function outing() {
+    const c = outingCost();
+    if (G.enc.pending || G.emerv < c) return;
+    const e = rollEnc(); if (!e) return;
+    G.emerv -= c; G.enc.outings++; G.enc.pending = e; drawEnc(); observe();
+  }
+  function drawEnc() {
+    const b = $('encBtn'), e = G.enc.pending;
+    if (e) { const R0 = RAR[e.r]; b.hidden = false; b.dataset.mode = 'obs'; b.className = 'encb r' + e.r; b.innerHTML = `<span aria-hidden="true">${R0[2]}</span> Observer : ${esc(byId[e.id].nom)}`; b.setAttribute('aria-label', `Observer ${byId[e.id].nom}, rencontre ${R0[0].toLowerCase()}`); return; }
+    const c = outingCost(), any = D.animaux.some(a => isOpen(a.biome));
+    if (any && G.emerv >= c) { b.hidden = false; b.dataset.mode = 'out'; b.className = 'encb'; b.textContent = `Sortie naturaliste · ${big(c)} Émerveillement`; b.removeAttribute('aria-label'); }
+    else b.hidden = true;
+  }
   let last = performance.now(), tick = 0;
   setInterval(() => {
     const now = performance.now(), dt = (now - last) / 1000 * speed; last = now;
     const r = rates(); G.seve += r.S * dt; G.total += r.S * dt; G.rec += r.A * dt; G.emerv += r.C * dt;
+    G.time += dt; encTick(dt);
     stepProject(dt); draw();
-    if (++tick % 2 === 0) drawShop();
+    if (++tick % 2 === 0) { drawShop(); drawEnc(); }
   }, 250);
 
   // petites bulles de sève au-dessus des plantes
@@ -390,7 +482,7 @@
   const ACOL = { machaon: '#f6d34a', bourdon: '#f2c230', libellule: '#4fa9d6', grenouille: '#7dbe4a', herisson: '#b08a64', mesange: '#f2d34a', chevreuil: '#c98a5a' };
   function buildHerb() {
     const all = D.plantes.concat(D.animaux), seen = all.filter(o => isOpen(o.biome)).length;
-    $('herbCount').textContent = `${seen} espèces découvertes sur ${all.length}. Choisis un milieu.`;
+    $('herbCount').textContent = `${seen} espèces découvertes sur ${all.length}. Rencontres : ${RAR.map(x => x[2] + ' ' + x[0].toLowerCase() + ' ' + fr(x[1] * 100, 1) + ' %').join(', ')}. Rare garanti dans ${PITY - G.enc.pity} rencontres au plus.`;
     $('herbTabs').innerHTML = D.biomes.map(b => `<button type="button" role="tab" data-hb="${b.id}" aria-selected="${b.id === herbB}" class="${isOpen(b.id) ? '' : 'fog'}">${esc(b.nom)}</button>`).join('');
     if (!isOpen(herbB)) {
       $('herbList').innerHTML = `<div class="fogc" style="max-width:520px"><b>${esc(bName(herbB))}</b>Ses espèces sont encore cachées par la brume. ${esc(lockTxt(herbB))}</div>`;
@@ -401,7 +493,7 @@
       const an = byId[o.id].kind === 'animal';
       return `<div class="it pop" style="--i:${i}"><button class="ico" type="button" data-open="${o.id}" aria-label="Fiche : ${esc(o.nom)}">${an ? animIcon(ACOL[o.id] || '#d9c9a8') : icon(o.id)}</button>
         <button class="nm" type="button" data-open="${o.id}">${esc(o.nom)}</button>
-        <span class="tag2">${an ? esc(o.rarete) : '× ' + (counts[o.id] || 0)}</span></div>`;
+        <span class="tag2">${an ? `${RAR[RIDX[o.rarete]][2]} ${esc(o.rarete)} · ${G.enc.seen[o.id] ? 'observé ×' + G.enc.seen[o.id] : 'jamais observé'}` : '× ' + (counts[o.id] || 0)}</span></div>`;
     }).join('') + '</div>';
   }
   $('herbTabs').addEventListener('click', e => { const b = e.target.closest('[data-hb]'); if (b) { herbB = b.dataset.hb; buildHerb(); } });
@@ -496,7 +588,7 @@
 
   // ---------- sauvegarde locale ----------
   const SAVE_KEY = 'sylve-save-v1';
-  const snapshot = () => ({ v: 1, t: Date.now(), seve: G.seve, rec: G.rec, emerv: G.emerv, total: G.total, bought: G.bought, unl: G.unl, proj: G.proj, seen: G.seen });
+  const snapshot = () => ({ v: 2, t: Date.now(), seve: G.seve, rec: G.rec, emerv: G.emerv, total: G.total, bought: G.bought, unl: G.unl, proj: G.proj, seen: G.seen, time: G.time, enc: G.enc });
   let lastSave = null;
   function saveLocal() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot())); lastSave = new Date(); } catch (e) { /* stockage indisponible : la partie continue */ } }
   function loadLocal() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && typeof s.seve === 'number' ? s : null; } catch (e) { return null; } }
@@ -591,7 +683,7 @@
   // ---------- démarrage ----------
   function start(saved) {
     if (!saved || typeof saved.seve !== 'number') saved = loadLocal();
-    if (saved && typeof saved.seve === 'number') G = Object.assign(G, saved, { bought: saved.bought || {}, unl: saved.unl || ['friche'], seen: saved.seen || [] });
+    if (saved && typeof saved.seve === 'number') G = Object.assign(G, saved, { bought: saved.bought || {}, unl: saved.unl || ['friche'], seen: saved.seen || [], time: saved.time || 0, enc: Object.assign(newEnc(), saved.enc || {}) });
     G.unl.forEach(b => unlocked.add(b));
     if (innerWidth > 1100) shopOpen(true);
     let flat = !window.THREE || !THREE.OrbitControls;
@@ -604,7 +696,8 @@
     for (const id in G.bought) for (let i = 0; i < G.bought[id]; i++) SylveScene.addPlant(id);
     if (G.proj) SylveScene.startWorks(G.proj.b);
     counts = SylveScene.counts();
-    applyTheme(); buildHerb(); buildTree(); buildList(); buildChips(); buildShop(); draw();
+    applyTheme(); buildHerb(); buildTree(); buildList(); buildChips(); buildShop(); draw(); drawEnc();
+    $('encBtn').addEventListener('click', () => { $('encBtn').dataset.mode === 'obs' ? observe() : outing(); });
     setTimeout(() => $('load').classList.add('off'), 250);
     if (flat) setTimeout(() => toast('Mode sans 3D', "Ton navigateur n'affiche pas la 3D : la pépinière, les chantiers, l'herbier et la liste restent jouables.", 'Compris', null), 900);
     cloudInit();

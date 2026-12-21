@@ -142,6 +142,34 @@ Résultat de `node tools/simulate.js` (stratégie d'achat raisonnable, sans acc�
 - Cibles de 44 px, `aria-label` sur les boutons-icônes, et zones `aria-live` pour la progression et le récit.
 - `prefers-reduced-motion` coupe le vent, les animaux, les secousses, les cycles jour/nuit et les vols de caméra.
 
+## 8 bis. L'interface selon l'écran (déc. 2026)
+
+**L'échelle.** Toutes les tailles de l'interface sont en `rem`, et le `rem` suit l'écran : `html{font-size:clamp(16px,calc(8px + min(.55vw,.97vh)),30px)}` dans `index.html`. Le plus petit des deux côtés décide, pour qu'une fenêtre large mais basse ne grossisse rien.
+
+| Écran (px CSS) | 1 rem | Échelle |
+|---|---|---|
+| jusqu'à 1440 × 825 environ | 16 px | ×1 |
+| 1920 × 1080 | 18,5 px | ×1,15 |
+| 2560 × 1440 | 22 px | ×1,37 |
+| 3840 × 2160 | 29 px | ×1,81 |
+
+Seuls les filets de moins de 4 px restent en px. Les seuils `@media` sont en px : ils ne jouent que là où le rem vaut 16 px. Le zoom du navigateur reste le réglage manuel.
+
+**Les dispositions du HUD.**
+
+| Écran | Ressources | Objectif | Dock |
+|---|---|---|---|
+| 900 px et plus | une ligne (titre « Sylve » à partir de 1100 px) | à droite, avec le détail de la diversité | libellés à côté des icônes (les huit à partir de 1200 px) |
+| 600 à 899 px | une ligne | dessous, sur toute la largeur | libellés à côté (780 px et plus) ou sous les icônes (620 à 779 px) |
+| moins de 600 px | deux colonnes, valeur et débit sur une ligne (le débit passe dessous s'il manque de place) | dessous, sur toute la largeur | icônes seules, sur toute la largeur |
+| téléphone couché (480 px de haut au plus) | deux colonnes à gauche | à côté | selon la largeur |
+
+**Règles de lisibilité.**
+- Aucun texte sous 13 px. Les valeurs du HUD sont à 18 px, leurs débits à 14 px.
+- Un texte trop long passe à la ligne (objectif, alertes) : il n'est jamais coupé par des points de suspension.
+- Sur téléphone couché, les panneaux (pépinière, fiche, herbier, arbre) passent devant le HUD pour garder une hauteur utile ; ils sont alors opaques.
+- La place du dock est la variable `--dock`, celle du HUD `--hud-h` (mesurée) : les panneaux se calent dessus.
+
 ## 9. Ce qui reste à faire
 
 Voir la feuille de route dans le [README](../README.md#feuille-de-route).

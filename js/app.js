@@ -97,7 +97,7 @@
   function projFiche(b) {
     const P = PROJ[b], st = projState(b);
     let act = '';
-    if (st === 'run') act = `<div class="bar" style="margin-top:12px"><i style="width:${G.proj.p * 100}%;background:linear-gradient(90deg,#8fd05a,#c6e06a)"></i></div><p class="note">Travaux en cours : ${fr(G.proj.p * 100)} %</p>`;
+    if (st === 'run') act = `<div class="bar" style="margin-top:.75rem"><i style="width:${G.proj.p * 100}%;background:linear-gradient(90deg,#8fd05a,#c6e06a)"></i></div><p class="note">Travaux en cours : ${fr(G.proj.p * 100)} %</p>`;
     else if (st === 'hidden') act = `<p class="note">Ce chantier se débloque à ${big(P.reveal)} sève récoltée (${big(G.total)} pour l'instant).</p>`;
     else if (st === 'ready') act = `<button class="go" type="button" data-start="${b}" ${canStart(b) ? '' : 'disabled style="opacity:.5;cursor:not-allowed"'}>${P.cine ? 'Remonter le temps' : 'Lancer les travaux'}</button>`;
     else if (st === 'wait') act = `<p class="note">Termine d'abord le chantier précédent.</p>`;
@@ -189,7 +189,11 @@
 
   // ---------- pépinière ----------
   const shop = $('shop');
-  function inset() { const side = innerWidth > 900 && (shop.classList.contains('on') || fiche.classList.contains('on')); SylveScene.setInset(side ? 350 : 0); }
+  // la caméra se décale de la largeur réelle du panneau latéral ouvert (elle suit l'échelle de l'interface)
+  function inset() {
+    const open = innerWidth > 900 && [fiche, shop].find(el => el.classList.contains('on'));
+    if (window.SylveScene) SylveScene.setInset(open ? open.offsetWidth + 20 : 0); // absente tant que le mode sans 3D n'est pas installé
+  }
   function shopOpen(on) { on = on == null ? !shop.classList.contains('on') : on; shop.classList.toggle('on', on); $('shopBtn').setAttribute('aria-expanded', on); inset(); }
   $('shopBtn').addEventListener('click', () => { if (view !== 'parcelle') setView('parcelle'); closeFiche(); shopOpen(); });
   shop.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => { qty = +b.dataset.q; shop.querySelectorAll('[data-q]').forEach(x => x.setAttribute('aria-pressed', x === b)); drawShop(); }));
@@ -282,7 +286,7 @@
   $('shopList').addEventListener('mouseout', e => { const it = e.target.closest('.it'); if (it && !it.contains(e.relatedTarget)) SylveScene.highlight(it.dataset.id, false); });
   function floatAt(el, txt) {
     const r = el.getBoundingClientRect(), f = document.createElement('div');
-    f.className = 'float'; f.style.fontSize = '16px'; f.textContent = txt; f.style.left = (r.left + r.width / 2) + 'px'; f.style.top = r.top + 'px';
+    f.className = 'float'; f.style.fontSize = '1rem'; f.textContent = txt; f.style.left = (r.left + r.width / 2) + 'px'; f.style.top = r.top + 'px';
     document.body.appendChild(f); setTimeout(() => f.remove(), 1000);
   }
 
@@ -596,7 +600,7 @@
     if (G.tipA > 0 && mode().tip) { el.hidden = false; el.disabled = true; el.textContent = `Concentration trop forte : bascule dans ${Math.ceil((TIP.time - G.tipT) / 60)} min`; return; }
     el.hidden = true;
   }
-  function floatMsg(t) { const f = document.createElement('div'); f.className = 'float'; f.style.fontSize = '18px'; f.textContent = t; f.style.left = '50%'; f.style.top = '40%'; document.body.appendChild(f); setTimeout(() => f.remove(), 1200); }
+  function floatMsg(t) { const f = document.createElement('div'); f.className = 'float'; f.style.fontSize = '1.125rem'; f.textContent = t; f.style.left = '50%'; f.style.top = '40%'; document.body.appendChild(f); setTimeout(() => f.remove(), 1200); }
 
   // ---------- Renouveau (prestige) ----------
   const humusGain = () => humusFor(G.total);
@@ -688,7 +692,7 @@
     const items = D.plantes.filter(p => p.biome === herbB).concat(D.animaux.filter(a => a.biome === herbB));
     if (!isOpen(herbB)) {
       // milieu dans la brume : on montre combien d'espèces attendent, sans les nommer
-      $('herbList').innerHTML = `<div class="fogc" style="max-width:520px"><b>${esc(bName(herbB))}</b>${items.length} espèces attendent sous la brume. ${esc(lockTxt(herbB))}</div>
+      $('herbList').innerHTML = `<div class="fogc" style="max-width:32.5rem"><b>${esc(bName(herbB))}</b>${items.length} espèces attendent sous la brume. ${esc(lockTxt(herbB))}</div>
         <div class="hgrid">${items.map((o, i) => `<div class="it pop ghost" style="--i:${i}" aria-hidden="true"><span class="ico">?</span><span class="nm">Espèce inconnue</span></div>`).join('')}</div>
         <p class="sr">${items.length} espèces inconnues.</p>`;
       return;
@@ -1011,15 +1015,16 @@
       el.hidden = false; tutoShown = tutoStep; announce(S.t);
     }
     const tg = S.at(); if (!tg) return;
-    const r = tg.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
-    let x = r.left + r.width / 2 - w / 2, y = r.bottom + 12, up = false;
+    // la bulle se pose sous toute la barre de ressources (sur deux lignes au téléphone), la flèche reste sur l'élément visé
+    const r = tg.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, bas = (tg.closest('.bar1') || tg).getBoundingClientRect().bottom;
+    let x = r.left + r.width / 2 - w / 2, y = bas + 12, up = false;
     if (y + h > innerHeight - 80) { y = r.top - h - 12; up = true; }
     el.style.left = Math.max(10, Math.min(innerWidth - w - 10, x)) + 'px'; el.style.top = Math.max(10, y) + 'px';
     el.classList.toggle('up', up); el.style.setProperty('--ax', (r.left + r.width / 2 - Math.max(10, Math.min(innerWidth - w - 10, x))) + 'px');
   }
   $('tutoOk').addEventListener('click', tutoNext);
   $('tutoSkip').addEventListener('click', () => { tutoStep = TUTO.length; tutoSave(); $('tuto').hidden = true; announce('Guide fermé.'); });
-  addEventListener('resize', () => { tutoShown = -1; tutoTick(); });
+  addEventListener('resize', () => { tutoShown = -1; tutoTick(); inset(); });
 
   // ---------- gains hors ligne ----------
   function offline(sec) {

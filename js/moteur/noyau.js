@@ -214,13 +214,14 @@
         comp: sm({ tC: { value: null }, tL: { value: null }, tD: { value: null }, uProf: { value: 1 }, uBr: { value: 0 }, tN: { value: G.tex.nuages() }, tZ: { value: null }, uB: { value: new T.Vector4() }, uInv: { value: new T.Matrix4() }, uCam: { value: new T.Vector3() }, uSol: u.uSoleilDir, uTps: u.uTemps, uSaison: u.uSaison, uOnde: u.uOnde, uOndeC: u.uOndeC, uPluie: u.uPluie, uSolEcr: { value: new T.Vector2(.5, .5) }, uSolVis: { value: 0 }, uAspect: { value: 1 }, uExpo: { value: EXPO }, uNuit: u.uNuit },
           'varying vec2 vUv; uniform sampler2D tC; uniform sampler2D tL; uniform vec2 uSolEcr; uniform float uSolVis; uniform float uAspect; uniform float uExpo; uniform float uNuit; uniform sampler2D tD; uniform float uProf; uniform float uBr; uniform sampler2D tN; uniform sampler2D tZ; uniform vec4 uB; uniform mat4 uInv; uniform vec3 uCam; uniform vec3 uSol; uniform float uTps; uniform vec4 uSaison; uniform vec4 uOnde; uniform vec3 uOndeC; uniform float uPluie;' + ACES + `
           void main(){
-            vec3 col = texture2D( tC, vUv ).rgb;
+            // l'alpha de l'image garde la part de brume : 1 = scène nue, 0 = nappe pleine. Saisons et ombres au sol s'effacent sous elle.
+            vec4 img = texture2D( tC, vUv ); vec3 col = img.rgb, brut = col; float nu = uBr > .5 ? clamp( img.a, 0., 1. ) : 1.;
             // jeux de lumière posés sur l'image, sans aucun triangle : ombres de nuages qui glissent, trouées dorées, ombre portée de la brume
             float zd = texture2D( tD, vUv ).r;
             if( zd < .9999 && uProf > .5 ){
               vec4 w = uInv * vec4( vec3( vUv, zd ) * 2. - 1., 1.); vec3 p = w.xyz / w.w;
               vec3 nx = dFdx( p ), nz = dFdy( p );
-              if( distance( p, uCam ) < 75. ){
+              if( distance( p, uCam ) < 200. ){
                 // saisons : les verts tournent à l'ocre en automne, la neige se pose sur ce qui regarde le ciel en hiver
                 float lum = dot( col, vec3( .3, .59, .11 ) ), haut = smoothstep( -.55, -.25, p.y );
                 float vert = smoothstep( .04, .4, ( col.g - max( col.r * .92, col.b ) ) / max( col.g, .001 ) ) * haut;
@@ -238,12 +239,14 @@
                 }
                 // vague de lumière : un anneau qui court sur l'île quand une espèce passe un palier
                 if( uOnde.w > .01 ){ float dz = distance( p.xz, uOnde.xy ) - uOnde.z * 17.; float an = exp( -dz * dz * .9 ) + .25 * exp( -max( -dz, 0. ) * .55 ) * step( dz, 0. ); col += uOndeC * an * ( 1. - uOnde.z ) * uOnde.w * haut * ( .10 + lum ); }
-                col = mix( col, col * vec3( .52, .64, .84 ), uPluie );
+                col = mix( col, col * vec3( .52, .64, .84 ), uPluie ); brut = mix( brut, brut * vec3( .56, .66, .84 ), uPluie );
                 vec2 q = p.xz - uSol.xz * p.y / max( uSol.y, .2 );
                 float n = texture2D( tN, q * .021 + uTps * vec2( .0045, .0018 ) ).r * .7 + texture2D( tN, q * .058 - uTps * vec2( .002, .004 ) ).r * .3;
                 float s = smoothstep( .36, .62, n ) * ( 1. - uNuit );
-                col *= mix( vec3( .70, .76, .90 ), vec3( 1.13, 1.07, .95 ), mix( .72, s, 1. - uNuit ) );
-                if( uBr > .5 ){ vec2 o = ( p.xz + uSol.xz * 1.5 - uB.xy ) / uB.zw; float m = smoothstep( .15, .8, texture2D( tZ, o ).r ) * smoothstep( 2.6, .4, p.y ) * smoothstep( -1.2, -.4, p.y ); col *= mix( vec3( 1. ), vec3( .52, .60, .80 ), m * ( 1. - uNuit * .6 ) ); }
+                col *= mix( vec3( .70, .76, .90 ), vec3( 1.13, 1.07, .95 ), mix( .72, s, 1. - uNuit ) ); brut *= mix( vec3( .78, .83, .94 ), vec3( 1.08, 1.04, .97 ), mix( .72, s, 1. - uNuit ) );
+                if( uBr > .5 ){ vec2 o = ( p.xz + uSol.xz * 1.5 - uB.xy ) / uB.zw; float m = smoothstep( .15, .8, texture2D( tZ, o ).r ) * smoothstep( 2.6, .4, p.y ) * smoothstep( -1.2, -.4, p.y ); vec3 om = mix( vec3( 1. ), vec3( .52, .60, .80 ), m * ( 1. - uNuit * .6 ) ); col *= om; brut *= mix( vec3( 1. ), om, .85 ); }
+                col = mix( brut, col, nu );
+                col = mix( col, img.rgb, smoothstep( .2, .7, nu ) * ( 1. - smoothstep( .95, .995, nu ) ) ); // frange presque transparente : pas d'ombre, donc pas de liseré
               }
             }
             col += texture2D( tL, vUv ).rgb * .2;

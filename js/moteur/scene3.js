@@ -529,14 +529,14 @@
     return new T.Vector3(0, R.geo.mode === 'montagne' ? 1.6 : .3, 0);
   };
   // Écran en hauteur (téléphone tenu droit) : on regarde l'île dans sa longueur et on recule juste assez pour que sa largeur tienne.
-  const PAYSAGE = new T.Vector3(.5, .62, .78).normalize(), PORTRAIT = new T.Vector3(.86, .80, .30).normalize();
+  const PAYSAGE = new T.Vector3(.5, .62, .78).normalize(), PORTRAIT = new T.Vector3(.92, .86, .13).normalize();
   const homeDist = () => {
     const bb = frameBox(), el = renderer.domElement.parentElement, vrai = (el.clientWidth - insetPx) / (el.clientHeight || 1), asp = Math.max(.5, vrai);
     homeDir.copy(vrai < .8 && R.geo.ile ? PORTRAIT : PAYSAGE);
     if (vrai < .8 && bb) {
       const c = homeT(), dr = new T.Vector3(homeDir.z, 0, -homeDir.x).normalize(), v = new T.Vector3(), k = Math.tan(camera.fov * Math.PI / 360) * vrai; let D = 15;
       for (const x of [bb.x0, bb.x1]) for (const z of [bb.z0, bb.z1]) { v.set(x, 0, z).sub(c); D = Math.max(D, v.dot(homeDir) + Math.abs(v.dot(dr)) / k); }
-      return Math.min(D * 1.02, 100);
+      return Math.min(D * 1.04, 112);
     }
     if (bb) { const w = bb.x1 - bb.x0 + 3, d = bb.z1 - bb.z0 + 3, need = Math.max(w / Math.min(asp, 1.8), d * 1.2) * 1.05 + 3; return clamp(need, 15, R.geo.home * Math.max(1, 1.55 / asp)); }
     return R.geo.home * Math.max(1, 1.55 / asp);
@@ -948,7 +948,7 @@
     setWorks(b, p) { const w = worlds.ile.works; if (w && w.b === b) w.p = p; },
     finishWorks(b) {
       const r = worlds.ile, w = r.works;
-      if (w && w.b === b && !w.ending) { w.ending = true; if (w.ch.fin) { try { w.ch.fin(); } catch (e) { /* rien */ } } if (r.brume && r.brume.clairiere) r.brume.clairiere(b, 0, 0, 0); }
+      if (w && w.b === b && !w.ending) { w.ending = true; if (w.ch.fin) { try { w.ch.fin(); } catch (e) { /* rien */ } } if (r.brume && r.brume.dissiper) r.brume.dissiper(b, CENTERS[b][0], CENTERS[b][1]); }
       this.unlock(b, R.mode === 'ile');
     },
     orogeny(cbs) { if (oro || R.mode !== 'ile') return false; startOrogeny(cbs); return true; },

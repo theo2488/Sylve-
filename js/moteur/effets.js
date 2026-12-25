@@ -151,30 +151,36 @@
   }
 
   // =====================================================================================
-  //  BRUME des milieux cachés : une mer de nuages basse, éclairée par le soleil
-  //  Deux rendus d'un même champ (carte des milieux + bruit) :
-  //  - « volume » (qualités 1 et 2) : lancer de rayon à demi-définition, fait par noyau.js après la scène ;
-  //  - « objet » (qualité 0, WebGL 1, pages d'essai) : quatre nappes de maillage superposées.
-  //  Le coût ne dépend ni du nombre de milieux ni de la surface couverte par des volutes : plus de tri, presque plus de recouvrement.
+  //  BRUME des milieux cachés : une mer de nuages, un seul modèle pour tous les appareils
+  //  Une coque de maillage très simple enveloppe la nappe. Dans chaque pixel de la coque, le rayon du regard avance
+  //  jusqu'au relief des nuages (carte des milieux + texture de volutes), puis la lumière du soleil est calculée au point touché.
+  //  Rien d'autre n'est requis : ni cible flottante, ni texture de profondeur, ni texture 3D. Même image sur téléphone et sur ordinateur,
+  //  seul le nombre de pas change. La profondeur du point touché est écrite : plantes, panneaux et reliefs percent la nappe au bon endroit.
   // =====================================================================================
-  const EPAIS = { foret: 3.3, ripisylve: 2.9, montagne: 4.6, bocage: 2.5, mare: 2.2, prairie: 2.3, tourbiere: 2.1, friche: 2.1 };
-  // bruit cotonneux répétable : cellules inversées sur trois octaves ; nz = 1 donne une simple image
-  function bruitCoton(S, nz, graine) {
-    const r = RNG(graine), out = new Uint8Array(S * S * nz), oct = [[4, .56], [8, .28], [16, .16]], V = new Float32Array(out.length); let lo = 9, hi = -9;
-    oct.forEach(([c, a]) => {
-      const cz = nz > 1 ? c : 1, P = new Float32Array(c * c * cz * 3), t = S / c; for (let i = 0; i < P.length; i++) P[i] = r();
-      for (let z = 0, k = 0; z < nz; z++) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++, k++) {
-        const fx = x / t, fy = y / t, fz = nz > 1 ? z / t : 0, ix = Math.floor(fx), iy = Math.floor(fy), iz = Math.floor(fz); let m = 9;
-        for (let dz = nz > 1 ? -1 : 0; dz <= (nz > 1 ? 1 : 0); dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-          const q = (((iz + dz + cz) % cz) * c * c + ((iy + dy + c) % c) * c + (ix + dx + c) % c) * 3, ex = ix + dx + P[q] - fx, ey = iy + dy + P[q + 1] - fy, ez = nz > 1 ? iz + dz + P[q + 2] - fz : 0, e = ex * ex + ey * ey + ez * ez;
-          if (e < m) m = e;
+  const EPAIS = { foret: 3.5, ripisylve: 3.0, montagne: 4.8, bocage: 2.5, mare: 2.3, prairie: 2.4, tourbiere: 2.3, friche: 2.2 };
+  // texture de volutes répétable : R grandes volutes, V moyennes, B fines (cellules inversées, lisses au sommet)
+  let _volutes = null;
+  function volutes() {
+    if (_volutes) return _volutes;
+    const S = 256, r = RNG(91), d = new Uint8Array(S * S * 4);
+    [[[4, .62], [9, .26], [19, .12]], [[7, .62], [15, .26], [31, .12]], [[16, .6], [33, .4]]].forEach((oct, ch) => {
+      const V = new Float32Array(S * S); let lo = 9, hi = -9;
+      oct.forEach(([c, a]) => {
+        const P = new Float32Array(c * c * 2), t = S / c; for (let i = 0; i < P.length; i++) P[i] = r();
+        for (let y = 0, k = 0; y < S; y++) for (let x = 0; x < S; x++, k++) {
+          const fx = x / t, fy = y / t, ix = Math.floor(fx), iy = Math.floor(fy); let m = 9, m2 = 9;
+          for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const q = (((iy + j + c) % c) * c + (ix + i + c) % c) * 2, ex = ix + i + P[q] - fx, ey = iy + j + P[q + 1] - fy, e = ex * ex + ey * ey; if (e < m) { m2 = m; m = e; } else if (e < m2) m2 = e; }
+          // minimum adouci : les creux entre deux volutes ne sont pas coupés au couteau
+          const e1 = Math.sqrt(m), e2 = Math.sqrt(m2), h = clamp(.5 + (e2 - e1) / .5, 0, 1), e = mix(e2, e1, h) - .25 * h * (1 - h);
+          V[k] += a * (1 - clamp(e, 0, 1.1) * clamp(e, 0, 1.1));
         }
-        V[k] += a * (1 - Math.min(1, m));
-      }
+      });
+      for (let i = 0; i < V.length; i++) { lo = Math.min(lo, V[i]); hi = Math.max(hi, V[i]); }
+      for (let i = 0; i < V.length; i++) d[i * 4 + ch] = (V[i] - lo) / (hi - lo) * 255;
     });
-    for (let i = 0; i < V.length; i++) { if (V[i] < lo) lo = V[i]; if (V[i] > hi) hi = V[i]; }
-    for (let i = 0; i < V.length; i++) out[i] = (V[i] - lo) / (hi - lo) * 255;
-    return out;
+    for (let i = 0; i < S * S; i++) d[i * 4 + 3] = 255;
+    const t = new T.DataTexture(d, S, S, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+    return (_volutes = t);
   }
   function brume(o) {
     uniformes();
@@ -184,14 +190,14 @@
     noms.forEach((nom, b) => zones[nom].forEach(d => { D.push([d.x, d.z, d.r, b]); x0 = Math.min(x0, d.x - d.r); x1 = Math.max(x1, d.x + d.r); z0 = Math.min(z0, d.z - d.r); z1 = Math.max(z1, d.z + d.r); }));
     if (!D.length) { x0 = z0 = -1; x1 = z1 = 1; }
     x0 -= 2; x1 += 2; z0 -= 2; z1 += 2;
-    const LX = x1 - x0, LZ = z1 - z0, TW = 128, TH = Math.max(8, Math.round(TW * LZ / LX)), nT = TW * TH, W = noms.map(() => new Float32Array(nT)), carte = new Uint8Array(nT * 4), ep = new Float32Array(nT).fill(2.2), PX = new Float32Array(nT), PZ = new Float32Array(nT);
+    const LX = x1 - x0, LZ = z1 - z0, TW = 128, TH = Math.max(8, Math.round(TW * LZ / LX)), nT = TW * TH, W = noms.map(() => new Float32Array(nT)), carte = new Uint8Array(nT * 4), ep = new Float32Array(nT).fill(2.3), hs = new Float32Array(nT), PX = new Float32Array(nT), PZ = new Float32Array(nT);
     for (let j = 0, k = 0; j < TH; j++) for (let i = 0; i < TW; i++, k++) {
       const x = PX[k] = x0 + (i + .5) / TW * LX, z = PZ[k] = z0 + (j + .5) / TH * LZ; let m = 1e9, b = -1;
       for (let q = 0; q < D.length; q++) { const e = Math.hypot(x - D[q][0], z - D[q][1]) - D[q][2]; if (e < m) { m = e; b = D[q][3]; } }
-      if (m < .75) W[b][k] = 1;                          // la nappe déborde un peu du bord de l'île
-      if (b >= 0) ep[k] = EPAIS[noms[b]] || 2.2;
+      if (m < .7) W[b][k] = 1;                          // la nappe déborde un peu du bord de l'île
+      if (b >= 0) ep[k] = EPAIS[noms[b]] || 2.3;
       const sd = geo && geo.sdBox ? geo.sdBox(x, z) : -1; // hors de l'île, elle coule le long de la falaise
-      carte[k * 4 + 1] = clamp(((sd > 0 ? -sd * 1.5 : geo && geo.height ? Math.max(geo.height(x, z, true), -.38) : sol(x, z)) + 3) / 5, 0, 1) * 255;
+      hs[k] = sd > 0 ? -sd * 1.3 : geo && geo.height ? Math.max(geo.height(x, z, true), -.38) : sol(x, z);
     }
     const tmp = new Float32Array(nT);
     function flouter(A, n) { // flou en deux sens, pour des lisières douces
@@ -200,9 +206,28 @@
         for (let j = 0; j < TH; j++) for (let i = 0; i < TW; i++) { let s = 0; for (let d = -n; d <= n; d++) s += tmp[clamp(j + d, 0, TH - 1) * TW + i]; A[j * TW + i] = s / (2 * n + 1); }
       }
     }
-    W.forEach(A => flouter(A, 2)); flouter(ep, 5);
-    for (let k = 0; k < nT; k++) carte[k * 4 + 2] = clamp(ep[k] / 6, 0, 1) * 255;
-    const tZ = new T.DataTexture(carte, TW, TH, T.RGBAFormat); tZ.minFilter = tZ.magFilter = T.LinearFilter;
+    W.forEach(A => flouter(A, 2)); flouter(ep, 5); flouter(hs, 1);
+    for (let k = 0; k < nT; k++) { carte[k * 4 + 1] = clamp((hs[k] + 3) / 5, 0, 1) * 255; carte[k * 4 + 2] = clamp(ep[k] / 6, 0, 1) * 255; }
+    const tZ = new T.DataTexture(carte, TW, TH, T.RGBAFormat); tZ.minFilter = tZ.magFilter = T.LinearFilter; tZ.generateMipmaps = false;
+
+    // ----- coque : une grille lâche posée juste au-dessus du plus haut des volutes -----
+    const GX = 64, GZ = Math.max(4, Math.round(GX * LZ / LX)), nG = (GX + 1) * (GZ + 1), pos = new Float32Array(nG * 3), idx = [];
+    for (let j = 0, k = 0; j <= GZ; j++) for (let i = 0; i <= GX; i++, k++) { pos[k * 3] = x0 + i / GX * LX; pos[k * 3 + 2] = z0 + j / GZ * LZ; }
+    const texel = (x, z) => clamp(Math.round((z - z0) / LZ * TH - .5), 0, TH - 1) * TW + clamp(Math.round((x - x0) / LX * TW - .5), 0, TW - 1);
+    const g = new T.BufferGeometry(), aP = new T.BufferAttribute(pos, 3); aP.setUsage(T.DynamicDrawUsage); g.setAttribute('position', aP);
+    const dome = m => { const t = smooth(0, .9, m); return 1 - (1 - t) * (1 - t); };
+    const sommet = k => hs[k] + ep[k] * dome(carte[k * 4] / 255) + carte[k * 4 + 3] / 255 * 1.6; // enveloppe de haut() dans le shader
+    function envelopper() {
+      const pl = new Uint8Array(nG);
+      for (let k = 0; k < nG; k++) {
+        const x = pos[k * 3], z = pos[k * 3 + 2]; let h = -9, p = 0;
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const q = texel(x + di * LX / GX * .8, z + dj * LZ / GZ * .8); if (carte[q * 4] > 2) p = 1; h = Math.max(h, sommet(q)); }
+        pl[k] = p; pos[k * 3 + 1] = p ? h + .12 : hs[texel(x, z)] - .3;
+      }
+      idx.length = 0;
+      for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) { const a = j * (GX + 1) + i, c = a + GX + 1; if (pl[a] || pl[a + 1] || pl[c] || pl[c + 1]) idx.push(a, c, a + 1, a + 1, c, c + 1); }
+      aP.needsUpdate = true; g.setIndex(idx);
+    }
     const op = noms.map(() => 1), cible = noms.map(() => 1), clair = noms.map(() => ({ x: 0, z: 0, r: 0, v: 0 }));
     let sale = true;
     function composer() {
@@ -216,104 +241,74 @@
         }
         carte[k * 4] = clamp(p, 0, 1) * 255; carte[k * 4 + 3] = clamp(l, 0, 1) * 255;
       }
-      tZ.needsUpdate = true;
+      tZ.needsUpdate = true; envelopper();
     }
     composer();
 
-    // ----- lumière commune : versant doré, creux bleutés -----
-    const U = { uT: { value: 0 }, tZ: { value: tZ }, uB: { value: new T.Vector4(x0, z0, LX, LZ) }, uSoleilDir: GU.uSoleilDir, uSoleilCouleur: GU.uSoleilCouleur, uNuit: GU.uNuit, uVent: GU.uVent };
-    const ENTETE = 'uniform float uT; uniform sampler2D tZ; uniform vec4 uB; uniform vec3 uSoleilDir; uniform vec3 uSoleilCouleur; uniform float uNuit; uniform vec2 uVent;\n';
-    const LUMIERE = [
-      'vec3 lumiere(float so, float h, float mu){', // so : part de soleil reçue, h : hauteur dans la nappe, mu : cosinus regard-soleil
-      '  float av = pow(clamp(mu * .5 + .5, 0., 1.), 5.);',
-      '  vec3 amb = mix(vec3(.20, .25, .43), vec3(.44, .48, .62), clamp(h, 0., 1.));',
-      '  vec3 jour = amb * .7 + uSoleilCouleur * vec3(1.34, 1.13, .84) * so * (.86 + .9 * av) + vec3(.34, .17, .05) * so * (1. - so) * 1.5;',
-      '  vec3 nuit = vec3(.035, .052, .10) * (.6 + h) + vec3(.13, .17, .27) * so;',
-      '  return mix(jour, nuit, uNuit); }'].join('\n');
-
-    // ----- nappes de maillage (qualité 0) -----
-    const GX = 60, GZ = Math.round(GX * LZ / LX), pos = [], idx = [], NC = 4;
-    for (let j = 0; j <= GZ; j++) for (let i = 0; i <= GX; i++) pos.push(x0 + i / GX * LX, 0, z0 + j / GZ * LZ);
-    const plein = (i, j) => { const k = clamp(Math.round(j / GZ * TH), 0, TH - 1) * TW + clamp(Math.round(i / GX * TW), 0, TW - 1); for (let b = 0; b < nb; b++) if (W[b][k] > 0) return true; return false; };
-    for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) if (plein(i, j) || plein(i + 1, j) || plein(i, j + 1) || plein(i + 1, j + 1)) { const a = j * (GX + 1) + i, c = a + GX + 1; idx.push(a, c, a + 1, a + 1, c, c + 1); }
-    const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
-    g.setAttribute('iK', new T.InstancedBufferAttribute(new Float32Array(Array.from({ length: NC }, (_, i) => (i + 1) / NC)), 1)); g.instanceCount = NC;
-    const b2 = bruitCoton(128, 1, 17), d2 = new Uint8Array(128 * 128 * 4); for (let i = 0; i < b2.length; i++) d2[i * 4] = d2[i * 4 + 1] = d2[i * 4 + 2] = d2[i * 4 + 3] = b2[i];
-    const t2 = new T.DataTexture(d2, 128, 128, T.RGBAFormat); t2.wrapS = t2.wrapT = T.RepeatWrapping; t2.magFilter = T.LinearFilter; t2.minFilter = T.LinearMipmapLinearFilter; t2.generateMipmaps = true; t2.needsUpdate = true;
-    const BR2 = 'uniform sampler2D tN; float coton(vec2 p){ vec2 v = uVent * uT * .0035; return texture2D(tN, p * .075 + v).r * .68 + texture2D(tN, p * .21 - v * 1.7).r * .32; }\n';
+    const U = { uT: { value: 0 }, tZ: { value: tZ }, tV: { value: volutes() }, uB: { value: new T.Vector4(x0, z0, LX, LZ) }, uOrig: { value: new T.Vector3() }, uDedans: { value: 0 }, uPV: { value: new T.Matrix4() }, uSoleilDir: GU.uSoleilDir, uSoleilCouleur: GU.uSoleilCouleur, uNuit: GU.uNuit, uVent: GU.uVent };
     const m = new T.ShaderMaterial({
-      uniforms: Object.assign({ tN: { value: t2 } }, U), transparent: true, depthWrite: false, side: T.DoubleSide,
-      vertexShader: 'attribute float iK; varying vec3 vL; varying float vK; varying vec3 vW;\n' + ENTETE + BR2 + [
-        '#if __VERSION__ >= 300\n#define LIRE textureLod\n#else\n#define LIRE texture2DLod\n#endif',
-        'void main(){ vec3 p = position; vec4 z = texture2D(tZ, (p.xz - uB.xy) / uB.zw); float n = LIRE(tN, p.xz * .075 + uVent * uT * .0035, 3.6).r;', // relief très lissé : la grille ne suivrait pas les détails
-        '  p.y = z.g * 5. - 3. + .08 + z.b * 6. * iK * (.2 + .5 * n) * smoothstep(.05, .85, z.r) + z.a * 1.6 * iK;',
-        '  vL = p; vK = iK; vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }'].join('\n'),
-      fragmentShader: 'varying vec3 vL; varying float vK; varying vec3 vW;\n' + ENTETE + BR2 + LUMIERE + [
-        'void main(){ vec4 z = texture2D(tZ, (vL.xz - uB.xy) / uB.zw); if (z.r < .02) discard;',
-        '  vec2 q = vL.xz + vec2(.7, .5) * (vL.y + vK * .9); float n = coton(q), ns = coton(q + normalize(uSoleilDir.xz) * .55);',
-        '  float a = smoothstep(.0, .42, z.r * 1.25 - .28 + (n - .5) * .75 - (vK - .25) * .42);',
-        '  a *= mix(.9, .62, vK) * smoothstep(.5, 2.6, distance(cameraPosition, vW));',
-        '  if (a < .004) discard;',
-        '  float so = clamp(.42 + (n - ns) * 1.4 + (n - .5) * .5, 0., 1.) * mix(.45, 1., vK);',
-        '  gl_FragColor = vec4(lumiere(so, vK * .5 + n * .5, dot(normalize(vW - cameraPosition), uSoleilDir)), a);', SORTIE, '}'].join('\n')
+      uniforms: U, transparent: true, depthWrite: true, side: T.DoubleSide, extensions: { fragDepth: true },
+      defines: { PAS: Q === 2 ? 30 : Q === 1 ? 24 : 18, OMBRES: Q === 2 ? 3 : 2, PMIN: Q === 2 ? '.09' : Q === 1 ? '.12' : '.16' },
+      vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: [
+        'precision highp float; precision highp sampler2D;',
+        'varying vec3 vW; uniform float uT; uniform sampler2D tZ; uniform sampler2D tV; uniform vec4 uB; uniform vec3 uOrig; uniform float uDedans; uniform mat4 uPV;',
+        'uniform vec3 uSoleilDir; uniform vec3 uSoleilCouleur; uniform float uNuit; uniform vec2 uVent;',
+        // relief des nuages en un point : renvoie la hauteur ; z reçoit la carte, n les volutes
+        'float haut(vec2 q, out vec4 z, out vec2 n){',
+        '  z = texture2D(tZ, (q - uB.xy) / uB.zw); vec2 v = uVent * uT * .004;',
+        '  n = vec2(texture2D(tV, q * .058 + v).r, texture2D(tV, q * .087 - v * 1.7 + .37).g);',
+        '  float t = smoothstep(0., .9, z.r); t = 1. - (1. - t) * (1. - t);',
+        '  return z.g * 5. - 3. + z.b * 6. * t * (.10 + .52 * n.x + .36 * n.y) + z.a * 1.5; }',
+        // détail fin en volume, tiré de la même texture par trois coupes
+        'float detail(vec3 p){ vec2 v = uVent * uT * .006; return .40 * texture2D(tV, p.xz * .15 + v).b + .30 * texture2D(tV, p.xy * .15 + vec2(v.x, .31)).b + .30 * texture2D(tV, p.zy * .15 + vec2(v.y, .67)).b; }',
+        'void main(){',
+        '  vec3 rd = normalize(vW - cameraPosition), ro = cameraPosition - uOrig; float t = uDedans > .5 ? .4 : distance(vW, cameraPosition);',
+        '  float mu = dot(rd, uSoleilDir), T = 1., tf = 0., pf = 0.; vec3 L = vec3(0.); vec4 z, zz; vec2 n, nn;',
+        '  t += fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * .11;',
+        '  for (int i = 0; i < PAS; i++){',
+        '    vec3 p = ro + rd * t; float h = haut(p.xz, z, n), d = p.y - h, sol = z.g * 5. - 3., pas = max(d * .74, (PMIN + .004 * t) * (1. + float(i) * .05));',
+        '    if (p.y < sol - .25 || p.x < uB.x || p.z < uB.y || p.x > uB.x + uB.z || p.z > uB.y + uB.w) break;',
+        '    if (d < .30 && z.r > .012){',
+        '      float f = detail(p), mou = .34 + .010 * t, dens = clamp((.16 - d - (1. - f) * .62) / mou + .35, 0., 1.);',
+        // lisière et levée : la nappe s'effiloche par petites volutes, sans bord net
+        '      dens *= smoothstep(.0, .30, z.r + (f - .5) * .20) * (1. - smoothstep(-.3, .2, z.a * 1.5 - .2 - (n.y * .4 + f * .6)));',
+        '      if (dens > .004){',
+        '        float a = 1. - exp(-dens * pas * 5.5), so = 1.;',
+        '        for (int k = 1; k <= OMBRES; k++){ float s = .30 * float(k * k); vec3 q = p + uSoleilDir * s; so = min(so, 1. - clamp((haut(q.xz, zz, nn) - q.y + .12) / (.42 + s * .5), 0., 1.)); }',
+        '        float creux = clamp((h - sol) / (z.b * 6. + .01) * 1.15 - .10 + (f - .5) * .5 - clamp(-d, 0., 1.) * .3, 0., 1.);',
+        '        vec3 ciel = mix(vec3(.150, .185, .335), vec3(.40, .44, .60), creux), jour = ciel + uSoleilCouleur * vec3(1.10, .86, .58) * so * (.30 + .52 * creux) + vec3(.30, .15, .05) * (1. - so) * creux * .5;',
+        '        jour += uSoleilCouleur * vec3(1., .86, .62) * pow(clamp(mu * .5 + .5, 0., 1.), 5.) * (1. - dens) * .5;',
+        '        vec3 nuit = vec3(.022, .036, .078) * (.6 + creux) + vec3(.12, .155, .26) * so * (.35 + .65 * creux);',
+        '        L += T * a * mix(jour, nuit, uNuit); tf += T * a * t; pf += T * a; T *= 1. - a; if (T < .03){ T = 0.; break; }',
+        '      } }',
+        '    t += pas;}',
+        '  float a = 1. - T; a *= smoothstep(.8, 4.5, t); if (a < .012) discard;',
+        '  vec3 col = L / max(pf, .001);',
+        '   a = min(1., a * 1.04);',
+        '  vec4 c = uPV * vec4(ro + rd * (tf / max(pf, .001)) + uOrig, 1.); float pr = clamp(c.z / c.w * .5 + .5, 0., 1.);',
+        '  #if __VERSION__ >= 300',
+        '    gl_FragDepth = min(pr, .99999);',
+        '  #elif defined(GL_EXT_frag_depth)',
+        '    gl_FragDepthEXT = min(pr, .99999);',
+        '  #endif',
+        '  gl_FragColor = vec4(col, a);', SORTIE, '}'].join('\n')
     });
     const objet = new T.Mesh(g, m); objet.frustumCulled = false; objet.renderOrder = 6; objet.name = 'effets:brume';
-
-    // ----- volume (qualités 1 et 2) -----
-    let volume = null, actif = true, enVolume = false;
-    if (Q > 0 && T.DataTexture3D) {
-      const S = 48, t3 = new T.DataTexture3D(bruitCoton(S, S, 91), S, S, S); t3.format = T.RedFormat; t3.type = T.UnsignedByteType; t3.minFilter = t3.magFilter = T.LinearFilter; t3.wrapS = t3.wrapT = t3.wrapR = T.RepeatWrapping; t3.unpackAlignment = 1; t3.needsUpdate = true;
-      const mv = new T.ShaderMaterial({
-        uniforms: Object.assign({ tB: { value: t3 }, tD: { value: null }, uInv: { value: new T.Matrix4() }, uCam: { value: new T.Vector3() }, uOrig: { value: new T.Vector3() } }, U),
-        depthTest: false, depthWrite: false, defines: { PAS: Q === 2 ? 72 : 48, FINESSE: Q === 2 ? '.17' : '.27' },
-        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-        fragmentShader: 'precision highp sampler3D; varying vec2 vUv; uniform sampler3D tB; uniform sampler2D tD; uniform mat4 uInv; uniform vec3 uCam; uniform vec3 uOrig;\n' + ENTETE + LUMIERE + [
-          // densité en un point ; h : hauteur dans la nappe (0 au sol, 1 au sommet moyen)
-          'float densite(vec3 p, bool fin, out float h, out float ep){',
-          '  vec4 z = texture2D(tZ, (p.xz - uB.xy) / uB.zw); ep = z.b * 6.; h = (p.y - (z.g * 5. - 3.) - z.a * 1.5) / ep; if (z.r < .01) return 0.;',
-          '  if (h > 1.12 || h < -.3 - z.a) return 0.;',
-          '  vec3 v = vec3(uVent.x, 0., uVent.y) * uT * .0035;',
-          '  float n = texture(tB, p * vec3(.082, .10, .082) + v).r;',
-          '  float crete = smoothstep(.06, .8, z.r) * (.32 + .8 * n);',
-          '  float d = smoothstep(0., .34, crete - h) * smoothstep(-.3, -.05, h);',
-          '  if (fin && d > 0.){ float f = texture(tB, p * .29 - v * 2.2).r; d = clamp((d - (1. - f) * (.5 + z.a * .8)) / .5, 0., 1.); }',
-          '  d += .10 * smoothstep(.02, .45, z.r) * smoothstep(.75, .0, h) * smoothstep(-.3, 0., h) * (.4 + n);', // voile léger qui estompe les lisières
-          '  return d * smoothstep(.01, .4, z.r); }',
-          'void main(){',
-          '  vec4 q = uInv * vec4(vec3(vUv, texture2D(tD, vUv).r) * 2. - 1., 1.); vec3 rd = q.xyz / q.w - uCam; float fin = length(rd); rd /= fin;',
-          '  vec3 ro = uCam - uOrig, inv = 1. / (rd + vec3(1e-5)), a = (vec3(uB.x, -3.2, uB.y) - ro) * inv, b = (vec3(uB.x + uB.z, 6.4, uB.y + uB.w) - ro) * inv, mi = min(a, b), ma = max(a, b);',
-          '  float t0 = max(max(mi.x, mi.y), max(mi.z, .3)), t1 = min(min(ma.x, ma.y), min(ma.z, fin));',
-          '  gl_FragColor = vec4(0.); if (t1 <= t0) return;',
-          '  float bruit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));',
-          '  float tr = 1., h, ep, hs, es, mu = dot(rd, uSoleilDir), t = t0, fin1 = FINESSE * (.8 + t0 * .012), pas = fin1; t += pas * bruit; vec3 col = vec3(0.);',
-          '  for (int i = 0; i < PAS; i++){',
-          '    if (t > t1 || tr < .015) break;',
-          '    vec3 p = ro + rd * t; float d = densite(p, true, h, ep);',
-          '    if (d > .003){',
-          '      float om = densite(p + uSoleilDir * .4, true, hs, es) * .55 + densite(p + uSoleilDir * 1.15, false, hs, es) * .95;',
-          '      float k = exp(-d * 2.7 * min(pas, t1 - t + pas * .5)), so = exp(-om * 1.9) * (.5 + .5 * clamp(h * 1.5, 0., 1.));',
-          '      k = mix(1., k, smoothstep(.6, 3.2, t));', // la nappe s'efface contre l'objectif
-          '      col += tr * (1. - k) * lumiere(so, h, mu); tr *= k; pas = fin1; }',
-          '    else pas = clamp((h - 1.) * ep * .8, fin1 * 1.4, 2.5);', // au-dessus de la nappe : on avance d'autant plus qu'elle est loin
-          '    t += pas; }',
-          '  gl_FragColor = vec4(col, 1. - tr); }'].join('\n')
-      });
-      volume = {
-        materiau: mv,
-        actif: () => enVolume && actif,
-        // appelé par le noyau : profondeur de la scène, caméra et position du monde
-        preparer(profondeur, camera, origine) {
-          const u = mv.uniforms; u.tD.value = profondeur; u.uCam.value.setFromMatrixPosition(camera.matrixWorld); if (origine) u.uOrig.value.copy(origine);
-          u.uInv.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert();
-        }
-      };
-    }
+    const _c = new T.Vector3();
+    objet.onBeforeRender = (rd, sc, camera) => {
+      U.uOrig.value.setFromMatrixPosition(objet.matrixWorld); U.uPV.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      _c.setFromMatrixPosition(camera.matrixWorld).sub(U.uOrig.value);
+      const q = _c.x > x0 && _c.x < x1 && _c.z > z0 && _c.z < z1 ? texel(_c.x, _c.z) : -1;
+      U.uDedans.value = q >= 0 && carte[q * 4] > 2 && _c.y < sommet(q) + .5 ? 1 : 0;
+    };
+    let actif = true;
     return {
-      objet, volume, milieux: noms, carte: tZ, boite: U.uB.value,
+      objet, milieux: noms, carte: tZ, boite: U.uB.value, actif: () => actif,
       // vrai si le point est sous une nappe pleine : le moteur n'y dessine que le strict minimum
-      couvert(x, z) { const i = Math.round((x - x0) / LX * TW - .5), j = Math.round((z - z0) / LZ * TH - .5); return i >= 0 && j >= 0 && i < TW && j < TH && carte[(j * TW + i) * 4] > 225; },
-      // le moteur choisit le rendu : volume s'il a une texture de profondeur, nappes sinon
-      enVolume(oui) { enVolume = !!(oui && volume); objet.visible = actif && !enVolume; return enVolume; },
+      couvert(x, z) { const i = Math.round((x - x0) / LX * TW - .5), j = Math.round((z - z0) / LZ * TH - .5); return i >= 0 && j >= 0 && i < TW && j < TH && carte[(j * TW + i) * 4] > 232; },
+      // nombre de pas selon le niveau de qualité
+      qualite(q) { const p = [18, 24, 30][q]; if (m.defines.PAS !== p) { m.defines.PAS = p; m.defines.OMBRES = q === 2 ? 3 : 2; m.defines.PMIN = ['.16', '.12', '.09'][q]; m.needsUpdate = true; } },
       // a : 1 = nappe pleine, 0 = dissipée. La transition est adoucie ici ; immediat = true pour poser l'état d'un coup.
       opacite(biome, a, immediat) { const i = noms.indexOf(biome); if (i < 0) return; cible[i] = clamp(a, 0, 1); if ((immediat || RM()) && op[i] !== cible[i]) { op[i] = cible[i]; sale = true; } },
       // rayon 0 (ou absent) referme la clairière
@@ -330,7 +325,7 @@
           if (op[i] > .002) actif = true;
         }
         if (sale) composer();
-        objet.visible = actif && !enVolume;
+        objet.visible = actif;
         if (!RM()) U.uT.value += dt;
       }
     };
@@ -855,7 +850,7 @@
     init(three, o) {
       T = three || window.THREE; Q = o && o.qualite != null ? o.qualite : 2; RMF = !!(o && o.mouvementReduit);
       for (const k in GEO) delete GEO[k]; for (const k in MAT) delete MAT[k];
-      GU = uniformes();
+      GU = uniformes(); _volutes = null;
     },
     brume(o) { if (!T) this.init(window.THREE, {}); return brume(o || {}); },
     chantier(biome, o) { if (!T) this.init(window.THREE, {}); return chantier(biome, o || { x: 0, z: 0 }); },

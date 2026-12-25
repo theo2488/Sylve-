@@ -581,6 +581,13 @@
   };
   GB.prototype.geo = function () {
     const g = new T.BufferGeometry();
+    // la pointe et le pied des rubans en fuseau n'ont pas de largeur : leurs triangles sont plats, invisibles et inutiles
+    const P = this.P, I = this.I, J = [];
+    for (let i = 0; i < I.length; i += 3) {
+      const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+      if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) > 1e-9) J.push(I[i], I[i + 1], I[i + 2]);
+    }
+    this.I = J;
     g.setAttribute('position', new T.Float32BufferAttribute(this.P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.N, 3));
     g.setAttribute('uv', new T.Float32BufferAttribute(this.U, 2)); g.setAttribute('color', new T.Float32BufferAttribute(this.C, 3));
     g.setAttribute('aFlore', new T.Float32BufferAttribute(this.F, 2)); g.setIndex(this.I); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
@@ -744,7 +751,7 @@
     bouts.forEach(t => { cen.add(t.p); yMin = Math.min(yMin, t.p.y); yMax = Math.max(yMax, t.p.y); }); cen.multiplyScalar(1 / bouts.length); cen.y = lerp(yMin, yMax, .35);
     bouts.forEach(t => { R = Math.max(R, t.p.distanceTo(cen)); });
     const dv = new T.Vector3(), out = new T.Vector3(), d = new T.Vector3(), np = new T.Vector3(), wv = new T.Vector3(), n = new T.Vector3(), b = new T.Vector3(), sn = new T.Vector3(), q = new T.Vector3();
-    const bas = S.degage || .04, nC = L ? S.cartes1 : S.cartes, rangs = L ? 1 : 2, amp = S.amp === undefined ? .09 : S.amp, fleurs = [];
+    const bas = S.degage || .04, nC = L ? S.cartes1 : S.cartes, rangs = 1, amp = S.amp === undefined ? .09 : S.amp, fleurs = [];
     g.tr = 1; g.c(S.cel);
     bouts.forEach(bt => {
       for (let i = 0; i < (bt.int && !L ? Math.ceil(nC * .6) : nC); i++) {

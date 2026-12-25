@@ -12,7 +12,7 @@ Direction validée le 19 décembre 2026 : **les visuels et le style de la direct
 - Commentaires et textes en français, sans emoji. Lire `CLAUDE.md`.
 - `prefers-reduced-motion` : aucune animation continue (vent, vol, particules figés ; rendu à la demande).
 - Unités et repère : ceux de `js/scene.js` actuel (Y vers le haut, un chêne mesure environ 2,5 à 3 unités, une herbe 0,2 à 0,5). Les fonctions `height(x,z)`, `biomeAt(x,z)`, les centres des milieux et l'emprise de l'île sont repris de `js/scene.js`.
-- Budget, île entière, 7 milieux révélés, qualité normale : **au plus 700 000 triangles par passe et 250 appels de dessin**. Qualité basse : au plus 250 000 triangles, sans post-traitement ni ombres ni reflet. Tout modèle a donc deux niveaux de détail.
+- Budget, île entière, 7 milieux révélés, qualité normale : **au plus 400 000 triangles par image, toutes passes comprises, et 150 appels de dessin** (budget resserré le 25 décembre 2026). Qualité basse : au plus 100 000 triangles, sans post-traitement ni ombres ni reflet. Tout modèle a donc deux niveaux de détail.
 - Trois niveaux de qualité : 2 (normale), 1 (moyenne), 0 (basse). Chaque lot reçoit le niveau à l'initialisation et doit fonctionner aux trois.
 - Chaque lot n'écrit que dans ses propres fichiers (liste ci-dessous) et dans sa page d'essai. Personne ne modifie `js/app.js`, `js/data.js`, `js/economy.js`, `index.html` ni `js/scene.js`, sauf le lot 1 pour l'intégration finale. Pas de `git commit`, pas de `git push`, pas de Supabase.
 - Uniformes partagés, créés par le lot 1 et lus par tous : `window.SylveGfx.u = { uTemps: {value}, uVent: {value: Vector2}, uSoleilDir: {value: Vector3}, uSoleilCouleur: {value: Color}, uNuit: {value: 0..1} }`. Dans une page d'essai, un lot crée cet objet lui-même s'il n'existe pas.
@@ -67,3 +67,16 @@ window.SylveEffets = {
 ## Intégration
 
 Le lot 1 livre `essai-moteur.html` : une copie de `index.html` qui charge le nouveau moteur à la place de `js/scene.js`. `index.html` ne bascule qu'après vérification complète.
+
+## Fluidité et brume (25 décembre 2026)
+
+Principe : **la brume allège, les modèles restent simples, la lumière fait la beauté.**
+
+- **Couches** : 0 = image principale ; 1 = reflet de la mare ; 2 = objets qui portent ombre. Un objet qui doit projeter une ombre a besoin de `castShadow` **et** de `layers.enable(2)`.
+- **Doublures** (`s.prox` dans `scene3.js`) : les ligneux, les plantes hautes et celles de la mare ont un troisième maillage, lointain, réservé aux ombres et au reflet. Ces passes ne dessinent jamais les modèles proches. Le sol a de même un maillage allégé pour le reflet, et la montagne seule pour les ombres.
+- **Cadence** : ombres une image sur deux (sur quatre en qualité 1), reflet une image sur deux, sauf quand la végétation change.
+- **Champ de la caméra** : `dansLeChamp` écarte l'herbe par carrés de 3 unités et les plantes une à une ; les listes sont refaites quand la caméra a bougé de 0,6 unité ou tourné d'environ 3 degrés.
+- **Brume** : `brume()` renvoie `volume` (lancer de rayon à demi-définition, qualités 1 et 2) et `objet` (quatre nappes, qualité 0 et pages d'essai). `couvert(x, z)` dit si un point est sous une nappe pleine ; `terrain.sousBrume()` y remplace neuf mailles de sol par une et retire les rochers.
+- **Lumière** : ombres de nuages, trouées dorées et ombre portée de la brume sont calculées dans la composition finale (`noyau.js`), à partir de la profondeur. Absentes en qualité 0.
+- **Qualité automatique** : au-delà de 22 ms par image, la définition baisse d'abord (100, 82, 67 %), puis le niveau de qualité.
+- **Mesurer** : `SylveGfx.debug.mesurer()` dans la console donne triangles et appels par passe.

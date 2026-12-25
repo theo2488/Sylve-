@@ -156,7 +156,18 @@
     TEX.terreN = normales(cT, 2.2); TEX.rocheN = normales(cR, 2.6);
     TEX.pret = true; return TEX;
   };
-  G.tex = { toile, texture, normales };
+  // bruit doux et répétable pour les ombres de nuages
+  let tNu = null;
+  function nuages() {
+    if (tNu) return tNu; const S = 64, d = new Uint8Array(S * S * 4), V = new Float32Array(S * S); let lo = 9, hi = -9;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      let v = 0; [[4, .6], [8, .28], [16, .12]].forEach(([c, a], o) => { const X = x / S * c, Y = y / S * c, ix = Math.floor(X), iy = Math.floor(Y), fx = lisse(0, 1, X - ix), fy = lisse(0, 1, Y - iy), g = (i, j) => h2((i % c) + 31 * (o + 1), (j % c) + 17 * o); v += a * lerp(lerp(g(ix, iy), g(ix + 1, iy), fx), lerp(g(ix, iy + 1), g(ix + 1, iy + 1), fx), fy); });
+      V[y * S + x] = v; lo = Math.min(lo, v); hi = Math.max(hi, v);
+    }
+    V.forEach((v, i) => { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = (v - lo) / (hi - lo) * 255; d[i * 4 + 3] = 255; });
+    tNu = new T.DataTexture(d, S, S, T.RGBAFormat); tNu.wrapS = tNu.wrapT = T.RepeatWrapping; tNu.minFilter = tNu.magFilter = T.LinearFilter; tNu.needsUpdate = true; return tNu;
+  }
+  G.tex = { toile, texture, normales, nuages };
 
   // ---------- rendu : cible HDR, halo, ACES, étalonnage, vignette, anticrénelage ----------
   // Qualité 2 : cible flottante à 4 échantillons, ombres 2048, reflet. Qualité 1 : cible simple, FXAA, ombres 1024.
@@ -179,22 +190,50 @@
     renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
     renderer.info.autoReset = false;
     const R = { renderer, GL2, flottant, qMax, qualite: -1, expo: EXPO, mesures: { principal: { appels: 0, triangles: 0 }, ombres: { appels: 0, triangles: 0 }, reflet: { appels: 0, triangles: 0 } } };
-    let rtA = null, rtB = null, rtC1 = null, rtC2 = null, post = null, larg = 2, haut = 2, dpr = 1;
+    // la caméra des ombres ne voit que la couche 2 (les objets qui portent ombre) et regarde ailleurs : seul le soleil dessine
+    const camOmbre = new T.PerspectiveCamera(10, 1, .1, 1); camOmbre.position.set(0, 1e4, 0); camOmbre.layers.set(2);
+    const rtVide = new T.WebGLRenderTarget(1, 1, { depthBuffer: false });
+    let rtF = null;
+    let rtA = null, rtB = null, rtC1 = null, rtC2 = null, post = null, larg = 2, haut = 2, dpr = 1, ech = 1;
     const camPlein = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), scPlein = new T.Scene(), quad = new T.Mesh(new T.PlaneGeometry(2, 2)); quad.frustumCulled = false; scPlein.add(quad);
     function passe(mat, cible) { quad.material = mat; renderer.setRenderTarget(cible); renderer.render(scPlein, camPlein); }
     function creerPost() {
       const sm = (un, f) => new T.ShaderMaterial({ uniforms: un, vertexShader: VS, fragmentShader: f, depthTest: false, depthWrite: false });
       post = {
-        clair: sm({ tC: { value: null }, uPx: { value: new T.Vector2() } }, `varying vec2 vUv; uniform sampler2D tC; uniform vec2 uPx;
+        clair: sm({ tC: { value: null }, tF: { value: null }, uBr: { value: 0 }, uPx: { value: new T.Vector2() } }, `varying vec2 vUv; uniform sampler2D tC; uniform sampler2D tF; uniform float uBr; uniform vec2 uPx;
           void main(){ vec3 c = ( texture2D( tC, vUv + uPx * vec2( -1., -1. ) ).rgb + texture2D( tC, vUv + uPx * vec2( 1., -1. ) ).rgb + texture2D( tC, vUv + uPx * vec2( -1., 1. ) ).rgb + texture2D( tC, vUv + uPx ).rgb ) * .25;
+            if( uBr > .5 ){ vec4 f = texture2D( tF, vUv ); c = c * ( 1. - f.a ) + f.rgb; }
             c = min( c, vec3( 10. ) ); float l = dot( c, vec3( .3, .59, .11 ) ); gl_FragColor = vec4( c * smoothstep( 1.25, 2.8, l ), 1. ); }`),
         flou: sm({ tC: { value: null }, uDir: { value: new T.Vector2() } }, `varying vec2 vUv; uniform sampler2D tC; uniform vec2 uDir;
           void main(){ vec3 c = texture2D( tC, vUv ).rgb * .227; c += ( texture2D( tC, vUv + uDir * 1.38 ).rgb + texture2D( tC, vUv - uDir * 1.38 ).rgb ) * .316; c += ( texture2D( tC, vUv + uDir * 3.23 ).rgb + texture2D( tC, vUv - uDir * 3.23 ).rgb ) * .07; gl_FragColor = vec4( c, 1. ); }`),
         // composition : halo, voile solaire, ACES, puis étalonnage de la direction C en version claire
-        comp: sm({ tC: { value: null }, tL: { value: null }, uSolEcr: { value: new T.Vector2(.5, .5) }, uSolVis: { value: 0 }, uAspect: { value: 1 }, uExpo: { value: EXPO }, uNuit: u.uNuit },
-          'varying vec2 vUv; uniform sampler2D tC; uniform sampler2D tL; uniform vec2 uSolEcr; uniform float uSolVis; uniform float uAspect; uniform float uExpo; uniform float uNuit;' + ACES + `
+        comp: sm({ tC: { value: null }, tL: { value: null }, tF: { value: null }, tD: { value: null }, uBr: { value: 0 }, tN: { value: G.tex.nuages() }, tZ: { value: null }, uB: { value: new T.Vector4() }, uInv: { value: new T.Matrix4() }, uCam: { value: new T.Vector3() }, uSol: u.uSoleilDir, uTps: u.uTemps, uTf: { value: new T.Vector2() }, uPlans: { value: new T.Vector2() }, uSolEcr: { value: new T.Vector2(.5, .5) }, uSolVis: { value: 0 }, uAspect: { value: 1 }, uExpo: { value: EXPO }, uNuit: u.uNuit },
+          'varying vec2 vUv; uniform sampler2D tC; uniform sampler2D tL; uniform vec2 uSolEcr; uniform float uSolVis; uniform float uAspect; uniform float uExpo; uniform float uNuit; uniform sampler2D tF; uniform sampler2D tD; uniform float uBr; uniform vec2 uTf; uniform vec2 uPlans; uniform sampler2D tN; uniform sampler2D tZ; uniform vec4 uB; uniform mat4 uInv; uniform vec3 uCam; uniform vec3 uSol; uniform float uTps;' + ACES + `
+          float prof( vec2 p ){ float z = texture2D( tD, p ).r * 2. - 1.; return 2. * uPlans.x * uPlans.y / ( uPlans.y + uPlans.x - z * ( uPlans.y - uPlans.x ) ); }
+          // la brume est calculée à demi-définition : on l'agrandit en respectant les contours de la scène
+          vec4 brume(){
+            vec2 p = vUv * uTf - .5, i = floor( p ), f = fract( p ); float d = prof( vUv ), s = 0.; vec4 c = vec4( 0. );
+            for( int k = 0; k < 9; k++ ){
+              vec2 o = vec2( mod( float( k ), 3. ), floor( float( k ) / 3. ) ) - 1. + step( .5, f ), q = ( i + o + .5 ) / uTf, e = f - o;
+              float w = exp( -dot( e, e ) * .9 ) / ( .04 + abs( prof( q ) - d ) / d ); c += texture2D( tF, q ) * w; s += w;
+            }
+            return c / s;
+          }
           void main(){
             vec3 col = texture2D( tC, vUv ).rgb;
+            // jeux de lumière posés sur l'image, sans aucun triangle : ombres de nuages qui glissent, trouées dorées, ombre portée de la brume
+            float zd = texture2D( tD, vUv ).r;
+            if( zd < .9999 ){
+              vec4 w = uInv * vec4( vec3( vUv, zd ) * 2. - 1., 1.); vec3 p = w.xyz / w.w;
+              if( distance( p, uCam ) < 75. ){
+                vec2 q = p.xz - uSol.xz * p.y / max( uSol.y, .2 );
+                float n = texture2D( tN, q * .021 + uTps * vec2( .0045, .0018 ) ).r * .7 + texture2D( tN, q * .058 - uTps * vec2( .002, .004 ) ).r * .3;
+                float s = smoothstep( .36, .62, n ) * ( 1. - uNuit );
+                col *= mix( vec3( .70, .76, .90 ), vec3( 1.13, 1.07, .95 ), mix( .72, s, 1. - uNuit ) );
+                if( uBr > .5 ){ vec2 o = ( p.xz + uSol.xz * 1.5 - uB.xy ) / uB.zw; float m = smoothstep( .15, .8, texture2D( tZ, o ).r ) * smoothstep( 2.6, .4, p.y ) * smoothstep( -1.2, -.4, p.y ); col *= mix( vec3( 1. ), vec3( .52, .60, .80 ), m * ( 1. - uNuit * .6 ) ); }
+              }
+            }
+            if( uBr > .5 ){ vec4 f = brume(); col = col * ( 1. - f.a ) + f.rgb; }
             col += texture2D( tL, vUv ).rgb * .2;
             vec2 dv = ( vUv - uSolEcr ) * vec2( uAspect, 1. ); float d2 = dot( dv, dv );
             col += mix( vec3( 1., .7, .4 ), vec3( .5, .6, 1. ), uNuit ) * ( exp( -d2 * 2.4 ) * .05 + exp( -d2 * 14. ) * .09 ) * uSolVis;
@@ -224,7 +263,7 @@
       };
     }
     function cibles() {
-      [rtA, rtB, rtC1, rtC2].forEach(r => { if (r) { if (r.depthTexture) r.depthTexture.dispose(); r.dispose(); } }); rtA = rtB = rtC1 = rtC2 = null;
+      [rtA, rtB, rtC1, rtC2, rtF].forEach(r => { if (r) { if (r.depthTexture) r.depthTexture.dispose(); r.dispose(); } }); rtA = rtB = rtC1 = rtC2 = rtF = null;
       if (R.qualite === 0) return;
       const Wp = Math.max(2, Math.round(larg * dpr)), Hp = Math.max(2, Math.round(haut * dpr));
       const lin = { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat };
@@ -241,33 +280,42 @@
     R.definirQualite = function (q) {
       q = clamp(q, 0, qMax); if (q === R.qualite) return;
       R.qualite = q;
-      dpr = q === 2 ? Math.min(window.devicePixelRatio || 1, 1.5) : 1;
+      dpr = (q === 2 ? Math.min(window.devicePixelRatio || 1, 1.5) : 1) * ech;
       renderer.setPixelRatio(dpr);
       renderer.shadowMap.enabled = q > 0;
       if (q === 0) { renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = EXPO; }
       else { renderer.toneMapping = T.NoToneMapping; if (!post) creerPost(); }
       renderer.setSize(larg, haut, false); cibles();
     };
+    // définition de l'image (1 = pleine) : premier levier quand la carte graphique peine, avant de toucher aux modèles ou aux effets
+    R.echelle = function (e) { if (e == null || e === ech) return ech; ech = e; const q = R.qualite; R.qualite = -1; R.definirQualite(q); return ech; };
     R.taille = function (w, h) { larg = Math.max(2, w); haut = Math.max(2, h); renderer.setSize(larg, haut, false); cibles(); };
     const _s = new T.Vector3(), mes = (cle, a, t) => { const m = R.mesures[cle]; m.appels = renderer.info.render.calls - a; m.triangles = renderer.info.render.triangles - t; };
-    // o.ombres : mettre à jour la carte d'ombres ; o.reflet(renderer) : passe du miroir d'eau, rendue après la scène
+    // o.ombres : refaire la carte d'ombres ; o.reflet(renderer) : passe du miroir d'eau ; o.brume : { volume, origine }, la nappe des milieux cachés
     R.rendre = function (scene, camera, o) {
       o = o || {};
       const inf = renderer.info; inf.reset();
-      const omb = renderer.shadowMap.enabled && o.ombres;
-      if (omb) { // ombres seules d'abord, pour pouvoir les compter à part
-        renderer.shadowMap.needsUpdate = true;
-      }
-      if (R.qualite === 0) {
-        renderer.setRenderTarget(null); renderer.render(scene, camera); mes('principal', 0, 0); R.mesures.ombres.appels = R.mesures.ombres.triangles = 0; R.mesures.reflet.appels = R.mesures.reflet.triangles = 0;
-        return;
-      }
-      renderer.setRenderTarget(rtA); renderer.setClearColor(0x000000, 1); renderer.render(scene, camera);
+      R.mesures.tout = { appels: 0, triangles: 0 };
+      if (renderer.shadowMap.enabled && o.ombres) { // ombres seules d'abord : leur cadence et leurs modèles (allégés) ne dépendent pas de l'image
+        renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(rtVide); renderer.render(scene, camOmbre); mes('ombres', 0, 0); if (o.apresOmbres) o.apresOmbres();
+      } else R.mesures.ombres.appels = R.mesures.ombres.triangles = 0;
       let a = inf.render.calls, t = inf.render.triangles;
-      // la passe d'ombres est comptée dans le même rendu : on la mesure une fois sur deux en la sautant
-      R.mesures.tout = { appels: a, triangles: t, avecOmbres: !!omb };
-      if (!omb) mes('principal', 0, 0); else { R.mesures.ombres.appels = Math.max(0, a - R.mesures.principal.appels); R.mesures.ombres.triangles = Math.max(0, t - R.mesures.principal.triangles); }
-      if (o.reflet) { o.reflet(renderer); mes('reflet', a, t); a = inf.render.calls; t = inf.render.triangles; } else R.mesures.reflet.appels = R.mesures.reflet.triangles = 0;
+      if (R.qualite === 0) {
+        renderer.setRenderTarget(null); renderer.render(scene, camera); mes('principal', a, t); R.mesures.reflet.appels = R.mesures.reflet.triangles = 0;
+        R.mesures.tout = { appels: inf.render.calls, triangles: inf.render.triangles }; return;
+      }
+      renderer.setRenderTarget(rtA); renderer.setClearColor(0x000000, 1); renderer.render(scene, camera); mes('principal', a, t);
+      a = inf.render.calls; t = inf.render.triangles;
+      if (o.reflet) { o.reflet(renderer); mes('reflet', a, t); } else R.mesures.reflet.appels = R.mesures.reflet.triangles = 0;
+      R.mesures.tout = { appels: inf.render.calls, triangles: inf.render.triangles };
+      const vol = o.brume && o.brume.volume.actif() ? o.brume.volume : null;
+      if (vol) {
+        if (!rtF) rtF = new T.WebGLRenderTarget(Math.max(1, rtA.width >> 1), Math.max(1, rtA.height >> 1), { type: T.HalfFloatType, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat });
+        vol.preparer(rtA.depthTexture, camera, o.brume.origine); passe(vol.materiau, rtF);
+        const c = post.comp.uniforms; c.tF.value = post.clair.uniforms.tF.value = rtF.texture; c.tZ.value = o.brume.carte; c.uB.value.copy(o.brume.boite); c.uTf.value.set(rtF.width, rtF.height);
+      }
+      { const c = post.comp.uniforms; c.tD.value = rtA.depthTexture; c.uPlans.value.set(camera.near, camera.far); c.uCam.value.copy(camera.position); c.uInv.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert(); }
+      post.comp.uniforms.uBr.value = post.clair.uniforms.uBr.value = vol ? 1 : 0;
       const p = post;
       p.clair.uniforms.tC.value = rtA.texture; passe(p.clair, rtC1);
       for (let i = 0; i < 2; i++) {

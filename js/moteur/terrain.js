@@ -151,7 +151,7 @@
   }
 
   function creerRocher() {
-    const g = new T.SphereGeometry(1, 14, 9).rotateX(Math.PI / 2).rotateY(.7), p = g.attributes.position;
+    const g = new T.SphereGeometry(1, 10, 6).rotateX(Math.PI / 2).rotateY(.7), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
       const k = .72 + fbm2(x * 1.3 + y * .9 + 4, z * 1.3 - y * .7 + 2, 3) * .6 + (fbm2(x * 4 + 1, z * 4 + y * 3, 2) - .5) * .12;
@@ -173,7 +173,8 @@
       gRocher = gRocher || creerRocher();
 
       // ----- dessus de l'île : grille dont les sommets extérieurs sont ramenés sur le contour -----
-      const dens = q === 0 ? .66 : 1, NX = Math.round((ile ? 180 : 132) * dens), NZ = Math.round((ile ? 132 : 132) * dens), sx = 2 * W / NX, sz = 2 * DP / NZ;
+      // multiples de 3 : sous la brume et dans le reflet, on ne garde qu'une maille sur trois
+      const NX = (q === 0 ? 38 : ile ? 44 : 36) * 3, NZ = (q === 0 ? 28 : ile ? 32 : 36) * 3, sx = 2 * W / NX, sz = 2 * DP / NZ;
       const nv = (NX + 1) * (NZ + 1), P = new Float32Array(nv * 3), Co = new Float32Array(nv * 3), U = new Float32Array(nv * 2), S = new Float32Array(nv * 3), dedans = new Uint8Array(nv);
       const mt = []; // sommets que le soulèvement de la montagne déplace
       for (let i = 0; i <= NX; i++) for (let j = 0; j <= NZ; j++) {
@@ -194,10 +195,21 @@
       gT.setAttribute('position', new T.BufferAttribute(P, 3)); gT.setAttribute('color', new T.BufferAttribute(Co, 3));
       gT.setAttribute('uv', new T.BufferAttribute(U, 2)); gT.setAttribute('aSol', new T.BufferAttribute(S, 3));
       gT.setIndex(I); gT.computeVertexNormals(); gT.computeBoundingSphere(); gT.boundingSphere.radius += 7;
-      const dessus = new T.Mesh(gT, mSol); dessus.receiveShadow = true; dessus.castShadow = ile; dessus.layers.enable(1); grp.add(dessus);
+      const dessus = new T.Mesh(gT, mSol); dessus.receiveShadow = true; grp.add(dessus);
+      // mêmes sommets, moins de triangles, pour les passes secondaires : une maille sur trois dans le reflet (couche 1), la montagne seule dans les ombres (couche 2)
+      const allege = (index, couche) => { const a = new T.BufferGeometry(); for (const n in gT.attributes) a.setAttribute(n, gT.attributes[n]); a.setIndex(index); a.boundingSphere = gT.boundingSphere; const me = new T.Mesh(a, mSol); me.layers.set(couche); me.castShadow = couche === 2; me.receiveShadow = couche === 1; grp.add(me); return me; };
+      if (q > 0) {
+        const IR = [], IO = [], pr = 3;
+        for (let i = 0; i < NX; i += pr) for (let j = 0; j < NZ; j += pr) { const a = i * (NZ + 1) + j, b = a + pr * (NZ + 1), c = a + pr, d = b + pr; if (dedans[a] || dedans[c] || dedans[b] || dedans[d]) IR.push(a, c, b, b, c, d); }
+        allege(IR, 1);
+        if (ile) {
+          for (let i = 0; i < I.length; i += 3) if (Math.hypot(P[I[i] * 3] - geo.MT.x, P[I[i] * 3 + 2] - geo.MT.z) < 7.5) IO.push(I[i], I[i + 1], I[i + 2]);
+          allege(IO, 2);
+        }
+      }
 
       // ----- flanc : collerette sous le bord, falaise en strates, dessous hérissé de pointes -----
-      const NS = q === 0 ? 160 : 240, NF = q === 0 ? 40 : 60, bp = geo.contour(NS);
+      const NS = q === 0 ? 108 : 156, NF = q === 0 ? 30 : 60, bp = geo.contour(NS);
       const fP = [], fC = [], fU = [], fI = [];
       const terre = C('#644e36'), terre2 = C('#86694a'), r1 = C('#a39a88'), r2 = C('#7f7667'), r3 = C('#5f594f'), herbe = C('#46522a'), mousse = C('#5d6a32');
       for (let i = -1; i <= NF; i++) for (let j = 0; j <= NS; j++) {
@@ -249,11 +261,13 @@
       const nSol = roches.length;
       [[-1.14, -4.5, .25, .8], [1.06, -7.5, .75, .55], [-1.0, -8, .68, .35]].forEach((b, i) => roches.push({ x: b[0] * W, y: b[1], z: b[2] * DP, s: b[3] * (ile ? 1 : .7), sy: 1.5, ry: i, rx: .4 * i, del: 0 }));
       const rochers = new T.InstancedMesh(gRocher, mRoche, roches.length), m4 = new T.Matrix4(), qt = new T.Quaternion(), eu = new T.Euler(), v3 = new T.Vector3(), sc = new T.Vector3();
+      let cachee = null, mtK = 1;
       const poseRoches = k => {
-        roches.forEach((r, i) => { eu.set(r.rx || 0, r.ry, 0); qt.setFromEuler(eu); m4.compose(v3.set(r.x, r.y - r.del * (1 - k), r.z), qt, sc.set(r.s, r.s * r.sy, r.s)); rochers.setMatrixAt(i, m4); });
-        rochers.instanceMatrix.needsUpdate = true;
+        let n = 0; mtK = k;
+        roches.forEach(r => { if (cachee && cachee(r.x, r.z)) return; eu.set(r.rx || 0, r.ry, 0); qt.setFromEuler(eu); m4.compose(v3.set(r.x, r.y - r.del * (1 - k), r.z), qt, sc.set(r.s, r.s * r.sy, r.s)); rochers.setMatrixAt(n++, m4); });
+        rochers.count = n; rochers.instanceMatrix.needsUpdate = true;
       };
-      poseRoches(1); rochers.castShadow = true; rochers.receiveShadow = true; rochers.frustumCulled = false; rochers.layers.enable(1); grp.add(rochers);
+      poseRoches(1); rochers.castShadow = true; rochers.receiveShadow = true; rochers.frustumCulled = false; rochers.layers.enable(1); rochers.layers.enable(2); grp.add(rochers);
 
       // ----- carte de hauteur lue par l'eau (profondeur) : rouge = relief entre -1,5 et 0,25 -----
       const box = { x0: -W - 1, z0: -DP - 1, w: 2 * W + 2, d: 2 * DP + 2 }, tw = q === 0 ? 192 : 384, th = Math.round(tw * box.d / box.w), data = new Uint8Array(tw * th * 4);
@@ -267,6 +281,19 @@
         objet: grp, dessus, flanc, rochers, texH, boite: box, mtK: 1, rochesSol: roches.slice(0, nSol),
         // hauteur du sol pour le relief courant de la montagne
         hauteur(x, z) { return Tn.mtK >= 1 || !ile ? height(x, z) : height(x, z, true) + geo.mtDelta(x, z) * Tn.mtK; },
+        // Ce que la brume cache entièrement est réduit au minimum : une maille de sol sur trois et aucun rocher.
+        // couvert(x, z) dit si un point est sous une nappe pleine ; null rétablit tout.
+        sousBrume(couvert) {
+          cachee = couvert && ((x, z) => sdBox(x, z) < -.5 && couvert(x, z)); poseRoches(mtK);
+          if (!couvert) { gT.setIndex(I); return; }
+          const J = [], tri = (a, b, c) => { if (dedans[a] || dedans[b] || dedans[c]) J.push(a, b, c); };
+          for (let i = 0; i < NX; i += 3) for (let j = 0; j < NZ; j += 3) {
+            const x = -W + (i + 1.5) * sx, z = -DP + (j + 1.5) * sz, ex = 1.5 * sx, ez = 1.5 * sz, v = NZ + 1;
+            if (sdBox(x, z) < -.9 && couvert(x, z) && couvert(x - ex, z - ez) && couvert(x + ex, z - ez) && couvert(x - ex, z + ez) && couvert(x + ex, z + ez)) { const a = i * v + j, b = a + 3 * v; J.push(a, a + 3, b, b, a + 3, b + 3); }
+            else for (let p = i; p < i + 3; p++) for (let q = j; q < j + 3; q++) { const a = p * v + q, b = a + v; tri(a, a + 1, b); tri(b, a + 1, b + 1); }
+          }
+          gT.setIndex(J);
+        },
         // relief de la montagne : 0 = plaine, 1 = montagne
         definirMontagne(k) {
           if (!ile || !mt.length) return;
@@ -277,7 +304,7 @@
             for (let a = 0; a < 3; a++) { Co[j + a] = m.c0[a] + (m.c1[a] - m.c0[a]) * kc; S[j + a] = m.s0[a] + (m.s1[a] - m.s0[a]) * kc; }
           }
           gT.attributes.position.needsUpdate = true; gT.attributes.color.needsUpdate = true; gT.attributes.aSol.needsUpdate = true;
-          gT.computeVertexNormals(); poseRoches(k);
+          const ix = gT.index; gT.setIndex(I); gT.computeVertexNormals(); gT.setIndex(ix); poseRoches(k);
         },
         liberer() { gT.dispose(); gF.dispose(); texH.dispose(); rochers.dispose(); }
       };

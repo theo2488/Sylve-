@@ -86,7 +86,7 @@
       soleil.castShadow = true;
       const sh = soleil.shadow; sh.bias = -.0007; sh.normalBias = .035; sh.radius = 2;
       const hemi = new T.HemisphereLight(JOUR.ciel.clone(), JOUR.terre.clone(), JOUR.iHemi); scene.add(hemi);
-      soleil.layers.enable(1); hemi.layers.enable(1); // la couche 1 est celle du reflet de la mare
+      soleil.layers.enable(1); soleil.layers.enable(2); hemi.layers.enable(1); // la couche 1 est celle du reflet de la mare, la couche 2 celle des objets qui portent ombre
       let cible = 0, envNuit = -1, kSol = 1, kHemi = 1, env = null;
       const C = {
         objet: dome, soleil, hemi,

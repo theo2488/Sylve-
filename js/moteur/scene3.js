@@ -99,7 +99,7 @@
   }
   function spOf(r, id, kind) {
     let s = r.species[id]; if (s) return s;
-    s = r.species[id] = { id, kind: kind || 'plante', bio: BIO[id], inst: [], count: 0, glowT: 0, glow: 0, sale: true, animFin: 0, lods: null, cap: 0, n0: 0, montre: [false, false] };
+    s = r.species[id] = { id, kind: kind || 'plante', bio: BIO[id], inst: [], count: 0, glowT: 0, glow: 0, sale: true, animFin: 0, lods: null, prox: null, cap: 0, n0: 0, montre: [false, false] };
     r.liste.push(s);
     if (s.kind === 'plante') { s.F = floreDe(id); s.def = s.F.def; }
     return s;
@@ -115,20 +115,25 @@
     if (s.lods && s.inst.length > s.cap) monter(r, s, s.cap * 2);
     return it;
   }
-  // deux maillages instanciés par espèce : niveau proche et niveau lointain
+  // Deux maillages instanciés par espèce, proche et lointain, et une doublure lointaine réservée aux ombres et au reflet :
+  // ces deux passes n'ont ainsi jamais à dessiner les modèles détaillés, ni à dépendre de ce que voit la caméra.
+  const libere = (r, s) => { if (s.lods) s.lods.forEach(im => { r.grp.remove(im); im.dispose(); }); if (s.prox) { r.grp.remove(s.prox); s.prox.dispose(); } s.lods = s.prox = null; };
   function monter(r, s, cap) {
-    if (s.lods) s.lods.forEach(im => { r.grp.remove(im); im.dispose(); });
+    libere(r, s);
     s.cap = cap; const ty = s.def.type, ligneux = ty === 'arbre' || ty === 'arbuste';
-    s.lods = [0, 1].map(l => {
+    const mk = l => {
       const im = new T.InstancedMesh(s.F.g[l], s.F.mat, cap);
       im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
       im.instanceMatrix.setUsage(T.DynamicDrawUsage); im.instanceColor.setUsage(T.DynamicDrawUsage);
       im.count = 0; im.visible = false; im.frustumCulled = false; im.receiveShadow = true;
-      im.castShadow = ligneux || (l === 0 && s.def.hauteur > .55);
-      if (s.F.ombre) im.customDepthMaterial = s.F.ombre;
-      if (ligneux || s.bio === 'mare') im.layers.enable(1); // visibles dans le reflet de la mare
       im.userData.sp = s; r.grp.add(im); return im;
-    });
+    };
+    s.lods = [mk(0), mk(1)];
+    const reflet = ligneux || s.bio === 'mare', ombre = ligneux || s.def.hauteur > .55;
+    if (quality > 0 && (reflet || ombre)) {
+      const im = s.prox = mk(1); im.layers.set(reflet ? 1 : 2); if (ombre) im.layers.enable(2);
+      im.castShadow = ombre; if (s.F.ombre) im.customDepthMaterial = s.F.ombre;
+    }
     s.sale = true;
   }
 
@@ -222,62 +227,94 @@
     }
     r.herbeN = n;
     for (const b in L) {
-      const A = L[b], m = A.length / 11, M0 = new Float32Array(m * 16), col = new Float32Array(m * 3);
+      // rangement par carrés de 3 unités : un carré hors champ est écarté d'un seul test
+      const A0 = L[b], m = A0.length / 11, ordre = Array.from({ length: m }, (_, i) => i), cle = i => Math.floor((A0[i * 11] + 60) / 3) * 64 + Math.floor((A0[i * 11 + 2] + 60) / 3);
+      ordre.sort((i, j) => cle(i) - cle(j) || i - j);
+      const A = new Float32Array(m * 11), carres = []; let kc = -1;
+      ordre.forEach((o, i) => {
+        for (let j = 0; j < 11; j++) A[i * 11 + j] = A0[o * 11 + j];
+        const k = cle(o), y = A[i * 11 + 1]; if (k !== kc) { kc = k; carres.push({ i0: i, i1: i, x: Math.floor((A[i * 11] + 60) / 3) * 3 - 58.5, z: Math.floor((A[i * 11 + 2] + 60) / 3) * 3 - 58.5, y0: y, y1: y }); }
+        const c = carres[carres.length - 1]; c.i1 = i + 1; c.y0 = Math.min(c.y0, y); c.y1 = Math.max(c.y1, y);
+      });
+      const M0 = new Float32Array(m * 16), col = new Float32Array(m * 3);
       for (let i = 0; i < m; i++) {
         const o = i * 11; _e.set(A[o + 4], A[o + 3], A[o + 5], 'YXZ'); _q.setFromEuler(_e);
         _m4.compose(_p.set(A[o], A[o + 1], A[o + 2]), _q, _v.set(A[o + 6], A[o + 6] * A[o + 7], A[o + 6])); M0.set(_m4.elements, i * 16);
         col[i * 3] = A[o + 8]; col[i * 3 + 1] = A[o + 9]; col[i * 3 + 2] = A[o + 10];
       }
       const mk = (l, cap) => { const im = new T.InstancedMesh(hb.g[l], hb.mat[l], Math.max(1, cap)); im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(Math.max(1, cap) * 3), 3); im.instanceMatrix.setUsage(T.DynamicDrawUsage); im.count = 0; im.visible = false; im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; r.grp.add(im); return im; };
-      r.herbes[b] = { n: m, M0, col, im: [mk(0, m), mk(1, m)], sale: true, montre: [false, false] };
+      r.herbes[b] = { n: m, carres, M0, col, im: [mk(0, m), mk(1, m)], sale: true, montre: [false, false] };
     }
   }
+  // ---------- champ de la caméra, avec une marge : les listes ne sont refaites que lorsqu'elle a assez bougé ----------
+  const PLANS = new Float32Array(24);
+  function dansLeChamp(x, y, z, rayon, d2) {
+    const m = -(rayon + .8 + Math.sqrt(d2) * .07);
+    for (let i = 0; i < 24; i += 4) if (PLANS[i] * x + PLANS[i + 1] * y + PLANS[i + 2] * z + PLANS[i + 3] < m) return false;
+    return true;
+  }
+  const envoie = (im, n) => { // n'envoie à la carte graphique que la partie utile des tableaux
+    im.count = n; if (!n) return;
+    im.instanceMatrix.updateRange.count = n * 16; im.instanceColor.updateRange.count = n * 3; im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true;
+  };
   // budgets de triangles de l'herbe (lointain, proche) et distances de détail selon la qualité
-  const HERBE_TRI = [[60000, 0], [105000, 110000], [165000, 220000]];
-  const D_HERBE = [0, 12, 17], D_PLANTE = { arbre: [0, 18, 26], arbuste: [0, 14, 20], herbe: [0, 9, 13], flottante: [0, 30, 45] }, MAX0 = { arbre: 14, arbuste: 18, herbe: 60, flottante: 95 };
+  const HERBE_TRI = [[36000, 0], [70000, 77000], [110000, 130000]];
+  const D_HERBE = [0, 10, 14], D_PLANTE = { arbre: [0, 14, 19], arbuste: [0, 12, 17], herbe: [0, 9, 13], flottante: [0, 20, 28] }, MAX0 = { arbre: 14, arbuste: 18, herbe: 60, flottante: 95 };
+  // au loin les touffes passent sous le pixel : on en garde une part, un peu élargie, pour la même couverture
+  const ECLAIRCIE = [[16, 34, .5], [20, 38, .55], [22, 42, .6]];
   function majHerbe(r, cam, force) {
-    const hb = HB, pas = Math.max(1, Math.round(r.herbeN / Math.max(1, HERBE_TRI[quality][0] / hb.tris[1]))), gros = Math.min(1.9, 1 + (pas - 1) * .22);
+    const hb = HB, base = Math.min(1, HERBE_TRI[quality][0] / hb.tris[1] / Math.max(1, r.herbeN)), [e0d, e1d, pMin] = ECLAIRCIE[quality];
     let reste = Math.floor(HERBE_TRI[quality][1] / hb.tris[0]); const dn = D_HERBE[quality], dn2 = dn * dn;
     for (const b in r.herbes) {
-      const H = r.herbes[b], v = r.bvis[b], anime = v && v.v !== v.t;
+      const H = r.herbes[b], v = r.bvis[b], anime = v && v.sale;
       if (!H.sale && !force && !anime) continue;
       H.sale = false;
       const vb = visOf(r, b), a0 = H.im[0], a1 = H.im[1];
       if (vb <= .001) { a0.count = a1.count = 0; H.montre[0] = H.montre[1] = false; continue; }
       const e0 = a0.instanceMatrix.array, e1 = a1.instanceMatrix.array, c0 = a0.instanceColor.array, c1 = a1.instanceColor.array, M0 = H.M0, col = H.col;
       let n0 = 0, n1 = 0;
-      for (let i = 0; i < H.n; i++) {
-        const o = i * 16, dx = M0[o + 12] - cam.x, dy = M0[o + 13] - cam.y, dz = M0[o + 14] - cam.z, pres = dn2 > 0 && reste > 0 && dx * dx + dy * dy + dz * dz < dn2;
-        if (!pres && i % pas) continue;
-        const e = pres ? e0 : e1, c = pres ? c0 : c1, w = (pres ? n0 : n1), q = w * 16, k = pres ? vb : vb * gros;
-        for (let j = 0; j < 12; j++) e[q + j] = M0[o + j] * k;
-        e[q + 3] = e[q + 7] = e[q + 11] = 0; e[q + 12] = M0[o + 12]; e[q + 13] = M0[o + 13]; e[q + 14] = M0[o + 14]; e[q + 15] = 1;
-        c[w * 3] = col[i * 3]; c[w * 3 + 1] = col[i * 3 + 1]; c[w * 3 + 2] = col[i * 3 + 2];
-        if (pres) { n0++; reste--; } else n1++;
+      for (const q of H.carres) {
+        const cy = (q.y0 + q.y1) / 2, qx = q.x - cam.x, qy = cy - cam.y, qz = q.z - cam.z, q2 = qx * qx + qy * qy + qz * qz;
+        if (!dansLeChamp(q.x, cy, q.z, 2.3 + (q.y1 - q.y0) / 2, q2)) continue;
+        const part = base * (1 - (1 - pMin) * lisse(e0d, e1d, Math.sqrt(q2))), gros = vb * Math.min(1.7, Math.pow(part, -.5));
+        for (let i = q.i0; i < q.i1; i++) {
+          const o = i * 16, dx = M0[o + 12] - cam.x, dy = M0[o + 13] - cam.y, dz = M0[o + 14] - cam.z, pres = reste > 0 && dx * dx + dy * dy + dz * dz < dn2;
+          if (!pres && (i * .618034) % 1 > part) continue;
+          const e = pres ? e0 : e1, c = pres ? c0 : c1, w = (pres ? n0 : n1), p = w * 16, k = pres ? vb : gros, ky = pres ? vb : vb * Math.sqrt(gros / vb);
+          for (let j = 0; j < 12; j++) e[p + j] = M0[o + j] * (j > 3 && j < 8 ? ky : k);
+          e[p + 3] = e[p + 7] = e[p + 11] = 0; e[p + 12] = M0[o + 12]; e[p + 13] = M0[o + 13]; e[p + 14] = M0[o + 14]; e[p + 15] = 1;
+          c[w * 3] = col[i * 3]; c[w * 3 + 1] = col[i * 3 + 1]; c[w * 3 + 2] = col[i * 3 + 2];
+          if (pres) { n0++; reste--; } else n1++;
+        }
       }
-      a0.count = n0; a1.count = n1; H.montre[0] = n0 > 0; H.montre[1] = n1 > 0;
-      a0.instanceMatrix.needsUpdate = a1.instanceMatrix.needsUpdate = a0.instanceColor.needsUpdate = a1.instanceColor.needsUpdate = true;
+      envoie(a0, n0); envoie(a1, n1); H.montre[0] = n0 > 0; H.montre[1] = n1 > 0;
     }
   }
   // répartit les pieds d'une espèce entre le niveau proche et le niveau lointain, avec pousse et dévoilement
-  function majEspece(r, s, cam) {
+  function majEspece(r, s, cam, contenu) { // contenu : la liste ou la taille des pieds a changé, pas seulement la caméra
     s.sale = false;
     const vb = visOf(r, s.bio), a0 = s.lods[0], a1 = s.lods[1];
-    if (vb <= .001) { a0.count = a1.count = 0; s.montre[0] = s.montre[1] = false; return; }
+    const px = contenu ? s.prox : null; if (contenu) ombresSales = true;
+    if (vb <= .001) { a0.count = a1.count = 0; if (px) px.visible = false; s.montre[0] = s.montre[1] = false; return; }
     const ty = s.def.type, dl = D_PLANTE[ty] ? D_PLANTE[ty][quality] : 0, d2 = dl * dl, max0 = MAX0[ty] || 40;
     const e0 = a0.instanceMatrix.array, e1 = a1.instanceMatrix.array, c0 = a0.instanceColor.array, c1 = a1.instanceColor.array;
-    let n0 = 0, n1 = 0;
-    for (let i = 0; i < s.inst.length; i++) {
-      const it = s.inst[i], k = it.sc * grow(r, it.bt) * vb; it.k = k;
-      if (k <= .002) continue;
-      const dx = it.x - cam.x, dy = it.y - cam.y, dz = it.z - cam.z, pres = d2 > 0 && n0 < max0 && dx * dx + dy * dy + dz * dz < d2;
-      const e = pres ? e0 : e1, c = pres ? c0 : c1, w = pres ? n0++ : n1++, q = w * 16, m = it.m;
+    const ep = px && px.instanceMatrix.array, cp = px && px.instanceColor.array, H = s.def.hauteur, ray = Math.max(H * .6, s.def.emprise || .3);
+    let n0 = 0, n1 = 0, np = 0;
+    const ecrit = (e, c, w, it, k) => {
+      const q = w * 16, m = it.m;
       e[q] = m[0] * k; e[q + 1] = m[1] * k; e[q + 2] = m[2] * k; e[q + 3] = 0; e[q + 4] = m[3] * k; e[q + 5] = m[4] * k; e[q + 6] = m[5] * k; e[q + 7] = 0;
       e[q + 8] = m[6] * k; e[q + 9] = m[7] * k; e[q + 10] = m[8] * k; e[q + 11] = 0; e[q + 12] = it.x; e[q + 13] = it.y; e[q + 14] = it.z; e[q + 15] = 1;
       c[w * 3] = it.tint[0]; c[w * 3 + 1] = it.tint[1]; c[w * 3 + 2] = it.tint[2];
+    };
+    for (let i = 0; i < s.inst.length; i++) {
+      const it = s.inst[i], k = it.sc * grow(r, it.bt) * vb; it.k = k;
+      if (k <= .002) continue;
+      if (px) ecrit(ep, cp, np++, it, k);
+      const dx = it.x - cam.x, dy = it.y - cam.y, dz = it.z - cam.z, dd = dx * dx + dy * dy + dz * dz;
+      if (!dansLeChamp(it.x, it.y + H * k * .5, it.z, ray * k * 1.3, dd)) continue;
+      if (n0 < max0 && dd < d2) ecrit(e0, c0, n0++, it, k); else ecrit(e1, c1, n1++, it, k);
     }
-    a0.count = n0; a1.count = n1; s.montre[0] = n0 > 0; s.montre[1] = n1 > 0;
-    a0.instanceMatrix.needsUpdate = a1.instanceMatrix.needsUpdate = a0.instanceColor.needsUpdate = a1.instanceColor.needsUpdate = true;
+    envoie(a0, n0); envoie(a1, n1); if (px) { envoie(px, np); px.visible = np > 0; } s.montre[0] = n0 > 0; s.montre[1] = n1 > 0;
   }
 
   // ---------- animaux ----------
@@ -288,6 +325,7 @@
     if (!a || !a.objet) a = secFaune().creer(id, opt);
     const o = a.objet; o.position.set(x, y, z); if (yaw != null) o.rotation.y = yaw;
     const it = { sp: s, a, o, corps: a.corps || o, s0: o.scale.x || 1, rc: a.rayonClic || .4, hv: 0, hvv: 0, ht: 0, x, y, z };
+    it.ombre = []; o.traverse(m => { if (m.isMesh && m.castShadow) it.ombre.push(m); });
     s.inst.push(it); s.count++; r.animaux.push(it); r.grp.add(o);
     if (a.materiaux && !s.mats) s.mats = a.materiaux.filter(m => m && m.emissive);
     return it;
@@ -342,7 +380,7 @@
 
   function makeWorld(mode) {
     const g = G.geo(mode), isle = g.ile, rnd = RNG(isle ? 11 : 97 + mode.length * 13);
-    const r = { mode, geo: g, rnd, grp: new T.Group(), species: {}, liste: [], animaux: [], herbes: {}, herbeN: 0, bvis: {}, taken: [], place: {}, works: null, sel: null, introT: 0, building: true, lodPos: new T.Vector3(1e9, 0, 0), brume: null, fogA: {}, fogForce: null };
+    const r = { mode, geo: g, rnd, grp: new T.Group(), species: {}, liste: [], animaux: [], herbes: {}, herbeN: 0, bvis: {}, taken: [], place: {}, works: null, sel: null, introT: 0, building: true, lodPos: new T.Vector3(1e9, 0, 0), lodDir: new T.Vector3(), brume: null, fogA: {}, fogForce: null };
     r.terrain = G.terrain.creer(g, { qualite: quality, rnd }); r.grp.add(r.terrain.objet);
     r.eau = G.eau.creer(g, r.terrain, { qualite: quality }); r.grp.add(r.eau.objet);
     D.biomes.forEach(b => { r.bvis[b.id] = { v: isle ? 0 : 1, t: isle ? 0 : 1, delay: 0 }; });
@@ -350,7 +388,7 @@
     r.hoverRing = anneau(new T.Color(1.9, 1.7, 1.2), .88); r.selRing = anneau(new T.Color(1.9, 1.9, 1.9), .9); r.grp.add(r.hoverRing, r.selRing);
     r.surb = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial()); r.surb.visible = false; r.surb.matrixAutoUpdate = false; r.surb.frustumCulled = false; r.grp.add(r.surb);
     const sol = (x, z) => Math.max(r.terrain.hauteur(x, z), WATER_Y);
-    if (isle) { r.brume = fx('brume', { zones: r.zones, hauteurSol: sol, geo: g }); r.grp.add(r.brume.objet); for (const b in r.zones) r.fogA[b] = 1; }
+    if (isle) { r.brume = fx('brume', { zones: r.zones, hauteurSol: sol, geo: g }); r.grp.add(r.brume.objet); if (r.brume.enVolume) r.brume.enVolume(quality > 0); for (const b in r.zones) r.fogA[b] = 1; }
     const dedans = (x, z) => g.sdBox(x, z) < -.4;
     r.ambiance = fx('ambiance', { emprise: { x0: -g.W, x1: g.W, z0: -g.DP, z1: g.DP, y0: .3, y1: 4.8 }, hauteurSol: sol, dedans, geo: g }); r.grp.add(r.ambiance.objet);
     r.building = false; r.eau.pondT = r.eau.pondK = 1; r.eau.streamT = r.eau.streamK = 1; r.eau.peatT = r.eau.peatK = 1;
@@ -491,6 +529,7 @@
   function applyInset() {
     const el = renderer.domElement.parentElement, w = el.clientWidth, h = el.clientHeight;
     if (insetCur > .5) camera.setViewOffset(w + insetCur, h, insetCur, 0, w, h); else camera.clearViewOffset();
+    if (R) R.lodPos.set(1e9, 0, 0);
   }
   function resize() {
     const el = renderer.domElement.parentElement, w = el.clientWidth || 2, h = el.clientHeight || 2;
@@ -586,7 +625,7 @@
       const old = R.mode;
       if (old !== 'ile') { // on ne garde en mémoire que l'île ; un milieu se reconstruit à la visite suivante
         R.terrain.liberer(); R.eau.liberer();
-        R.liste.forEach(s => { if (s.lods) s.lods.forEach(im => im.dispose()); });
+        R.liste.forEach(s => libere(R, s));
         for (const b in R.herbes) R.herbes[b].im.forEach(im => im.dispose());
         delete worlds[old];
       }
@@ -609,24 +648,29 @@
     quality = clamp(q, 0, rendu.qMax);
     rendu.definirQualite(quality); ciel.ombres(R && !R.geo.ile ? 12.5 : 21, 0, 0); ciel.qualite();
     if (quality === 0) for (const k in worlds) worlds[k].eau.sansReflet();
-    for (const k in worlds) { const r = worlds[k]; r.lodPos.set(1e9, 0, 0); if (r.ambiance) r.ambiance.objet.visible = quality > 0; }
+    for (const k in worlds) { const r = worlds[k]; r.lodPos.set(1e9, 0, 0); if (r.ambiance) r.ambiance.objet.visible = quality > 0; if (r.brume && r.brume.enVolume) r.brume.enVolume(quality > 0); }
     scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
     demande(6);
   }
-  // Qualité automatique : si l'image met plus de 25 ms en moyenne, on allège (une seule fois par niveau, jamais l'inverse).
+  // Qualité automatique : si l'image met plus de 22 ms en moyenne, on réduit d'abord la définition, puis le niveau de qualité (jamais l'inverse).
+  const ECHELLES = [1, .82, .67];
   function autoQuality(raw) {
     if (qFixe) return;
     perfT += raw; if (perfT < 4) return; // laisse passer le chargement
     perfS += raw; perfN++;
     if (perfS < 2) return;
     const avg = perfS / perfN; perfS = 0; perfN = 0;
-    if (avg <= .025 || quality === 0) return;
-    appliquerQualite(quality - 1);
+    if (avg <= .022) return;
+    const i = ECHELLES.indexOf(rendu.echelle());
+    if (i < ECHELLES.length - 1) { rendu.echelle(ECHELLES[i + 1]); perfT = 3; demande(6); return; }
+    if (quality === 0) return;
+    rendu.echelle(quality === 2 ? .82 : 1); perfT = 2; appliquerQualite(quality - 1);
   }
 
   // ---------- boucle ----------
   const clock = new T.Clock(), frustum = new T.Frustum(), _pv = new T.Matrix4(), _sph = new T.Sphere(), camL = new T.Vector3();
-  let simule = false;
+  let simule = false, ombresSales = true, imageN = 0;
+  const camDir = new T.Vector3();
   function frame() {
     requestAnimationFrame(frame);
     if (document.hidden) return;
@@ -677,7 +721,7 @@
     let dev = false;
     for (const b in r.bvis) {
       const v = r.bvis[b]; if (v.v === v.t) continue;
-      dev = true;
+      dev = v.sale = true;
       if (v.delay > 0) { v.delay -= dt; continue; }
       v.v += (v.t - v.v) * Math.min(1, dt * (v.t ? .9 : 3));
       if (Math.abs(v.t - v.v) < .002 || RM) v.v = v.t;
@@ -691,20 +735,30 @@
       try { r.brume.maj(t, dt, camera); } catch (e) { /* rien */ }
     }
     if (dev) actif = true;
+    // la brume sert aussi à alléger : sous une nappe pleine et sans chantier, sol réduit et rochers retirés
+    if (r.brume && r.brume.couvert) {
+      let cle = ''; for (const b in r.fogA) if (r.fogA[b] === 1 && !(r.works && r.works.b === b)) cle += b + ' ';
+      if (oro) cle = '';
+      if (cle !== r.cleBrume) { r.cleBrume = cle; const caches = cle.split(' '); r.terrain.sousBrume(cle ? (x, z) => r.brume.couvert(x, z) && caches.includes(r.geo.biomeAt(x, z)) : null); ombresSales = true; }
+    }
 
     // niveaux de détail : réévalués quand la caméra a bougé
     let lod = false;
-    if (camL.distanceToSquared(r.lodPos) > 1.44) { r.lodPos.copy(camL); lod = true; }
+    camera.getWorldDirection(camDir);
+    _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(_pv);
+    if (camL.distanceToSquared(r.lodPos) > .36 || camDir.dot(r.lodDir) < .9984) { r.lodPos.copy(camL); r.lodDir.copy(camDir); lod = true; }
+    frustum.planes.forEach((p, i) => { PLANS[i * 4] = p.normal.x; PLANS[i * 4 + 1] = p.normal.y; PLANS[i * 4 + 2] = p.normal.z; PLANS[i * 4 + 3] = p.constant + p.normal.dot(r.grp.position); });
     majHerbe(r, camL, lod);
     for (const s of r.liste) {
       if (s.kind !== 'plante') continue;
       const v = r.bvis[s.bio], pousse = r.introT < s.animFin;
-      if (s.sale || lod || pousse || (v && v.v !== v.t)) { majEspece(r, s, camL); if (pousse) actif = true; }
+      const contenu = s.sale || pousse || !!(v && v.sale);
+      if (contenu || lod) { majEspece(r, s, camL, contenu); if (pousse) actif = true; }
       const gm = s.glowT ? s.F.matGlow : s.F.mat;
       if (s.lods[0].material !== gm) { s.lods[0].material = s.lods[1].material = gm; demande(); }
     }
+    for (const b in r.bvis) r.bvis[b].sale = false;
     // élimination hors champ, milieu par milieu
-    _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(_pv);
     for (const b in r.sph) { const s = r.sph[b]; _sph.center.copy(s.c).add(r.grp.position); _sph.radius = s.r; s.vu = frustum.intersectsSphere(_sph); }
     for (const s of r.liste) if (s.kind === 'plante') { const vu = !r.sph[s.bio] || r.sph[s.bio].vu; s.lods[0].visible = vu && s.montre[0]; s.lods[1].visible = vu && s.montre[1]; }
     for (const b in r.herbes) { const H = r.herbes[b], vu = !r.sph[b] || r.sph[b].vu; H.im[0].visible = vu && H.montre[0]; H.im[1].visible = vu && H.montre[1]; }
@@ -714,6 +768,8 @@
     for (const it of r.animaux) {
       const s = it.sp, vb = visOf(r, s.bio);
       it.o.visible = vb > .005; if (!it.o.visible) continue;
+      const om = it.o.position.distanceToSquared(camL) < 484; // au-delà de 22 unités, l'ombre d'un animal ne se voit plus
+      if (om !== it.om) { it.om = om; it.ombre.forEach(m => { if (om) m.layers.enable(2); else m.layers.disable(2); }); }
       if (RM) it.hv = it.ht; else { it.hvv += (it.ht - it.hv) * 200 * dt; it.hvv *= Math.pow(.0009, dt); it.hv += it.hvv * dt; }
       it.o.scale.setScalar(it.s0 * grow(r, 1.1) * vb * (1 + .25 * it.hv));
       try { it.a.maj(t, RM ? 0 : dt, clamp(it.hv, 0, 1)); } catch (e) { /* rien */ }
@@ -752,7 +808,19 @@
     besoin--;
     const eau = r.eau, miroir = quality > 0 && eau.mare && eau.mare.visible && camera.position.y > eau.mare.position.y + r.grp.position.y + .25 && (!r.sph.mare || r.sph.mare.vu);
     if (!miroir) eau.sansReflet();
-    rendu.rendre(scene, camera, { ombres: quality === 2 || (frameN & 1) === 0 || RM, reflet: miroir ? rd => eau.reflet(rd, scene, camera, quality) : null });
+    imageN++;
+    // ombres et reflet n'ont pas besoin de suivre chaque image ; on les alterne pour lisser la charge
+    const cad = quality === 2 ? 2 : 4, ombres = RM || (ombresSales && quality === 2) || imageN % cad === 0, refl = miroir && (RM || eau.mare.material.uniforms.uMir.value < .5 || imageN % 2 === 1);
+    images(ombres, refl);
+  }
+  function images(ombres, refl) {
+    const r = R;
+    if (ombres && quality > 0) { ombresSales = false; [r.works && r.works.ch.objet, oro && oro.fx.objet].forEach(o => { if (o) o.traverse(m => { if (m.castShadow) m.layers.enable(2); }); }); }
+    if (ombres) champOmbres(r, true);
+    rendu.rendre(scene, camera, { ombres, apresOmbres: () => champOmbres(r, false), reflet: refl ? rd => r.eau.reflet(rd, scene, camera, quality) : null, brume: r.brume && r.brume.volume ? { volume: r.brume.volume, origine: r.grp.position, carte: r.brume.carte, boite: r.brume.boite } : null });
+  }
+  // La passe d'ombres se fait avec une caméra qui ne voit rien : ces maillages doivent alors être triés par elle, et jamais ensuite.
+  function champOmbres(r, oui) { for (const s of r.liste) if (s.prox) s.prox.frustumCulled = oui; r.terrain.rochers.frustumCulled = oui;
   }
 
   // ---------- API ----------
@@ -789,7 +857,7 @@
       // mesures et accès pour les essais
       G.debug = {
         monde: () => R, mondes: worlds, rendu, camera: () => camera, controls: () => controls, scene: () => scene,
-        qualite(q) { qFixe = true; appliquerQualite(q); }, lots: () => ({ flore: Flore !== floreS, faune: Faune !== fauneS, effets: Effets !== effetsS, secours: { flore: !!floreS, faune: !!fauneS, effets: !!effetsS } }),
+        qualite(q) { qFixe = true; rendu.echelle(1); appliquerQualite(q); }, lots: () => ({ flore: Flore !== floreS, faune: Faune !== fauneS, effets: Effets !== effetsS, secours: { flore: !!floreS, faune: !!fauneS, effets: !!effetsS } }),
         vue(px, py, pz, tx, ty, tz) { flight = null; camera.position.set(px, py, pz); controls.target.set(tx, ty, tz); controls.update(); demande(6); },
         mesures: () => JSON.parse(JSON.stringify(rendu.mesures)),
         // position à l'écran d'un pied ou d'un animal (essais de survol et de clic)
@@ -801,8 +869,8 @@
         },
         // mesure chaque passe à part : la scène sans les ombres, puis avec (la différence est la passe d'ombres), puis le reflet
         mesurer() {
-          const eau = R.eau, mir = quality > 0 && eau.mare && eau.mare.visible ? rd => eau.reflet(rd, scene, camera, quality) : null;
-          rendu.rendre(scene, camera, { ombres: false, reflet: mir }); rendu.rendre(scene, camera, { ombres: true, reflet: mir });
+          const eau = R.eau, mir = quality > 0 && eau.mare && eau.mare.visible;
+          images(true, !!mir);
           const m = JSON.parse(JSON.stringify(rendu.mesures)); m.qualite = quality; m.herbe = R.herbeN; return m;
         }, pas(sec) { simule = true; for (let i = 0, n = Math.round(sec / .05); i < n; i++) avance(.05, .05); simule = false; demande(6); }, touche: (x, y) => { const h = hitAt(x, y); return h ? (h.biome ? { biome: h.biome, locked: h.locked } : { id: h.sp.id, kind: h.sp.kind }) : null; }
       };

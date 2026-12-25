@@ -32,7 +32,7 @@ Le ton est pédagogique et juste sur le plan écologique, sans jamais faire la m
 
 | Fichier | Rôle |
 |---|---|
-| `js/data.js` | `window.SYLVE` : 8 biomes (ordre : friche, prairie, mare, bocage, forêt, ripisylve, tourbière, montagne), 32 plantes, 7 animaux, avec nom, nom latin, biome, A/R/S/C, texte écologique, rôle en jeu et ravageur éventuel |
+| `js/data.js` | `window.SYLVE` : 8 biomes (ordre : friche, prairie, mare, bocage, forêt, ripisylve, tourbière, montagne), 33 plantes, 20 animaux, avec nom, nom latin, biome, A/R/S/C, texte écologique, rôle en jeu et ravageur éventuel |
 | `js/economy.js` | `window.SYLVE_ECO` : paliers de rendement par biome, chantiers (seuil de révélation, coût en sève et récoltes, durée, textes), `yieldS`, `baseCost`, `costOf` (×1,15 par achat), `penalty` (dominance) |
 | `js/scene.js` | `window.SylveScene` : mondes 3D (l'île complète et une scène par biome), brume, survol et clic, chantiers animés, eau et relief animés, cinématique de la montagne, caméra adaptative |
 | `js/cloud.js` | `window.SylveCloud` : connexion (lien e-mail, GitHub), sauvegarde, score, classement, effacement des données |
@@ -82,5 +82,4 @@ Rencontres et sorties naturalistes, ravageurs, Basculement et modes de difficult
 ## Prochaines étapes (dans l'ordre)
 
 1. Les textes écologiques détaillés, sourcés phrase par phrase (les références TAXREF, INPN et GBIF sont déjà en place).
-2. Les saisons (floraisons, migrations, sommeil hivernal), sans rien qui sanctionne une absence.
-3. Des biomes du monde, après la France.
+2. Des biomes du monde, après la France.

@@ -19,7 +19,9 @@
   const easeIO = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   function RNG(s) { let a = s >>> 0; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   const CC = {};
-  function C(hex) { if (CC[hex]) return CC[hex]; const c = new T.Color(hex).convertSRGBToLinear(); return (CC[hex] = [c.r, c.g, c.b]); }
+  // déclinaisons : un même modèle simple, d'autres couleurs et une autre taille (la palette remplace les teintes du modèle de base)
+  let VAR = null;
+  function C(hex) { if (VAR && VAR.pal && VAR.pal[hex]) hex = VAR.pal[hex]; if (CC[hex]) return CC[hex]; const c = new T.Color(hex).convertSRGBToLinear(); return (CC[hex] = [c.r, c.g, c.b]); }
   const mixC = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
   // nombre de segments selon la qualité (la qualité 0 divise les maillages par trois environ)
   const S = n => Q === 0 ? Math.max(5, Math.round(n * .58)) : n;
@@ -453,9 +455,10 @@
     [-1, 1].forEach(s => {
       h.ell([s * .05, .022, .035], [.011, .014, .016], no, S(8), S(6));
       // bois du brocard : une perche et deux andouillers
+      if (!VAR || !VAR.bois) {
       h.tube([[s * .028, .055, -.025], [s * .04, .12, -.035], [s * .046, .19, -.03]], [.008, .0065, .003], 5, bois);
       h.tube([[s * .04, .12, -.035], [s * .046, .155, .005]], [.005, .002], 4, bois);
-      h.tube([[s * .043, .155, -.033], [s * .05, .18, -.06]], [.0045, .002], 4, bois);
+      h.tube([[s * .043, .155, -.033], [s * .05, .18, -.06]], [.0045, .002], 4, bois); }
     });
     // une oreille (côté +X), base à l'origine
     const o = new B(); o.grain = .05;
@@ -463,7 +466,47 @@
     return { corps, cou: c.geo(), tete: h.geo(), oreille: o.geo(), mCorps: matPoil(.88, .0035) };
   };
 
-  function modele(id) { return cache[id] || (cache[id] = MODELES[id]()); }
+  function modele(id) { const k = VAR ? VAR.id : id; if (!cache[k]) { cache[k] = MODELES[id](); if (VAR && VAR.aile) cache[k].mAile = matAilePapillon(VAR.aile); if (VAR && VAR.tache) { const w = cache[k].mAile; w.color = new T.Color(VAR.tache); w.opacity = 1.6; w.emissive = new T.Color(.01, .02, .06); } if (VAR && VAR.bois) ajouteBois(cache[k], VAR.bois); } return cache[k]; }
+  // aile de papillon : fond, bordure, taches ; dessin volontairement simple
+  function matAilePapillon(a) {
+    const c = toile(256, 256), x = c.getContext('2d'), r = RNG(a.g || 3);
+    const forme = (pts) => { x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) x.quadraticCurveTo(pts[i][0], pts[i][1], pts[i][2], pts[i][3]); x.closePath(); };
+    [[[4, 100], [90, 20, 238, 8], [262, 40, 190, 120], [90, 122, 4, 112]], [[4, 134], [80, 124, 118, 158], [132, 206, 92, 226], [40, 226, 4, 134]]].forEach((f, i) => {
+      x.save(); forme(f); x.fillStyle = a.fond; x.fill(); x.clip();
+      x.fillStyle = a.base || a.fond; x.globalAlpha = .55; x.fillRect(0, 0, 46, 256); x.globalAlpha = 1;
+      forme(f); x.strokeStyle = a.bord; x.lineWidth = a.lb || 22; x.stroke();
+      (i ? a.bas || [] : a.haut || []).forEach(t => { x.fillStyle = t[3]; x.beginPath(); x.arc(t[0], t[1], t[2], 0, TAU); x.fill(); if (t[4]) { x.fillStyle = t[4]; x.beginPath(); x.arc(t[0], t[1], t[2] * .55, 0, TAU); x.fill(); } });
+      if (a.points) for (let k = 0; k < a.points; k++) { x.fillStyle = a.bord; x.beginPath(); x.arc(20 + r() * 200, i ? 140 + r() * 80 : 20 + r() * 90, 3 + r() * 3.5, 0, TAU); x.fill(); }
+      x.restore();
+    });
+    const t = texture(c); return new T.MeshStandardMaterial({ map: t, alphaTest: .5, side: T.DoubleSide, roughness: a.brille || .7, metalness: 0, emissiveMap: t, emissive: new T.Color(.18, .18, .18) });
+  }
+  // grands bois du cerf, cornes en crochet du chamois : ajoutés à la tête du modèle de chevreuil
+  function ajouteBois(m, genre) {
+    const b = new B(), c = C(genre === 'cerf' ? '#7a6248' : '#1d1712');
+    [-1, 1].forEach(s => {
+      if (genre === 'cerf') {
+        b.tube([[s * .03, .05, -.03], [s * .12, .2, -.09], [s * .2, .38, -.1], [s * .17, .54, -.03]], [.014, .012, .009, .004], 5, c);
+        [[.08, .13, -.06, .1, .17, .06], [.15, .27, -.095, .24, .33, .0], [.19, .37, -.1, .28, .47, -.07]].forEach(q => b.tube([[s * q[0], q[1], q[2]], [s * q[3], q[4], q[5]]], [.009, .003], 4, c));
+      } else b.tube([[s * .025, .05, -.02], [s * .032, .15, -.015], [s * .036, .19, -.045], [s * .036, .165, -.075]], [.011, .009, .006, .002], 5, c);
+    });
+    m.bois = b.geo();
+  }
+  const VARIANTES = {
+    paon: { base: 'machaon', ech: .85, pal: { '#f1d24a': '#5a3222', '#3a2c1c': '#2a1a12' }, aile: { fond: '#b23c22', base: '#5a2416', bord: '#3b2a22', lb: 18, haut: [[196, 44, 24, '#e8c65a', '#2f4f9e'], [120, 66, 10, '#1b1512']], bas: [[86, 178, 22, '#d9c9a0', '#27407f']] } },
+    azure: { base: 'machaon', ech: .5, pal: { '#f1d24a': '#8fa6d8', '#17130f': '#3b4560' }, aile: { fond: '#6b95ec', base: '#4a6cc4', bord: '#eef2fb', lb: 9 } },
+    nacre: { base: 'machaon', ech: .7, pal: { '#f1d24a': '#8a4a1e' }, aile: { fond: '#e88a32', base: '#a9551f', bord: '#3a2216', lb: 12, points: 26, g: 8 } },
+    apollon: { base: 'machaon', ech: 1.1, pal: { '#f1d24a': '#b9b3a4' }, aile: { fond: '#f4f0e6', base: '#9d988c', bord: '#c9c4b8', lb: 20, haut: [[120, 50, 11, '#1b1916'], [166, 38, 10, '#1b1916'], [92, 84, 9, '#1b1916']], bas: [[60, 160, 13, '#1b1916', '#d9372a'], [88, 192, 13, '#1b1916', '#d9372a']] } },
+    calopteryx: { base: 'libellule', ech: .8, tache: 0x24408c, pal: { '#5c9a2e': '#1c4a8c', '#8fc24a': '#2f7fc0', '#1c78cc': '#1a3f9a', '#5ab0f2': '#3fb0c8', '#2c8c8a': '#1a2a4a', '#72d4c2': '#4a6fa0' } },
+    crapaud: { base: 'grenouille', ech: 1.15, pal: { '#6aa835': '#8a6a44', '#8fc24a': '#9a7a50', '#3f6a22': '#5a4228', '#e2e3b8': '#cdbd98', '#c9a33a': '#d0702a' } },
+    rousse: { base: 'grenouille', ech: .95, pal: { '#6aa835': '#a8713a', '#8fc24a': '#c08a4a', '#3f6a22': '#4a2f1a', '#e2e3b8': '#e6d8b0' } },
+    rougegorge: { base: 'mesange', pal: { '#141518': '#d9652a', '#eccf30': '#e8753a', '#6e8a3a': '#7a6a4a', '#5b6f88': '#77684a', '#44556c': '#5f5238', '#f4f2ea': '#d9652a' } },
+    chardonneret: { base: 'mesange', ech: .92, pal: { '#141518': '#c4282a', '#eccf30': '#efe6d2', '#6e8a3a': '#b58a54', '#5b6f88': '#1a1a1c', '#44556c': '#1a1a1c', '#f4f2ea': '#f0c52e' } },
+    pic: { base: 'mesange', ech: 1.4, pal: { '#eccf30': '#efe9da', '#6e8a3a': '#17181b', '#5b6f88': '#17181b', '#44556c': '#1c1d21' } },
+    martin: { base: 'mesange', ech: 1.1, pal: { '#141518': '#1c7fb0', '#eccf30': '#e2742a', '#6e8a3a': '#29b0d8', '#5b6f88': '#1a86b8', '#44556c': '#1470a4', '#4a5560': '#d9502a' } },
+    cerf: { base: 'chevreuil', ech: 1.38, bois: 'cerf', pal: { '#a5633a': '#8e5a38', '#8a4f2e': '#6d432a', '#c79a70': '#b08a64' } },
+    chamois: { base: 'chevreuil', ech: .95, bois: 'chamois', pal: { '#a5633a': '#7a5636', '#8a4f2e': '#4f3522', '#c79a70': '#c9a878', '#8a7460': '#efe4cc' } }
+  };
 
   // ---------- les comportements ----------
   const FABRIQUES = {};
@@ -688,7 +731,7 @@
     const m = modele('chevreuil'), objet = new T.Group(), corps = new T.Group(); objet.add(corps);
     corps.add(maille(m.corps, m.mCorps));
     const cou = new T.Group(); cou.position.set(0, .785, .33); corps.add(cou); cou.add(maille(m.cou, m.mCorps));
-    const tete = new T.Group(); tete.position.set(0, .42, .185); cou.add(tete); tete.add(maille(m.tete, m.mCorps));
+    const tete = new T.Group(); tete.position.set(0, .42, .185); cou.add(tete); tete.add(maille(m.tete, m.mCorps)); if (m.bois) tete.add(maille(m.bois, m.mCorps));
     const oreilles = [-1, 1].map(sg => { const p = new T.Group(); p.position.set(sg * .04, .045, -.045); if (sg < 0) p.scale.x = -1; p.add(maille(m.oreille, m.mCorps)); tete.add(p); return p; });
     const r = RNG(101 + ((opt && opt.graine) || 0));
     const s = { h: 0, c: r() * 3, cou: 0, lacet: 0, or: [0, 0], orT: 1 };
@@ -727,13 +770,16 @@
       herisson: { appui: 'sol', rayon: .9, hauteur: .32 }, mesange: { appui: 'perchoir', rayon: .8, hauteur: .3 },
       chevreuil: { appui: 'sol', rayon: .7, hauteur: 1.4 }
     },
+    variantes: Object.keys(VARIANTES),
     init(three, o) { T = three || window.THREE; Q = o && o.qualite != null ? o.qualite : 2; RMF = !!(o && o.mouvementReduit); for (const k in cache) delete cache[k]; _poil = _aileClaire = _aileMachaon = null; },
     // creer(id) -> { objet, rayonClic, maj(t, dt, survol) } ; en plus : corps (la partie mobile, pour ancrer le volume de clic) et materiaux.
     // Option facultative : { hauteurSol(x, z), graine } pour suivre le relief et désynchroniser plusieurs individus.
     creer(id, opt) {
       if (!T) this.init(window.THREE, {});
-      if (!FABRIQUES[id]) return null;
-      const a = FABRIQUES[id](opt || null);
+      const v = VARIANTES[id]; if (!FABRIQUES[v ? v.base : id]) return null;
+      let a; VAR = v ? Object.assign({ id }, v) : null;
+      try { a = FABRIQUES[v ? v.base : id](opt || null); } finally { VAR = null; }
+      if (v && v.ech) a.objet.scale.setScalar(v.ech);
       a.objet.name = 'faune:' + id; a.objet.userData.animal = id;
       a.maj(0, 0, 0);
       return a;

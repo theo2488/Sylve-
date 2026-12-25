@@ -13,10 +13,10 @@ A = Approvisionnement, R = Régulation, S = Soutien, C = Culturel. VE = A + R + 
 | 2 | Prairie fleurie | 4 | 3 | 3 | 2 | Fourrage et pollinisation | Érosion | Semer une prairie fleurie | 20 | 30 · 0 |
 | 3 | Mare | 1 | 5 | 3 | 4 | Épuration de l'eau | Sécheresse | Creuser la mare | 250 | 200 · 60 |
 | 4 | Bocage et haies | 3 | 4 | 4 | 3 | Multiservice, brise-vent | Ravageurs, grâce aux auxiliaires | Planter une haie | 3 000 | 1 800 · 600 |
-| 5 | Forêt tempérée | 3 | 5 | 5 | 4 | Stock de carbone, habitat | Canicule (ombre et fraîcheur) | Planter une forêt | 25 000 | 12 000 · 5 000 |
-| 6 | Ripisylve | 3 | 5 | 4 | 3 | Tenue des berges | Crue | Renaturer la rivière | 200 000 | 80 000 · 30 000 |
-| 7 | Tourbière | 1 | 5 | 5 | 3 | Stock de carbone millénaire | Toutes : elle amortit les chocs | Réhumidifier la tourbière | 1 600 000 | 500 000 · 180 000 |
-| 8 | Montagne | 3 | 4 | 3 | 4 | Protection contre les chutes de pierres | Avalanche, glissement de terrain | Le temps long | 11 000 000 | aucun (cinématique) |
+| 5 | Forêt tempérée | 3 | 5 | 5 | 4 | Stock de carbone, habitat | Canicule (ombre et fraîcheur) | Planter une forêt | 50 000 | 24 000 · 10 000 |
+| 6 | Ripisylve | 3 | 5 | 4 | 3 | Tenue des berges | Crue | Renaturer la rivière | 1 200 000 | 500 000 · 180 000 |
+| 7 | Tourbière | 1 | 5 | 5 | 3 | Stock de carbone millénaire | Toutes : elle amortit les chocs | Réhumidifier la tourbière | 25 000 000 | 8 000 000 · 2 800 000 |
+| 8 | Montagne | 3 | 4 | 3 | 4 | Protection contre les chutes de pierres | Avalanche, glissement de terrain | Le temps long | 300 000 000 | aucun (cinématique) |
 
 ## Plantes
 
@@ -106,3 +106,16 @@ Rendement en sève par minute et par pied ; prix du premier achat (chaque achat 
 | Hérisson d'Europe | *Erinaceus europaeus* | Bocage et haies | Peu commune | 0 | 4 | 2 | 4 | Friche et prairie +25 % pendant 10 min. | Il chasse la nuit les limaces, les escargots et les insectes. Il a besoin de haies et de passages entre les jardins. |
 | Mésange charbonnière | *Parus major* | Bocage et haies | Commune | 0 | 4 | 1 | 4 | Haie et forêt +10 % pendant 5 min. | Elle nourrit ses petits de milliers de chenilles. Elle consomme aussi des chenilles processionnaires : on installe des nichoirs pour l'attirer contre ces ravageurs. |
 | Chevreuil | *Capreolus capreolus* | Forêt tempérée | Épique | 1 | 2 | 3 | 4 | 5 jeunes pieds plantés dans chaque milieu, parmi les espèces les plus rares. | Il disperse des graines en se déplaçant. Trop nombreux, il broute les jeunes arbres et freine la régénération de la forêt. |
+| Paon-du-jour | *Aglais io* | Friche | Commune | 0 | 3 | 1 | 4 | Friche +20 % pendant 5 min. | Ses chenilles noires vivent en groupe sur l'ortie. L'adulte passe l'hiver à l'abri et vole dès les premiers beaux jours. |
+| Chardonneret élégant | *Carduelis carduelis* | Friche | Peu commune | 0 | 3 | 1 | 5 | Friche et prairie +20 % pendant 10 min. | Son bec fin extrait les graines des chardons et des cardères. Les friches et leurs herbes hautes le nourrissent. |
+| Azuré commun | *Polyommatus icarus* | Prairie fleurie | Commune | 0 | 3 | 1 | 4 | Prairie +15 % pendant 5 min. | Petit papillon dont le mâle a le dessus des ailes bleu. Sa chenille vit sur des légumineuses comme le lotier et le trèfle. |
+| Crapaud commun | *Bufo bufo* | Mare | Commune | 0 | 4 | 2 | 2 | Mare et haie +10 % pendant 5 min. | À la fin de l'hiver, il rejoint à pied la mare où il se reproduit. Le reste de l'année, il chasse insectes et limaces à terre. |
+| Rougegorge familier | *Erithacus rubecula* | Bocage et haies | Commune | 0 | 3 | 1 | 5 | Haie +15 % pendant 5 min. | Il défend son territoire en chantant, même en hiver. Il cherche insectes et vers au pied des haies. |
+| Pic épeiche | *Dendrocopos major* | Forêt tempérée | Peu commune | 0 | 4 | 3 | 3 | Forêt +25 % pendant 10 min. | Il creuse sa loge dans les troncs. Une fois abandonnée, elle sert à d'autres oiseaux, comme les mésanges et les sittelles. |
+| Cerf élaphe | *Cervus elaphus* | Forêt tempérée | Rare | 1 | 2 | 3 | 5 | Forêt +40 % pendant 10 min. | Le mâle perd ses bois chaque année et les refait. À la fin de l'été et au début de l'automne, son brame résonne en forêt. |
+| Martin-pêcheur d’Europe | *Alcedo atthis* | Ripisylve | Rare | 0 | 3 | 1 | 5 | Ripisylve et mare +35 % pendant 10 min. | Il plonge depuis un perchoir pour attraper de petits poissons, et creuse son terrier dans les berges abruptes. |
+| Caloptéryx éclatant | *Calopteryx splendens* | Ripisylve | Peu commune | 0 | 3 | 1 | 4 | Ripisylve +25 % pendant 10 min. | Demoiselle des eaux courantes ensoleillées. Le mâle a le corps bleu métallique et une large tache sombre sur chaque aile. |
+| Grenouille rousse | *Rana temporaria* | Tourbière | Peu commune | 0 | 3 | 2 | 3 | Tourbière et mare +20 % pendant 10 min. | Elle pond très tôt dans l'année, en amas gélatineux dans les eaux peu profondes. On la trouve aussi en montagne. |
+| Nacré de la canneberge | *Boloria aquilonaris* | Tourbière | Épique | 0 | 3 | 1 | 5 | Tourbière +50 % pendant 15 min et 10 min d’Émerveillement. | Papillon des tourbières : sa chenille se nourrit de la canneberge. L'assèchement des tourbières le menace. |
+| Chamois | *Rupicapra rupicapra* | Montagne | Rare | 1 | 2 | 3 | 4 | Montagne +40 % pendant 10 min. | Ses sabots souples accrochent la roche des pentes raides. Les jeunes naissent au printemps. |
+| Apollon | *Parnassius apollo* | Montagne | Épique | 0 | 3 | 1 | 5 | Montagne +50 % pendant 15 min et 15 min d’Émerveillement. | Grand papillon blanc de montagne. Sa chenille se nourrit d'orpins et de joubarbes. L'espèce est protégée en France. |

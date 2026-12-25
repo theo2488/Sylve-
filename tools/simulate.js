@@ -22,8 +22,9 @@ const eff = (id, extra = 0) => E.effCount(own(id) + extra, (bought[id] || 0) + e
 function rates() {
   const ps = D.plantes.filter(p => open.has(p.biome));
   let n = 0, d = 0; const share = {};
-  ps.forEach(p => n += own(p.id));
-  ps.forEach(p => { const q = own(p.id) / (n || 1); share[p.id] = q; d += q * q; });
+  const nb = {};
+  ps.forEach(p => { const c = own(p.id) * E.cover(p.id); n += c; nb[p.biome] = (nb[p.biome] || 0) + c; });
+  ps.forEach(p => { const c = own(p.id) * E.cover(p.id), g = c / (n || 1); share[p.id] = c / nb[p.biome]; d += g * g; });
   const mult = 1 + Math.min(d ? 1 / d : 0, 30) / 60;
   let s = 0, a = 0;
   all.filter(o => open.has(o.biome)).forEach(o => {

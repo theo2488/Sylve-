@@ -222,7 +222,7 @@
           const uu = t / tf; y = -.015 - uu * 3.5; // le bord passe juste sous le sol, qui le recouvre
           k = 1 + .012 * Math.sin(uu * 3.14) - .11 * Math.pow(uu, 1.5) + (nf(1.05, y * 1.1, 4) - .5) * .09 * lisse(0, .12, uu) + Math.sin(y * 4.3 + nf(.45, y * .4, 3) * 9) * .012 * lisse(0, .2, uu);
           const st = (((y * .8 + nf(.3, y * .3 + 5, 2) * 1.8) % 1) + 1) % 1; // strates en gradins
-          k += (lisse(0, .2, st) * (1 - st) * .085 - .025) * lisse(.08, .3, uu) + (nf(2.8, y * .25 + 2, 2) - .5) * .035 * lisse(.1, .4, uu);
+          k += (lisse(0, .5, st) * (1 - st) * .075 - .018) * lisse(.08, .3, uu) + (nf(2.8, y * .25 + 2, 2) - .5) * .035 * lisse(.1, .4, uu);
         } else {
           const uu = (t - tf) / (1 - tf); k = .89 * (1 - Math.pow(uu, 1.25));
           const px = ex * k, pz = ez * k;

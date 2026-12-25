@@ -111,6 +111,11 @@
     _e.set((rnd() - .5) * 2 * incl, p.yaw != null ? p.yaw : rnd() * 6.283, (rnd() - .5) * 2 * incl, 'YXZ'); _m4.makeRotationFromEuler(_e);
     const e = _m4.elements, k = .88 + rnd() * .24, d = Math.hypot(p.x, p.z), bt = birth(r, d);
     const it = { x: p.x, y: p.y, z: p.z, sc, m: [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10]], tint: [k, k, k * (.94 + rnd() * .12)], d, bt };
+    if (ligneux) { // chaque arbre a son port et sa nuance, tirés de sa position (le hasard du placement n'est pas touché)
+      const h = q => { const v = Math.sin(p.x * 127.1 + p.z * 311.7 + q * 74.7) * 43758.5453; return v - Math.floor(v); }, l = .84 + h(1) * .34, ht = .86 + h(2) * .32, m = it.m, chaud = h(3);
+      for (let j = 0; j < 3; j++) { m[j] *= l; m[3 + j] *= ht; m[6 + j] *= l * (.92 + h(4) * .16); }
+      it.tint = [k * (.84 + chaud * .36), k * (.94 + chaud * .1), k * (1.06 - chaud * .3)];
+    }
     s.inst.push(it); s.count++; s.sale = true; s.animFin = Math.max(s.animFin, bt + .8);
     if (s.lods && s.inst.length > s.cap) monter(r, s, s.cap * 2);
     return it;
@@ -324,8 +329,8 @@
     try { a = Faune.creer(id, opt); } catch (e) { avert('animal « ' + id + ' »', e); }
     if (!a || !a.objet) a = secFaune().creer(id, opt);
     const o = a.objet; o.position.set(x, y, z); if (yaw != null) o.rotation.y = yaw;
-    const it = { sp: s, a, o, corps: a.corps || o, s0: o.scale.x || 1, rc: a.rayonClic || .4, hv: 0, hvv: 0, ht: 0, x, y, z };
-    it.ombre = []; o.traverse(m => { if (m.isMesh && m.castShadow) it.ombre.push(m); });
+    const it = { sp: s, a, o, corps: a.corps || o, s0: o.scale.x || 1, variante: !!(Faune.especes && Faune.especes.variantes || Faune.variantes || []).includes(id), rc: a.rayonClic || .4, hv: 0, hvv: 0, ht: 0, x, y, z };
+    it.ombre = []; if (!it.variante || it.rc > .6) o.traverse(m => { if (m.isMesh && m.castShadow) it.ombre.push(m); }); // les petites déclinaisons ne portent pas d'ombre
     s.inst.push(it); s.count++; r.animaux.push(it); r.grp.add(o);
     if (a.materiaux && !s.mats) s.mats = a.materiaux.filter(m => m && m.emissive);
     return it;
@@ -349,6 +354,14 @@
       if (perch) animal(r, 'mesange', perch.it.x, perch.it.y + perch.h * perch.it.sc * .92, perch.it.z, null, 8); else animal(r, 'mesange', x, sol(x, z) + 1, z, null, 8);
     }
     if (has('foret')) { const c = g.clear; animal(r, 'chevreuil', c.x, sol(c.x, c.z), c.z, .6, 9); }
+    // déclinaisons légères : au sol sur un point libre de leur milieu, ou perchées sur un arbre
+    const rn = RNG(isle ? 611 : 733), pose = (id, b, test, dy) => { if (!has(b)) return; const p = g.lieu(rn, b, test); if (p) animal(r, id, p.x, p.y + (dy || 0), p.z, rn() * 6.28, 20 + Math.floor(rn() * 90)); };
+    const perche = (id, b, sur) => { if (!has(b)) return; const s = r.species[sur], i = s && s.inst[s.inst.length - 1]; if (i) animal(r, id, i.x, i.y + s.def.hauteur * i.sc * .8, i.z, null, 31); else pose(id, b); };
+    pose('paon', 'friche'); pose('chardonneret', 'friche'); pose('azure', 'prairie');
+    pose('crapaud', 'mare', (x, z, h) => h > WATER_Y + .15); perche('rougegorge', 'bocage', 'sureau');
+    perche('pic', 'foret', 'hetre'); pose('cerf', 'foret', (x, z, h) => h > -.2 && Math.hypot(x - g.clear.x, z - g.clear.z) < 3.2 && Math.hypot(x - g.clear.x, z - g.clear.z) > 1.1);
+    perche('martin', 'ripisylve', 'saule'); pose('calopteryx', 'ripisylve', (x, z) => g.dStream(x, z) < 1.1);
+    pose('rousse', 'tourbiere'); pose('nacre', 'tourbiere'); pose('chamois', 'montagne', (x, z, h) => h > 1 && h < 2.6); pose('apollon', 'montagne', (x, z, h) => h > .8 && h < 2.4);
   }
 
   // ---------- emprise des milieux : cadrage, brume, élimination hors champ ----------
@@ -391,6 +404,7 @@
     if (isle) { r.brume = fx('brume', { zones: r.zones, hauteurSol: sol, geo: g }); r.grp.add(r.brume.objet); if (r.brume.enVolume) r.brume.enVolume(quality > 0); for (const b in r.zones) r.fogA[b] = 1; }
     const dedans = (x, z) => g.sdBox(x, z) < -.4;
     r.ambiance = fx('ambiance', { emprise: { x0: -g.W, x1: g.W, z0: -g.DP, z1: g.DP, y0: .3, y1: 4.8 }, hauteurSol: sol, dedans, geo: g }); r.grp.add(r.ambiance.objet);
+    r.signes = G.signes ? G.signes(g) : null; if (r.signes) r.grp.add(r.signes.objet);
     r.building = false; r.eau.pondT = r.eau.pondK = 1; r.eau.streamT = r.eau.streamK = 1; r.eau.peatT = r.eau.peatK = 1;
     return r;
   }
@@ -616,6 +630,7 @@
     demande(); return true;
   }
 
+  let ravageC = null; const this_ravage = id => window.SylveScene.ravage(id);
   // ---------- changement de monde ----------
   function enterWorld(mode) {
     if (R && R.mode === mode) return;
@@ -640,6 +655,7 @@
     R.introT = 0; R.sel = null; R.lodPos.set(1e9, 0, 0);
     R.liste.forEach(s => { if (s.kind !== 'plante') return; s.animFin = 0; s.inst.forEach(it => { it.bt = 1.1 + it.d * .045; s.animFin = Math.max(s.animFin, it.bt + .8); }); s.sale = true; });
     ciel.ombres(R.geo.ile ? 21 : 12.5, 0, 0);
+    if (ravageC) this_ravage(ravageC);
     intro(false); demande(6);
   }
 
@@ -669,7 +685,7 @@
 
   // ---------- boucle ----------
   const clock = new T.Clock(), frustum = new T.Frustum(), _pv = new T.Matrix4(), _sph = new T.Sphere(), camL = new T.Vector3();
-  let simule = false, ombresSales = true, imageN = 0;
+  let saisonC = 0, simule = false, ombresSales = true, imageN = 0;
   const camDir = new T.Vector3();
   function frame() {
     requestAnimationFrame(frame);
@@ -767,7 +783,7 @@
     const gi = (night ? .5 : .32) * (RM ? 1 : .8 + .2 * Math.sin(t * 6));
     for (const it of r.animaux) {
       const s = it.sp, vb = visOf(r, s.bio);
-      it.o.visible = vb > .005; if (!it.o.visible) continue;
+      it.o.visible = vb > .005 && (!it.variante || it.ht > 0 || it.vu2 > temps || it.o.position.distanceToSquared(camL) < 676); if (!it.o.visible) continue; // les déclinaisons, petites, ne sont dessinées qu'à moins de 26 unités
       const om = it.o.position.distanceToSquared(camL) < 484; // au-delà de 22 unités, l'ombre d'un animal ne se voit plus
       if (om !== it.om) { it.om = om; it.ombre.forEach(m => { if (om) m.layers.enable(2); else m.layers.disable(2); }); }
       if (RM) it.hv = it.ht; else { it.hvv += (it.ht - it.hv) * 200 * dt; it.hvv *= Math.pow(.0009, dt); it.hv += it.hvv * dt; }
@@ -795,6 +811,12 @@
     hr.scale.setScalar((hr.userData.r || 1) * (RM ? 1 : 1 + Math.sin(t * 5) * .06));
     if (r.sel) sr.scale.setScalar(r.sel.size * .78 * (RM ? 1 : 1 + Math.sin(t * 3) * .08));
 
+    if (r.signes && r.signes.maj(dt)) actif = true;
+    { // saison (fondu de quelques secondes) et vague de lumière
+      const S = u.uSaison.value, k = RM ? 1 : Math.min(1, dt * .5); let e = 0;
+      ['x', 'y', 'z', 'w'].forEach((c, i) => { const v = (i === saisonC ? 1 : 0) - S[c]; e = Math.max(e, Math.abs(v)); S[c] += v * k; }); if (e > .004) actif = true;
+      const O = u.uOnde.value; if (O.w > 0) { O.z += dt / 2.2; if (O.z >= 1 || RM) O.w = 0; actif = true; }
+    }
     if (r.ambiance && quality > 0) { try { r.ambiance.maj(t, RM ? 0 : dt); } catch (e) { /* rien */ } }
     if (ilots) ilots.maj(t);
     if (ciel.maj(dt, camera)) actif = true;
@@ -932,6 +954,26 @@
       const ok = removeIn(worlds.ile, id), m = R.mode;
       if (m !== 'ile' && worlds[m]) { removeIn(worlds[m], id); const e = extra[m]; if (e && e[id]) e[id]--; }
       return ok;
+    },
+    // ---- signes du jeu ----
+    saison(i, net) { saisonC = i; if (net) u.uSaison.value.set(+(i === 0), +(i === 1), +(i === 2), +(i === 3)); demande(6); },
+    pluie(sec) { for (const k in worlds) if (worlds[k].signes) worlds[k].signes.pleuvoir(sec); demande(6); },
+    vague(id, force) {
+      const s = R.species[id]; if (!s || !s.inst.length) return; let x = 0, z = 0; s.inst.forEach(i => { x += i.x; z += i.z; });
+      u.uOnde.value.set(x / s.inst.length, z / s.inst.length, 0, .8 + .25 * (force || 1)); u.uOndeC.value.setRGB(1.5, 1.05, .45); demande(6);
+    },
+    ravage(id) {
+      ravageC = id;
+      for (const k in worlds) { const r = worlds[k], s = id && r.species[id]; if (r.signes) r.signes.infester(s && s.kind === 'plante' ? s.inst.map(i => ({ x: i.x, y: i.y, z: i.z, h: s.def.hauteur * i.sc })) : []); }
+      demande(6);
+    },
+    // entrée en scène d'un animal : colonne de lumière et vague, plus fortes quand il est rare
+    halo(id, rarete) {
+      const s = R.species[id], it = s && s.inst[0]; if (!it) return; it.vu2 = temps + 20;
+      const p = anchorOf({ sp: s, it }), c = [[1, .85, .5], [.6, 1, .4], [.4, .75, 1], [.8, .55, 1], [1, .6, .35]][rarete || 0];
+      if (R.signes) R.signes.eclairer(p, new T.Color(c[0], c[1], c[2]), .5 + .35 * (rarete || 0));
+      if (rarete >= 1) { u.uOnde.value.set(p.x, p.z, 0, .5 + .35 * rarete); u.uOndeC.value.setRGB(c[0] * 1.4, c[1] * 1.2, c[2] * 1.2); }
+      demande(6);
     },
     highlight(id, on) { const s = R.species[id]; if (s && (!on || !locked(s.bio))) { s.glowT = on ? 1 : 0; demande(); } },
     setNight(on) { night = !!on; ciel.definirNuit(night); demande(6); },

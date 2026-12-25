@@ -53,21 +53,21 @@ Si le joueur a demandé moins de mouvement : ni secousses ni cycle jour/nuit, et
 
 ## 4. Le système punitif : contre la monoculture
 
-On mesure la concentration avec l'indice de dominance de Simpson, D = Σ pᵢ², calculé sur les plantes des milieux révélés.
+On mesure la concentration avec l'indice de dominance de Simpson, D = Σ pᵢ², calculé sur les plantes des milieux révélés. La **part** d'une espèce, elle, se mesure dans son milieu, en couvert : un arbre ou un arbuste compte pour quatre herbacées. (Mesurée sur toute la parcelle, elle ne dépassait jamais 34 % : aucune pullulation en 120 parties de test.)
 
 - **Bonus de diversité** : la production est multipliée par 1 + min(1/D, 30)/60.
 - **Pénalité par espèce** selon sa part dans la parcelle :
 
 | Part de l'espèce | Stade | Effet sur le rendement de l'espèce |
 |---|---|---|
-| ≤ 35 % | Équilibre | ×1 |
-| 35 à 50 % | Vigilance | ×0,85 |
-| 50 à 65 % | Stress | ×0,6 |
-| > 65 % | Dégradation | ×0,3 |
+| ≤ 50 % | Équilibre | ×1 |
+| 50 à 65 % | Vigilance | ×0,85 |
+| 65 à 80 % | Stress | ×0,6 |
+| > 80 % | Dégradation | ×0,3 |
 
-**Ravageurs** : toutes les 30 s, l'espèce dominante (plus de 35 % des plantes, au moins 10 pieds) peut subir une pullulation. Probabilité : (part − 0,35) × 0,6, réduite par la stabilité (Régulation). Effet : production et récoltes de l'espèce ×0,5 pendant 4 min. La pullulation recule d'elle-même si la part de l'espèce retombe sous 30 %. On peut aussi installer des auxiliaires (haies, nichoirs, bandes fleuries) pour 3 min de récoltes.
+**Ravageurs** : toutes les 30 s, l'espèce dominante (plus de 50 % du couvert de son milieu, au moins 10 pieds) peut subir une pullulation. Probabilité : (part − 0,5) × 0,6, réduite par la stabilité (Régulation). Effet : production et récoltes de l'espèce ×0,5 pendant 4 min. La pullulation recule d'elle-même si la part de l'espèce retombe sous 45 %. On peut aussi installer des auxiliaires (haies, nichoirs, bandes fleuries) pour 3 min de récoltes.
 
-**Basculement** : une espèce au-delà de 80 % des plantes pendant 60 min de jeu actif (jamais hors ligne), avec une alerte à 15, 30 et 45 min. Sous le seuil, le compteur redescend deux fois plus vite. Le milieu de cette espèce produit alors moitié moins jusqu'à sa restauration : 10 min de récoltes et 60 s de travaux.
+**Basculement** : une espèce au-delà de 80 % du couvert de son milieu pendant 60 min de jeu actif (jamais hors ligne), avec une alerte à 15, 30 et 45 min. Sous le seuil, le compteur redescend deux fois plus vite. Le milieu de cette espèce produit alors moitié moins jusqu'à sa restauration : 10 min de récoltes et 60 s de travaux.
 
 **Modes** (panneau Compte, modifiables à tout moment) :
 
@@ -107,17 +107,14 @@ Les valeurs sont dans [`js/economy.js`](../js/economy.js) :
 - paliers : friche 0,1 · prairie 0,3 · mare 1 · bocage 3 · forêt 8 · ripisylve 20 · tourbière 50 · montagne 120 ;
 - prix du premier achat = rendement × 25 ; chaque achat suivant coûte 15 % de plus.
 
-Résultat de `node tools/simulate.js` (stratégie d'achat raisonnable, sans accélération) :
+Durée de vie mesurée par `node tools/parties.js` (120 parties, dix profils de joueurs, rencontres et absences comprises), 25 décembre 2026 :
 
-| Milieu | Atteint après |
-|---|---|
-| Prairie fleurie | ≈ 3 min |
-| Mare | ≈ 8 min |
-| Bocage et haies | ≈ 19 min |
-| Forêt tempérée | ≈ 55 min |
-| Ripisylve | ≈ 1 h 50 |
-| Tourbière | ≈ 3 h 45 |
-| Montagne | ≈ 4 h 30 |
+| Profil | Montagne | Montagne, arbre et 20 animaux | En jours |
+|---|---|---|---|
+| Petites pauses | 1 h 12 | 2 h 29 | 4 |
+| Marathonien | 2 h 09 | 3 h 00 | 1 |
+| Régulier | 2 h 22 | 4 h 08 | 4 |
+| Week-end | 3 h 52 | 5 h 50 | 15 |
 
 ## 7. La direction artistique : « heure dorée »
 
@@ -186,20 +183,29 @@ Voir la feuille de route dans le [README](../README.md#feuille-de-route).
 
 ## Renouveau, Humus et Arbre des savoirs (déc. 2026)
 
-- Le Renouveau devient possible une fois la haie plantée, s'il rapporte au moins 1 Humus. Humus = ⌊√(sève récoltée pendant le cycle / 3 000)⌋ : 1 à la haie, 2 à la forêt, 8 à la ripisylve, 23 à la tourbière, 60 à la montagne.
+- Le Renouveau devient possible une fois la haie plantée, s'il rapporte au moins 1 Humus. Humus = ⌊(sève récoltée pendant le cycle / 3 000)^0,4⌋ : 1 à la haie, 3 à la forêt, 10 à la ripisylve, 37 à la tourbière, 100 à la montagne.
 - On repart de la friche. On garde l'Humus, les savoirs, les animaux observés (et leur bonus), le mode, et le score du classement (sève de tous les cycles).
 - Chaque Humus gagné ajoute 2 % de sève, pour toujours.
-- L'arbre compte 4 branches de 4 savoirs (1, 2, 4 et 8 Humus) et 4 pivots (6 Humus, qui demandent les deux premiers savoirs des deux branches reliées). Effets : voir `SKILL` dans `js/economy.js`.
+- L'arbre compte 4 branches de 4 savoirs (1, 3, 10 et 25 Humus) et 4 pivots (15 Humus, qui demandent les deux premiers savoirs des deux branches reliées), soit 216 Humus. Effets : `SKILL` dans `js/economy.js`.
+- Au pied de l'arbre, le **terreau** s'approfondit sans limite : +4 % de sève par couche, pour 2 × 1,35ⁿ Humus.
+- Chaque savoir doit changer quelque chose : `node tools/savoirs.js` mesure son effet sur le temps de jeu jusqu'à la montagne. Avant le 25 décembre 2026, 9 savoirs sur 20 n'en avaient aucun, dont toute la branche Régulation.
+- Un savoir se choisit au clic, jamais au survol : sinon la sélection change en route vers le bouton « Acquérir ».
+
+## Arbre des naturalistes (classement, 25 déc. 2026)
+
+- Même vue que l'arbre des savoirs, onglet « Classement ». Les joueurs sont posés sur cinq étages selon la sève récoltée en tout : Graine, Plantule (3 000, la haie), Arbrisseau (1,2 M, la rivière), Arbre (300 M, la montagne), Arbre remarquable (10 Md).
+- On voit au plus 8 joueurs par étage, sa propre place, l'écart avec le suivant et les dix premiers. Hors connexion, on voit sa hauteur sans être classé.
+- Aucun joueur fictif : une branche sans joueur affiche « Branche libre ».
 
 ## Hors ligne
 
-Hors ligne, la parcelle produit à 50 % pendant 8 h au plus (100 % pendant 24 h avec le savoir Dormance). Les travaux et la restauration continuent ; les rencontres, les ravageurs et le Basculement s'arrêtent.
+Hors ligne, la parcelle produit à 25 % pendant 8 h au plus (50 % pendant 12 h avec le savoir Dormance). Les travaux et la restauration continuent ; les rencontres, les ravageurs et le Basculement s'arrêtent.
 
 ## Sauvegarde et compte
 
 - La sauvegarde locale est validée au chargement : valeurs non numériques, espèces inconnues et achats au-delà de la limite sont écartés. Une sauvegarde illisible est mise de côté (`sylve-save-corrupt`), jamais écrasée.
 - Connecté, si le compte et l'appareil ont deux parties différentes, le joueur choisit laquelle garder ; rien ne se recharge sans lui.
-- Le serveur refuse un score dont la progression dépasse 2 millions de sève par minute depuis la création du compte ou depuis le dernier envoi, et ignore les envois espacés de moins de 30 s.
+- Le serveur refuse un score dont la progression dépasse 5 milliards de sève par minute (migration 003) depuis la création du compte ou depuis le dernier envoi, et ignore les envois espacés de moins de 30 s.
 
 ## Fiches naturalistes (déc. 2026)
 
@@ -208,3 +214,22 @@ Hors ligne, la parcelle produit à 50 % pendant 8 h au plus (100 % pendant 24 h 
 - « Rôle dans le jeu » est désormais calculé depuis le profil de l'espèce : la fiche n'annonce plus d'effet qui n'est pas codé. Les animaux affichent l'effet réel de leur observation.
 - Le ravageur d'une espèce reprend son champ `sensible` (processionnaire, feu bactérien, scolytes…) ; à défaut, pucerons ou chenilles. Les maladies s'assainissent, les insectes se régulent par les auxiliaires.
 - Correction : la grenouille verte est une espèce plutôt tolérante ; elle n'est plus présentée comme indicatrice d'une eau de bonne qualité.
+
+## Saisons (25 déc. 2026)
+
+Une saison dure 15 min de jeu. Chacune apporte un avantage, aucune ne pénalise : printemps (rencontres 25 % plus rapprochées), été (récoltes +30 %), automne (Émerveillement +50 %), hiver (chantiers 15 % moins chers). Les teintes (ocre des feuillus, conifères verts, neige sur ce qui regarde le ciel) sont calculées dans la composition finale : aucun triangle en plus. En qualité basse, seul l'avantage reste.
+
+## Objectifs du cycle
+
+Trois objectifs à la fois, 1 Humus chacun. Quand les trois sont tenus, une nouvelle série deux fois plus exigeante apparaît, sans fin. Une fois la montagne révélée, la carte d'objectif du HUD les suit. Règles : `GOALS` et `goalSet` dans `js/economy.js`.
+
+## Animaux : 20 espèces
+
+Treize espèces s'ajoutent le 25 décembre 2026 (références TAXREF relevées ce jour via GBIF). En 3D, ce sont des déclinaisons (couleurs, taille, bois) des sept modèles existants, dessinées à moins de 26 unités de la caméra. Une espèce jamais vue passe une fois sur deux devant les autres au tirage.
+
+## Mises en scène
+
+- Palier d'espèce : une vague de lumière dorée part de l'espèce. Rencontre : colonne de lumière à la couleur de la rareté, et vague si elle est au moins peu commune.
+- Pluie d'été : la pluie tombe et la lumière baisse. Ravageurs : un essaim entoure les pieds atteints.
+- Renouveau : les feuilles tombent, deviennent humus, un germe sort. La partie est enregistrée avant la scène ; « Passer » la coupe.
+- Arbres : port et nuance propres à chaque pied.

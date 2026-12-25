@@ -789,23 +789,26 @@
     const p = new Float32Array(N * 3), s = new Float32Array(N * 2);
     for (let i = 0; i < N; i++) { const q = tire(), ins = i >= NPo; p[i * 3] = q[0]; p[i * 3 + 1] = sol(q[0], q[1]) + (ins ? .5 + r() * 1.6 : .25 + Math.pow(r(), 1.7) * 4.2); p[i * 3 + 2] = q[1]; s[i * 2] = r(); s[i * 2 + 1] = ins ? 1 : 0; }
     const gp = new T.BufferGeometry(); gp.setAttribute('position', new T.BufferAttribute(p, 3)); gp.setAttribute('aG', new T.BufferAttribute(s, 2));
-    const UP = { uT: { value: 0 }, uH: { value: 800 }, uSoleilCouleur: GU.uSoleilCouleur, uNuit: GU.uNuit, uVent: GU.uVent };
+    const UP = { uT: { value: 0 }, uH: { value: 800 }, uSoleilCouleur: GU.uSoleilCouleur, uNuit: GU.uNuit, uVent: GU.uVent, uSaison: GU.uSaison || { value: new T.Vector4(1, 0, 0, 0) } };
     const mp = new T.ShaderMaterial({
       uniforms: UP, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
       vertexShader: [
-        'attribute vec2 aG; uniform float uT; uniform float uH; uniform vec2 uVent; varying float vA; varying float vI;',
+        'attribute vec2 aG; uniform float uT; uniform float uH; uniform vec2 uVent; uniform vec4 uSaison; varying float vA; varying float vI;',
         'void main(){',
         '  vec3 q = position; float g = aG.x; vI = aG.y;',
         '  if (aG.y < .5) { float t = uT * (.25 + g * .4) + g * 60.; q += vec3(sin(t) * .5 + sin(t * 2.3) * .15, sin(t * .7 + g * 4.) * .3, cos(t * .8) * .5) + vec3(uVent.x, 0., uVent.y) * sin(uT * .2 + g * 9.) * .3; }',
         '  else { float t = uT * (1.6 + g) + g * 40.; q += vec3(sin(t * 1.3) * .35 + sin(t * 3.7) * .12, sin(t * 2.1) * .16 + sin(t * 5.3) * .05, cos(t * 1.1) * .35 + cos(t * 4.1) * .12); }',
+        // automne et hiver : le pollen devient feuilles, puis flocons qui descendent
+        '  if (aG.y < .5) q.y = mix(q.y, mod(q.y - uT * (.35 + g * .3), 5.), uSaison.z + uSaison.w);',
         '  vec4 mv = modelViewMatrix * vec4(q, 1.);',
         '  vA = aG.y < .5 ? .55 + .45 * sin(uT * 2.4 + g * 40.) : .8;',
-        '  gl_PointSize = max(1.5, (aG.y < .5 ? .035 + g * .05 : .06) * projectionMatrix[1][1] * uH * .5 / -mv.z); gl_Position = projectionMatrix * mv;',
+        '  gl_PointSize = max(1.5, (aG.y < .5 ? (.035 + g * .05) * (1. + uSaison.z * .7 + uSaison.w * .5) : .06 * (1. - uSaison.w)) * projectionMatrix[1][1] * uH * .5 / -mv.z); gl_Position = projectionMatrix * mv;',
         '}'].join('\n'),
       fragmentShader: [
-        'uniform vec3 uSoleilCouleur; uniform float uNuit; varying float vA; varying float vI;',
+        'uniform vec3 uSoleilCouleur; uniform float uNuit; uniform vec4 uSaison; varying float vA; varying float vI;',
         'void main(){ float r = length(gl_PointCoord - .5) * 2.; float a = smoothstep(1., 0., r); a = a * a * vA * (1. - .75 * uNuit);',
         '  vec3 c = mix(vec3(1.5, 1.2, .62), vec3(1.25, 1.2, 1.05), vI) * mix(vec3(1.), uSoleilCouleur, .5);',
+        '  c = mix(c, mix(c, vec3(1.1, .42, .12), step(vI, .5)), uSaison.z); c = mix(c, mix(c, vec3(1.1, 1.2, 1.4), step(vI, .5)), uSaison.w);',
         '  gl_FragColor = vec4(c * a, 1.);', SORTIE, '}'].join('\n')
     });
     const points = new T.Points(gp, mp); points.frustumCulled = false; points.renderOrder = 8;

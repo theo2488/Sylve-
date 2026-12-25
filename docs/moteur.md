@@ -80,3 +80,4 @@ Principe : **la brume allège, les modèles restent simples, la lumière fait la
 - **Lumière** : ombres de nuages, trouées dorées et ombre portée de la brume sont calculées dans la composition finale (`noyau.js`), à partir de la profondeur. Absentes en qualité 0.
 - **Qualité automatique** : au-delà de 22 ms par image, la définition baisse d'abord (100, 82, 67 %), puis le niveau de qualité.
 - **Mesurer** : `SylveGfx.debug.mesurer()` dans la console donne triangles et appels par passe.
+- **Signes** (`js/moteur/signes.js`) : pluie, essaim, halo ; invisibles, donc gratuits, hors de leur moment. Façade : `SylveScene.saison(i, net)`, `vague(id, force)`, `pluie(s)`, `ravage(id | null)`, `halo(id, rareté)`. Uniformes ajoutés : `uSaison`, `uOnde`, `uOndeC`, `uPluie`.

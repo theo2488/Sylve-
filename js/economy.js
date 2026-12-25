@@ -9,10 +9,10 @@
     prairie: { t: 'Semer une prairie fleurie', reveal: 20, cost: [30, 0], dur: 20, what: "Semer un mélange de graines de fleurs sauvages d'origine locale sur une partie de la friche.", why: "Les fleurs nourrissent les pollinisateurs, et les graminées protègent le sol de l'érosion." },
     mare: { t: 'Creuser la mare', reveal: 250, cost: [200, 60], dur: 30, what: "Creuser une dépression aux berges en pente douce, puis la laisser se remplir avec l'eau de pluie.", why: "Des berges douces laissent entrer et sortir les amphibiens, et les plantes de berge s'y installent." },
     bocage: { t: 'Planter une haie', reveal: 3000, cost: [1800, 600], dur: 40, what: "Planter une haie de plusieurs essences locales : aubépine, noisetier, sureau et prunellier.", why: "Une haie diversifiée coupe le vent, freine le ruissellement et abrite les auxiliaires des cultures." },
-    foret: { t: 'Planter une forêt', reveal: 25000, cost: [12000, 5000], dur: 45, what: "Planter de jeunes chênes et hêtres, protégés par des manchons contre la dent du gibier.", why: "Les arbres stockent du carbone pendant des siècles et rafraîchissent le sol sous leur couvert." },
-    ripisylve: { t: 'Renaturer la rivière', reveal: 200000, cost: [80000, 30000], dur: 50, what: "Rouvrir le lit de la rivière, lui rendre ses courbes et replanter ses berges.", why: "Une rivière vivante ralentit les crues, filtre l'eau et relie les milieux entre eux." },
-    tourbiere: { t: 'Réhumidifier la tourbière', reveal: 1.6e6, cost: [500000, 180000], dur: 55, what: "Boucher les fossés de drainage avec de petits barrages de bois pour que l'eau remonte.", why: "Gorgée d'eau, la sphaigne revient et la tourbe recommence à stocker du carbone." },
-    montagne: { t: 'Le temps long', reveal: 1.1e7, cost: [0, 0], dur: 0, cine: true, what: "Aucun chantier humain ne fabrique une montagne. Observe le temps géologique faire son œuvre.", why: "Les montagnes naissent de la collision des plaques tectoniques, sur des dizaines de millions d'années." }
+    foret: { t: 'Planter une forêt', reveal: 50000, cost: [24000, 10000], dur: 45, what: "Planter de jeunes chênes et hêtres, protégés par des manchons contre la dent du gibier.", why: "Les arbres stockent du carbone pendant des siècles et rafraîchissent le sol sous leur couvert." },
+    ripisylve: { t: 'Renaturer la rivière', reveal: 1.2e6, cost: [500000, 180000], dur: 50, what: "Rouvrir le lit de la rivière, lui rendre ses courbes et replanter ses berges.", why: "Une rivière vivante ralentit les crues, filtre l'eau et relie les milieux entre eux." },
+    tourbiere: { t: 'Réhumidifier la tourbière', reveal: 2.5e7, cost: [8e6, 2.8e6], dur: 55, what: "Boucher les fossés de drainage avec de petits barrages de bois pour que l'eau remonte.", why: "Gorgée d'eau, la sphaigne revient et la tourbe recommence à stocker du carbone." },
+    montagne: { t: 'Le temps long', reveal: 3e8, cost: [0, 0], dur: 0, cine: true, what: "Aucun chantier humain ne fabrique une montagne. Observe le temps géologique faire son œuvre.", why: "Les montagnes naissent de la collision des plaques tectoniques, sur des dizaines de millions d'années." }
   };
   const yieldS = o => Math.max(o.S, .5) * TIER[o.biome] / 60;      // sève par seconde et par objet
   const PRICE_K = 12, GROWTH = 1.15;
@@ -26,13 +26,18 @@
   const level = b => MILES.filter(m => b >= m).length;
   const nextMile = b => MILES.find(m => m > b) || null;
   // Nombre « effectif » d'une espèce : owned = pieds présents, b = pieds achetés.
-  const effCount = (owned, b) => (Math.max(0, owned - b) * WILD + b) * Math.pow(MS, level(b));
+  // w et ms : rendement des pieds sauvages et force des paliers, que deux savoirs améliorent.
+  const effCount = (owned, b, w, ms) => (Math.max(0, owned - b) * (w || WILD) + b) * Math.pow(ms || MS, level(b));
   // Récoltes : part de l'Approvisionnement convertie en récoltes (contrainte des chantiers).
   const AF = .15;
   // Limite de place par espèce et par achat (voir cap dans js/scene.js).
   const CAP = 80;
-  // Système punitif : une espèce trop dominante rapporte moins (part = fraction des plantes).
-  const penalty = q => q > .65 ? .3 : q > .5 ? .6 : q > .35 ? .85 : 1;
+  // Système punitif : une espèce trop dominante rapporte moins. La part se mesure dans son milieu, en couvert :
+  // un arbre ou un arbuste occupe la place de quatre herbacées.
+  const WOODY = ['chene', 'hetre', 'sapin', 'saule', 'aulne', 'peuplier', 'aubepine', 'noisetier', 'sureau', 'prunellier', 'myrtille'];
+  const cover = id => WOODY.includes(id) ? 4 : 1;
+  const DOM = [.5, .65, .8]; // vigilance, stress, dégradation
+  const penalty = q => q > DOM[2] ? .3 : q > DOM[1] ? .6 : q > DOM[0] ? .85 : 1;
   // Nombre d'objets présents au départ sur l'île (valeurs nominales de js/scene.js ;
   // le placement réel peut en perdre quelques-uns). Sert à la simulation et au mode sans 3D.
   const START = {
@@ -40,49 +45,116 @@
     roseau: 22, massette: 14, iris: 14, nenuphar: 13, aubepine: 4, noisetier: 3, sureau: 3, prunellier: 3,
     chene: 7, hetre: 5, lierre: 20, ail: 22, saule: 4, aulne: 4, peuplier: 3, reine: 16,
     sphaigne: 26, linaigrette: 22, canneberge: 12, drosera: 12, sapin: 9, myrtille: 5, gentiane: 12, arnica: 14,
+    paon: 1, chardonneret: 1, azure: 1, crapaud: 1, rougegorge: 1, pic: 1, cerf: 1, martin: 1, calopteryx: 1, rousse: 1, nacre: 1, chamois: 1, apollon: 1,
     machaon: 1, bourdon: 2, libellule: 1, grenouille: 1, herisson: 1, mesange: 1, chevreuil: 1
   };
   // Renouveau (prestige) : on repart de la friche avec de l'Humus, calculé sur la sève récoltée pendant le cycle.
   // Il devient possible dès qu'il rapporte au moins 1 Humus et que la haie est plantée.
   const HUMUS_K = 3000, HUMUS_BONUS = .02, RENEW_AT = 'bocage';
-  const humusFor = total => Math.floor(Math.sqrt(Math.max(0, total) / HUMUS_K));
-  // Arbre des savoirs : coût en Humus de chaque nœud (rang 1 à 4 dans sa branche), pivots à 6.
-  const NODE_COST = [1, 2, 4, 8], PIVOT_COST = 6;
-  const SKILL = {
-    humus_vivant: 1.15,     // friche et prairie
-    mycorhize: .01,         // par espèce de plante présente
-    dormance: [24, 1],      // gains hors ligne : heures, part
-    succession: .5,         // durée des chantiers
-    recolte: 1.25,          // récoltes
-    pepiniere: .9,          // prix des plantes
-    pluie: [3600, 10, 7],   // toutes les heures de jeu, 10 s, ×7
-    auxiliaires: .7,        // probabilité d'une pullulation
-    genie: .5,              // durée d'une pullulation
-    seuils: .05,            // seuils de concentration repoussés
-    resilience: .6,         // dégâts d'une pullulation
-    floraison: .8,          // intervalle entre deux rencontres
-    oeil: 25,               // rencontre rare garantie
-    carnet: 60,             // secondes d'Émerveillement par fiche lue la 1re fois
-    grand_herbier: 2,       // bonus de collection
-    agroforesterie: 1.5,    // récoltes des arbres et arbustes
-    sciences: .02           // sève par espèce animale observée
+  const humusFor = total => Math.floor(Math.pow(Math.max(0, total) / HUMUS_K, .4) + 1e-9);
+  // Arbre des savoirs : quatre branches de services, du bas vers le haut, et quatre pivots qui relient deux branches.
+  // Un savoir demande le précédent de sa branche ; un pivot demande les deux premiers savoirs des deux branches reliées.
+  // Chaque effet est mesuré par tools/savoirs.js : un savoir qui ne change rien n'a pas sa place ici.
+  const TREE_IDS = {
+    C: ['floraison', 'oeil', 'carnet', 'grand_herbier'], S: ['humus_vivant', 'mycorhize', 'dormance', 'succession'],
+    A: ['recolte', 'pepiniere', 'pluie', 'greniers'], R: ['auxiliaires', 'genie', 'seuils', 'resilience']
   };
-  // Hors ligne : 8 h au plus, à 50 % de la production.
-  const OFFLINE = [8, .5];
-  // Ravageurs : une espèce qui dépasse 35 % des plantes (et compte au moins 10 pieds) peut subir une pullulation.
-  // Vérification toutes les 30 s ; probabilité = (part - 0,35) × 0,6 ; durée 240 s ; production de l'espèce ×0,5.
-  const PEST = { every: 30, from: .35, minN: 10, k: .6, dur: 240, hit: .5, cure: 180 };
+  const PIVOT_IDS = { sciences: ['C', 'S'], agroforesterie: ['S', 'A'], haies: ['A', 'R'], mare_peda: ['R', 'C'] };
+  const NODE_COST = [1, 3, 10, 25], PIVOT_COST = 15;
+  // Terreau : au pied de l'arbre, il s'approfondit sans limite. Il donne un usage à l'Humus une fois l'arbre complet.
+  const terreauCost = n => Math.ceil(2 * Math.pow(1.35, n)), TERREAU = .04;
+  const SKILL = {
+    humus_vivant: 2,        // friche, prairie et mare
+    mycorhize: .01,         // par espèce de plante présente
+    dormance: [12, .5],     // gains hors ligne : heures, part
+    succession: .5,         // durée des chantiers
+    chantiers: .7,          // coût des chantiers (Succession rapide)
+    recolte: 1.5,           // récoltes
+    pepiniere: .8,          // prix des plantes
+    pluie: [1200, 60, 5],   // toutes les 20 min de jeu, 60 s, ×5
+    auxiliaires: .7,        // probabilité d'une pullulation
+    stabilite: .003,        // sève par point d'Équilibre (Auxiliaires)
+    genie: .5,              // durée d'une pullulation
+    diversite: 1.5,         // bonus de diversité (Génie écologique)
+    seuils: .05,            // seuils de concentration repoussés
+    sauvages: 1,            // rendement des pieds présents au départ (Régénération naturelle)
+    resilience: .6,         // dégâts d'une pullulation
+    palier: 1.6,            // multiplicateur de chaque palier d'espèce (Résilience)
+    floraison: .7,          // intervalle entre deux rencontres
+    oeil: 20,               // rencontre rare garantie
+    bonusDuree: 2,          // durée des bonus des animaux (Œil de naturaliste)
+    carnet: 60,             // secondes d'Émerveillement par fiche lue la 1re fois
+    emerveillement: 2,      // Émerveillement (Carnet de terrain)
+    sortie: 1.12,           // hausse du prix d'une sortie à chaque fois (Carnet de terrain), au lieu de 1,25
+    grand_herbier: 3,       // bonus de collection
+    agroforesterie: 2,      // récoltes des arbres et arbustes
+    lisieres: 1.25,         // sève de la haie, de la forêt et de la ripisylve (Haies productives)
+    sciences: .03           // sève par espèce animale observée
+  };
+  // Hors ligne : 8 h au plus, à 25 % de la production. L'absence aide, elle ne joue pas à la place du joueur.
+  const OFFLINE = [8, .25];
+  // Saisons : une toutes les 15 min de jeu. Chacune apporte un avantage, aucune ne pénalise.
+  const SEASON_T = 900;
+  const SEASONS = [
+    { id: 'printemps', nom: 'Printemps', d: 'rencontres 25 % plus rapprochées', enc: .75 },
+    { id: 'ete', nom: 'Été', d: 'récoltes +30 %', rec: 1.3 },
+    { id: 'automne', nom: 'Automne', d: 'Émerveillement +50 %', emerv: 1.5 },
+    { id: 'hiver', nom: 'Hiver', d: 'chantiers 15 % moins chers', proj: .85 }
+  ];
+  const seasonAt = t => SEASONS[Math.floor(Math.max(0, t) / SEASON_T) % 4];
+  // Rencontres : nom, probabilité, symbole, secondes de production offertes, bonus permanent à la première observation.
+  const RAR = [['Commune', .70, '●', 30, .005], ['Peu commune', .22, '◆', 60, .01], ['Rare', .065, '★', 180, .02], ['Épique', .013, '⬢', 480, .04], ['Légendaire', .002, '✿', 1200, .08]];
+  // Effet de chaque animal : milieux renforcés (b), multiplicateur (m), durée en secondes (d), Émerveillement offert (emerv, s), plants offerts (seed).
+  const ENC = {
+    bourdon: { b: ['prairie'], m: 1.15, d: 300, txt: 'Prairie +15 % pendant 5 min' },
+    grenouille: { b: ['mare'], m: 1.15, d: 300, txt: 'Mare +15 % pendant 5 min' },
+    mesange: { b: ['bocage', 'foret'], m: 1.1, d: 300, txt: 'Haie et forêt +10 % pendant 5 min' },
+    libellule: { b: ['mare'], m: 1.25, d: 600, txt: 'Mare +25 % pendant 10 min' },
+    herisson: { b: ['friche', 'prairie'], m: 1.25, d: 600, txt: 'Friche et prairie +25 % pendant 10 min' },
+    machaon: { b: ['prairie'], m: 1.4, d: 600, emerv: 600, txt: 'Prairie +40 % pendant 10 min et 10 min d’Émerveillement' },
+    chevreuil: { seed: 5, txt: '5 jeunes pieds plantés dans chaque milieu, parmi les espèces les plus rares' },
+    paon: { b: ['friche'], m: 1.2, d: 300, txt: 'Friche +20 % pendant 5 min' },
+    chardonneret: { b: ['friche', 'prairie'], m: 1.2, d: 600, txt: 'Friche et prairie +20 % pendant 10 min' },
+    azure: { b: ['prairie'], m: 1.15, d: 300, txt: 'Prairie +15 % pendant 5 min' },
+    crapaud: { b: ['mare', 'bocage'], m: 1.1, d: 300, txt: 'Mare et haie +10 % pendant 5 min' },
+    rougegorge: { b: ['bocage'], m: 1.15, d: 300, txt: 'Haie +15 % pendant 5 min' },
+    pic: { b: ['foret'], m: 1.25, d: 600, txt: 'Forêt +25 % pendant 10 min' },
+    cerf: { b: ['foret'], m: 1.4, d: 600, txt: 'Forêt +40 % pendant 10 min' },
+    martin: { b: ['ripisylve', 'mare'], m: 1.35, d: 600, txt: 'Ripisylve et mare +35 % pendant 10 min' },
+    calopteryx: { b: ['ripisylve'], m: 1.25, d: 600, txt: 'Ripisylve +25 % pendant 10 min' },
+    rousse: { b: ['tourbiere', 'mare'], m: 1.2, d: 600, txt: 'Tourbière et mare +20 % pendant 10 min' },
+    nacre: { b: ['tourbiere'], m: 1.5, d: 900, emerv: 600, txt: 'Tourbière +50 % pendant 15 min et 10 min d’Émerveillement' },
+    chamois: { b: ['montagne'], m: 1.4, d: 600, txt: 'Montagne +40 % pendant 10 min' },
+    apollon: { b: ['montagne'], m: 1.5, d: 900, emerv: 900, txt: 'Montagne +50 % pendant 15 min et 15 min d’Émerveillement' }
+  };
+  // Objectifs du cycle : trois à la fois. Une fois les trois tenus, une nouvelle série plus exigeante apparaît, sans fin.
+  const pas = (b, s) => Math.ceil(b * Math.pow(2, s));
+  const GOALS = {
+    obs: { n: s => pas(5, s), t: n => `Observer ${n} rencontres` },
+    sorties: { n: s => pas(3, s), t: n => `Faire ${n} sorties naturalistes` },
+    especes: { n: s => pas(4, s), max: 33, t: n => `Planter 5 pieds de ${n} espèces différentes` },
+    paliers: { n: s => pas(6, s), max: 132, t: n => `Atteindre ${n} paliers d’espèce` },
+    plants: { n: s => pas(60, s), max: 2600, t: n => `Planter ${n} pieds` }
+  };
+  const goalSet = (runs, s) => {
+    const L = Object.keys(GOALS).filter(k => !GOALS[k].max || GOALS[k].n(s) <= GOALS[k].max), i = (runs + s) % L.length;
+    return [0, 1, 2].map(j => L[(i + j * (L.length > 3 ? 2 : 1)) % L.length]).filter((k, j, a) => a.indexOf(k) === j).map(k => ({ k, n: GOALS[k].n(s) }));
+  };
+  const goalHumus = () => 1; // Humus par objectif tenu
+  // Ravageurs : une espèce qui dépasse la moitié du couvert de son milieu (et compte au moins 10 pieds) peut subir une pullulation.
+  // Vérification toutes les 30 s ; probabilité = (part - 0,5) × 0,6 ; durée 240 s ; production de l'espèce ×0,5.
+  const PEST = { every: 30, from: .5, minN: 10, k: .6, dur: 240, hit: .5, cure: 180 };
   // Modes de difficulté : Paisible sans ravageurs ni Basculement ; Exigeant ajoute la mort de plantes.
   const MODES = {
     paisible: { nom: 'Paisible', pest: false, tip: false, death: false, d: 'Ni ravageurs ni Basculement : on plante à son rythme.' },
     equilibre: { nom: 'Équilibré', pest: true, tip: true, death: false, d: 'Les ravageurs et le Basculement sanctionnent une parcelle trop uniforme.' },
     exigeant: { nom: 'Exigeant', pest: true, tip: true, death: true, d: 'En plus, une pullulation fait mourir un plant acheté par minute.' }
   };
-  // Basculement : une espèce au-delà de 80 % des plantes pendant 60 min de jeu actif (jamais hors ligne),
+  // Basculement : une espèce au-delà de 80 % du couvert de son milieu pendant 60 min de jeu actif (jamais hors ligne),
   // avec une alerte à 15, 30 et 45 min. Le milieu de cette espèce produit alors moitié moins jusqu'à sa restauration.
   // Sous le seuil, le compteur redescend deux fois plus vite qu'il ne monte.
   const TIP = { share: .8, time: 3600, alerts: [900, 1800, 2700], hit: .5, back: 2, cure: 600, dur: 60, minCost: 50 };
   const DEATH_EVERY = 60;
   root.SYLVE_ECO = { TIER, PROJ, START, yieldS, baseCost, costOf, penalty, WILD, MILES, MS, level, nextMile, effCount, AF, CAP,
-    HUMUS_K, HUMUS_BONUS, RENEW_AT, humusFor, NODE_COST, PIVOT_COST, SKILL, OFFLINE, PEST, MODES, TIP, DEATH_EVERY };
+    HUMUS_K, HUMUS_BONUS, RENEW_AT, humusFor, WOODY, cover, DOM, SEASON_T, SEASONS, seasonAt, RAR, ENC, GOALS, goalSet, goalHumus, TREE_IDS, PIVOT_IDS, terreauCost, TERREAU, NODE_COST, PIVOT_COST, SKILL, OFFLINE, PEST, MODES, TIP, DEATH_EVERY };
 })(typeof window !== 'undefined' ? window : globalThis);

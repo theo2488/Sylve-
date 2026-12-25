@@ -26,7 +26,7 @@
 </style>
 </head>
 <body>
-<canvas id="scene" aria-label="Scène d'essai en trois dimensions : animaux, brume, chantiers, orogenèse"></canvas>
+<canvas id="scene" aria-label="Scène d'essai en trois dimensions : animaux, chantiers, orogenèse"></canvas>
 <div id="panneau">
   <h1>Faune et mises en scène</h1>
   <p>Faites tourner la vue à la souris. Survolez un animal pour voir sa réaction.</p>
@@ -34,7 +34,6 @@
   <div id="vues">
     <button type="button" data-vue="large">Ensemble</button>
     <button type="button" data-vue="faune">Faune</button>
-    <button type="button" data-vue="brume">Brume</button>
     <button type="button" data-vue="chantier">Chantier</button>
     <button type="button" data-vue="orogenese">Orogenèse</button>
   </div>
@@ -50,9 +49,6 @@
     <option value="chevreuil">Chevreuil</option>
   </select>
   <button type="button" id="survol" aria-pressed="false">Simuler le survol</button>
-  <h2>Brume</h2>
-  <button type="button" id="dissiper">Dissiper la brume</button>
-  <button type="button" id="clairiere" aria-pressed="false">Ouvrir une clairière</button>
   <h2>Chantier</h2>
   <label for="chantier">Milieu en travaux</label>
   <select id="chantier">
@@ -80,7 +76,6 @@
 <script src="../js/moteur/noyau.js"></script>
 <script src="../js/moteur/faune.js"></script>
 <script src="../js/moteur/effets.js"></script>
-<script src="../js/moteur/brume.js"></script>
 <script src="../js/moteur/chantiers.js"></script>
 <script src="../js/moteur/orogenese.js"></script>
 <script src="../js/moteur/ambiance.js"></script>

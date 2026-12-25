@@ -1,6 +1,6 @@
 // Sylve, moteur 3D : les mises en scène, outils communs et façade.
-// Les effets eux-mêmes sont dans brume.js, chantiers.js, orogenese.js et ambiance.js, chargés après ce fichier.
-// Expose window.SylveEffets = { init, brume, chantier, orogenese, ambiance }.
+// Les effets eux-mêmes sont dans chantiers.js, orogenese.js et ambiance.js, chargés après ce fichier.
+// Expose window.SylveEffets = { init, chantier, orogenese, ambiance }.
 (function () {
   'use strict';
   const T = window.THREE, S = window.SylveGfx;
@@ -16,7 +16,7 @@
   const { RNG, clamp, lisse: smooth, lerp: mix, easeIO, C, mixC, h3, toile, peinte: texture } = S.outils;
   const easeBack = t => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
 
-  // bruit de valeur 3D partagé par les shaders (brume, poussière, rayons)
+  // bruit de valeur 3D partagé par les shaders (poussière, rayons)
   const BRUIT = [
     'float h31(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }',
     'float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);',
@@ -130,11 +130,22 @@
     return ruban(pts, k => Math.sqrt(Math.max(0, 1 - Math.pow(k * 2 - 1, 2))) * rz * 2 + .05, sol, dy, materiau);
   }
 
+  // fossés de drainage de la tourbière : les mêmes avant les travaux et pendant
+  function fossesTourbe(cx, cz, angle) {
+    const r = RNG(207), L = [];
+    for (let f = 0; f < 4; f++) {
+      const an = (angle || .5) + (r() - .5) * .12, c = Math.cos(an), s = Math.sin(an), dec = (f - 1.5) * 1.15, fx = cx - s * dec + c * (r() - .5) * .8, fz = cz + c * dec + s * (r() - .5) * .8, pts = [];
+      for (let i = 0; i <= 12; i++) { const k = i / 12 - .5; pts.push([fx + c * k * 4.4 - s * Math.sin(k * 5 + f) * .12, fz + s * k * 4.4 + c * Math.sin(k * 5 + f) * .12]); }
+      L.push({ pts, c, s, an });
+    }
+    return L;
+  }
+
   // ---------- ce que les fichiers d'effets partagent ----------
   const K = S.effets = {
     get q() { return Q; }, auDepart: [], // auDepart : à relancer à chaque initialisation (textures mises en cache)
     PI, TAU, clamp, mix, smooth, easeIO, easeBack, RNG, C, mixC, h3, toile, texture, RM, BRUIT, SORTIE,
-    Lot, mat, prim, maille, materiaux, matTerre, matEau, lisser, ruban, montrer, disque
+    Lot, mat, prim, maille, materiaux, matTerre, matEau, lisser, ruban, montrer, disque, fossesTourbe
   };
 
   // ---------- interface ----------
@@ -144,7 +155,6 @@
       for (const k in GEO) delete GEO[k]; for (const k in MAT) delete MAT[k];
       K.auDepart.forEach(f => f());
     },
-    brume: o => K.brume(o || {}),
     chantier: (biome, o) => K.chantier(biome, o || { x: 0, z: 0 }),
     orogenese: o => K.orogenese(o || {}),
     ambiance: o => K.ambiance(o || {})

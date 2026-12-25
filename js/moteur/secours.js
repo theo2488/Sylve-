@@ -110,33 +110,6 @@
     const E = G.outils, ico = new T.IcosahedronGeometry(1, 1);
     return {
       simple: true, init() {},
-      brume(o) {
-        const grp = new T.Group(), F = {}, m4 = new T.Matrix4(), q = new T.Quaternion(), p = new T.Vector3(), s = new T.Vector3(), rng = RNG(7);
-        for (const b in o.zones) {
-          const base = [];
-          o.zones[b].forEach(z => { const n = Math.max(1, Math.round(z.r * z.r * 1.1)); for (let i = 0; i < n; i++) { const a = rng() * 6.283, d = Math.sqrt(rng()) * z.r, x = z.x + Math.cos(a) * d, zz = z.z + Math.sin(a) * d; base.push({ x, z: zz, y: o.hauteurSol(x, zz) + .4 + rng() * 2.2, s: .9 + rng() * .6, ph: rng() * 6.28 }); } });
-          const mat = new T.MeshStandardMaterial({ color: new T.Color('#f3e6d0').convertSRGBToLinear(), emissive: new T.Color('#f7e7cf').convertSRGBToLinear(), emissiveIntensity: .45, transparent: true, opacity: .94, roughness: 1, depthWrite: false });
-          const im = new T.InstancedMesh(ico, mat, base.length); im.renderOrder = 2; im.frustumCulled = false; grp.add(im);
-          F[b] = { im, mat, base, a: 1, clr: null, sale: true };
-        }
-        return {
-          objet: grp,
-          opacite(b, a) { const f = F[b]; if (f && f.a !== a) { f.a = a; f.sale = true; } },
-          clairiere(b, x, z, r) { const f = F[b]; if (f) { f.clr = r > 0 ? { x, z, r } : null; f.sale = true; } },
-          maj(t) {
-            for (const b in F) {
-              const f = F[b]; f.im.visible = f.a > .01; if (!f.im.visible || (G.RM && !f.sale)) continue; f.sale = false;
-              f.mat.opacity = .94 * Math.pow(f.a, 1.6); f.mat.emissiveIntensity = .45 * (1 - u.uNuit.value * .7);
-              const up = (1 - f.a) * 1.2, gs = 1 + (1 - f.a) * .35;
-              f.base.forEach((b0, i) => {
-                const clr = f.clr ? clamp((Math.hypot(b0.x - f.clr.x, b0.z - f.clr.z) - f.clr.r) / 2.5, 0, 1) : 1, k = b0.s * gs * clr;
-                p.set(b0.x + (G.RM ? 0 : Math.sin(t * .25 + b0.ph) * .25), b0.y + up, b0.z); s.set(k * 1.2, k * .75, k); m4.compose(p, q, s); f.im.setMatrixAt(i, m4);
-              });
-              f.im.instanceMatrix.needsUpdate = true;
-            }
-          }
-        };
-      },
       chantier(b, o) {
         const g = new T.Group(), y = o.hauteurSol(o.x, o.z), bois = new T.MeshStandardMaterial({ color: 0x8a6a44, roughness: .9 });
         const post = new T.Mesh(new T.CylinderGeometry(.07, .07, 4.4, 6), bois); post.position.set(o.x, y + 2.2, o.z); g.add(post);

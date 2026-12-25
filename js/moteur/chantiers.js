@@ -58,8 +58,8 @@
   // tas de terre bosselé
   function tas(hex) {
     const G = prim(), l = new Lot(), c0 = C(hex), c1 = mixC(c0, [0, 0, 0], .35);
-    const g = G.ico.clone(), p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const k = 1 + (h3(Math.round(p.getX(i) * 9), Math.round(p.getY(i) * 9), Math.round(p.getZ(i) * 9)) - .5) * .35; p.setXYZ(i, p.getX(i) * k, Math.max(-.1, p.getY(i)) * k, p.getZ(i) * k); }
+    const g = new T.SphereGeometry(1, 18, 10), p = g.attributes.position; // facettes lissées : un tas de terre, pas un rocher
+    for (let i = 0; i < p.count; i++) { const F = window.SylveGfx.outils.fbm2, k = .78 + F(p.getX(i) * 1.7 + p.getY(i) + 5, p.getZ(i) * 1.7 - p.getY(i) + 9, 3) * .5; p.setXYZ(i, p.getX(i) * k, Math.max(-.1, p.getY(i)) * k, p.getZ(i) * k); }
     g.computeVertexNormals();
     l.add(g, (x, y, z) => mixC(c1, c0, clamp(y * 1.2 + h3(x * 7, y * 7, z * 7) * .4, 0, 1)));
     return maille(l.geo(), materiaux().obj);
@@ -105,16 +105,16 @@
     }
     const groupesInst = [];
 
-    // --- panneau de chantier, assez haut pour dépasser de la brume ---
+    // --- panneau de chantier ---
     (function () {
       const l = new Lot();
-      l.add(G.cyl6, (x, y) => mixC(bois2, bois, y + .5), [0, 2.1, 0, 0, 0, 0, .06, 4.2, .06]);
-      l.add(G.boite, bois2, [0, 3.72, -.045, 0, 0, 0, 1.78, .93, .03]);
+      l.add(G.cyl6, (x, y) => mixC(bois2, bois, y + .5), [0, 1.35, 0, 0, 0, 0, .05, 2.7, .05]);
+      l.add(G.boite, bois2, [0, 2.25, -.045, 0, 0, 0, 1.78, .93, .03]);
       const pied = maille(l.geo(), M.obj);
-      const p = maille(new T.PlaneGeometry(1.7, .85), M.panneau, false); p.position.set(0, 3.72, -.025);
-      const d = maille(new T.PlaneGeometry(1.7, .85), M.panneau, false); d.position.set(0, 3.72, -.065); d.rotation.y = PI;
+      const p = maille(new T.PlaneGeometry(1.7, .85), M.panneau, false); p.position.set(0, 2.25, -.025);
+      const d = maille(new T.PlaneGeometry(1.7, .85), M.panneau, false); d.position.set(0, 2.25, -.065); d.rotation.y = PI;
       const fanion = maille(new T.PlaneGeometry(.6, .3, 4, 1), new T.MeshStandardMaterial({ color: new T.Color('#e2553a').convertSRGBToLinear(), side: T.DoubleSide, roughness: .8 }), false);
-      fanion.geometry.translate(.3, 0, 0); fanion.position.set(.05, 4.4, 0);
+      fanion.geometry.translate(.3, 0, 0); fanion.position.set(.05, 2.86, 0);
       const g = new T.Group(); g.add(pied, p, d, fanion); poser(g, cx + (o.panneau ? o.panneau[0] : -.9), cz + (o.panneau ? o.panneau[1] : -1.2));
       const fp = fanion.geometry.attributes.position, fx = Array.from(fp.array);
       etapes.push((t, dt, pr, anime) => { if (!anime) return; for (let i = 0; i < fp.count; i++) fp.setZ(i, Math.sin(t * 5 - fx[i * 3] * 6) * .06 * fx[i * 3] * 2); fp.needsUpdate = true; });
@@ -164,15 +164,16 @@
         const fond = disque(cx, cz, 1.7, 1.25, 0, sol, .04, terre('#5a4230')); objet.add(fond);
         const ax = cx + 2.1, az = cz + .25, cap = PI - .1; pel.position.set(ax, sol(ax, az), az); pel.rotation.y = cap;
         const da = cap + PIV, tx = ax + Math.cos(da) * 2.35, tz = az - Math.sin(da) * 2.35;
-        const t1 = tas('#6b4a30'); t1.position.set(tx, sol(tx, tz) - .02, tz); objet.add(t1); accessoires.push(t1); t1.userData.libre = true;
+        const t1 = tas('#573f2b'); t1.position.set(tx, sol(tx, tz) - .02, tz); objet.add(t1); accessoires.push(t1); t1.userData.libre = true;
         const lp = new Lot(), rg = C('#d8452e'), bl = C('#f1ede2'), piq = [];
         lp.add(G.cyl6, bl, [0, .22, 0, 0, 0, 0, .022, .44, .022]); lp.add(G.cyl6, rg, [0, .4, 0, 0, 0, 0, .026, .1, .026]);
         for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + .3, x = cx + Math.cos(a) * 2.6 * 1.2, z = cz + Math.sin(a) * 2.3; if (Math.hypot(x - ax, z - az) < 1.1) continue; piq.push({ x, y: sol(x, z), z }); }
         groupesInst.push({ im: instances(lp.geo(), M.obj, piq), retard: -1, etendue: .5 });
         etapes.push((t, dt, p, anime) => {
           pel.userData.anim(anime ? t / 6.5 : .36, PIV);
-          const k = .12 + p * .88; t1.scale.set(k * 1.05, .15 + p * .62, k * .95);
-          montrer(fond, 1); fond.material.opacity = smooth(0, .12, p);
+          if (o.creuse) pel.position.y = sol(ax, az);
+          const k = .12 + p * .88; t1.scale.set(k * 1.15, .08 + p * .42, k);
+          montrer(fond, o.creuse ? 0 : 1); fond.material.opacity = smooth(0, .12, p); // dans le jeu, le relief lui-même se creuse
         });
       } else {
         // reméandrage : un nouveau lit sinueux est creusé puis mis en eau, la pelleteuse suit le front
@@ -187,7 +188,7 @@
         lp.add(G.cyl6, C('#e9dfc6'), [0, .17, 0, 0, 0, 0, .02, .34, .02]); lp.add(G.cyl6, rg, [0, .31, 0, 0, 0, 0, .024, .08, .024]);
         for (let i = 2; i < pts.length - 1; i += 3) { const a = pts[i - 1], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; [-1, 1].forEach(sg => { const x = pts[i][0] + nx * sg * .78, z = pts[i][1] + nz * sg * .78; piq.push({ x, y: sol(x, z), z }); }); }
         const im = instances(lp.geo(), M.obj, piq); groupesInst.push({ im, retard: -.12, etendue: .8 });
-        const t1 = tas('#6b4a30'); objet.add(t1); accessoires.push(t1); t1.userData.libre = true;
+        const t1 = tas('#573f2b'); objet.add(t1); accessoires.push(t1); t1.userData.libre = true;
         etapes.push((t, dt, p, anime) => {
           montrer(lit, p); montrer(eau, Math.max(0, p * .85 - .08));
           const k = clamp(p, 0, 1) * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(k)), q = pts[i], q2 = pts[i + 1];
@@ -247,25 +248,25 @@
       const pel = pelleteuse(), PIV = 1.9; objet.add(pel); accessoires.push(pel);
       const tr = o.trace || [[cx - 4, cz], [cx - 1, cz + .5], [cx + 2, cz - .2], [cx + 4, cz]], pts = lisser(tr, 30), me = matEau(); me.color = new T.Color('#5f8a8c').convertSRGBToLinear(); voiles.push(me);
       const eau = ruban(pts, k => .8 * smooth(1, .8, k) + .1, sol, .16, me); eau.renderOrder = 2; objet.add(eau);
-      const ib = Math.round(pts.length * .42), b0 = pts[ib], b1 = pts[ib + 1], l = Math.hypot(b1[0] - b0[0], b1[1] - b0[1]) || 1, ux = (b1[0] - b0[0]) / l, uz = (b1[1] - b0[1]) / l, levee = [];
-      for (let i = -4; i <= 4; i++) { const x = b0[0] - uz * i * .72, z = b0[1] + ux * i * .72, t0 = tas(i % 2 ? '#75593a' : '#6b4f33'); t0.position.set(x, sol(x, z) - .04, z); t0.rotation.y = i * 1.3; objet.add(t0); accessoires.push(t0); t0.userData.libre = true; levee.push({ t0, i }); }
+      const ib = o.breche ? pts.reduce((m, p, i) => Math.hypot(p[0] - o.breche[0], p[1] - o.breche[1]) < Math.hypot(pts[m][0] - o.breche[0], pts[m][1] - o.breche[1]) ? i : m, 1) : Math.round(pts.length * .42), b0 = pts[ib], b1 = pts[ib + 1], l = Math.hypot(b1[0] - b0[0], b1[1] - b0[1]) || 1, ux = (b1[0] - b0[0]) / l, uz = (b1[1] - b0[1]) / l, levee = [];
+      for (let i = -4; i <= 4; i++) { if (o.creuse && Math.abs(i) !== 4) continue; const x = b0[0] - uz * i * .72, z = b0[1] + ux * i * .72, t0 = tas(i % 2 ? '#5e4730' : '#54402b'); t0.position.set(x, sol(x, z) - .04, z); t0.rotation.y = i * 1.3; objet.add(t0); accessoires.push(t0); t0.userData.libre = true; levee.push({ t0, i }); }
       const ax = b0[0] + ux * 2.2, az = b0[1] + uz * 2.2, cap = Math.atan2(uz, -ux); pel.position.set(ax, Math.max(sol(ax, az), -.34), az); pel.rotation.y = cap - PIV;
       const lp = new Lot(), rg = C('#d8452e'), piq = []; lp.add(G.cyl6, C('#e9dfc6'), [0, .24, 0, 0, 0, 0, .022, .48, .022]); lp.add(G.cyl6, rg, [0, .43, 0, 0, 0, 0, .026, .1, .026]);
       for (let i = 3; i < pts.length; i += 4) [-1, 1].forEach(s => { const x = pts[i][0] - uz * s * 1.0, z = pts[i][1] + ux * s * 1.0; piq.push({ x, y: sol(x, z), z }); });
       groupesInst.push({ im: instances(lp.geo(), M.obj, piq), retard: -.5, etendue: .8 });
       etapes.push((t, dt, p, anime) => {
         pel.userData.anim(anime ? t / 6.5 : .36, PIV);
-        levee.forEach(({ t0, i }) => { const ouvre = Math.abs(i) < 2 ? 1 - smooth(.15, .6, p) : 1; t0.scale.set(.95, Math.max(.02, .95 * ouvre), .8); });
-        montrer(eau, clamp((p - .35) * 1.6, 0, 1));
+        if (o.creuse) pel.position.y = Math.max(sol(ax, az), -.5);
+        levee.forEach(({ t0, i }) => { if (o.creuse) t0.position.y = Math.max(sol(t0.position.x, t0.position.z), -.45) - .06; const ouvre = Math.abs(i) < 2 ? 1 - smooth(.15, .6, p) : 1; t0.scale.set(.95, Math.max(.02, (o.creuse ? .1 + p * .32 : .95) * ouvre), .8); });
+        montrer(eau, o.creuse ? 0 : clamp((p - .35) * 1.6, 0, 1)); // dans le jeu, l'étang entre de lui-même quand le sol s'abaisse
       });
     } else if (biome === 'tourbiere') {
       // remise en eau : de petits barrages de bois ferment les fossés de drainage, l'eau remonte derrière chacun
-      const NF = 4, lp = new Lot(), fosses = [], eaux = [], planches = [];
+      const NF = 4, fos = K.fossesTourbe(cx, cz, o.angle), lp = new Lot(), fosses = [], eaux = [], planches = [];
       const mf = terre('#3f3226'), me = matEau(); me.color = new T.Color('#4f7f86').convertSRGBToLinear(); voiles.push(me);
       for (let f = 0; f < NF; f++) {
         // fossés de drainage parallèles, à peine sinueux
-        const an = (o.angle || .5) + (r() - .5) * .12, c = Math.cos(an), s = Math.sin(an), dec = (f - (NF - 1) / 2) * 1.15, fx = cx - s * dec + c * (r() - .5) * .8, fz = cz + c * dec + s * (r() - .5) * .8;
-        const pts = []; for (let i = 0; i <= 12; i++) { const k = i / 12 - .5; pts.push([fx + c * k * 4.4 - s * Math.sin(k * 5 + f) * .12, fz + s * k * 4.4 + c * Math.sin(k * 5 + f) * .12]); }
+        const { pts, c, s, an } = fos[f];
         const fo = ruban(pts, k => .42 * smooth(0, .12, k) * smooth(1, .88, k) + .04, sol, .03, mf); objet.add(fo); fosses.push(fo);
         const ib = 5 + (f * 2) % 4, amont = pts.slice(0, ib + 1).reverse();
         const e = ruban(amont, k => (.85 - k * .25) * smooth(1, .8, k) + .05, sol, .075, me); e.renderOrder = 2; objet.add(e); eaux.push(e);

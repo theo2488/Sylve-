@@ -7,7 +7,7 @@ const list = $('list');
 function buildList() {
   list.innerHTML = D.biomes.map(b => isOpen(b.id)
     ? `<h3>${esc(b.nom)}</h3><button type="button" data-open="${b.id}">Le milieu</button>` + D.plantes.filter(p => p.biome === b.id).concat(D.animaux.filter(a => a.biome === b.id)).map(o => `<button type="button" data-open="${o.id}">${esc(o.nom)} <i>· ${esc(o.latin)}</i></button>`).join('')
-    : `<h3>${esc(b.nom)}</h3><button type="button" data-open="${b.id}">Dans la brume <i>· voir ce qu'il faut pour la dissiper</i></button>`).join('');
+    : `<h3>${esc(b.nom)}</h3><button type="button" data-open="${b.id}">À restaurer <i>· voir le chantier</i></button>`).join('');
 }
 function toggleList(on) {
   on = on == null ? !list.classList.contains('on') : on;
@@ -27,7 +27,7 @@ function bioPop(on) { const p = $('biomes'); on = on == null ? !p.classList.cont
 $('bioBtn').addEventListener('click', () => { toggleList(false); bioPop(); });
 $('scene').addEventListener('pointerdown', () => { if ($('biomes').classList.contains('on')) bioPop(false); });
 function buildChips() {
-  $('biomes').innerHTML = D.biomes.map(b => `<button type="button" data-b="${b.id}" ${isOpen(b.id) ? '' : 'data-fog aria-label="' + esc(b.nom) + ', dans la brume"'}><span style="background:${isOpen(b.id) ? BCOL[b.id] : 'transparent'};${isOpen(b.id) ? '' : 'border:2px dashed #d9c9a8'}"></span>${esc(b.nom)}</button>`).join('');
+  $('biomes').innerHTML = D.biomes.map(b => `<button type="button" data-b="${b.id}" ${isOpen(b.id) ? '' : 'data-fog aria-label="' + esc(b.nom) + ', à restaurer"'}><span style="background:${isOpen(b.id) ? BCOL[b.id] : 'transparent'};${isOpen(b.id) ? '' : 'border:2px dashed #d9c9a8'}"></span>${esc(b.nom)}</button>`).join('');
 }
 $('biomes').addEventListener('click', e => {
   const c = e.target.closest('[data-b]'); if (!c) return;

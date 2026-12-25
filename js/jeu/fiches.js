@@ -5,10 +5,22 @@
 // ---------- fiche ----------
 const fiche = $('fiche'), fB = $('fB');
 let ficheId = null;
+// ce que la parcelle montre avant chaque chantier
+const AVANT = {
+  prairie: ['Champ labouré', 'La terre est nue entre deux cultures. Presque aucune fleur, donc presque aucun pollinisateur.'],
+  mare: ['Mare comblée', 'Le creux a été rempli de terre et de gravats. L’eau n’y reste plus.'],
+  bocage: ['Haie arrachée', 'Il ne reste que des souches, de vieux piquets et un fil détendu.'],
+  foret: ['Coupe rase', 'Tous les arbres ont été coupés en une fois. Le sol est à découvert.'],
+  ripisylve: ['Rivière canalisée', 'Le lit a été redressé entre deux berges de béton. L’eau file droit vers l’étang.'],
+  tourbiere: ['Tourbière drainée', 'Des fossés évacuent l’eau. La tourbe sèche à l’air libre et perd son carbone.'],
+  marais: ['Polder', 'Une digue coupe le marais de la mer. L’ancienne vase est devenue une pâture sèche.'],
+  montagne: ['Simple plaine', 'De l’herbe à perte de vue. Rien n’annonce ce qui vient.']
+};
 const lockTxt = b => `Pour le révéler : « ${PROJ[b].t} ».`;
 function lockedFiche(b) {
   const P = PROJ[b];
-  return `<h2 id="fN">${esc(bName(b))}</h2><p class="latin">Milieu dans la brume</p>
+  return `<h2 id="fN">${esc(bName(b))}</h2><p class="latin">Aujourd’hui : ${esc(AVANT[b][0].toLowerCase())}</p>
+    <div class="sec"><p>${esc(AVANT[b][1])}</p></div>
     <div class="sec"><p>${esc(lockTxt(b))}</p><p class="note">${esc(P.what)}</p></div>
     <div class="sec"><h3>Ce qui t'attend</h3><p>${esc(byId[b].signe)}. Ses plantes rapportent environ ${fr(TIER[b] / TIER.friche)} fois plus que celles de la friche.</p></div>
     <button class="go" type="button" data-proj="${b}">Voir le chantier</button>`;
@@ -42,7 +54,7 @@ function openFiche(id, opts) {
   const already = fiche.classList.contains('on');
   const render = () => {
     ficheId = id;
-    if (lk) { $('fK').textContent = 'Brume'; fB.innerHTML = lockedFiche(b); fB.classList.remove('swap'); return; }
+    if (lk) { $('fK').textContent = b === 'montagne' ? 'À découvrir' : 'À restaurer'; fB.innerHTML = lockedFiche(b); fB.classList.remove('swap'); return; }
     if (has('carnet') && !G.read.includes(id)) { G.read.push(id); const g = rates().C * SKILL.carnet; G.emerv += g; announce(`Carnet de terrain : +${big(g)} Émerveillement.`); }
     const n = counts[id] || 0, inScene = SylveScene.current();
     $('fK').textContent = o.kind === 'biome' ? 'Biome' : o.kind === 'plante' ? 'Plante · ' + bName(o.biome) : 'Animal · ' + bName(o.biome) + ' · ' + o.rarete;
@@ -101,7 +113,7 @@ const tip = $('tip');
 function onHover(h, x, y) {
   if (!h) { tip.classList.remove('on'); return; }
   const o = byId[h.id];
-  if (h.locked) { $('tipN').textContent = 'Brume'; $('tipK').textContent = o.nom + ' · milieu à découvrir'; }
+  if (h.locked) { $('tipN').textContent = AVANT[h.id][0]; $('tipK').textContent = h.id === 'montagne' ? 'Pour l’instant' : 'À restaurer · ' + o.nom; }
   else { $('tipN').textContent = o.nom; $('tipK').textContent = o.kind === 'biome' ? 'Milieu · voir la fiche' : (o.kind === 'plante' ? '+' + num(yieldS(o) * 60) + ' sève/min' : 'Animal · ' + o.rarete) + ' · ' + bName(o.biome); }
   tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.classList.add('on');
 }

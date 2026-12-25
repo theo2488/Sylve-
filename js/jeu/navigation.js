@@ -49,8 +49,8 @@ function buildHerb() {
   $('herbTabs').innerHTML = D.biomes.map(b => `<button type="button" data-hb="${b.id}" aria-pressed="${b.id === herbB}" class="${isOpen(b.id) ? '' : 'fog'}">${esc(b.nom)}</button>`).join('');
   const items = D.plantes.filter(p => p.biome === herbB).concat(D.animaux.filter(a => a.biome === herbB));
   if (!isOpen(herbB)) {
-    // milieu dans la brume : on montre combien d'espèces attendent, sans les nommer
-    $('herbList').innerHTML = `<div class="fogc" style="max-width:32.5rem"><b>${esc(bName(herbB))}</b>${items.length} espèces attendent sous la brume. ${esc(lockTxt(herbB))}</div>
+    // milieu à restaurer : on montre combien d'espèces attendent, sans les nommer
+    $('herbList').innerHTML = `<div class="fogc" style="max-width:32.5rem"><b>${esc(bName(herbB))}</b>${items.length} espèces reviendront avec la restauration. ${esc(lockTxt(herbB))}</div>
       <div class="hgrid">${items.map((o, i) => `<div class="it pop ghost" style="--i:${i}" aria-hidden="true"><span class="ico">?</span><span class="nm">Espèce inconnue</span></div>`).join('')}</div>
       <p class="sr">${items.length} espèces inconnues.</p>`;
     return;

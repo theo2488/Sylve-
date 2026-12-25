@@ -32,10 +32,23 @@ Le jeu est **anthropocentré** : chaque nouveau milieu se gagne par une interven
 Le cycle d'un chantier :
 1. Le chantier est **révélé** quand le total de sève récoltée atteint un seuil.
 2. Il se **lance** contre un coût en sève et en récoltes.
-3. Il dure de 20 à 60 secondes de **travaux**. Pendant ce temps, une clairière s'ouvre dans la brume, depuis le centre du chantier, et les engins se voient au travail.
-4. À la fin, la **brume se lève** et la transition propre au milieu se joue (l'eau qui monte, la rivière qui coule, les plantes qui poussent).
+3. Il dure de 20 à 60 secondes de **travaux**. Pendant ce temps, les engins se voient au travail ; la mare se creuse et la digue s'ouvre dans le relief lui-même.
+4. À la fin, une vague de lumière part du chantier, la **terre se restaure** de proche en proche et la transition propre au milieu se joue (l'eau qui monte, la rivière qui coule, les plantes qui poussent).
 
-Les milieux non atteints restent cachés sous une mer de nuages bas. Leurs plantes et animaux sont invisibles et ne se cliquent pas.
+Les milieux non atteints montrent l'état dont ils partent (`js/moteur/avant.js`). Leurs plantes et animaux sont invisibles et ne se cliquent pas.
+
+| Milieu | Avant les travaux |
+|---|---|
+| Prairie | Champ labouré |
+| Mare | Creux comblé de terre et de gravats |
+| Bocage | Haie arrachée : souches, vieux piquets, fil détendu |
+| Forêt | Coupe rase, pile de grumes |
+| Ripisylve | Rivière redressée entre deux berges de béton |
+| Tourbière | Fossés de drainage, briques de tourbe |
+| Marais | Polder : digue et pâture sèche |
+| Montagne | Simple plaine, sans indice |
+
+Cet état remplace la mer de nuages, qui n'avait de sens que sur l'île (déc. 2026).
 
 ## 2 bis. La carte : un gradient d'eau (déc. 2026)
 
@@ -62,7 +75,7 @@ Avant la cinématique, l'emplacement de la montagne est une plaine. La séquence
 
 | Temps | Récit | 3D |
 |---|---|---|
-| 0 s | Aucune pelleteuse ne fait naître une montagne : seul le temps géologique en est capable. | La caméra passe en vue rasante, toute la brume se dissipe. |
+| 0 s | Aucune pelleteuse ne fait naître une montagne : seul le temps géologique en est capable. | La caméra passe en vue rasante. |
 | 2,6 s | Deux plaques de la croûte terrestre se rapprochent, de quelques millimètres à quelques centimètres par an. | Deux plaques glissent l'une vers l'autre sous la parcelle. Le jour et la nuit défilent en accéléré, en douceur et sans flash. |
 | 8 s | Elles se percutent. Les roches se plissent, se fracturent et se soulèvent. | La montagne se soulève, avec des secousses et de la poussière. |
 | 12,5 s | Le relief monte sur des millions d'années, comme les Alpes nées de la rencontre des plaques africaine et eurasienne. | La caméra s'approche du sommet, la neige apparaît. |

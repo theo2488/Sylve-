@@ -165,6 +165,18 @@
         diffuseColor.rgb *= alb;`).replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .60, .64, .72 ) * ( .9 + tB.g * .5 ), smoothstep( .3, .7, vSol.z + ( tR.g - .24 ) * .9 + ( mapTexelToLinear( texture2D( tRoche, vUv * .11 ) ).r - .24 ) * 1.6 ) );`);
     };
+    if (!pays) { // sillons des terres labourées : raies calculées dans le pixel, effacées au loin
+      const nu = m.onBeforeCompile;
+      m.onBeforeCompile = sh => {
+        nu(sh);
+        sh.vertexShader = 'attribute float aLab; varying float vLab;\n' + sh.vertexShader.replace('vSol = aSol;', 'vSol = aSol; vLab = aLab;');
+        sh.fragmentShader = 'varying float vLab;\n' + sh.fragmentShader.replace('diffuseColor.rgb *= alb;', `
+        float raie = dot( vUv, vec2( .34, .94 ) ) * 38. + sin( dot( vUv, vec2( .94, -.34 ) ) * 1.6 ) * .7 + ( tB.r - .12 ) * 5.;
+        float fort = vLab * ( 1. - smoothstep( 26., 60., length( vViewPosition ) ) * .75 );
+        alb *= 1. + fort * ( sin( raie ) * .34 + sin( raie + 1.6 ) * .16 - .06 );
+        diffuseColor.rgb *= alb;`);
+      };
+    }
     if (pays) { // décor lointain : la teinte des champs et l'ombre des arbres viennent d'une carte
       const base = m.onBeforeCompile;
       m.onBeforeCompile = sh => { base(sh); sh.uniforms.uMassif = pays.massif; sh.vertexShader = 'varying vec2 vPays; uniform float uPays; attribute float aMassif; uniform float uMassif;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize( mix( objectNormal, vec3( 0., 1., 0. ), ( 1. - uMassif ) * min( 1., aMassif * .6 ) ) );').replace('vSol = aSol;', 'vSol = aSol; transformed.y -= aMassif * ( 1. - uMassif ); vSol.yz *= mix( 1., uMassif, min( 1., aMassif * .3 ) ); vPays = ( position.xz + uPays ) / ( 2. * uPays );'); sh.fragmentShader = 'uniform sampler2D tPays; varying vec2 vPays;\n' + sh.fragmentShader.replace('diffuseColor.rgb *= alb;', 'alb = mix( alb, mix( mapTexelToLinear( texture2D( map, vUv, 7. ) ).rgb * 1.2, mapTexelToLinear( texture2D( tRoche, vUv, 7. ) ).rgb * 1.55, kr ), smoothstep( 22., 75., length( vViewPosition ) ) * .85 ); diffuseColor.rgb *= alb * mix( texture2D( tPays, vPays ).rgb * 4., vec3( 1. ), kr );'); };
@@ -196,18 +208,21 @@
       gRocher = gRocher || creerRocher();
 
       // ----- sol de la parcelle : grille dont les sommets extérieurs sont ramenés sur le contour -----
-      // multiples de 3 : sous la brume et dans le reflet, on ne garde qu'une maille sur trois
+      // multiples de 3 : dans le reflet, on ne garde qu'une maille sur trois
       const NX = (q === 0 ? 38 : ile ? 44 : 36) * 3, NZ = (q === 0 ? 28 : ile ? 32 : 36) * 3, sx = 2 * W / NX, sz = 2 * DP / NZ;
       const nv = (NX + 1) * (NZ + 1), P = new Float32Array(nv * 3), Co = new Float32Array(nv * 3), U = new Float32Array(nv * 2), S = new Float32Array(nv * 3), dedans = new Uint8Array(nv);
-      const mt = []; // sommets que le soulèvement de la montagne déplace
+ // deux relèvements se combinent : la montagne qui se soulève et la restauration des terres abîmées
+      const av = ile && G.avant ? G.avant(geo) : null, MTN = [], AV = [], La = new Float32Array(nv), etat = {};
       for (let i = 0; i <= NX; i++) for (let j = 0; j <= NZ; j++) {
         let x = -W + i * sx, z = -DP + j * sz; const k = i * (NZ + 1) + j, sd = sdBox(x, z);
         if (sd > 0) { const e = .01, gx = (sdBox(x + e, z) - sdBox(x - e, z)) / (2 * e), gz = (sdBox(x, z + e) - sdBox(x, z - e)) / (2 * e); x -= gx * sd; z -= gz * sd; }
         const h = height(x, z), d = sd > 0 || !ile ? 0 : h - height(x, z, true), m = geo.matiere(x, z, h);
         P[k * 3] = x; P[k * 3 + 1] = h; P[k * 3 + 2] = z; U[k * 2] = x * .42; U[k * 2 + 1] = z * .42;
         Co.set(m.c, k * 3); S[k * 3] = m.sol; S[k * 3 + 1] = m.roche; S[k * 3 + 2] = m.neige; dedans[k] = sd < 0 ? 1 : 0;
-        if (Math.abs(d) > 1e-4) { const m0 = geo.matiere(x, z, h - d); m0.roche = 0; m0.neige = 0; mt.push({ k, y1: h, d, c1: m.c, c0: m0.c, s1: [m.sol, m.roche, m.neige], s0: [m0.sol, 0, 0] }); }
+        if (Math.abs(d) > 1e-4) { const m0 = geo.matiere(x, z, h - d); m0.roche = 0; m0.neige = 0; MTN.push({ k, d, c1: m.c, c0: m0.c, s1: [m.sol, m.roche, m.neige], s0: [m0.sol, 0, 0] }); }
+        if (av && sd < 0) { const b = geo.biomeAt(x, z), dh = av.dh(x, z, b), a = av.matiere(x, z, b); if (dh || a) AV.push({ k, b, dh, r: av.rang(x, z, b), c: a ? a.c : m.c, sol: a ? a.sol : m.sol, lab: a ? a.lab * a.w : 0, w: a ? a.w : 0 }); }
       }
+      const Y1 = new Float32Array(nv), Co1 = Co.slice(), S1 = S.slice(); for (let k = 0; k < nv; k++) Y1[k] = P[k * 3 + 1];
       const I = [];
       for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) {
         const a = i * (NZ + 1) + j, b = a + NZ + 1, c = a + 1, d = b + 1;
@@ -216,7 +231,7 @@
       }
       const gT = new T.BufferGeometry();
       gT.setAttribute('position', new T.BufferAttribute(P, 3)); gT.setAttribute('color', new T.BufferAttribute(Co, 3));
-      gT.setAttribute('uv', new T.BufferAttribute(U, 2)); gT.setAttribute('aSol', new T.BufferAttribute(S, 3));
+      gT.setAttribute('uv', new T.BufferAttribute(U, 2)); gT.setAttribute('aSol', new T.BufferAttribute(S, 3)); gT.setAttribute('aLab', new T.BufferAttribute(La, 1));
       gT.setIndex(I); gT.computeVertexNormals(); gT.computeBoundingSphere(); gT.boundingSphere.radius += 7;
       const dessus = new T.Mesh(gT, mSol); dessus.receiveShadow = true; grp.add(dessus);
       // mêmes sommets, moins de triangles, pour les passes secondaires : une maille sur trois dans le reflet (couche 1), la montagne seule dans les ombres (couche 2)
@@ -239,15 +254,15 @@
         const p = geo.lieu(rnd, ou, (x, z, h) => (ou !== 'montagne' || h > 1 || !ile) && h > WATER_Y - .1);
         if (!p) continue;
         const gros = ou === 'montagne', s = rr(.14, gros ? .55 : .3);
-        roches.push({ x: p.x, y: p.y + s * .1, z: p.z, s, sy: rr(.6, 1), ry: rnd() * 6.28, del: ile && gros ? geo.mtDelta(p.x, p.z) : 0 });
+        roches.push({ x: p.x, y: p.y + s * .1, z: p.z, s, sy: rr(.6, 1), ry: rnd() * 6.28, del: ile && gros ? geo.mtDelta(p.x, p.z) : 0, mt: ile && gros });
       }
-      if (ile && geo.stream) for (let i = 0; i < 5; i++) { const x = 7.6 + rr(-.6, .6), z = -4.5 + rr(-.6, .4), s = rr(.2, .42); roches.push({ x, y: height(x, z) + s * .1, z, s, sy: rr(.6, .9), ry: rnd() * 6.28, del: geo.mtDelta(x, z) }); }
+      if (ile && geo.stream) for (let i = 0; i < 5; i++) { const x = 7.6 + rr(-.6, .6), z = -4.5 + rr(-.6, .4), s = rr(.2, .42); roches.push({ x, y: height(x, z) + s * .1, z, s, sy: rr(.6, .9), ry: rnd() * 6.28, del: geo.mtDelta(x, z), mt: true }); }
       const nSol = roches.length;
       const rochers = new T.InstancedMesh(gRocher, mRoche, roches.length), m4 = new T.Matrix4(), qt = new T.Quaternion(), eu = new T.Euler(), v3 = new T.Vector3(), sc = new T.Vector3();
-      let cachee = null, mtK = 1;
+      let mtK = 1;
       const poseRoches = k => {
         let n = 0; mtK = k;
-        roches.forEach(r => { if (cachee && cachee(r.x, r.z)) return; eu.set(r.rx || 0, r.ry, 0); qt.setFromEuler(eu); m4.compose(v3.set(r.x, r.y - r.del * (1 - k), r.z), qt, sc.set(r.s, r.s * r.sy, r.s)); rochers.setMatrixAt(n++, m4); });
+        roches.forEach(r => { eu.set(r.rx || 0, r.ry, 0); qt.setFromEuler(eu); const t = r.mt ? clamp(k * 3, 0, 1) : 1; if (t <= 0) return; m4.compose(v3.set(r.x, r.y - r.del * (1 - k), r.z), qt, sc.set(r.s * t, r.s * r.sy * t, r.s * t)); rochers.setMatrixAt(n++, m4); }); // la plaine d'avant ne porte aucun rocher
         rochers.count = n; rochers.instanceMatrix.needsUpdate = true;
       };
       poseRoches(1); rochers.castShadow = true; rochers.receiveShadow = true; rochers.frustumCulled = false; rochers.layers.enable(1); rochers.layers.enable(2); grp.add(rochers);
@@ -260,35 +275,41 @@
       }
       const texH = new T.DataTexture(data, tw, th, T.RGBAFormat); texH.minFilter = texH.magFilter = T.LinearFilter; texH.needsUpdate = true;
 
+      // part restaurée d'un point : le front part du chantier et gagne le bord du milieu
+      const front = (f, r) => lisse(r * .72, r * .72 + .28, f);
+      const ecart = (x, z) => { const b = geo.biomeAt(x, z), e = etat[b]; if (!e || e.h >= 1) return 0; const d = av.dh(x, z, b); return d ? d * (1 - front(e.h, av.rang(x, z, b))) : 0; };
+      function relever() {
+        const kc = clamp((mtK - .35) / .65, 0, 1);
+        for (const m of MTN) {
+          const j = m.k * 3; P[j + 1] = Y1[m.k] - m.d * (1 - mtK);
+          for (let a = 0; a < 3; a++) { Co[j + a] = m.c0[a] + (m.c1[a] - m.c0[a]) * kc; S[j + a] = m.s0[a] + (m.s1[a] - m.s0[a]) * kc; }
+        }
+        for (const v of AV) {
+          const e = etat[v.b], j = v.k * 3; if (!v.mt) { P[j + 1] = Y1[v.k]; for (let a = 0; a < 3; a++) { Co[j + a] = Co1[j + a]; S[j + a] = S1[j + a]; } }
+          if (!e) { La[v.k] = 0; continue; }
+          if (v.dh) P[j + 1] += v.dh * (1 - front(e.h, v.r));
+          const w = v.w * (1 - front(e.c, v.r)); La[v.k] = v.lab * (1 - front(e.c, v.r));
+          if (w > 0) { for (let a = 0; a < 3; a++) Co[j + a] += (v.c[a] - Co[j + a]) * w; S[j] += (v.sol - S[j]) * w; }
+        }
+        for (const n of ['position', 'color', 'aSol', 'aLab']) gT.attributes[n].needsUpdate = true;
+        gT.computeVertexNormals(); poseRoches(mtK);
+      }
+      { const s = new Set(MTN.map(m => m.k)); AV.forEach(v => { v.mt = s.has(v.k); }); }
+
       const Tn = {
-        objet: grp, dessus, rochers, texH, boite: box, mtK: 1, rochesSol: roches.slice(0, nSol),
-        // hauteur du sol pour le relief courant de la montagne
-        hauteur(x, z) { return Tn.mtK >= 1 || !ile ? height(x, z) : height(x, z, true) + geo.mtDelta(x, z) * Tn.mtK; },
-        // Ce que la brume cache entièrement est réduit au minimum : une maille de sol sur trois et aucun rocher.
-        // couvert(x, z) dit si un point est sous une nappe pleine ; null rétablit tout.
-        sousBrume(couvert) {
-          cachee = couvert && ((x, z) => sdBox(x, z) < -.5 && couvert(x, z)); poseRoches(mtK);
-          if (!couvert) { gT.setIndex(I); return; }
-          const J = [], tri = (a, b, c) => { if (dedans[a] || dedans[b] || dedans[c]) J.push(a, b, c); };
-          for (let i = 0; i < NX; i += 3) for (let j = 0; j < NZ; j += 3) {
-            const x = -W + (i + 1.5) * sx, z = -DP + (j + 1.5) * sz, ex = 1.5 * sx, ez = 1.5 * sz, v = NZ + 1;
-            if (sdBox(x, z) < -.9 && couvert(x, z) && couvert(x - ex, z - ez) && couvert(x + ex, z - ez) && couvert(x - ex, z + ez) && couvert(x + ex, z + ez)) { const a = i * v + j, b = a + 3 * v; J.push(a, a + 3, b, b, a + 3, b + 3); }
-            else for (let p = i; p < i + 3; p++) for (let q = j; q < j + 3; q++) { const a = p * v + q, b = a + v; tri(a, a + 1, b); tri(b, a + 1, b + 1); }
-          }
-          gT.setIndex(J);
+        objet: grp, dessus, rochers, texH, boite: box, mtK: 1, rochesSol: roches.slice(0, nSol), avant: av,
+        // hauteur du sol pour le relief courant : montagne et terres abîmées comprises
+        hauteur(x, z) { return (mtK >= 1 || !ile ? height(x, z) : height(x, z, true) + geo.mtDelta(x, z) * mtK) + (av ? ecart(x, z) : 0); },
+        // hauteur de départ, avant tous travaux
+        hauteurAvant(x, z) { return height(x, z, true) + (av ? av.dh(x, z, geo.biomeAt(x, z)) : 0); },
+        // Restauration d'un milieu, de 0 (terre abîmée) à 1 (milieu vivant) : c = couleurs, h = relief. Renvoie vrai si le sol a changé.
+        restaurer(b, c, h, net) {
+          if (!av) return false; const e = etat[b] || (etat[b] = { c: 1, h: 1 }), q = v => v >= 1 ? 1 : Math.floor(v * 36) / 36; c = q(c); h = q(h);
+          if (e.c === c && e.h === h) return false; e.c = c; e.h = h; if (!net) relever(); return true;
         },
+        relever, front,
         // relief de la montagne : 0 = plaine, 1 = montagne
-        definirMontagne(k) {
-          if (!ile || !mt.length) return;
-          Tn.mtK = k; const kc = clamp((k - .35) / .65, 0, 1);
-          for (let i = 0; i < mt.length; i++) {
-            const m = mt[i], j = m.k * 3;
-            P[j + 1] = m.y1 - m.d * (1 - k);
-            for (let a = 0; a < 3; a++) { Co[j + a] = m.c0[a] + (m.c1[a] - m.c0[a]) * kc; S[j + a] = m.s0[a] + (m.s1[a] - m.s0[a]) * kc; }
-          }
-          gT.attributes.position.needsUpdate = true; gT.attributes.color.needsUpdate = true; gT.attributes.aSol.needsUpdate = true;
-          const ix = gT.index; gT.setIndex(I); gT.computeVertexNormals(); gT.setIndex(ix); poseRoches(k);
-        },
+        definirMontagne(k) { if (!ile || !MTN.length) return; Tn.mtK = mtK = k; relever(); },
         liberer() { gT.dispose(); texH.dispose(); rochers.dispose(); }
       };
       return Tn;

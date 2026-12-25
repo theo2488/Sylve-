@@ -34,7 +34,7 @@
     const essai = (nom, o, ok, sec) => { if (!o || !ok(o)) return sec(); try { if (o.init) o.init(T, { qualite: quality, mouvementReduit: G.params.get('rm') === '1' }); return o; } catch (e) { avert(nom, e); return sec(); } };
     Flore = essai('la flore', window.SylveFlore, o => o.geometrie && o.materiau && o.especes, secFlore);
     Faune = essai('la faune', window.SylveFaune, o => o.creer, secFaune);
-    Effets = avecTeinte(() => essai('les effets', window.SylveEffets, o => o.brume || o.chantier || o.orogenese || o.ambiance, secEffets));
+    Effets = avecTeinte(() => essai('les effets', window.SylveEffets, o => o.chantier || o.orogenese || o.ambiance, secEffets));
   }
   // appelle un effet du lot 3 ; en cas d'absence ou d'erreur, celui du remplaçant
   function fx(nom, a, b) {
@@ -111,6 +111,7 @@
     _e.set((rnd() - .5) * 2 * incl, p.yaw != null ? p.yaw : rnd() * 6.283, (rnd() - .5) * 2 * incl, 'YXZ'); _m4.makeRotationFromEuler(_e);
     const e = _m4.elements, k = .88 + rnd() * .24, d = Math.hypot(p.x, p.z), bt = birth(r, d);
     const it = { x: p.x, y: p.y, z: p.z, sc, m: [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10]], tint: [k, k, k * (.94 + rnd() * .12)], d, bt };
+    if (r.geo.ile) { it.dm = r.geo.mtDelta(p.x, p.z); if (it.dm > .004) { it.yH = p.y; it.y = p.y - it.dm * (1 - r.terrain.mtK); } }
     if (ligneux) { // chaque arbre a son port et sa nuance, tirés de sa position (le hasard du placement n'est pas touché)
       const h = q => { const v = Math.sin(p.x * 127.1 + p.z * 311.7 + q * 74.7) * 43758.5453; return v - Math.floor(v); }, l = .84 + h(1) * .34, ht = .86 + h(2) * .32, m = it.m, chaud = h(3);
       for (let j = 0; j < 3; j++) { m[j] *= l; m[3 + j] *= ht; m[6 + j] *= l * (.92 + h(4) * .16); }
@@ -227,7 +228,7 @@
       else if (b === 'ripisylve') { dens = g.dStream(x, z) < .75 ? .25 : .95; s = .95 + rnd() * .45; sy = 1 + rnd() * .5; }
       else if (b === 'tourbiere') { dens = .32; s = .7 + rnd() * .4; sy = 1 + rnd() * .6; }
       else if (b === 'marais') { dens = h < G.EAU + .1 ? 0 : isle ? .36 : .2; s = .62 + rnd() * .4; sy = .8 + rnd() * .5; }
-      else if (b === 'montagne') { if (h > 2.4) continue; const m = g.matiere(x, z, h); if (m.roche > .3) continue; dens = .8 - lisse(1.2, 2.4, h) * .4; s = .6 + rnd() * .35; sy = .7 + rnd() * .4; }
+      else if (b === 'montagne') { if (h > 2.4 || g.matiere(x, z, h).roche > .3) { if (!isle) continue; s = -1; } dens = s < 0 ? .8 : .8 - lisse(1.2, 2.4, h) * .4; s = (.6 + rnd() * .35) * s; sy = .7 + rnd() * .4; }
       else { dens = .9; s = .9 + rnd() * .4; }
       if (dp < .7) dens *= .4;
       dens *= lerp(.3, 1, lisse(.2, 3, -g.sdBox(x, z))); // l'herbe s'éclaircit au bord : la parcelle se fond dans le pays
@@ -250,11 +251,14 @@
       const M0 = new Float32Array(m * 16), col = new Float32Array(m * 3);
       for (let i = 0; i < m; i++) {
         const o = i * 11; _e.set(A[o + 4], A[o + 3], A[o + 5], 'YXZ'); _q.setFromEuler(_e);
-        _m4.compose(_p.set(A[o], A[o + 1], A[o + 2]), _q, _v.set(A[o + 6], A[o + 6] * A[o + 7], A[o + 6])); M0.set(_m4.elements, i * 16);
+        _m4.compose(_p.set(A[o], A[o + 1], A[o + 2]), _q, _v.set(Math.abs(A[o + 6]), Math.abs(A[o + 6]) * A[o + 7], Math.abs(A[o + 6]))); M0.set(_m4.elements, i * 16);
         col[i * 3] = A[o + 8]; col[i * 3 + 1] = A[o + 9]; col[i * 3 + 2] = A[o + 10];
       }
+      // terres abîmées : une part des touffes, jaunie, y pousse déjà ; elle verdit et suit le sol pendant la restauration
+      const av = isle && b !== 'friche' && r.terrain.avant, hv = av && av.herbe[b], garde = new Uint8Array(m), dy = new Float32Array(m), dm = new Float32Array(m), rg = new Float32Array(m);
+      if (isle) for (let i = 0; i < m; i++) { const o = i * 11, x = A[o], z = A[o + 2]; dm[i] = g.mtDelta(x, z); if (hv) { garde[i] = A[o + 6] < 0 ? 2 : (i * .754877) % 1 < hv[0] ? 1 : 0; dy[i] = av.dh(x, z, b); rg[i] = av.rang(x, z, b); } }
       const mk = (l, cap) => { const im = new T.InstancedMesh(hb.g[l], hb.mat[l], Math.max(1, cap)); im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(Math.max(1, cap) * 3), 3); im.instanceMatrix.setUsage(T.DynamicDrawUsage); im.count = 0; im.visible = false; im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; r.grp.add(im); return im; };
-      r.herbes[b] = { n: m, carres, M0, col, im: [mk(0, m), mk(1, m)], sale: true, montre: [false, false] };
+      r.herbes[b] = { garde, dy, dm, rg, sec: hv ? hv[1] : 0, n: m, carres, M0, col, im: [mk(0, m), mk(1, m)], sale: true, montre: [false, false] };
     }
   }
   // ---------- champ de la caméra, avec une marge : les listes ne sont refaites que lorsqu'elle a assez bougé ----------
@@ -281,20 +285,23 @@
       if (!H.sale && !force && !anime) continue;
       H.sale = false;
       const vb = visOf(r, b), a0 = H.im[0], a1 = H.im[1];
-      if (vb <= .001) { a0.count = a1.count = 0; H.montre[0] = H.montre[1] = false; continue; }
+      const ferme = r.geo.ile && H.sec > 0, v1 = Math.min(1, vb), tk = r.terrain.mtK, sec = H.sec * (1 - v1), fh = ferme && r.avant[b] ? r.avant[b].h : 1;
+      if (vb <= .001 && !ferme) { a0.count = a1.count = 0; H.montre[0] = H.montre[1] = false; continue; }
       const e0 = a0.instanceMatrix.array, e1 = a1.instanceMatrix.array, c0 = a0.instanceColor.array, c1 = a1.instanceColor.array, M0 = H.M0, col = H.col;
       let n0 = 0, n1 = 0;
       for (const q of H.carres) {
         const cy = (q.y0 + q.y1) / 2, qx = q.x - cam.x, qy = cy - cam.y, qz = q.z - cam.z, q2 = qx * qx + qy * qy + qz * qz;
         if (!dansLeChamp(q.x, cy, q.z, 2.3 + (q.y1 - q.y0) / 2, q2)) continue;
-        const part = base * (1 - (1 - pMin) * lisse(e0d, e1d, Math.sqrt(q2))), gros = vb * Math.min(1.7, Math.pow(part, -.5));
+        const part = base * (1 - (1 - pMin) * lisse(e0d, e1d, Math.sqrt(q2))), gr = Math.min(1.7, Math.pow(part, -.5));
         for (let i = q.i0; i < q.i1; i++) {
-          const o = i * 16, dx = M0[o + 12] - cam.x, dy = M0[o + 13] - cam.y, dz = M0[o + 14] - cam.z, pres = reste > 0 && dx * dx + dy * dy + dz * dz < dn2;
+          const g1 = H.garde[i]; if (g1 === 2 ? v1 >= 1 : !g1 && vb <= .001) continue; // 2 : herbe de la plaine, avant la montagne
+          const vk = g1 === 2 ? 1 - v1 : g1 && vb < 1 ? Math.max(.72, vb) : vb, o = i * 16, dx = M0[o + 12] - cam.x, dy = M0[o + 13] - cam.y, dz = M0[o + 14] - cam.z, pres = reste > 0 && dx * dx + dy * dy + dz * dz < dn2;
           if (!pres && (i * .618034) % 1 > part) continue;
-          const e = pres ? e0 : e1, c = pres ? c0 : c1, w = (pres ? n0 : n1), p = w * 16, k = pres ? vb : gros, ky = pres ? vb : vb * Math.sqrt(gros / vb);
+          const e = pres ? e0 : e1, c = pres ? c0 : c1, w = (pres ? n0 : n1), p = w * 16, k = pres ? vk : vk * gr, ky = pres ? vk : vk * Math.sqrt(gr);
           for (let j = 0; j < 12; j++) e[p + j] = M0[o + j] * (j > 3 && j < 8 ? ky : k);
-          e[p + 3] = e[p + 7] = e[p + 11] = 0; e[p + 12] = M0[o + 12]; e[p + 13] = M0[o + 13]; e[p + 14] = M0[o + 14]; e[p + 15] = 1;
+          e[p + 3] = e[p + 7] = e[p + 11] = 0; e[p + 12] = M0[o + 12]; e[p + 13] = M0[o + 13] + (fh < 1 ? H.dy[i] * (1 - r.terrain.front(fh, H.rg[i])) : 0) - H.dm[i] * (1 - tk); e[p + 14] = M0[o + 14]; e[p + 15] = 1;
           c[w * 3] = col[i * 3]; c[w * 3 + 1] = col[i * 3 + 1]; c[w * 3 + 2] = col[i * 3 + 2];
+          if (sec > 0) { c[w * 3] *= 1 + sec * .75; c[w * 3 + 1] *= 1 + sec * .12; c[w * 3 + 2] *= 1 - sec * .35; }
           if (pres) { n0++; reste--; } else n1++;
         }
       }
@@ -371,15 +378,37 @@
     pose('rousse', 'tourbiere'); pose('nacre', 'tourbiere'); pose('chamois', 'montagne', (x, z, h) => h > 1 && h < 2.6); pose('apollon', 'montagne', (x, z, h) => h > .8 && h < 2.4);
   }
 
-  // ---------- emprise des milieux : cadrage, brume, élimination hors champ ----------
+  // ---------- terres abîmées : l'état de départ des milieux fermés, puis leur restauration ----------
+  // r.avant[b] : c = couleurs restaurées, h = relief restauré (0 à 1), o = objets posés sur la terre abîmée
+  function regleAvant(r, b, net) {
+    const a = r.avant[b], bouge = r.terrain.restaurer(b, a.c, a.h, net);
+    if (a.c < 1 && !a.o && a.o !== null) { try { a.o = G.avantObjets(b, r.geo, r.terrain.hauteurAvant); } catch (e) { avert('la terre abîmée « ' + b + ' »', e); a.o = null; } if (a.o) r.grp.add(a.o.objet); }
+    if (a.o) { a.o.regler(1 - easeIO(clamp(Math.max(a.c * 1.4, a.h * 1.5), 0, 1))); if (a.c >= 1) { r.grp.remove(a.o.objet); a.o.liberer(); a.o = null; } }
+    if (bouge) { ombresSales = true; if (r.herbes[b]) r.herbes[b].sale = true; }
+  }
+  function majAvant(r, dt) {
+    let actif = false;
+    for (const b in r.avant) {
+      const a = r.avant[b], v = r.bvis[b], w = r.works && r.works.b === b && !r.works.ending ? r.works : null;
+      const ch = v.t ? 1 : w && (b === 'mare' || b === 'marais') ? w.p * .85 : 0, cc = v.t ? 1 : 0;
+      if (a.c === cc && a.h === ch) continue;
+      if (v.t && v.delay > 0) continue;
+      const pas = G.RM ? 9 : dt; actif = true;
+      a.h = a.h < ch ? Math.min(ch, a.h + pas / 1.4) : ch; a.c = a.c < cc ? Math.min(cc, a.c + pas / 2.8) : cc;
+      regleAvant(r, b);
+    }
+    return actif;
+  }
+
+  // ---------- emprise des milieux : cadrage, élimination hors champ ----------
   function zoner(r) {
     const g = r.geo, pts = {}, rnd = r.rnd;
     for (let x = -g.W + .4; x < g.W; x += 1.35) for (let z = -g.DP + .4; z < g.DP; z += 1.35) {
       const jx = x + lerp(-.45, .45, rnd()), jz = z + lerp(-.45, .45, rnd());
-      if (g.sdBox(jx, jz) > -.3 || g.rive(jx, jz) > 12.6) continue; // l'eau libre de l'étang n'est jamais cachée
+      if (g.sdBox(jx, jz) > -.3 || g.rive(jx, jz) > 12.6) continue; // l'eau libre de l'étang ne compte pas
       const b = g.biomeAt(jx, jz); (pts[b] = pts[b] || []).push({ x: jx, z: jz, r: 1.15 });
     }
-    r.bbox = {}; r.sph = {}; r.zones = pts;
+    r.bbox = {}; r.sph = {}; 
     for (const b in pts) {
       const bb = r.bbox[b] = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 };
       pts[b].forEach(p => { bb.x0 = Math.min(bb.x0, p.x); bb.x1 = Math.max(bb.x1, p.x); bb.z0 = Math.min(bb.z0, p.z); bb.z1 = Math.max(bb.z1, p.z); });
@@ -400,7 +429,7 @@
 
   function makeWorld(mode) {
     const g = G.geo(mode), isle = g.ile, rnd = RNG(isle ? 11 : 97 + mode.length * 13);
-    const r = { mode, geo: g, rnd, grp: new T.Group(), species: {}, liste: [], animaux: [], herbes: {}, herbeN: 0, bvis: {}, taken: [], place: {}, works: null, sel: null, introT: 0, building: true, lodPos: new T.Vector3(1e9, 0, 0), lodDir: new T.Vector3(), brume: null, fogA: {}, fogForce: null };
+    const r = { mode, geo: g, rnd, grp: new T.Group(), species: {}, liste: [], animaux: [], herbes: {}, herbeN: 0, bvis: {}, taken: [], place: {}, works: null, sel: null, introT: 0, building: true, lodPos: new T.Vector3(1e9, 0, 0), lodDir: new T.Vector3(), avant: {} };
     r.terrain = G.terrain.creer(g, { qualite: quality, rnd }); r.grp.add(r.terrain.objet);
     r.eau = G.eau.creer(g, r.terrain, { qualite: quality }); r.grp.add(r.eau.objet);
     D.biomes.forEach(b => { r.bvis[b.id] = { v: isle ? 0 : 1, t: isle ? 0 : 1, delay: 0 }; });
@@ -409,7 +438,6 @@
     r.surb = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial()); r.surb.visible = false; r.surb.matrixAutoUpdate = false; r.surb.frustumCulled = false; r.grp.add(r.surb);
     const sol = (x, z) => Math.max(r.terrain.hauteur(x, z), WATER_Y);
     r.decor = G.decor.creer(g, { qualite: quality, renderer, materiauSol: G.terrain.materiauSol, terrain: r.terrain, vue: PAYSAGE }); r.grp.add(r.decor.objet);
-    if (isle) { r.brume = fx('brume', { zones: r.zones, hauteurSol: sol, geo: g }); r.grp.add(r.brume.objet); for (const b in r.zones) r.fogA[b] = 1; }
     const dedans = (x, z) => g.sdBox(x, z) < -.4;
     r.ambiance = fx('ambiance', { emprise: { x0: -g.W, x1: g.W, z0: -g.DP, z1: g.DP, y0: .3, y1: 4.8 }, hauteurSol: sol, dedans, geo: g }); r.grp.add(r.ambiance.objet);
     r.signes = G.signes ? G.signes(g) : null; if (r.signes) r.grp.add(r.signes.objet);
@@ -533,7 +561,8 @@
   }
   const homeT = () => {
     const bb = frameBox();
-    if (bb) return new T.Vector3((bb.x0 + bb.x1) / 2, bb.mt ? 1 : .2, (bb.z0 + bb.z1) / 2);
+    const k = camera.aspect < .8 ? 3 : 0; // en hauteur, on vise un peu plus loin : la parcelle descend et remplit le bas de l'écran
+    if (bb) return new T.Vector3((bb.x0 + bb.x1) / 2 - PORTRAIT.x * k, bb.mt ? 1 : .2, (bb.z0 + bb.z1) / 2 - PORTRAIT.z * k);
     return new T.Vector3(0, R.geo.mode === 'montagne' ? 1.6 : .3, 0);
   };
   // Écran en hauteur (téléphone tenu droit) : on regarde l'île dans sa longueur et on recule juste assez pour que sa largeur tienne.
@@ -544,7 +573,7 @@
     if (vrai < .8 && bb) {
       const c = homeT(), dr = new T.Vector3(homeDir.z, 0, -homeDir.x).normalize(), v = new T.Vector3(), k = Math.tan(camera.fov * Math.PI / 360) * vrai; let D = 15;
       for (const x of [bb.x0, bb.x1]) for (const z of [bb.z0, bb.z1]) { v.set(x, 0, z).sub(c); D = Math.max(D, v.dot(homeDir) + Math.abs(v.dot(dr)) / k); }
-      return clamp(D * .60, 16, 60); // le décor continue : inutile de montrer toute la largeur
+      return clamp(D * .56, 15, 60); // le décor continue : inutile de montrer toute la largeur
     }
     if (bb) { const w = bb.x1 - bb.x0 + 3, d = bb.z1 - bb.z0 + 3, need = Math.max(w / Math.min(asp, 1.8), d * 1.2) * .86 + 3; return clamp(need, 14, R.geo.home * Math.max(1, 1.55 / asp)); }
     return R.geo.home * Math.max(1, 1.55 / asp);
@@ -571,11 +600,13 @@
   // ---------- relief de la montagne (0 = plaine, 1 = montagne) ----------
   function setMountain(k) {
     const r = worlds.ile; if (!r) return;
+    if (k !== r.terrain.mtK) r.liste.forEach(s => { if (s.kind === 'plante') s.inst.forEach(it => { if (it.yH != null) { it.y = it.yH - it.dm * (1 - k); s.sale = true; } }); });
+    for (const b in r.herbes) r.herbes[b].sale = true;
     r.terrain.definirMontagne(k); r.eau.definirMontagne(k); if (r.decor) r.decor.definirMontagne(k); demande();
   }
 
   // ---------- chantiers ----------
-  function retireChantier(r) { const w = r.works; if (!w) return; r.grp.remove(w.ch.objet); if (w.ch.liberer) { try { w.ch.liberer(); } catch (e) { /* rien */ } } if (r.brume && r.brume.clairiere) r.brume.clairiere(w.b, 0, 0, 0); r.works = null; }
+  function retireChantier(r) { const w = r.works; if (!w) return; r.grp.remove(w.ch.objet); if (w.ch.liberer) { try { w.ch.liberer(); } catch (e) { /* rien */ } } r.works = null; }
   function startWorks(b) {
     const r = worlds.ile, c = CENTERS[b]; if (!r || !c) return;
     retireChantier(r);
@@ -584,7 +615,7 @@
     if (b === 'ripisylve') trace = g.STREAM.slice(0, 7).map(p => [p[0], p[1]]);
     if (b === 'marais') trace = g.CHENAUX[0].map(p => [p[0], p[1]]);
     if (b === 'bocage') { trace = []; for (let x = g.hx0 + .4; x <= g.hx1; x += 1.2) trace.push([x, g.hedgeZ(x)]); }
-    const ch = fx('chantier', b, { x: c[0], z: c[1], hauteurSol: (x, z) => r.terrain.hauteur(x, z, true), trace, geo: g, arbres, niveauEau: WATER_Y });
+    const ch = fx('chantier', b, { x: c[0], z: c[1], hauteurSol: (x, z) => r.terrain.hauteur(x, z, true), trace, geo: g, arbres, niveauEau: WATER_Y, creuse: true, breche: G.BRECHE });
     r.works = { b, ch, p: 0, fade: 1, ending: false }; r.grp.add(ch.objet); demande();
   }
 
@@ -596,7 +627,7 @@
     oro = { t: 0, fx: null, beat: -1, cbs: cbs || {}, unlocked: false, shake: 0, mtVu: false };
     oro.fx = fx('orogenese', { centre: { x: MT.x, y: 0, z: MT.z }, definirMontagne: k => { oro.mtVu = true; setMountain(k); }, secousse: f => { oro.shake = f || 0; }, hauteurSol: (x, z) => r.terrain.hauteur(x, z), profondeur: -15.5, geo: r.geo }); // les plaques passent sous les pointes du dessous de l'île
     r.grp.add(oro.fx.objet);
-    setMountain(0); r.fogForce = 0;
+    setMountain(0);
     flyTo(new T.Vector3(4, -3.5, 0), 50, new T.Vector3(.12, .14, 1), G.RM ? .1 : 2.4);
   }
   function endOrogeny() {
@@ -604,7 +635,7 @@
     const done = oro.cbs.done, r = worlds.ile;
     if (oro.fx.terminer) { try { oro.fx.terminer(); } catch (e) { /* rien */ } }
     r.grp.remove(oro.fx.objet); if (oro.fx.liberer) { try { oro.fx.liberer(); } catch (e) { /* rien */ } }
-    setMountain(1); r.fogForce = null;
+    setMountain(1);
     if (!oro.unlocked) { r.bvis.montagne.t = 1; r.bvis.montagne.delay = 0; }
     r.grp.position.x = r.grp.position.z = 0;
     oro = null; ciel.soleilLibre(null);
@@ -683,7 +714,7 @@
     quality = clamp(q, 0, rendu.qMax);
     rendu.definirQualite(quality); ciel.ombres(R && !R.geo.ile ? 12.5 : 21, 0, 0); ciel.qualite();
     if (quality === 0) for (const k in worlds) worlds[k].eau.sansReflet();
-    for (const k in worlds) { const r = worlds[k]; r.lodPos.set(1e9, 0, 0); if (r.ambiance) r.ambiance.objet.visible = quality > 0; if (r.brume && r.brume.qualite) r.brume.qualite(quality); }
+    for (const k in worlds) { const r = worlds[k]; r.lodPos.set(1e9, 0, 0); if (r.ambiance) r.ambiance.objet.visible = quality > 0; }
     scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
     demande(6);
   }
@@ -729,7 +760,7 @@
       if (flight.t >= 1) flight = null;
       actif = true;
     }
-    { const g = r.geo, bb = frameBox(); if (bb && !flight) { controls.target.x = clamp(controls.target.x, bb.x0 - 1, bb.x1 + 1); controls.target.z = clamp(controls.target.z, bb.z0 - 1, bb.z1 + 1); controls.maxDistance = homeDist() * 1.35; } else if (!bb) { controls.target.x = clamp(controls.target.x, -g.W, g.W); controls.target.z = clamp(controls.target.z, -g.DP, g.DP); controls.maxDistance = 60; } }
+    { const g = r.geo, bb = frameBox(); if (bb && !flight) { controls.target.x = clamp(controls.target.x, bb.x0 - 3, bb.x1 + 3); controls.target.z = clamp(controls.target.z, bb.z0 - 3, bb.z1 + 3); controls.maxDistance = homeDist() * 1.35; } else if (!bb) { controls.target.x = clamp(controls.target.x, -g.W, g.W); controls.target.z = clamp(controls.target.z, -g.DP, g.DP); controls.maxDistance = 60; } }
     controls.target.y = clamp(controls.target.y, -1, 6);
     const enOro = oro && r === worlds.ile;
     controls.enabled = !flight && !enOro; controls.enableDamping = !RM;
@@ -747,12 +778,11 @@
       else {
         try { w.ch.maj(t, dt, w.p); } catch (e) { avert('le chantier', e); }
         if (w.b === 'ripisylve') r.eau.streamT = w.p * .85;
-        if (r.brume && r.brume.clairiere) r.brume.clairiere(w.b, CENTERS[w.b][0], CENTERS[w.b][1], w.p * 7.5);
       }
     }
     if (Math.abs(insetPx - insetCur) > .5) { insetCur += (insetPx - insetCur) * (RM ? 1 : Math.min(1, dt * 5)); applyInset(); actif = true; }
 
-    // visibilité des milieux (la brume se lève, puis la végétation pousse)
+    // visibilité des milieux (la terre se restaure, puis la végétation pousse)
     let dev = false;
     for (const b in r.bvis) {
       const v = r.bvis[b]; if (v.v === v.t) continue;
@@ -761,22 +791,8 @@
       v.v += (v.t - v.v) * Math.min(1, dt * (v.t ? .9 : 3));
       if (Math.abs(v.t - v.v) < .002 || RM) v.v = v.t;
     }
-    if (r.brume) {
-      for (const b in r.fogA) {
-        const tgt = r.bvis[b] && r.bvis[b].t ? 0 : r.fogForce != null ? r.fogForce : 1, a = r.fogA[b];
-        if (a !== tgt) { let n = a + (tgt - a) * Math.min(1, dt * (RM ? 99 : 1.1)); if (Math.abs(tgt - n) < .004) n = tgt; r.fogA[b] = n; dev = true; }
-        r.brume.opacite(b, r.fogA[b]);
-      }
-      try { r.brume.maj(t, dt, camera); } catch (e) { /* rien */ }
-    }
+    if (majAvant(r, dt)) actif = true;
     if (dev) actif = true;
-    // la brume sert aussi à alléger : sous une nappe pleine et sans chantier, sol réduit et rochers retirés
-    if (r.brume && r.brume.couvert) {
-      let cle = ''; for (const b in r.fogA) if (r.fogA[b] === 1 && !(r.works && r.works.b === b)) cle += b + ' ';
-      if (oro) cle = '';
-      if (cle !== r.cleBrume) { r.cleBrume = cle; const caches = cle.split(' '); r.terrain.sousBrume(cle ? (x, z) => r.brume.couvert(x, z) && caches.includes(r.geo.biomeAt(x, z)) : null); ombresSales = true; }
-    }
-
     // niveaux de détail : réévalués quand la caméra a bougé
     let lod = false;
     camera.getWorldDirection(camDir);
@@ -857,7 +873,7 @@
     const r = R;
     if (ombres && quality > 0) { ombresSales = false; [r.works && r.works.ch.objet, oro && oro.fx.objet].forEach(o => { if (o) o.traverse(m => { if (m.castShadow) m.layers.enable(2); }); }); }
     if (ombres) champOmbres(r, true);
-    rendu.rendre(scene, camera, { ombres, apresOmbres: () => champOmbres(r, false), reflet: refl ? rd => r.eau.reflet(rd, scene, camera, quality) : null, brume: r.brume && r.brume.carte && r.brume.actif() ? r.brume : null });
+    rendu.rendre(scene, camera, { ombres, apresOmbres: () => champOmbres(r, false), reflet: refl ? rd => r.eau.reflet(rd, scene, camera, quality) : null });
   }
   // La passe d'ombres se fait avec une caméra qui ne voit rien : ces maillages doivent alors être triés par elle, et jamais ensuite.
   function champOmbres(r, oui) { for (const s of r.liste) if (s.prox) s.prox.frustumCulled = oui; r.terrain.rochers.frustumCulled = oui;
@@ -878,9 +894,9 @@
       const r = worlds.ile = makeWorld('ile');
       (unlocked || []).forEach(b => { if (r.bvis[b]) { r.bvis[b].t = 1; r.bvis[b].v = 1; } });
       r.eau.pondK = r.eau.pondT = r.bvis.mare.t; r.eau.streamK = r.eau.streamT = r.bvis.ripisylve.t; r.eau.peatK = r.eau.peatT = r.bvis.tourbiere.t;
-      R = r; setMountain(r.bvis.montagne.t ? 1 : 0);
+      R = r; for (const b in r.bvis) { const k = r.bvis[b].t; r.avant[b] = { c: k, h: k }; if (!k) regleAvant(r, b, true); }
+      setMountain(r.bvis.montagne.t ? 1 : 0);
       scene.add(r.grp);
-      for (const b in r.fogA) { if (r.bvis[b] && r.bvis[b].t) r.fogA[b] = 0; r.brume.opacite(b, r.fogA[b], true); }
       ciel.definirNuit(false, true);
       controls = new T.OrbitControls(camera, canvas);
       Object.assign(controls, { enableDamping: true, dampingFactor: .08, minDistance: 7, maxDistance: 115, maxPolarAngle: 1.3, minPolarAngle: .3, screenSpacePanning: false, rotateSpeed: .6, zoomSpeed: .8, autoRotateSpeed: .35 });
@@ -921,7 +937,8 @@
     current() { return R.mode; },
     unlock(b, show) {
       const r = worlds.ile, v = r.bvis[b]; if (!v || v.t) return;
-      v.t = 1; v.delay = G.RM ? 0 : 1.1;
+      v.t = 1; v.delay = G.RM ? 0 : .8;
+      if (!G.RM && CENTERS[b]) { u.uOnde.value.set(CENTERS[b][0], CENTERS[b][1], 0, 1.1); u.uOndeC.value.setRGB(1.5, 1.15, .5); } // vague de lumière : la restauration part du chantier
       if (b === 'mare') r.eau.pondT = 1;
       if (b === 'ripisylve') r.eau.streamT = 1;
       if (b === 'tourbiere') r.eau.peatT = 1;
@@ -956,7 +973,7 @@
     setWorks(b, p) { const w = worlds.ile.works; if (w && w.b === b) w.p = p; },
     finishWorks(b) {
       const r = worlds.ile, w = r.works;
-      if (w && w.b === b && !w.ending) { w.ending = true; if (w.ch.fin) { try { w.ch.fin(); } catch (e) { /* rien */ } } if (r.brume && r.brume.dissiper) r.brume.dissiper(b, CENTERS[b][0], CENTERS[b][1]); }
+      if (w && w.b === b && !w.ending) { w.ending = true; if (w.ch.fin) { try { w.ch.fin(); } catch (e) { /* rien */ } } }
       this.unlock(b, R.mode === 'ile');
     },
     orogeny(cbs) { if (oro || R.mode !== 'ile') return false; startOrogeny(cbs); return true; },

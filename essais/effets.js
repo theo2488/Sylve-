@@ -1,6 +1,6 @@
 // Sylve, lot 3 : page d'essai de la faune et des mises en scène (essais/effets.html).
-// Paramètres d'adresse : ?vue=large|faune|brume|chantier|orogenese  ?animal=…  ?survol=1  ?q=0|1|2  ?t=secondes (instant figé)
-//   ?brume=0..1  ?clairiere=1  ?chantier=milieu  ?p=0..1  ?oro=secondes  ?rm=1 (mouvement réduit forcé)  ?nu=1 (sans panneaux)
+// Paramètres d'adresse : ?vue=large|faune|chantier|orogenese  ?animal=…  ?survol=1  ?q=0|1|2  ?t=secondes (instant figé)
+//   ?chantier=milieu  ?p=0..1  ?oro=secondes  ?rm=1 (mouvement réduit forcé)  ?nu=1 (sans panneaux)
 (function () {
   'use strict';
   const T = window.THREE, PR = new URLSearchParams(location.search);
@@ -97,16 +97,6 @@
     scene.add(a.objet); a.id = id; a.survol = 0; animaux.push(a);
   });
 
-  // la brume : deux milieux, pour vérifier que chacun se dissipe à part
-  const ZB = { foret: [{ x: -11, z: -6, r: 4.6 }, { x: -6, z: -8.5, r: 4 }, { x: -7, z: -3.5, r: 3 }], mare: [{ x: 0, z: -8, r: 3.4 }] };
-  const brume = window.SylveEffets.brume({ zones: ZB, hauteurSol: sol }); scene.add(brume.objet);
-  // quelques troncs dans la brume, pour juger de sa profondeur
-  [[-9, -6.5], [-11.5, -4.5], [-6.5, -8], [-8, -3.5], [-12.5, -7.5]].forEach(p => {
-    const tr = new T.Mesh(new T.CylinderGeometry(.14, .2, 3.4, 8), new T.MeshStandardMaterial({ color: new T.Color('#5a4632').convertSRGBToLinear(), roughness: 1 })); tr.position.set(p[0], sol(p[0], p[1]) + 1.7, p[1]); tr.castShadow = true;
-    const fe = new T.Mesh(new T.IcosahedronGeometry(1.25, 1), new T.MeshStandardMaterial({ color: new T.Color('#4f8a3c').convertSRGBToLinear(), roughness: 1 })); fe.position.set(p[0], sol(p[0], p[1]) + 3.9, p[1]); fe.castShadow = true;
-    scene.add(tr, fe);
-  });
-
   // le chantier
   const CH = { x: 9.5, z: -5 };
   let chantier = null, chNom = PR.get('chantier') || 'prairie', chP = num('p', .5);
@@ -160,7 +150,7 @@
 
   // ---------- vues ----------
   const VUES = {
-    large: [3, 15, 31, 0, .4, -.5], faune: [0, 4.2, 23.5, 0, .5, 7], brume: [-1.5, 11, 9.5, -6.5, .6, -6.5],
+    large: [3, 15, 31, 0, .4, -.5], faune: [0, 4.2, 23.5, 0, .5, 7],
     chantier: [CH.x + 2.2, 4.4, CH.z + 8.2, CH.x, .7, CH.z], orogenese: [ORO.x + 6, 7, 58, ORO.x - 2, -3.5, 0]
   };
   // gros plans : décalage de la caméra et hauteur visée, par rapport à la partie mobile de l'animal
@@ -184,7 +174,7 @@
     return { triangles: Math.round(tri), appels: app };
   }
   window.__mesures = function () {
-    const r = { qualite: Q, faune: {}, brume: Object.assign(mesurer(brume.objet), { volutes: brume.volutes }), chantiers: {}, ambiance: Object.assign(mesurer(ambiance.objet), { pollen: ambiance.pollen, insectes: ambiance.insectes, rayons: ambiance.rayons }) };
+    const r = { qualite: Q, faune: {}, chantiers: {}, ambiance: Object.assign(mesurer(ambiance.objet), { pollen: ambiance.pollen, insectes: ambiance.insectes, rayons: ambiance.rayons }) };
     animaux.forEach(a => { r.faune[a.id] = mesurer(a.objet); });
     ['prairie', 'mare', 'bocage', 'foret', 'ripisylve', 'tourbiere'].forEach(b => { const c = window.SylveEffets.chantier(b, { x: 0, z: 0, hauteurSol: sol }); c.maj(0, 0, 1); r.chantiers[b] = mesurer(c.objet); if (c.liberer) c.liberer(); });
     const o = window.SylveEffets.orogenese({ centre: { x: 0, z: 0 } }); r.orogenese = mesurer(o.objet);
@@ -196,7 +186,6 @@
   function avancer(dt) {
     horloge += dt; GU.uTemps.value = horloge;
     animaux.forEach(a => a.maj(horloge, dt, simSurvol || a === pointe ? 1 : 0));
-    brume.maj(horloge, dt, camera);
     if (chantier) chantier.maj(horloge, dt, chP);
     if (oro && !oro.fini) { const e = oro.maj(horloge, dt); document.getElementById('oroEtat').textContent = 'Étape ' + e + ' sur 5, ' + oro.temps.toFixed(1) + ' s.'; if (oro.fini) document.getElementById('oroEtat').textContent = 'Terminée.'; }
     ambiance.maj(horloge, dt);
@@ -226,16 +215,7 @@
   });
 
   // ---------- commandes ----------
-  let brumeA = num('brume', 1), clair = PR.get('clairiere') === '1';
-  const bD = document.getElementById('dissiper'), bC = document.getElementById('clairiere'), bS = document.getElementById('survol');
-  function appliquerBrume(imm) {
-    brume.opacite('foret', brumeA, imm); brume.opacite('mare', brumeA > .5 ? 1 : brumeA * 2, imm);
-    brume.clairiere('foret', -9, -6.5, clair ? 3.6 : 0, imm);
-    bD.textContent = brumeA > .5 ? 'Dissiper la brume' : 'Ramener la brume'; bC.setAttribute('aria-pressed', clair ? 'true' : 'false'); bC.textContent = clair ? 'Refermer la clairière' : 'Ouvrir une clairière';
-    sale = true;
-  }
-  bD.addEventListener('click', () => { brumeA = brumeA > .5 ? 0 : 1; appliquerBrume(false); if (RM) avancer(0); });
-  bC.addEventListener('click', () => { clair = !clair; appliquerBrume(false); if (RM) avancer(0); });
+  const bS = document.getElementById('survol');
   bS.addEventListener('click', () => { simSurvol = !simSurvol; bS.setAttribute('aria-pressed', simSurvol ? 'true' : 'false'); sale = true; });
   bS.setAttribute('aria-pressed', simSurvol ? 'true' : 'false');
   document.getElementById('vues').addEventListener('click', e => { const v = e.target.getAttribute && e.target.getAttribute('data-vue'); if (v) { document.getElementById('animal').value = ''; allerVue(v); } });
@@ -248,7 +228,6 @@
   document.getElementById('oro').addEventListener('click', lancerOro);
 
   // ---------- état initial selon l'adresse ----------
-  appliquerBrume(true);
   if (PR.has('oro')) { lancerOro(); oro.allerA(num('oro', 0)); }
   if (PR.get('animal')) { document.getElementById('animal').value = PR.get('animal'); grosPlan(PR.get('animal')); } else allerVue(PR.get('vue') || 'large');
   if (FIGE != null) {

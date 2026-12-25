@@ -59,7 +59,7 @@ $('toastGo').addEventListener('click', () => { $('toast').classList.remove('on')
 function reveal(b) {
   unlocked.add(b); if (!G.unl.includes(b)) G.unl.push(b);
   counts = SylveScene.counts();
-  toast('Nouveau milieu : ' + bName(b), 'La brume se lève.', 'Visiter', () => visit(b));
+  toast('Nouveau milieu : ' + bName(b), 'La terre reprend vie.', 'Visiter', () => visit(b));
   buildShop(); buildList(); buildChips(); buildHerb(); draw();
   if (ficheId === 'proj:' + b) closeFiche();
 }

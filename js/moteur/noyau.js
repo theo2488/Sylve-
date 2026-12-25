@@ -186,7 +186,9 @@
   G.creerRendu = function (canvas) {
     const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
     const GL2 = renderer.capabilities.isWebGL2;
-    const flottant = GL2 && !!renderer.extensions.get('EXT_color_buffer_float');
+    // beaucoup de téléphones n'ont que les cibles à demi-précision : elles suffisent
+    const flottant = GL2 && !!(renderer.extensions.get('EXT_color_buffer_float') || renderer.getContext().getExtension('EXT_color_buffer_half_float'));
+    const mobile = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 1100;
     const qMax = flottant ? 2 : 0;
     const EXPO = .86;
     renderer.outputEncoding = T.sRGBEncoding;
@@ -196,40 +198,30 @@
     // la caméra des ombres ne voit que la couche 2 (les objets qui portent ombre) et regarde ailleurs : seul le soleil dessine
     const camOmbre = new T.PerspectiveCamera(10, 1, .1, 1); camOmbre.position.set(0, 1e4, 0); camOmbre.layers.set(2);
     const rtVide = new T.WebGLRenderTarget(1, 1, { depthBuffer: false });
-    let rtF = null;
+    let profOK = true, lisse4 = true, verifie = false;
     let rtA = null, rtB = null, rtC1 = null, rtC2 = null, post = null, larg = 2, haut = 2, dpr = 1, ech = 1;
     const camPlein = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), scPlein = new T.Scene(), quad = new T.Mesh(new T.PlaneGeometry(2, 2)); quad.frustumCulled = false; scPlein.add(quad);
     function passe(mat, cible) { quad.material = mat; renderer.setRenderTarget(cible); renderer.render(scPlein, camPlein); }
     function creerPost() {
       const sm = (un, f) => new T.ShaderMaterial({ uniforms: un, vertexShader: VS, fragmentShader: f, depthTest: false, depthWrite: false });
       post = {
-        clair: sm({ tC: { value: null }, tF: { value: null }, uBr: { value: 0 }, uPx: { value: new T.Vector2() } }, `varying vec2 vUv; uniform sampler2D tC; uniform sampler2D tF; uniform float uBr; uniform vec2 uPx;
+        clair: sm({ tC: { value: null }, uPx: { value: new T.Vector2() } }, `varying vec2 vUv; uniform sampler2D tC; uniform vec2 uPx;
           void main(){ vec3 c = ( texture2D( tC, vUv + uPx * vec2( -1., -1. ) ).rgb + texture2D( tC, vUv + uPx * vec2( 1., -1. ) ).rgb + texture2D( tC, vUv + uPx * vec2( -1., 1. ) ).rgb + texture2D( tC, vUv + uPx ).rgb ) * .25;
-            if( uBr > .5 ){ vec4 f = texture2D( tF, vUv ); c = c * ( 1. - f.a ) + f.rgb; }
             c = min( c, vec3( 10. ) ); float l = dot( c, vec3( .3, .59, .11 ) ); gl_FragColor = vec4( c * smoothstep( 1.25, 2.8, l ), 1. ); }`),
         flou: sm({ tC: { value: null }, uDir: { value: new T.Vector2() } }, `varying vec2 vUv; uniform sampler2D tC; uniform vec2 uDir;
           void main(){ vec3 c = texture2D( tC, vUv ).rgb * .227; c += ( texture2D( tC, vUv + uDir * 1.38 ).rgb + texture2D( tC, vUv - uDir * 1.38 ).rgb ) * .316; c += ( texture2D( tC, vUv + uDir * 3.23 ).rgb + texture2D( tC, vUv - uDir * 3.23 ).rgb ) * .07; gl_FragColor = vec4( c, 1. ); }`),
         // composition : halo, voile solaire, ACES, puis étalonnage de la direction C en version claire
-        comp: sm({ tC: { value: null }, tL: { value: null }, tF: { value: null }, tD: { value: null }, uBr: { value: 0 }, tN: { value: G.tex.nuages() }, tZ: { value: null }, uB: { value: new T.Vector4() }, uInv: { value: new T.Matrix4() }, uCam: { value: new T.Vector3() }, uSol: u.uSoleilDir, uTps: u.uTemps, uSaison: u.uSaison, uOnde: u.uOnde, uOndeC: u.uOndeC, uPluie: u.uPluie, uTf: { value: new T.Vector2() }, uPlans: { value: new T.Vector2() }, uSolEcr: { value: new T.Vector2(.5, .5) }, uSolVis: { value: 0 }, uAspect: { value: 1 }, uExpo: { value: EXPO }, uNuit: u.uNuit },
-          'varying vec2 vUv; uniform sampler2D tC; uniform sampler2D tL; uniform vec2 uSolEcr; uniform float uSolVis; uniform float uAspect; uniform float uExpo; uniform float uNuit; uniform sampler2D tF; uniform sampler2D tD; uniform float uBr; uniform vec2 uTf; uniform vec2 uPlans; uniform sampler2D tN; uniform sampler2D tZ; uniform vec4 uB; uniform mat4 uInv; uniform vec3 uCam; uniform vec3 uSol; uniform float uTps; uniform vec4 uSaison; uniform vec4 uOnde; uniform vec3 uOndeC; uniform float uPluie;' + ACES + `
-          float prof( vec2 p ){ float z = texture2D( tD, p ).r * 2. - 1.; return 2. * uPlans.x * uPlans.y / ( uPlans.y + uPlans.x - z * ( uPlans.y - uPlans.x ) ); }
-          // la brume est calculée à demi-définition : on l'agrandit en respectant les contours de la scène
-          vec4 brume(){
-            vec2 p = vUv * uTf - .5, i = floor( p ), f = fract( p ); float d = prof( vUv ), s = 0.; vec4 c = vec4( 0. );
-            for( int k = 0; k < 9; k++ ){
-              vec2 o = vec2( mod( float( k ), 3. ), floor( float( k ) / 3. ) ) - 1. + step( .5, f ), q = ( i + o + .5 ) / uTf, e = f - o;
-              float w = exp( -dot( e, e ) * .9 ) / ( .04 + abs( prof( q ) - d ) / d ); c += texture2D( tF, q ) * w; s += w;
-            }
-            return c / s;
-          }
+        comp: sm({ tC: { value: null }, tL: { value: null }, tD: { value: null }, uProf: { value: 1 }, uBr: { value: 0 }, tN: { value: G.tex.nuages() }, tZ: { value: null }, uB: { value: new T.Vector4() }, uInv: { value: new T.Matrix4() }, uCam: { value: new T.Vector3() }, uSol: u.uSoleilDir, uTps: u.uTemps, uSaison: u.uSaison, uOnde: u.uOnde, uOndeC: u.uOndeC, uPluie: u.uPluie, uSolEcr: { value: new T.Vector2(.5, .5) }, uSolVis: { value: 0 }, uAspect: { value: 1 }, uExpo: { value: EXPO }, uNuit: u.uNuit },
+          'varying vec2 vUv; uniform sampler2D tC; uniform sampler2D tL; uniform vec2 uSolEcr; uniform float uSolVis; uniform float uAspect; uniform float uExpo; uniform float uNuit; uniform sampler2D tD; uniform float uProf; uniform float uBr; uniform sampler2D tN; uniform sampler2D tZ; uniform vec4 uB; uniform mat4 uInv; uniform vec3 uCam; uniform vec3 uSol; uniform float uTps; uniform vec4 uSaison; uniform vec4 uOnde; uniform vec3 uOndeC; uniform float uPluie;' + ACES + `
           void main(){
-            vec3 col = texture2D( tC, vUv ).rgb;
+            // l'alpha de l'image garde la part de brume : 1 = scène nue, 0 = nappe pleine. Saisons et ombres au sol s'effacent sous elle.
+            vec4 img = texture2D( tC, vUv ); vec3 col = img.rgb, brut = col; float nu = uBr > .5 ? clamp( img.a, 0., 1. ) : 1.;
             // jeux de lumière posés sur l'image, sans aucun triangle : ombres de nuages qui glissent, trouées dorées, ombre portée de la brume
             float zd = texture2D( tD, vUv ).r;
-            if( zd < .9999 ){
+            if( zd < .9999 && uProf > .5 ){
               vec4 w = uInv * vec4( vec3( vUv, zd ) * 2. - 1., 1.); vec3 p = w.xyz / w.w;
               vec3 nx = dFdx( p ), nz = dFdy( p );
-              if( distance( p, uCam ) < 75. ){
+              if( distance( p, uCam ) < 200. ){
                 // saisons : les verts tournent à l'ocre en automne, la neige se pose sur ce qui regarde le ciel en hiver
                 float lum = dot( col, vec3( .3, .59, .11 ) ), haut = smoothstep( -.55, -.25, p.y );
                 float vert = smoothstep( .04, .4, ( col.g - max( col.r * .92, col.b ) ) / max( col.g, .001 ) ) * haut;
@@ -247,15 +239,16 @@
                 }
                 // vague de lumière : un anneau qui court sur l'île quand une espèce passe un palier
                 if( uOnde.w > .01 ){ float dz = distance( p.xz, uOnde.xy ) - uOnde.z * 17.; float an = exp( -dz * dz * .9 ) + .25 * exp( -max( -dz, 0. ) * .55 ) * step( dz, 0. ); col += uOndeC * an * ( 1. - uOnde.z ) * uOnde.w * haut * ( .10 + lum ); }
-                col = mix( col, col * vec3( .52, .64, .84 ), uPluie );
+                col = mix( col, col * vec3( .52, .64, .84 ), uPluie ); brut = mix( brut, brut * vec3( .56, .66, .84 ), uPluie );
                 vec2 q = p.xz - uSol.xz * p.y / max( uSol.y, .2 );
                 float n = texture2D( tN, q * .021 + uTps * vec2( .0045, .0018 ) ).r * .7 + texture2D( tN, q * .058 - uTps * vec2( .002, .004 ) ).r * .3;
                 float s = smoothstep( .36, .62, n ) * ( 1. - uNuit );
-                col *= mix( vec3( .70, .76, .90 ), vec3( 1.13, 1.07, .95 ), mix( .72, s, 1. - uNuit ) );
-                if( uBr > .5 ){ vec2 o = ( p.xz + uSol.xz * 1.5 - uB.xy ) / uB.zw; float m = smoothstep( .15, .8, texture2D( tZ, o ).r ) * smoothstep( 2.6, .4, p.y ) * smoothstep( -1.2, -.4, p.y ); col *= mix( vec3( 1. ), vec3( .52, .60, .80 ), m * ( 1. - uNuit * .6 ) ); }
+                col *= mix( vec3( .70, .76, .90 ), vec3( 1.13, 1.07, .95 ), mix( .72, s, 1. - uNuit ) ); brut *= mix( vec3( .78, .83, .94 ), vec3( 1.08, 1.04, .97 ), mix( .72, s, 1. - uNuit ) );
+                if( uBr > .5 ){ vec2 o = ( p.xz + uSol.xz * 1.5 - uB.xy ) / uB.zw; float m = smoothstep( .15, .8, texture2D( tZ, o ).r ) * smoothstep( 2.6, .4, p.y ) * smoothstep( -1.2, -.4, p.y ); vec3 om = mix( vec3( 1. ), vec3( .52, .60, .80 ), m * ( 1. - uNuit * .6 ) ); col *= om; brut *= mix( vec3( 1. ), om, .85 ); }
+                col = mix( brut, col, nu );
+                col = mix( col, img.rgb, smoothstep( .2, .7, nu ) * ( 1. - smoothstep( .95, .995, nu ) ) ); // frange presque transparente : pas d'ombre, donc pas de liseré
               }
             }
-            if( uBr > .5 ){ vec4 f = brume(); col = col * ( 1. - f.a ) + f.rgb; }
             col += texture2D( tL, vUv ).rgb * .2;
             vec2 dv = ( vUv - uSolEcr ) * vec2( uAspect, 1. ); float d2 = dot( dv, dv );
             col += mix( vec3( 1., .7, .4 ), vec3( .5, .6, 1. ), uNuit ) * ( exp( -d2 * 2.4 ) * .05 + exp( -d2 * 14. ) * .09 ) * uSolVis;
@@ -285,11 +278,11 @@
       };
     }
     function cibles() {
-      [rtA, rtB, rtC1, rtC2, rtF].forEach(r => { if (r) { if (r.depthTexture) r.depthTexture.dispose(); r.dispose(); } }); rtA = rtB = rtC1 = rtC2 = rtF = null;
+      [rtA, rtB, rtC1, rtC2].forEach(r => { if (r) { if (r.depthTexture) r.depthTexture.dispose(); r.dispose(); } }); rtA = rtB = rtC1 = rtC2 = null;
       if (R.qualite === 0) return;
       const Wp = Math.max(2, Math.round(larg * dpr)), Hp = Math.max(2, Math.round(haut * dpr));
       const lin = { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat };
-      if (R.qualite === 2) { rtA = new T.WebGLMultisampleRenderTarget(Wp, Hp, Object.assign({ type: T.HalfFloatType }, lin)); rtA.samples = 4; }
+      if (R.qualite === 2 && lisse4) { rtA = new T.WebGLMultisampleRenderTarget(Wp, Hp, Object.assign({ type: T.HalfFloatType }, lin)); rtA.samples = 4; }
       else {
         rtA = new T.WebGLRenderTarget(Wp, Hp, Object.assign({ type: T.HalfFloatType }, lin));
         rtB = new T.WebGLRenderTarget(Wp, Hp, Object.assign({ depthBuffer: false }, lin));
@@ -299,11 +292,26 @@
       rtC1 = new T.WebGLRenderTarget(Math.max(1, Wp >> 2), Math.max(1, Hp >> 2), Object.assign({ type: T.HalfFloatType, depthBuffer: false }, lin)); rtC2 = rtC1.clone();
       post.clair.uniforms.uPx.value.set(1 / Wp, 1 / Hp); post.fxaa.uniforms.uPx.value.set(1 / Wp, 1 / Hp);
     }
+    // Définition : sur un petit écran dense, un rendu à 1 pixel par point serait flou. On vise un nombre de pixels, pas une densité.
+    function densite() {
+      const q = R.qualite, dev = window.devicePixelRatio || 1, vise = [7e5, 1.1e6, 1.7e6][q] || 7e5;
+      dpr = Math.max(q === 2 ? Math.min(dev, 1.5) : 1, Math.min(dev, 2.5, Math.sqrt(vise / (larg * haut)))) * ech; if (mobile) dpr = Math.min(dpr, Math.sqrt(vise / (larg * haut)) * ech);
+      renderer.setPixelRatio(dpr);
+    }
+    // Certains pilotes annoncent la recopie de profondeur des cibles anticrénelées sans la faire. On écrit une valeur connue et on la relit.
+    function verifier() {
+      if (verifie || !rtA) return; verifie = true;
+      const gl = renderer.getContext(), px = new Uint8Array(4), t1 = new T.WebGLRenderTarget(1, 1, { depthBuffer: false });
+      const me = new T.ShaderMaterial({ vertexShader: 'void main(){ gl_Position = vec4( position.xy, 0., 1. ); }', fragmentShader: 'void main(){ gl_FragColor = vec4( 1. ); }', depthFunc: T.AlwaysDepth });
+      const ml = new T.ShaderMaterial({ uniforms: { tD: { value: null } }, vertexShader: VS, fragmentShader: 'varying vec2 vUv; uniform highp sampler2D tD; void main(){ float d = texture2D( tD, vec2( .5 ) ).r; gl_FragColor = vec4( abs( d - .5 ) < .02 ? 1. : 0., 0., 0., 1. ); }', depthTest: false, depthWrite: false });
+      const lit = () => { passe(me, rtA); ml.uniforms.tD.value = rtA.depthTexture; passe(ml, t1); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return px[0] > 128; };
+      try { if (!lit()) { lisse4 = false; cibles(); if (!lit()) profOK = false; } } catch (e) { profOK = false; }
+      renderer.setRenderTarget(null); me.dispose(); ml.dispose(); t1.dispose(); R.verif = { profondeur: profOK, anticrenelage: lisse4 };
+    }
     R.definirQualite = function (q) {
       q = clamp(q, 0, qMax); if (q === R.qualite) return;
       R.qualite = q;
-      dpr = (q === 2 ? Math.min(window.devicePixelRatio || 1, 1.5) : 1) * ech;
-      renderer.setPixelRatio(dpr);
+      densite();
       renderer.shadowMap.enabled = q > 0;
       if (q === 0) { renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = EXPO; }
       else { renderer.toneMapping = T.NoToneMapping; if (!post) creerPost(); }
@@ -311,9 +319,9 @@
     };
     // définition de l'image (1 = pleine) : premier levier quand la carte graphique peine, avant de toucher aux modèles ou aux effets
     R.echelle = function (e) { if (e == null || e === ech) return ech; ech = e; const q = R.qualite; R.qualite = -1; R.definirQualite(q); return ech; };
-    R.taille = function (w, h) { larg = Math.max(2, w); haut = Math.max(2, h); renderer.setSize(larg, haut, false); cibles(); };
+    R.taille = function (w, h) { larg = Math.max(2, w); haut = Math.max(2, h); densite(); renderer.setSize(larg, haut, false); cibles(); };
     const _s = new T.Vector3(), mes = (cle, a, t) => { const m = R.mesures[cle]; m.appels = renderer.info.render.calls - a; m.triangles = renderer.info.render.triangles - t; };
-    // o.ombres : refaire la carte d'ombres ; o.reflet(renderer) : passe du miroir d'eau ; o.brume : { volume, origine }, la nappe des milieux cachés
+    // o.ombres : refaire la carte d'ombres ; o.reflet(renderer) : passe du miroir d'eau ; o.brume : { carte, boite } si une nappe est présente
     R.rendre = function (scene, camera, o) {
       o = o || {};
       const inf = renderer.info; inf.reset();
@@ -330,14 +338,10 @@
       a = inf.render.calls; t = inf.render.triangles;
       if (o.reflet) { o.reflet(renderer); mes('reflet', a, t); } else R.mesures.reflet.appels = R.mesures.reflet.triangles = 0;
       R.mesures.tout = { appels: inf.render.calls, triangles: inf.render.triangles };
-      const vol = o.brume && o.brume.volume.actif() ? o.brume.volume : null;
-      if (vol) {
-        if (!rtF) rtF = new T.WebGLRenderTarget(Math.max(1, rtA.width >> 1), Math.max(1, rtA.height >> 1), { type: T.HalfFloatType, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat });
-        vol.preparer(rtA.depthTexture, camera, o.brume.origine); passe(vol.materiau, rtF);
-        const c = post.comp.uniforms; c.tF.value = post.clair.uniforms.tF.value = rtF.texture; c.tZ.value = o.brume.carte; c.uB.value.copy(o.brume.boite); c.uTf.value.set(rtF.width, rtF.height);
+      { // la composition lit la profondeur (ombres de nuages, saisons) et la carte de la brume (ombre portée au sol)
+        const c = post.comp.uniforms; c.tD.value = rtA.depthTexture; c.uProf.value = profOK ? 1 : 0; c.uCam.value.copy(camera.position); c.uInv.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert();
+        c.uBr.value = o.brume ? 1 : 0; if (o.brume) { c.tZ.value = o.brume.carte; c.uB.value.copy(o.brume.boite); }
       }
-      { const c = post.comp.uniforms; c.tD.value = rtA.depthTexture; c.uPlans.value.set(camera.near, camera.far); c.uCam.value.copy(camera.position); c.uInv.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert(); }
-      post.comp.uniforms.uBr.value = post.clair.uniforms.uBr.value = vol ? 1 : 0;
       const p = post;
       p.clair.uniforms.tC.value = rtA.texture; passe(p.clair, rtC1);
       for (let i = 0; i < 2; i++) {
@@ -347,10 +351,11 @@
       const un = p.comp.uniforms; un.tC.value = rtA.texture; un.tL.value = rtC1.texture; un.uAspect.value = camera.aspect;
       _s.copy(camera.position).addScaledVector(u.uSoleilDir.value, 100).project(camera);
       un.uSolEcr.value.set(_s.x * .5 + .5, _s.y * .5 + .5); un.uSolVis.value = _s.z < 1 ? 1 : 0;
-      if (R.qualite === 2) passe(p.comp, null);
+      if (R.qualite === 2 && lisse4) passe(p.comp, null);
       else { passe(p.comp, rtB); p.fxaa.uniforms.tC.value = rtB.texture; passe(p.fxaa, null); }
     };
-    R.definirQualite(qMax);
+    R.mobile = mobile; R.definirQualite(mobile ? Math.min(1, qMax) : qMax); // un téléphone démarre en qualité moyenne : fluide d'abord
+    verifier();
     return R;
   };
 

@@ -51,7 +51,7 @@ window.SylveFaune = {
 };
 window.SylveEffets = {
   init(T, { qualite }) {},
-  // brume des milieux cachés : nappe volumétrique crédible, en maillages (pas de passe plein écran)
+  // brume des milieux cachés : mer de nuages, une coque de maillage et un shader (aucune passe plein écran)
   brume({ zones: { prairie: [{ x, z, r }, ...], ... }, hauteurSol(x, z) }) {},
       // -> { objet, opacite(biome, a), clairiere(biome, x, z, rayon), maj(t, dt) }
   chantier(biome, { x, z, hauteurSol }) {},   // -> { objet, maj(t, dt, progression 0..1), fin() } : engins et travaux des 6 chantiers
@@ -76,7 +76,9 @@ Principe : **la brume allège, les modèles restent simples, la lumière fait la
 - **Doublures** (`s.prox` dans `scene3.js`) : les ligneux, les plantes hautes et celles de la mare ont un troisième maillage, lointain, réservé aux ombres et au reflet. Ces passes ne dessinent jamais les modèles proches. Le sol a de même un maillage allégé pour le reflet, et la montagne seule pour les ombres.
 - **Cadence** : ombres une image sur deux (sur quatre en qualité 1), reflet une image sur deux, sauf quand la végétation change.
 - **Champ de la caméra** : `dansLeChamp` écarte l'herbe par carrés de 3 unités et les plantes une à une ; les listes sont refaites quand la caméra a bougé de 0,6 unité ou tourné d'environ 3 degrés.
-- **Brume** : `brume()` renvoie `volume` (lancer de rayon à demi-définition, qualités 1 et 2) et `objet` (quatre nappes, qualité 0 et pages d'essai). `couvert(x, z)` dit si un point est sous une nappe pleine ; `terrain.sousBrume()` y remplace neuf mailles de sol par une et retire les rochers.
+- **Brume** : un seul modèle pour tous les appareils. `brume()` renvoie `objet`, une coque de 3 700 triangles posée sur la nappe ; dans chaque pixel, un rayon avance jusqu'au relief des nuages (carte des milieux 128 px + texture de volutes 256 px) puis traverse quelques couches de matière cotonneuse. Il ne faut ni cible flottante, ni texture de profondeur, ni texture 3D : WebGL 1 suffit. Seul le nombre de pas change avec la qualité (`qualite(q)` : 22, 28, 34). La profondeur du nuage est écrite, donc arbres et panneaux percent au bon endroit. `couvert(x, z)` dit si un point est sous une nappe pleine ; `terrain.sousBrume()` y remplace neuf mailles de sol par une et retire les rochers.
+- **Téléphones** : cibles à demi-précision acceptées (`EXT_color_buffer_half_float`), départ en qualité 1, définition calculée sur un nombre de pixels visé (0,7 à 1,7 million) et non sur la densité de l'écran. Au démarrage, `verifier()` écrit une profondeur connue et la relit : si le pilote ne la rend pas, l'anticrénelage matériel puis les effets lus dans la profondeur sont coupés, jamais la brume.
+- **Cadrage en hauteur** : sous un rapport largeur/hauteur de 0,8, la caméra regarde l'île dans sa longueur et recule pour que sa largeur tienne ; elle se recadre quand l'écran pivote.
 - **Lumière** : ombres de nuages, trouées dorées et ombre portée de la brume sont calculées dans la composition finale (`noyau.js`), à partir de la profondeur. Absentes en qualité 0.
 - **Qualité automatique** : au-delà de 22 ms par image, la définition baisse d'abord (100, 82, 67 %), puis le niveau de qualité.
 - **Mesurer** : `SylveGfx.debug.mesurer()` dans la console donne triangles et appels par passe.

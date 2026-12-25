@@ -30,7 +30,7 @@
     essaim.onBeforeRender = rd => { essaim.material.uniforms.uH.value = rd.getDrawingBufferSize(new T.Vector2()).y; };
     // ----- halo : une colonne de lumière, un seul quadrilatère tourné vers la caméra -----
     const halo = new T.Mesh(new T.PlaneGeometry(1, 1).translate(0, .5, 0), new T.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, uniforms: { uA: { value: 0 }, uC: { value: new T.Color(1, .8, .4) }, uT: { value: 0 } },
+      transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, side: T.DoubleSide, uniforms: { uA: { value: 0 }, uC: { value: new T.Color(1, .8, .4) }, uT: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; vec3 c = ( modelMatrix * vec4( 0., 0., 0., 1. ) ).xyz; vec3 d = vec3( viewMatrix[0][0], 0., viewMatrix[2][0] ); vec3 w = c + normalize( d ) * position.x * 2.4 + vec3( 0., position.y * 6., 0. ); gl_Position = projectionMatrix * viewMatrix * vec4( w, 1. ); }',
       fragmentShader: 'varying vec2 vUv; uniform float uA; uniform float uT; uniform vec3 uC; void main(){ float x = min( abs( vUv.x - .5 ) * 2., 1. ); float a = pow( 1. - x, 2.5 ) * pow( clamp( 1. - vUv.y, 0., 1. ), 1.4 ) * smoothstep( 0., .04, vUv.y ); a *= .75 + .25 * sin( vUv.x * 40. + uT * 1.4 ) * sin( vUv.x * 17. - uT ); gl_FragColor = vec4( uC * a * uA, 1. );' + SORTIE
     }));

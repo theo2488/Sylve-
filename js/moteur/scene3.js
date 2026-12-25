@@ -401,7 +401,7 @@
     r.hoverRing = anneau(new T.Color(1.9, 1.7, 1.2), .88); r.selRing = anneau(new T.Color(1.9, 1.9, 1.9), .9); r.grp.add(r.hoverRing, r.selRing);
     r.surb = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial()); r.surb.visible = false; r.surb.matrixAutoUpdate = false; r.surb.frustumCulled = false; r.grp.add(r.surb);
     const sol = (x, z) => Math.max(r.terrain.hauteur(x, z), WATER_Y);
-    if (isle) { r.brume = fx('brume', { zones: r.zones, hauteurSol: sol, geo: g }); r.grp.add(r.brume.objet); if (r.brume.enVolume) r.brume.enVolume(quality > 0); for (const b in r.zones) r.fogA[b] = 1; }
+    if (isle) { r.brume = fx('brume', { zones: r.zones, hauteurSol: sol, geo: g }); r.grp.add(r.brume.objet); for (const b in r.zones) r.fogA[b] = 1; }
     const dedans = (x, z) => g.sdBox(x, z) < -.4;
     r.ambiance = fx('ambiance', { emprise: { x0: -g.W, x1: g.W, z0: -g.DP, z1: g.DP, y0: .3, y1: 4.8 }, hauteurSol: sol, dedans, geo: g }); r.grp.add(r.ambiance.objet);
     r.signes = G.signes ? G.signes(g) : null; if (r.signes) r.grp.add(r.signes.objet);
@@ -528,8 +528,16 @@
     if (bb) return new T.Vector3((bb.x0 + bb.x1) / 2, bb.mt ? 1 : .2, (bb.z0 + bb.z1) / 2);
     return new T.Vector3(0, R.geo.mode === 'montagne' ? 1.6 : .3, 0);
   };
+  // Écran en hauteur (téléphone tenu droit) : on regarde l'île dans sa longueur et on recule juste assez pour que sa largeur tienne.
+  const PAYSAGE = new T.Vector3(.5, .62, .78).normalize(), PORTRAIT = new T.Vector3(.92, .86, .13).normalize();
   const homeDist = () => {
-    const bb = frameBox(), el = renderer.domElement.parentElement, asp = Math.max(.5, (el.clientWidth - insetPx) / (el.clientHeight || 1));
+    const bb = frameBox(), el = renderer.domElement.parentElement, vrai = (el.clientWidth - insetPx) / (el.clientHeight || 1), asp = Math.max(.5, vrai);
+    homeDir.copy(vrai < .8 && R.geo.ile ? PORTRAIT : PAYSAGE);
+    if (vrai < .8 && bb) {
+      const c = homeT(), dr = new T.Vector3(homeDir.z, 0, -homeDir.x).normalize(), v = new T.Vector3(), k = Math.tan(camera.fov * Math.PI / 360) * vrai; let D = 15;
+      for (const x of [bb.x0, bb.x1]) for (const z of [bb.z0, bb.z1]) { v.set(x, 0, z).sub(c); D = Math.max(D, v.dot(homeDir) + Math.abs(v.dot(dr)) / k); }
+      return Math.min(D * 1.04, 112);
+    }
     if (bb) { const w = bb.x1 - bb.x0 + 3, d = bb.z1 - bb.z0 + 3, need = Math.max(w / Math.min(asp, 1.8), d * 1.2) * 1.05 + 3; return clamp(need, 15, R.geo.home * Math.max(1, 1.55 / asp)); }
     return R.geo.home * Math.max(1, 1.55 / asp);
   };
@@ -547,7 +555,9 @@
   }
   function resize() {
     const el = renderer.domElement.parentElement, w = el.clientWidth || 2, h = el.clientHeight || 2;
+    const avant = camera.aspect < .8, change = R && R === worlds.ile && avant !== (w / h < .8);
     rendu.taille(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); applyInset(); demande(4);
+    if (change) { const d = homeDist(); flyTo(homeT(), d, homeDir, 1.2); } // l'écran vient de pivoter : on recadre
   }
 
   // ---------- relief de la montagne (0 = plaine, 1 = montagne) ----------
@@ -664,7 +674,7 @@
     quality = clamp(q, 0, rendu.qMax);
     rendu.definirQualite(quality); ciel.ombres(R && !R.geo.ile ? 12.5 : 21, 0, 0); ciel.qualite();
     if (quality === 0) for (const k in worlds) worlds[k].eau.sansReflet();
-    for (const k in worlds) { const r = worlds[k]; r.lodPos.set(1e9, 0, 0); if (r.ambiance) r.ambiance.objet.visible = quality > 0; if (r.brume && r.brume.enVolume) r.brume.enVolume(quality > 0); }
+    for (const k in worlds) { const r = worlds[k]; r.lodPos.set(1e9, 0, 0); if (r.ambiance) r.ambiance.objet.visible = quality > 0; if (r.brume && r.brume.qualite) r.brume.qualite(quality); }
     scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
     demande(6);
   }
@@ -839,7 +849,7 @@
     const r = R;
     if (ombres && quality > 0) { ombresSales = false; [r.works && r.works.ch.objet, oro && oro.fx.objet].forEach(o => { if (o) o.traverse(m => { if (m.castShadow) m.layers.enable(2); }); }); }
     if (ombres) champOmbres(r, true);
-    rendu.rendre(scene, camera, { ombres, apresOmbres: () => champOmbres(r, false), reflet: refl ? rd => r.eau.reflet(rd, scene, camera, quality) : null, brume: r.brume && r.brume.volume ? { volume: r.brume.volume, origine: r.grp.position, carte: r.brume.carte, boite: r.brume.boite } : null });
+    rendu.rendre(scene, camera, { ombres, apresOmbres: () => champOmbres(r, false), reflet: refl ? rd => r.eau.reflet(rd, scene, camera, quality) : null, brume: r.brume && r.brume.carte && r.brume.actif() ? r.brume : null });
   }
   // La passe d'ombres se fait avec une caméra qui ne voit rien : ces maillages doivent alors être triés par elle, et jamais ensuite.
   function champOmbres(r, oui) { for (const s of r.liste) if (s.prox) s.prox.frustumCulled = oui; r.terrain.rochers.frustumCulled = oui;
@@ -865,7 +875,7 @@
       for (const b in r.fogA) { if (r.bvis[b] && r.bvis[b].t) r.fogA[b] = 0; r.brume.opacite(b, r.fogA[b], true); }
       ciel.definirNuit(false, true);
       controls = new T.OrbitControls(camera, canvas);
-      Object.assign(controls, { enableDamping: true, dampingFactor: .08, minDistance: 7, maxDistance: 60, maxPolarAngle: 1.3, minPolarAngle: .3, screenSpacePanning: false, rotateSpeed: .6, zoomSpeed: .8, autoRotateSpeed: .35 });
+      Object.assign(controls, { enableDamping: true, dampingFactor: .08, minDistance: 7, maxDistance: 115, maxPolarAngle: 1.3, minPolarAngle: .3, screenSpacePanning: false, rotateSpeed: .6, zoomSpeed: .8, autoRotateSpeed: .35 });
       controls.addEventListener('change', () => demande(2));
       resize();
       new ResizeObserver(resize).observe(canvas.parentElement);
@@ -938,7 +948,7 @@
     setWorks(b, p) { const w = worlds.ile.works; if (w && w.b === b) w.p = p; },
     finishWorks(b) {
       const r = worlds.ile, w = r.works;
-      if (w && w.b === b && !w.ending) { w.ending = true; if (w.ch.fin) { try { w.ch.fin(); } catch (e) { /* rien */ } } if (r.brume && r.brume.clairiere) r.brume.clairiere(b, 0, 0, 0); }
+      if (w && w.b === b && !w.ending) { w.ending = true; if (w.ch.fin) { try { w.ch.fin(); } catch (e) { /* rien */ } } if (r.brume && r.brume.dissiper) r.brume.dissiper(b, CENTERS[b][0], CENTERS[b][1]); }
       this.unlock(b, R.mode === 'ile');
     },
     orogeny(cbs) { if (oro || R.mode !== 'ile') return false; startOrogeny(cbs); return true; },

@@ -2,7 +2,7 @@
 // Un « monde » = l'île complète ('ile') ou la scène d'un milieu ('mare', 'foret'…).
 // Ce fichier assemble le terrain, l'eau, la flore (window.SylveFlore), la faune (window.SylveFaune)
 // et les effets (window.SylveEffets), gère la caméra, la sélection et la qualité automatique.
-// Même interface que js/scene.js, que ce moteur remplace.
+// Même interface que l'ancien moteur, que celui-ci a remplacé.
 (function () {
   'use strict';
   const T = window.THREE, D = window.SYLVE, G = window.SylveGfx;
@@ -104,7 +104,7 @@
     if (s.kind === 'plante') { s.F = floreDe(id); s.def = s.F.def; }
     return s;
   }
-  const _m4 = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _p = new T.Vector3(), _s = new T.Vector3(1, 1, 1), _v = new T.Vector3();
+  const _m4 = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _p = new T.Vector3(), _v = new T.Vector3();
   function ajoute(r, s, p) {
     const ty = s.def.type, rnd = r.rnd, ligneux = ty === 'arbre' || ty === 'arbuste';
     const sc = ligneux ? lerp(.85, 1.15, rnd()) : .8 + rnd() * .45, incl = ty === 'arbre' ? .03 : ty === 'arbuste' ? .05 : ty === 'flottante' || s.id === 'lierre' ? 0 : .11;
@@ -859,7 +859,7 @@
   window.SylveScene = {
     init(canvas, callbacks, unlocked) {
       cb = callbacks || {};
-      rendu = G.creerRendu(canvas); renderer = rendu.renderer; // lève une exception sans WebGL : app.js passe alors en mode sans 3D
+      rendu = G.creerRendu(canvas); renderer = rendu.renderer; // lève une exception sans WebGL : js/jeu/demarrage.js passe alors en mode sans 3D
       quality = rendu.qualite;
       const qp = G.params.get('q'); if (qp !== null && qp !== '' && !isNaN(+qp)) { qFixe = true; quality = clamp(Math.round(+qp), 0, rendu.qMax); rendu.definirQualite(quality); }
       scene = new T.Scene();

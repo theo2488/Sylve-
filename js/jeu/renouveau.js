@@ -1,0 +1,94 @@
+// Sylve, le jeu : renouveau.
+// Renouveau (prestige), saisons, objectifs du cycle, et l'horloge du jeu.
+'use strict';
+
+// ---------- Renouveau (prestige) ----------
+const humusGain = () => humusFor(G.total);
+const canRenew = () => isOpen(RENEW_AT) && humusGain() >= 1 && !G.proj && !document.body.classList.contains('cine');
+let renewArm = false;
+function renew() {
+  if (!canRenew()) return;
+  if (!renewArm) { renewArm = true; drawRenew(); setTimeout(() => { renewArm = false; drawRenew(); }, 6000); return; }
+  const gain = humusGain(), n = fresh();
+  Object.assign(n, {
+    life: G.life + G.total, humus: G.humus + gain, humusAll: G.humusAll + gain, terreau: G.terreau, nodes: G.nodes, runs: G.runs + 1,
+    enc: Object.assign(newEnc(), { seen: G.enc.seen, coll: G.enc.coll, pity: G.enc.pity }), read: G.read, uid: G.uid, fast: G.fast,
+    rec: has('greniers') ? G.rec : 0, emerv: 0, mode: G.mode
+  });
+  noSave = true;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(Object.assign(n, { v: SAVE_V, t: Date.now() }))); } catch (e) { /* rien */ }
+  // la partie est déjà enregistrée : la scène peut se passer à tout moment sans rien perdre
+  Promise.all([Promise.race([pushCloud(n), new Promise(ok => setTimeout(ok, 6000))]), sceneRenouveau(gain)]).finally(() => location.reload());
+}
+// Scène du Renouveau : les feuilles tombent, deviennent humus, un germe sort.
+function sceneRenouveau(gain) {
+  const el = $('renouv'), T0 = [['Les feuilles tombent.', 0], ['Champignons, vers et bactéries les transforment en humus.', 1900], [`+${fr(gain)} Humus. Une graine germe.`, 3900]];
+  $('feuilles').innerHTML = RMq.matches ? '' : Array.from({ length: 34 }, (_, i) => `<i style="--x:${(i * 37) % 100};--d:${(i * 53 % 100) / 55}s;--r:${(i * 71) % 360}deg;--c:${['#e0a33a', '#c9682f', '#a9b64a', '#d98a3a', '#8f5a2e'][i % 5]}"></i>`).join('');
+  el.hidden = false; el.classList.add('on'); $('renouvPasse').focus();
+  return new Promise(ok => {
+    T0.forEach(([t, d]) => setTimeout(() => { $('renouvTxt').textContent = t; }, RMq.matches ? d / 2.5 : d));
+    setTimeout(ok, RMq.matches ? 2600 : 6200); $('renouvPasse').onclick = ok;
+  });
+}
+
+// ---------- saisons ----------
+// Effets de la 3D facultatifs : absents du mode sans 3D, une erreur ici ne doit jamais arrêter la partie.
+function scene3(nom, a, b) { try { if (SylveScene[nom]) SylveScene[nom](a, b); } catch (e) { console.warn(e); } }
+let saisonVue = null;
+function seasonTick() {
+  const s = saison(); if (s === saisonVue) { return; }
+  const debut = saisonVue === null; saisonVue = s;
+  scene3('saison', SEASONS.indexOf(s), debut);
+  const el = $('saison'); el.dataset.s = s.id; $('saisonN').textContent = s.nom; $('saisonD').textContent = s.d;
+  el.title = `${s.nom} : ${s.d}. Une saison dure ${SEASON_T / 60} min de jeu.`;
+  if (!debut) announce(`${s.nom} : ${s.d}.`);
+}
+
+// ---------- objectifs du cycle ----------
+function goals() {
+  const B = Object.values(G.bought), val = { obs: G.obj.obs, sorties: G.obj.sorties, especes: B.filter(x => x >= 5).length, paliers: B.reduce((q, x) => q + level(x), 0), plants: B.reduce((q, x) => q + x, 0) };
+  return goalSet(G.runs, G.obj.s).map(g => ({ k: g.k, n: g.n, v: Math.min(g.n, val[g.k]), t: GOALS[g.k].t(g.n), ok: G.obj.done.includes(g.k) }));
+}
+function goalTick() {
+  let fait = null; const h = goalHumus(G.obj.s);
+  for (const g of goals()) if (!g.ok && g.v >= g.n) { G.obj.done.push(g.k); G.humus += h; G.humusAll += h; fait = g; }
+  if (!fait) return;
+  const tous = goals().every(g => g.ok);
+  if (tous) { G.obj.s++; G.obj.done = []; }
+  toast('Objectif tenu', `${fait.t} : +${h} Humus.${tous ? ' Trois nouveaux objectifs t’attendent.' : ''}`, 'Voir l’arbre', () => setView('arbre'));
+  saveLocal(); if (view === 'arbre') buildTree();
+}
+function drawGoals() {
+  $('goals').innerHTML = `<h3>Objectifs du cycle</h3><ul>${goals().map(g => `<li class="${g.ok ? 'ok' : ''}"><span>${esc(g.t)}</span><b>${g.ok ? 'Tenu' : fr(g.v) + ' / ' + fr(g.n)}</b><div class="bar"><i style="width:${g.v / g.n * 100}%"></i></div></li>`).join('')}</ul><p class="note">Chaque objectif rapporte ${goalHumus(G.obj.s)} Humus.</p>`;
+}
+
+function drawRenew() {
+  const g = humusGain(), b = $('renewBtn');
+  $('humusN').textContent = fr(G.humus);
+  $('humusInfo').textContent = `Humus gagné en tout : ${fr(G.humusAll)}, soit +${fr(G.humusAll * HUMUS_BONUS * 100)} % de sève pour toujours. Cycles terminés : ${G.runs}.`;
+  if (!isOpen(RENEW_AT)) { b.disabled = true; b.textContent = `Renouveau possible après « ${PROJ[RENEW_AT].t} »`; return; }
+  b.disabled = !canRenew();
+  b.classList.toggle('arm', renewArm);
+  b.textContent = renewArm ? `Confirmer : repartir de la friche (+${g} Humus)` : g >= 1 ? `Faire un Renouveau : +${g} Humus` : `Renouveau : encore ${big(window.SYLVE_ECO.HUMUS_K - G.total)} sève à récolter dans ce cycle`;
+  drawGoals();
+}
+// L'horloge du jeu, lancée par start() quand tous les scripts sont chargés.
+function lancerHorloge() {
+  let last = performance.now(), tick = 0;
+  setInterval(() => {
+    const now = performance.now(), dt = (now - last) / 1000 * speed; last = now;
+    const r = rates(); G.seve += r.S * dt; G.total += r.S * dt; G.rec += r.A * dt; G.emerv += r.C * dt;
+    G.time += dt; seasonTick(); encTick(dt); pestTick(dt); tipTick(dt); rainTick(dt);
+    stepProject(dt); draw();
+    if (++tick % 2 === 0) { drawShop(); drawEnc(); drawPest(); drawTip(); if (view === 'arbre') drawRenew(); drawHumusTab(); goalTick(); tutoTick(); }
+  }, 250);
+
+  // petites bulles de sève au-dessus des plantes
+  setInterval(() => {
+    if (RMq.matches || view !== 'parcelle' || document.hidden || $('trans').classList.contains('on')) return;
+    const p = SylveScene.sample(counts); if (!p) return;
+    const o = byId[p.id], f = document.createElement('div');
+    f.className = 'pf'; f.textContent = '+' + num(yieldS(o) * 60); f.style.left = p.x + 'px'; f.style.top = p.y + 'px';
+    document.body.appendChild(f); setTimeout(() => f.remove(), 1400);
+  }, 420);
+}

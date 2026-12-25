@@ -5,7 +5,9 @@
 // (le sol, la surface de l'eau ou le perchoir) ; les animaux qui volent se tiennent d'eux-mêmes au-dessus.
 (function () {
   'use strict';
-  let T = null, Q = 2, RMF = false;
+  let T = window.THREE, Q = 2, RMF = false;
+  if (!T || !window.SylveGfx) return;
+  const { RNG, clamp, lisse: smooth, lerp: mix, easeIO, mixC, h3, toile, peinte: texture } = window.SylveGfx.outils;
   const mq = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   let RMS = !!(mq && mq.matches);
   if (mq && mq.addEventListener) mq.addEventListener('change', e => { RMS = e.matches; });
@@ -13,20 +15,13 @@
 
   // ---------- outils ----------
   const PI = Math.PI, TAU = PI * 2;
-  const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
-  const mix = (a, b, k) => a + (b - a) * k;
-  const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  const easeIO = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  function RNG(s) { let a = s >>> 0; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   const CC = {};
   // déclinaisons : un même modèle simple, d'autres couleurs et une autre taille (la palette remplace les teintes du modèle de base)
   let VAR = null;
   function C(hex) { if (VAR && VAR.pal && VAR.pal[hex]) hex = VAR.pal[hex]; if (CC[hex]) return CC[hex]; const c = new T.Color(hex).convertSRGBToLinear(); return (CC[hex] = [c.r, c.g, c.b]); }
-  const mixC = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
   // nombre de segments selon la qualité (la qualité 0 divise les maillages par trois environ)
   const S = n => Q === 0 ? Math.max(5, Math.round(n * .58)) : n;
   const vers = (v, cible, dt, vit) => v + (cible - v) * Math.min(1, dt * vit);
-  function h3(x, y, z) { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); }
 
   // Affine une suite de profils (tableaux de nombres) par une courbe de Catmull-Rom : n + 1 profils lisses.
   function affiner(rows, n) {
@@ -40,7 +35,6 @@
 
   // ---------- constructeur de géométrie : volumes lisses, couleurs de sommets ----------
   function B() { this.P = []; this.C = []; this.U = []; this.I = []; this.G = []; this.n = 0; this.prim = 0; this.M = null; this.grain = .1; }
-  const _v = { x: 0, y: 0, z: 0 };
   B.prototype.v = function (x, y, z, c, u, w) {
     if (this.M) { const e = this.M.elements, X = x, Y = y, Z = z; x = e[0] * X + e[4] * Y + e[8] * Z + e[12]; y = e[1] * X + e[5] * Y + e[9] * Z + e[13]; z = e[2] * X + e[6] * Y + e[10] * Z + e[14]; }
     const g = 1 + (h3(Math.round(x * 90), Math.round(y * 90), Math.round(z * 90)) - .5) * this.grain;
@@ -131,8 +125,6 @@
   };
 
   // ---------- textures peintes ----------
-  function toile(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
-  function texture(c, srgb) { const t = new T.CanvasTexture(c); if (srgb !== false) t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t; }
   let _poil = null, _aileClaire = null, _aileMachaon = null;
   // pelage : stries fines, sert de relief et module légèrement la couleur
   function texPoil() {
@@ -234,7 +226,6 @@
   function maille(g, m, ombre) { const o = new T.Mesh(g, m); o.castShadow = ombre !== false; o.receiveShadow = false; return o; }
 
   // hauteur du sol sous un point local de l'objet, relative à l'origine de l'objet (0 sans fonction fournie)
-  const _p = { x: 0, y: 0, z: 0 };
   function solRel(objet, opt, lx, lz) {
     if (!opt || !opt.hauteurSol) return 0;
     const c = Math.cos(objet.rotation.y), s = Math.sin(objet.rotation.y), sc = objet.scale.x;

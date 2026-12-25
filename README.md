@@ -6,8 +6,8 @@ Sylve est un jeu incrémental en 3D, jouable dans le navigateur. Tu fais d'une f
 - des chantiers humains (semer, creuser une mare, planter une haie, renaturer une rivière…) révèlent un à un huit milieux cachés sous la brume ;
 - la montagne, elle, naît d'une cinématique sur le temps géologique.
 
-- **Univers** : nature de France tempérée, 8 biomes, 32 plantes et 7 animaux, chacun avec sa fiche écologique.
-- **Technique** : site statique, HTML, CSS et JavaScript sans étape de build, avec three.js r128 chargé depuis un CDN.
+- **Univers** : nature de France tempérée, 8 biomes, 33 plantes et 20 animaux, chacun avec sa fiche écologique.
+- **Technique** : site statique, HTML, CSS et JavaScript sans étape de build, avec three.js r128 fourni dans le dépôt.
 - **Comptes** (facultatifs) : Supabase, pour la connexion par lien e-mail ou GitHub, la sauvegarde en ligne et le classement.
 - **Hébergement** : GitHub Pages, déployé automatiquement à chaque push sur `main`.
 
@@ -34,12 +34,12 @@ Sans configuration, la partie est enregistrée sur l'appareil (localStorage) tou
    git push -u origin main
    ```
 2. Sur GitHub : **Settings › Pages › Build and deployment › Source : GitHub Actions**.
-3. Le workflow `.github/workflows/deploy.yml` vérifie les scripts, puis publie le site. L'adresse s'affiche dans l'onglet **Actions**, sous la forme `https://TON-COMPTE.github.io/sylve/`.
+3. Le workflow `.github/workflows/deploy.yml` vérifie le dépôt, joue au jeu dans un vrai navigateur, puis publie le site si tout passe. L'adresse s'affiche dans l'onglet **Actions**, sous la forme `https://TON-COMPTE.github.io/sylve/`.
 
 ## Activer les comptes (Supabase, facultatif)
 
 1. Crée un projet gratuit sur [supabase.com](https://supabase.com).
-2. Dans **SQL Editor**, colle le contenu de `supabase/migrations/001_init.sql` et exécute-le. Il crée les profils, les sauvegardes, les scores, les règles d'accès, le contrôle des scores et le classement.
+2. Dans **SQL Editor**, exécute dans l'ordre les trois fichiers de `supabase/migrations/`. Ils créent les profils, les sauvegardes, les scores, les règles d'accès, le contrôle des scores et le classement.
 3. Dans **Authentication › URL Configuration**, mets l'adresse de ton site GitHub Pages en *Site URL* et dans les *Redirect URLs*.
 4. (Facultatif) Dans **Authentication › Providers**, active GitHub en suivant les instructions de Supabase.
 5. Dans **Project Settings › API**, copie l'**URL du projet** et la clé **anon public** dans `js/config.js`.
@@ -51,27 +51,49 @@ La clé `anon` est faite pour être publique : chaque joueur ne peut lire et éc
 ## Structure
 
 ```
-index.html                    page du jeu (interface, styles, HUD)
-js/config.js                  configuration Supabase (vide = jeu hors ligne)
-js/data.js                    biomes, plantes, animaux : profils A/R/S/C et textes écologiques
-js/economy.js                 règles économiques partagées : rendements, prix, chantiers, pénalités
-js/moteur/                    moteur 3D : noyau, ciel, terrain, eau, flore, faune, effets, scene3 (façade SylveScene)
-js/cloud.js                   comptes, sauvegarde en ligne, classement (Supabase)
-js/app.js                     interface, boucle de jeu, pépinière, fiches, herbier, arbre, Renouveau
-vendor/                       three.js r128, OrbitControls, supabase-js 2.49.10 (copies locales, licence MIT)
-fonts/                        polices Cabin Sketch et Inter (copies locales, licence OFL)
-confidentialite.html          données et confidentialité
-supabase/migrations/001_init.sql   schéma de la base et règles d'accès
-supabase/migrations/002_scores_stricts.sql   contrôles du classement et des sauvegardes
-tools/simulate.js             simulation d'équilibrage (node tools/simulate.js)
-tools/parties.js              fait jouer 120 parties à dix profils de joueurs (durée de vie, blocages)
-tools/savoirs.js              mesure l'effet de chaque savoir de l'arbre
-tools/tables.js               génère docs/matrices.md depuis les données
-docs/conception.md            document de conception
-docs/matrices.md              matrices de valeur environnementale (générées)
-PROMPT.md                     prompt pour recréer ou poursuivre le projet avec une IA
-CLAUDE.md                     conventions pour Claude Code
+index.html              page du jeu (structure seulement)
+confidentialite.html    données et confidentialité
+css/                    interface.css (tout le style), polices.css
+js/
+  config.js             configuration Supabase (vide = jeu hors ligne)
+  data.js               milieux, plantes, animaux : profils A/R/S/C et textes écologiques
+  economy.js            règles économiques, partagées avec tools/
+  cloud.js              comptes, sauvegarde en ligne, classement
+  jeu/                  le jeu, un fichier par sujet
+    etat.js               état de la partie, prix, diversité, production
+    fiches.js             fiches et infobulle
+    pepiniere.js          achats
+    tableau.js            barre de ressources, messages, chantiers
+    montagne.js           cinématique de la montagne
+    rencontres.js         animaux, sorties, annonces
+    aleas.js              pluie, ravageurs, basculement
+    renouveau.js          prestige, saisons, objectifs, horloge du jeu
+    navigation.js         vues, visite des milieux, herbier
+    arbres.js             arbre des savoirs, classement
+    listes.js             liste, milieux, thème
+    sauvegarde.js         sauvegarde sur l'appareil
+    compte.js             compte et partie en ligne
+    scene-plate.js        remplaçant quand la 3D est indisponible
+    guide.js              premiers pas, gains hors ligne
+    demarrage.js          lance tout, en dernier
+  moteur/               moteur 3D (détail dans docs/moteur.md)
+vendor/  fonts/         three.js, supabase-js, polices (copies locales)
+supabase/migrations/    schéma de la base, règles d'accès, classement
+tools/                  verifier.js, simulate.js, parties.js, savoirs.js, tables.js
+tests/navigateur.js     joue au jeu dans un navigateur : ordinateur, téléphone, sans 3D
+essais/                 pages d'essai de la flore et des effets (non mises en ligne)
+docs/                   conception, moteur 3D, matrices de valeurs (générées)
 ```
+
+## Vérifier avant de pousser
+
+```bash
+node tools/verifier.js                                   # syntaxe, fichiers manquants, identifiants, secrets
+npm install --no-save playwright && npx playwright install chromium
+node tests/navigateur.js                                 # quatre parties jouées pour de vrai
+```
+
+Les mêmes contrôles tournent sur GitHub à chaque push sur `main` : si l'un échoue, le site en ligne ne change pas.
 
 ## Équilibrage
 
@@ -102,7 +124,6 @@ Durées actuelles (simulation, premier cycle sans savoirs) : prairie ≈ 3 min 3
 ## Crédits
 
 - [three.js](https://threejs.org) (licence MIT), [supabase-js](https://github.com/supabase/supabase-js) (licence MIT), polices [Inter](https://rsms.me/inter/) et [Cabin Sketch](https://fonts.google.com/specimen/Cabin+Sketch) (licence SIL OFL), via Fontsource.
-- Polices Cabin Sketch et Inter (Google Fonts, SIL Open Font License).
 
 ## Licence
 

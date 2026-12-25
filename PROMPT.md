@@ -34,11 +34,13 @@ Le ton est pédagogique et juste sur le plan écologique, sans jamais faire la m
 |---|---|
 | `js/data.js` | `window.SYLVE` : 8 biomes (ordre : friche, prairie, mare, bocage, forêt, ripisylve, tourbière, montagne), 33 plantes, 20 animaux, avec nom, nom latin, biome, A/R/S/C, texte écologique, rôle en jeu et ravageur éventuel |
 | `js/economy.js` | `window.SYLVE_ECO` : paliers de rendement par biome, chantiers (seuil de révélation, coût en sève et récoltes, durée, textes), `yieldS`, `baseCost`, `costOf` (×1,15 par achat), `penalty` (dominance) |
-| `js/scene.js` | `window.SylveScene` : mondes 3D (l'île complète et une scène par biome), brume, survol et clic, chantiers animés, eau et relief animés, cinématique de la montagne, caméra adaptative |
+| `js/moteur/` | `window.SylveScene` (façade dans `scene3.js`) : mondes 3D, brume, survol et clic, chantiers animés, eau, relief, cinématique de la montagne, caméra adaptative. Détail dans `docs/moteur.md` |
 | `js/cloud.js` | `window.SylveCloud` : connexion (lien e-mail, GitHub), sauvegarde, score, classement, effacement des données |
-| `js/app.js` | Boucle de jeu (4 fois par seconde), HUD, pépinière, fiches, herbier, arbre, chantiers, récit, sauvegarde locale |
+| `js/jeu/` | Boucle de jeu (4 fois par seconde), HUD, pépinière, fiches, herbier, arbres, chantiers, aléas, Renouveau, sauvegarde locale, un fichier par sujet |
+| `css/` | Styles de l'interface et polices |
 | `supabase/migrations/001_init.sql` | Tables `profiles`, `saves`, `scores` avec RLS ; `submit_score()` avec contrôle de plausibilité ; vue `leaderboard` ; `delete_my_account()` |
 | `tools/simulate.js` | Simule une partie et affiche la durée jusqu'à chaque milieu |
+| `tools/verifier.js`, `tests/navigateur.js` | Contrôles lancés avant chaque mise en ligne |
 | `tools/tables.js` | Génère `docs/matrices.md` |
 
 ## Ce que le jeu doit faire

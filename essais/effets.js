@@ -1,4 +1,4 @@
-// Sylve, lot 3 : page d'essai de la faune et des mises en scène (essai-effets.html).
+// Sylve, lot 3 : page d'essai de la faune et des mises en scène (essais/effets.html).
 // Paramètres d'adresse : ?vue=large|faune|brume|chantier|orogenese  ?animal=…  ?survol=1  ?q=0|1|2  ?t=secondes (instant figé)
 //   ?brume=0..1  ?clairiere=1  ?chantier=milieu  ?p=0..1  ?oro=secondes  ?rm=1 (mouvement réduit forcé)  ?nu=1 (sans panneaux)
 (function () {
@@ -165,12 +165,11 @@
   };
   // gros plans : décalage de la caméra et hauteur visée, par rapport à la partie mobile de l'animal
   const GROS = { machaon: [.75, .55, 1.0, 0], bourdon: [.42, .22, .5, 0], libellule: [.8, .6, 1.0, -.02], grenouille: [.62, .34, .8, .09], herisson: [.95, .5, 1.1, .14], mesange: [.62, .25, .8, .14], chevreuil: [2.3, .5, 2.9, .72] };
-  let suivi = null;
   const _c = new T.Vector3();
-  function allerVue(nom) { const v = VUES[nom] || VUES.large; suivi = null; camera.position.set(v[0], v[1], v[2]); controls.target.set(v[3], v[4], v[5]); controls.update(); sale = true; }
+  function allerVue(nom) { const v = VUES[nom] || VUES.large; camera.position.set(v[0], v[1], v[2]); controls.target.set(v[3], v[4], v[5]); controls.update(); sale = true; }
   function grosPlan(id) {
     const a = animaux.find(e => e.id === id); if (!a) return allerVue('faune');
-    const g = GROS[id]; suivi = a; a.objet.updateMatrixWorld(true); a.corps.getWorldPosition(_c);
+    const g = GROS[id]; a.objet.updateMatrixWorld(true); a.corps.getWorldPosition(_c);
     controls.target.set(_c.x, _c.y + g[3], _c.z); camera.position.set(_c.x + g[0], _c.y + g[3] + g[1], _c.z + g[2]); controls.update(); sale = true;
   }
 

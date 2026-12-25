@@ -81,9 +81,9 @@
     // Droit à l'effacement (RGPD) : supprime la sauvegarde, le score et le profil.
     async eraseMyData() {
       if (!user) return;
-      await sb.from('scores').delete().eq('user_id', user.id);
-      await sb.from('saves').delete().eq('user_id', user.id);
-      await sb.rpc('delete_my_account');
+      for (const f of [() => sb.from('scores').delete().eq('user_id', user.id), () => sb.from('saves').delete().eq('user_id', user.id), () => sb.rpc('delete_my_account')]) {
+        const { error } = await f(); if (error) throw error;
+      }
     }
   };
 })();

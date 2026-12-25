@@ -141,7 +141,7 @@ Durée de vie mesurée par `node tools/parties.js` (120 parties, dix profils de 
 
 ## 8 bis. L'interface selon l'écran (déc. 2026)
 
-**L'échelle.** Toutes les tailles de l'interface sont en `rem`, et le `rem` suit l'écran : `html{font-size:clamp(16px,calc(8px + min(.55vw,.97vh)),30px)}` dans `index.html`. Le plus petit des deux côtés décide, pour qu'une fenêtre large mais basse ne grossisse rien.
+**L'échelle.** Toutes les tailles de l'interface sont en `rem`, et le `rem` suit l'écran : `html{font-size:clamp(16px,calc(8px + min(.55vw,.97vh)),30px)}` dans `css/interface.css`. Le plus petit des deux côtés décide, pour qu'une fenêtre large mais basse ne grossisse rien.
 
 | Écran (px CSS) | 1 rem | Échelle |
 |---|---|---|

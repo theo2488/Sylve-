@@ -1,0 +1,107 @@
+// Sylve, le jeu : fiches.
+// Fiches des milieux et des espèces, infobulle de survol.
+'use strict';
+
+// ---------- fiche ----------
+const fiche = $('fiche'), fB = $('fB');
+let ficheId = null;
+const lockTxt = b => `Pour le révéler : « ${PROJ[b].t} ».`;
+function lockedFiche(b) {
+  const P = PROJ[b];
+  return `<h2 id="fN">${esc(bName(b))}</h2><p class="latin">Milieu dans la brume</p>
+    <div class="sec"><p>${esc(lockTxt(b))}</p><p class="note">${esc(P.what)}</p></div>
+    <div class="sec"><h3>Ce qui t'attend</h3><p>${esc(byId[b].signe)}. Ses plantes rapportent environ ${fr(TIER[b] / TIER.friche)} fois plus que celles de la friche.</p></div>
+    <button class="go" type="button" data-proj="${b}">Voir le chantier</button>`;
+}
+function projFiche(b) {
+  const P = PROJ[b], st = projState(b);
+  let act = '';
+  if (st === 'run') act = `<div class="bar" style="margin-top:.75rem"><i style="width:${G.proj.p * 100}%;background:linear-gradient(90deg,#8fd05a,#c6e06a)"></i></div><p class="note">Travaux en cours : ${fr(G.proj.p * 100)} %</p>`;
+  else if (st === 'hidden') act = `<p class="note">Ce chantier se débloque à ${big(P.reveal)} sève récoltée (${big(G.total)} pour l'instant).</p>`;
+  else if (st === 'ready') act = `<button class="go" type="button" data-start="${b}" ${canStart(b) ? '' : 'disabled style="opacity:.5;cursor:not-allowed"'}>${P.cine ? 'Remonter le temps' : 'Lancer les travaux'}</button>`;
+  else if (st === 'wait') act = `<p class="note">Termine d'abord le chantier précédent.</p>`;
+  return `<h2 id="fN">${esc(P.t)}</h2><p class="latin">Pour révéler : ${esc(bName(b))}</p>
+    <div class="sec"><h3>${P.cine ? 'Ce qui se passe' : 'Ce que tu fais'}</h3><p>${esc(P.what)}</p></div>
+    <div class="sec"><h3>Pourquoi</h3><p>${esc(P.why)}</p></div>
+    ${P.cine ? '' : `<div class="sec"><h3>Coût</h3><div class="gain"><div>Sève<b style="color:${SV.S}">${big(projCost(b)[0])}</b></div><div>Récoltes<b style="color:${SV.A}">${big(projCost(b)[1])}</b></div></div><p class="note">Durée des travaux : ${fr(projDur(b))} s.</p></div>`}
+    ${act}`;
+}
+function openProject(b) {
+  $('fK').textContent = 'Chantier'; fB.innerHTML = projFiche(b); fB.scrollTop = 0; ficheId = 'proj:' + b;
+  fiche.classList.add('on'); inset(); onOpenFiche();
+}
+let ficheFrom = null;
+function onOpenFiche() { // sur petit écran, la fiche remplace la pépinière au lieu de s'y superposer
+  if (!fiche.contains(document.activeElement)) ficheFrom = document.activeElement;
+  if (innerWidth <= 700 && shop.classList.contains('on')) shopOpen(false);
+}
+function openFiche(id, opts) {
+  const o = byId[id]; if (!o) return;
+  onOpenFiche();
+  const b = o.kind === 'biome' ? o.id : o.biome, lk = !isOpen(b);
+  const already = fiche.classList.contains('on');
+  const render = () => {
+    ficheId = id;
+    if (lk) { $('fK').textContent = 'Brume'; fB.innerHTML = lockedFiche(b); fB.classList.remove('swap'); return; }
+    if (has('carnet') && !G.read.includes(id)) { G.read.push(id); const g = rates().C * SKILL.carnet; G.emerv += g; announce(`Carnet de terrain : +${big(g)} Émerveillement.`); }
+    const n = counts[id] || 0, inScene = SylveScene.current();
+    $('fK').textContent = o.kind === 'biome' ? 'Biome' : o.kind === 'plante' ? 'Plante · ' + bName(o.biome) : 'Animal · ' + bName(o.biome) + ' · ' + o.rarete;
+    const rows = ['S', 'A', 'R', 'C'].map(q => `<div class="row"><span>${SN[q]}</span><span>${o[q]}/5</span><div class="b"><i style="width:${o[q] * 20}%;background:${SV[q]}"></i></div></div>`).join('');
+    let body = `<h2 id="fN">${esc(o.nom)}</h2>${o.latin ? `<p class="latin">${esc(o.latin)}</p>` : '<p class="latin">Milieu</p>'}
+      <div class="prof">${radar(o, 150)}<div class="rows">${rows}</div></div>`;
+    if (o.kind !== 'biome') {
+      const h = health(), pen = o.kind === 'plante' ? penalty(h.share[id] || 0) : 1, y = yieldS(o) * 60;
+      body += `<div class="sec"><h3>Ce qu'${o.kind === 'plante' ? 'elle' : 'il'} rapporte</h3><div class="gain">
+        <div>Par ${o.kind === 'plante' ? 'pied' : 'individu'}<b style="color:${SV.S}">+${num(y)} sève/min</b></div>
+        <div>Dans ta parcelle (${n})<b style="color:${SV.S}">+${num(y * (o.kind === 'plante' ? effCount(n, G.bought[id] || 0) : n) * pen * h.mult)} /min</b></div></div>
+        ${o.kind === 'plante' ? `<p class="note">${esc(mileTxt(id))} Les pieds présents au départ produisent moitié moins que ceux que tu plantes.</p>` : ''}
+        ${pen < 1 ? `<p class="note warn">Cette espèce domine son milieu : son rendement est réduit (×${fr(pen, 2)}).</p>` : ''}
+        ${o.kind === 'animal' ? `<p class="note">Quand tu l’observes : ${esc(ENC[id].txt)}.</p>` : ''}</div>`;
+    } else {
+      const pl = D.plantes.filter(p => p.biome === id), an = D.animaux.filter(a => a.biome === id);
+      body += `<div class="sec"><h3>Service signature</h3><p>${esc(o.signe)}</p></div>
+        <div class="sec"><h3>Perturbation qu'il amortit</h3><p>${esc(o.contre)}</p></div>
+        <div class="sec"><h3>Espèces de ce milieu</h3><div class="tags">${pl.concat(an).map(p => `<button class="tag" type="button" data-open="${p.id}">${esc(p.nom)}</button>`).join('')}</div></div>`;
+    }
+    body += `<div class="sec"><h3>Écologie</h3><p>${esc(o.eco)}</p></div>`;
+    if (o.kind === 'plante') {
+      // rôle tiré du profil, tel que le calcule l'économie : rien d'annoncé qui ne soit codé
+      const best = ['S', 'A', 'R', 'C'].reduce((m, q) => o[q] > o[m] ? q : m, 'S');
+      const what = { S: 'beaucoup de sève', A: 'des récoltes, utiles aux chantiers', R: 'de la stabilité, qui freine les ravageurs', C: 'de l’Émerveillement, qui paie les sorties naturalistes' }[best];
+      body += `<div class="sec"><h3>Rôle dans le jeu</h3><p>Son point fort (${SN[best]}) : elle apporte ${what}.</p></div>`;
+      body += `<div class="sec"><h3>Sensible à</h3><p class="warn">${esc(pestName(id))}, si l’espèce dépasse la moitié du couvert de son milieu (un arbre compte pour quatre herbacées).</p></div>`;
+    }
+    const rf = D.ref && D.ref[id];
+    if (rf) body += `<details class="sec nat"><summary>Fiche naturaliste et sources</summary>
+      <dl><dt>Nom scientifique</dt><dd><i>${esc(rf[3])}</i></dd><dt>Famille</dt><dd>${esc(rf[2])}</dd>
+      <dt>Protection, répartition, habitats</dt><dd>Voir la fiche de l’INPN, tenue à jour par le Muséum national d’Histoire naturelle.</dd></dl>
+      <p class="srcs">Sources : <a href="https://inpn.mnhn.fr/espece/cd_nom/${rf[0]}" target="_blank" rel="noopener">INPN, fiche ${rf[0]}</a> · <a href="https://www.gbif.org/species/${rf[1]}" target="_blank" rel="noopener">GBIF</a> · nomenclature TAXREF (MNHN et OFB).</p></details>`;
+    if (o.kind === 'biome') body += inScene === id ? `<button class="go" type="button" data-back="1">Revenir à la parcelle</button>` : `<button class="go" type="button" data-visit="${id}">Visiter ce milieu</button>`;
+    else body += `<button class="go" type="button" data-go="${id}">${inScene === 'ile' ? 'Voir dans la parcelle' : 'Voir de près'}</button>`;
+    fB.innerHTML = body; fB.scrollTop = 0; fB.classList.remove('swap');
+  };
+  if (already && ficheId !== id) { fB.classList.add('swap'); setTimeout(render, 180); } else render();
+  fiche.classList.add('on'); inset();
+  if (opts && opts.focus) setTimeout(() => $('fX').focus(), 50);
+}
+function closeFiche() { fiche.classList.remove('on'); ficheId = null; SylveScene.clearSel(); inset(); }
+$('fX').addEventListener('click', closeFiche);
+fB.addEventListener('click', e => {
+  const a = e.target.closest('[data-open]'), g = e.target.closest('[data-go]'), v = e.target.closest('[data-visit]'), bk = e.target.closest('[data-back]'), pj = e.target.closest('[data-proj]'), stt = e.target.closest('[data-start]');
+  if (pj) { openProject(pj.dataset.proj); return; }
+  if (stt && !stt.disabled) { startProject(stt.dataset.start); return; }
+  if (a) { openFiche(a.dataset.open); if (view === 'parcelle') SylveScene.focus(a.dataset.open); }
+  if (g) { setView('parcelle'); if (!SylveScene.focus(g.dataset.go)) visit(byId[g.dataset.go].biome, g.dataset.go); }
+  if (v) visit(v.dataset.visit);
+  if (bk) visit('ile');
+});
+
+// ---------- infobulle ----------
+const tip = $('tip');
+function onHover(h, x, y) {
+  if (!h) { tip.classList.remove('on'); return; }
+  const o = byId[h.id];
+  if (h.locked) { $('tipN').textContent = 'Brume'; $('tipK').textContent = o.nom + ' · milieu à découvrir'; }
+  else { $('tipN').textContent = o.nom; $('tipK').textContent = o.kind === 'biome' ? 'Milieu · voir la fiche' : (o.kind === 'plante' ? '+' + num(yieldS(o) * 60) + ' sève/min' : 'Animal · ' + o.rarete) + ' · ' + bName(o.biome); }
+  tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.classList.add('on');
+}

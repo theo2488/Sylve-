@@ -1,6 +1,6 @@
 // Sylve, moteur 3D : les signes du jeu dans la scène.
 // Pluie d'été, essaim de ravageurs et halo des rencontres. Trois objets légers, invisibles (donc gratuits) hors de leur moment.
-// Les vagues de lumière et les teintes de saison sont calculées dans la composition finale (noyau.js), sans aucun triangle.
+// Les vagues de lumière et les teintes de saison sont calculées dans la composition finale (rendu.js), sans aucun triangle.
 (function () {
   'use strict';
   const G = window.SylveGfx, T = window.THREE;

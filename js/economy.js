@@ -1,4 +1,4 @@
-// Sylve : économie du jeu, partagée par le jeu (app.js) et la simulation (tools/simulate.js).
+// Sylve : économie du jeu, partagée par le jeu (js/jeu/) et la simulation (tools/simulate.js).
 // Toutes les valeurs sont des valeurs de prototype, à régler avec tools/simulate.js.
 (function (root) {
   'use strict';
@@ -30,7 +30,7 @@
   const effCount = (owned, b, w, ms) => (Math.max(0, owned - b) * (w || WILD) + b) * Math.pow(ms || MS, level(b));
   // Récoltes : part de l'Approvisionnement convertie en récoltes (contrainte des chantiers).
   const AF = .15;
-  // Limite de place par espèce et par achat (voir cap dans js/scene.js).
+  // Limite de place par espèce et par achat (voir cap dans js/moteur/scene3.js).
   const CAP = 80;
   // Système punitif : une espèce trop dominante rapporte moins. La part se mesure dans son milieu, en couvert :
   // un arbre ou un arbuste occupe la place de quatre herbacées.
@@ -38,7 +38,7 @@
   const cover = id => WOODY.includes(id) ? 4 : 1;
   const DOM = [.5, .65, .8]; // vigilance, stress, dégradation
   const penalty = q => q > DOM[2] ? .3 : q > DOM[1] ? .6 : q > DOM[0] ? .85 : 1;
-  // Nombre d'objets présents au départ sur l'île (valeurs nominales de js/scene.js ;
+  // Nombre d'objets présents au départ sur l'île (valeurs nominales de js/moteur/scene3.js ;
   // le placement réel peut en perdre quelques-uns). Sert à la simulation et au mode sans 3D.
   const START = {
     polytric: 26, trefle: 22, pissenlit: 22, ortie: 16, dactyle: 26, luzerne: 18, sauge: 20, marguerite: 24, coquelicot: 26,

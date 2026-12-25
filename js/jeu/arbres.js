@@ -1,0 +1,137 @@
+// Sylve, le jeu : arbres.
+// Arbre des savoirs et arbre de classement.
+'use strict';
+
+// ---------- arbre des savoirs ----------
+// Chaque nœud s'achète avec l'Humus du Renouveau ; il faut le nœud précédent de sa branche.
+// Un pivot demande les deux premiers nœuds des deux branches qu'il relie.
+// Les effets sont chiffrés dans SKILL (js/economy.js) ; les textes ci-dessous les décrivent, y compris ceux qui touchent aux ravageurs.
+const BRANCHES = {
+  C: ['Culturel', 12.5], S: ['Soutien', 37.5], A: ['Récoltes', 62.5], R: ['Régulation', 87.5]
+};
+const SAVOIRS = {
+  floraison: ['Floraison', 'Les rencontres sont plus fréquentes : 30 % d’attente en moins.'],
+  oeil: ['Œil de naturaliste', 'Les bonus laissés par les animaux durent deux fois plus longtemps, et une rencontre rare est garantie toutes les 20 rencontres au lieu de 40.'],
+  carnet: ['Carnet de terrain', 'L’Émerveillement est doublé, et le prix des sorties naturalistes monte de 12 % à chaque fois au lieu de 25 %. Chaque fiche ouverte pour la première fois rapporte 1 min d’Émerveillement.'],
+  grand_herbier: ['Grand herbier', 'Le bonus de sève des animaux observés est triplé.'],
+  humus_vivant: ['Humus vivant', 'La friche, la prairie et la mare produisent deux fois plus de sève. Idéal pour repartir vite après un Renouveau.'],
+  mycorhize: ['Réseau mycorhizien', 'Chaque espèce de plante présente augmente toute la sève de 1 %.'],
+  dormance: ['Dormance', 'Hors ligne, la parcelle produit à 50 % pendant 12 h, au lieu de 25 % pendant 8 h.'],
+  succession: ['Succession rapide', 'Les chantiers coûtent 30 % de moins et durent deux fois moins longtemps.'],
+  recolte: ['Récolte raisonnée', 'Les récoltes augmentent de 50 %.'],
+  pepiniere: ['Pépinière', 'Les plantes coûtent 20 % de sève en moins.'],
+  pluie: ['Pluie d’été', 'Toutes les 20 min de jeu, une averse multiplie la sève par 5 pendant 1 min.'],
+  greniers: ['Greniers', 'Les récoltes sont conservées au Renouveau : les premiers chantiers du cycle suivant s’enchaînent.'],
+  auxiliaires: ['Auxiliaires', 'Chaque point d’Équilibre ajoute 0,3 % de sève. Les pullulations sont 30 % moins probables.'],
+  genie: ['Génie écologique', 'Le bonus de diversité augmente de moitié. Les pullulations durent deux fois moins longtemps.'],
+  seuils: ['Régénération naturelle', 'Les pieds présents au départ produisent autant que ceux que tu plantes. La concentration ne pénalise qu’à partir de 5 points de plus.'],
+  resilience: ['Résilience', 'Chaque palier d’espèce multiplie par 1,6 au lieu de 1,5. Une pullulation fait perdre 40 % de production en moins.'],
+  sciences: ['Sciences participatives', 'Chaque espèce animale observée augmente la sève de 3 %.'],
+  agroforesterie: ['Agroforesterie', 'Les arbres et arbustes donnent deux fois plus de récoltes.'],
+  haies: ['Haies productives', 'La haie, la forêt et la ripisylve produisent 25 % de sève en plus.'],
+  mare_peda: ['Mare pédagogique', 'Les rencontres rares, épiques et légendaires sont deux fois plus probables.']
+};
+const RANG_Y = [73, 54, 35, 16], PIV_POS = { sciences: [25, 47], agroforesterie: [50, 47], haies: [75, 47], mare_peda: [50, 27.5] };
+const NODE = {};
+for (const id in SAVOIRS) SAVOIRS[id][1] = SAVOIRS[id][1].replace(/ (%|:)/g, '\u00a0$1');
+for (const k in TREE_IDS) TREE_IDS[k].forEach((id, j) => { NODE[id] = { id, nom: SAVOIRS[id][0], d: SAVOIRS[id][1], cost: NODE_COST[j], need: j ? [TREE_IDS[k][j - 1]] : [], br: BRANCHES[k][0], col: SV[k], x: BRANCHES[k][1], y: RANG_Y[j] }; });
+for (const id in PIVOT_IDS) { const [p, q] = PIVOT_IDS[id]; NODE[id] = { id, piv: true, nom: SAVOIRS[id][0], d: SAVOIRS[id][1], cost: PIVOT_COST, need: TREE_IDS[p].slice(0, 2).concat(TREE_IDS[q].slice(0, 2)), br: 'pivot ' + BRANCHES[p][0] + ' et ' + BRANCHES[q][0], col: '#f2b33d', x: PIV_POS[id][0], y: PIV_POS[id][1] }; }
+const nodeState = id => has(id) ? 'got' : NODE[id].need.every(has) ? (G.humus >= NODE[id].cost ? 'dispo' : 'need') : 'lock';
+let treeSel = null;
+function buildTree() {
+  const n = G.nodes.length, tout = Object.keys(NODE).length;
+  // feuillage : il s'épaissit à chaque savoir acquis
+  let svg = `<svg class="ramure" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><g class="houppier" style="opacity:${(.10 + .5 * n / tout).toFixed(2)}">${[[50, 24, 30, 22], [24, 34, 23, 24], [76, 34, 23, 24], [36, 15, 20, 14], [64, 15, 20, 14], [50, 46, 34, 20]].map(e => `<ellipse cx="${e[0]}" cy="${e[1]}" rx="${e[2]}" ry="${e[3]}"/>`).join('')}</g>`;
+  svg += '<path class="tronc" d="M46.6 100 C48.4 92 48.6 88 48.7 82 L51.3 82 C51.4 88 51.6 92 53.4 100 Z"/>';
+  const lien = (x0, y0, x1, y1, st, col, w) => { const my = (y0 + y1) / 2; return `<path class="lien ${st}" d="M${x0} ${y0} C${x0} ${my} ${x1} ${my} ${x1} ${y1}" style="stroke:${st === 'lock' ? '#5b4a35' : col};stroke-width:${w}" vector-effect="non-scaling-stroke"/>`; };
+  for (const k in TREE_IDS) TREE_IDS[k].forEach((id, j) => { const N = NODE[id], P = j ? NODE[TREE_IDS[k][j - 1]] : null; svg += lien(P ? P.x : 50, P ? P.y : 84, N.x, N.y, nodeState(id), N.col, 7 - j); });
+  for (const id in PIVOT_IDS) PIVOT_IDS[id].forEach(k => { const N = NODE[id], P = NODE[TREE_IDS[k][1]]; svg += id === 'mare_peda' ? `<path class="lien fin ${nodeState(id)}" d="M${P.x} ${P.y} C${P.x} 30 ${50 + (P.x > 50 ? 30 : -30)} 27.5 50 27.5" style="stroke:${nodeState(id) === 'lock' ? '#5b4a35' : N.col};stroke-width:2.5" vector-effect="non-scaling-stroke"/>` : lien(P.x, P.y, N.x, N.y, 'fin ' + nodeState(id), nodeState(id) === 'lock' ? '#5b4a35' : N.col, 2.5); });
+  svg += '</svg>';
+  const LAB = { got: 'acquis', dispo: 'à acquérir', need: 'Humus insuffisant', lock: 'verrouillé' };
+  let h = Object.keys(NODE).map(id => {
+    const N = NODE[id], st = nodeState(id);
+    return `<button class="node ${st}${N.piv ? ' piv' : ''}" type="button" style="left:${N.x}%;top:${N.y}%;color:${N.col}" data-n="${id}" aria-pressed="${id === treeSel}" aria-label="${esc(N.nom)}, ${esc(N.br)}, ${LAB[st]}${st === 'got' ? '' : ', ' + N.cost + ' Humus'}"><span class="rond">${st === 'got' ? '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="#1f3326" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>' : N.cost}</span><span class="nomn">${esc(N.nom)}</span></button>`;
+  }).join('');
+  h += Object.keys(BRANCHES).map(k => `<span class="blab" style="left:${BRANCHES[k][1]}%;color:${SV[k]}">${BRANCHES[k][0]}</span>`).join('');
+  h += `<button class="node core got" type="button" style="left:50%;top:92%" data-n="terreau" aria-pressed="${treeSel === 'terreau'}" aria-label="Terreau, profondeur ${G.terreau}"><span class="rond"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-8M12 13c-4 0-7-3-7-7 4 0 7 3 7 7zM12 11c0-4 3-6 6-6 0 4-3 6-6 6z" fill="#1f3326" stroke="#1f3326" stroke-width="1.6" stroke-linecap="round"/></svg></span></button>`;
+  $('tree').innerHTML = svg + h;
+  if (!treeSel) { const d = Object.keys(NODE).filter(id => nodeState(id) === 'dispo').sort((x, y) => NODE[x].cost - NODE[y].cost)[0]; treeSel = d || 'terreau'; const b = $('tree').querySelector(`[data-n="${treeSel}"]`); if (b) b.setAttribute('aria-pressed', 'true'); }
+  info(treeSel); drawRenew(); drawHumusTab();
+}
+const manque = c => `Il manque ${fr(c - G.humus)} Humus`;
+function info(id) {
+  treeSel = id;
+  if (id === 'terreau') {
+    const c = terreauCost(G.terreau), ok = G.humus >= c && G.nodes.length > 0;
+    $('ninfo').innerHTML = `<b>Terreau</b> <small class="nst">Profondeur ${G.terreau}</small><p>Le sol qui nourrit l’arbre. Chaque couche ajoute ${fr(TERREAU * 100)} % de sève pour toujours, sans limite.${G.terreau ? ` Aujourd’hui : +${fr(G.terreau * TERREAU * 100)} %.` : ''}</p><button class="go" type="button" data-buy-node="terreau" ${ok ? '' : 'disabled'}>${G.nodes.length ? ok ? `Ajouter une couche · ${c} Humus` : manque(c) + ` (coût ${c})` : 'Acquiers d’abord un savoir'}</button>`;
+    return;
+  }
+  const N = NODE[id], st = nodeState(id), need = N.need.filter(x => !has(x)).map(x => NODE[x].nom);
+  $('ninfo').innerHTML = `<b>${esc(N.nom)}</b> <small class="nst">${esc(N.br)} · ${st === 'got' ? 'acquis' : N.cost + ' Humus'}</small><p>${esc(N.d)}</p>` +
+    (st === 'got' ? '' : st === 'lock' ? `<p class="note">Il faut d’abord : ${esc(need.join(', '))}.</p>` : `<button class="go" type="button" data-buy-node="${id}" ${st === 'dispo' ? '' : 'disabled'}>${st === 'dispo' ? `Acquérir · ${N.cost} Humus` : manque(N.cost)}</button>`);
+}
+// Seul un clic (ou Entrée) choisit un savoir : au survol, la sélection changeait en route vers le bouton « Acquérir ».
+$('tree').addEventListener('click', e => {
+  const n = e.target.closest('.node'); if (!n) return;
+  $('tree').querySelectorAll('.node').forEach(x => x.setAttribute('aria-pressed', x === n));
+  info(n.dataset.n);
+  if (e.detail === 0) { const b = $('ninfo').querySelector('.go:not([disabled])'); if (b) b.focus(); } // au clavier, on arrive droit sur le bouton
+});
+$('ninfo').addEventListener('click', e => {
+  const b = e.target.closest('[data-buy-node]'); if (!b || b.disabled) return;
+  const id = b.dataset.buyNode;
+  if (id === 'terreau') { const c = terreauCost(G.terreau); if (G.humus < c || !G.nodes.length) return; G.humus -= c; G.terreau++; announce(`Terreau, profondeur ${G.terreau}.`); }
+  else { if (nodeState(id) !== 'dispo') return; G.humus -= NODE[id].cost; G.nodes.push(id); announce(`${NODE[id].nom} acquis.`); }
+  saveLocal(); buildTree(); buildShop(); draw();
+  const nb = $('tree').querySelector(`[data-n="${id}"]`); if (nb) { nb.classList.add('neuf'); nb.focus({ preventScroll: true }); }
+});
+$('renewBtn').addEventListener('click', renew);
+// pastille sur l'onglet : il reste de l'Humus pour un savoir accessible
+function drawHumusTab() {
+  const n = Object.keys(NODE).filter(id => nodeState(id) === 'dispo').length, el = $('humusTab');
+  el.hidden = !n; el.textContent = n; $('t-arbre').setAttribute('aria-label', n ? `Arbre, ${n} savoir${n > 1 ? 's' : ''} à acquérir` : 'Arbre');
+}
+
+// ---------- arbre de classement ----------
+// Les joueurs sont posés sur un arbre : plus la sève récoltée en tout est grande, plus la branche est haute.
+const PALIERS = [['Graine', 0], ['Plantule', 3000], ['Arbrisseau', 1.2e6], ['Arbre', 3e8], ['Arbre remarquable', 1e10]];
+const court = x => x >= 1e9 ? fr0(x / 1e9) + ' Md' : x >= 1e6 ? fr0(x / 1e6) + ' M' : x >= 1e4 ? fr0(x / 1e3) + ' k' : fr(Math.floor(x)), fr0 = x => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+const palierDe = x => PALIERS.reduce((m, p, i) => x >= p[1] ? i : m, 0), PAR_PALIER = 8;
+let treeTab = 'savoirs', rankData = null, rankAt = 0;
+function setTreeTab(k) {
+  treeTab = k; $('treeTabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tt === k));
+  $('vTree').classList.toggle('rang', k === 'rang');
+  $('hTree').textContent = k === 'rang' ? 'Arbre des naturalistes' : 'Arbre des savoirs';
+  if (k === 'rang') drawRank(true);
+}
+$('treeTabs').addEventListener('click', e => { const b = e.target.closest('[data-tt]'); if (b) setTreeTab(b.dataset.tt); });
+async function drawRank(charger) {
+  const moi = score(G), u = cloudOn && Cloud.user(), i0 = palierDe(moi);
+  if (charger && cloudOn && Date.now() - rankAt > 20000) {
+    rankAt = Date.now(); $('rankMsg').textContent = 'Chargement du classement…';
+    try {
+      if (u) await pushCloud();
+      const [rows, place, prof] = await Promise.all([Cloud.leaderboard(50), Cloud.rank(moi), u ? Cloud.profile() : null]);
+      rankData = { rows, place, pseudo: prof && prof.pseudo };
+    } catch (e) { console.warn(e); rankData = null; rankAt = 0; $('rankMsg').textContent = 'Classement indisponible pour le moment.'; }
+  }
+  const R = rankData, lignes = PALIERS.map(() => []);
+  let vu = false;
+  if (R) R.rows.forEach((r, i) => { const m = !!R.pseudo && r.pseudo === R.pseudo; vu = vu || m; lignes[palierDe(r.total)].push({ n: i + 1, p: r.pseudo, t: r.total, m }); });
+  if (!vu) { const L = lignes[i0], k = L.findIndex(x => x.t <= moi); L.splice(k < 0 ? L.length : k, 0, { n: R && u ? R.place.devant + 1 : null, p: 'Toi', t: moi, m: true }); }
+  $('rankTree').innerHTML = PALIERS.map((p, i) => {
+    const L = lignes[i], mi = L.findIndex(x => x.m), V = L.slice(0, PAR_PALIER); if (mi >= PAR_PALIER) V[PAR_PALIER - 1] = L[mi];
+    return `<li class="etage e${i}${i === i0 ? ' ici' : ''}"><h3>${p[0]}<small>${i ? 'dès ' + court(p[1]) + ' sève' : 'premiers pas'}</small></h3><div class="feuilles">${V.map(x => `<span class="feuille${x.m ? ' moi' : ''}${x.n === 1 ? ' tete' : ''}">${x.n ? `<i>${fr(x.n)}</i>` : ''}<b>${esc(x.p)}</b><small>${court(x.t)}</small></span>`).join('') || '<span class="vide">Branche libre</span>'}${L.length > V.length ? `<span class="vide">et ${L.length - V.length} autres</span>` : ''}</div></li>`;
+  }).reverse().join('');
+  const nx = PALIERS[i0 + 1], dev = R && R.rows.filter(r => r.total > moi && r.pseudo !== R.pseudo).pop();
+  $('rankMe').innerHTML = `<b>${u && R ? `${fr(R.place.devant + 1)}${R.place.devant ? 'e' : 're'} place sur ${fr(Math.max(R.place.total, R.place.devant + 1))}` : PALIERS[i0][0]}</b>
+    <p>${big(moi)} sève récoltée en tout, tous cycles compris.</p>
+    ${nx ? `<div class="bar"><i style="width:${Math.max(2, (moi - PALIERS[i0][1]) / (nx[1] - PALIERS[i0][1]) * 100)}%;background:var(--gold)"></i></div><p class="note">Encore ${big(nx[1] - moi)} sève pour devenir ${nx[0]}.</p>` : '<p class="note">Tu es sur la plus haute branche.</p>'}
+    ${dev ? `<p class="note">Juste devant toi : ${esc(dev.pseudo)}, à ${big(dev.total - moi)} sève.</p>` : ''}
+    ${u ? '' : `<button class="go" type="button" id="rankLogin">${cloudOn ? 'Me connecter pour être classé' : 'Voir mon compte'}</button>`}`;
+  if (R) $('rankMsg').textContent = R.rows.length ? '' : 'Aucun joueur classé pour l’instant : la cime est libre.';
+  else if (!cloudOn) $('rankMsg').textContent = 'Le classement en ligne n’est pas joignable. Voici ta propre hauteur.';
+  $('rankList').innerHTML = R && R.rows.length ? R.rows.slice(0, 10).map((r, i) => `<li${R.pseudo === r.pseudo ? ' class="moi"' : ''}><span>${i + 1}. ${esc(r.pseudo)}</span><b>${court(r.total)}</b></li>`).join('') : '';
+  $('rankTop').hidden = !(R && R.rows.length);
+}
+$('rankMe').addEventListener('click', e => { if (e.target.id === 'rankLogin') acctOpen(true); });

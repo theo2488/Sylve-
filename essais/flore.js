@@ -1,4 +1,4 @@
-// Sylve, lot 2 : page d'essai de la flore (essai-flore.html).
+// Sylve, lot 2 : page d'essai de la flore (essais/flore.html).
 // Paramètres d'adresse : ?m=friche (cadre un milieu, ou « herbe »), ?e=chene (cadre une espèce), ?q=0|1|2 (qualité),
 // ?soleil=contre (contre-jour), ?z=3 (rapproche la caméra), ?y=.7 (hauteur visée, en fraction de la plante), ?nu=1 (sans panneau), ?t=3 (fige le temps), ?test=1 (tableau des triangles et du budget), ?atlas=h|l (montre un atlas).
 (function () {
@@ -10,7 +10,7 @@
   const BUDGET = { herbe: [250, 40], flottante: [250, 40], arbuste: [1500, 300], arbre: [5000, 800] };
 
   // ---------- liens du panneau ----------
-  const adr = o => { const p = new URLSearchParams(location.search); Object.keys(o).forEach(k => { if (o[k] === null) p.delete(k); else p.set(k, o[k]); }); const s = p.toString(); return 'essai-flore.html' + (s ? '?' + s : ''); };
+  const adr = o => { const p = new URLSearchParams(location.search); Object.keys(o).forEach(k => { if (o[k] === null) p.delete(k); else p.set(k, o[k]); }); const s = p.toString(); return 'flore.html' + (s ? '?' + s : ''); };
   function lien(parent, texte, href, courant) { const a = document.createElement('a'); a.textContent = texte; a.href = href; if (courant) a.setAttribute('aria-current', 'true'); parent.appendChild(a); }
   const navM = document.getElementById('milieux'), navO = document.getElementById('options');
   lien(navM, 'Tout', adr({ m: null, e: null }), !MILIEU && !ESPECE);

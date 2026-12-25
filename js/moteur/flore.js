@@ -14,22 +14,16 @@
 // Attributs : position, normal, uv, color, plus aFlore (x : poids de vent en unités de monde, y : translucidité).
 (function () {
   'use strict';
-  let T = typeof window !== 'undefined' ? window.THREE : null;
+  let T = window.THREE;
+  if (!T || !window.SylveGfx) return;
+  const { RNG, clamp, lisse, lerp, bruit, mixC, mulC } = window.SylveGfx.outils;
 
   // ---------- outils ----------
-  function RNG(s) { let a = s >>> 0; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-  const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
-  const lisse = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  const lerp = (a, b, t) => a + (b - a) * t;
   function hache(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-  function h2(ix, iz) { let n = Math.imul(ix, 374761393) + Math.imul(iz, 668265263) | 0; n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; }
-  function bruit(x, z) { const ix = Math.floor(x), iz = Math.floor(z); let fx = x - ix, fz = z - iz; fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz); return lerp(lerp(h2(ix, iz), h2(ix + 1, iz), fx), lerp(h2(ix, iz + 1), h2(ix + 1, iz + 1), fx), fz); }
   // couleurs : hex sRGB vers triplet linéaire
   const CC = {};
   function rvb(hex) { const n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
   function C(hex) { if (CC[hex]) return CC[hex]; const c = rvb(hex).map(v => Math.pow(v / 255, 2.2)); return (CC[hex] = c); }
-  const mixC = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-  const mulC = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
   const gris = k => [k, k, k];
   const BLANC = [1, 1, 1];
   // mélange de deux hex, résultat en chaîne css
@@ -1139,15 +1133,7 @@
     ctx.putImageData(img, 0, 0); return out;
   }
   function texture(c, srgb) { const t = new T.CanvasTexture(c); t.encoding = srgb ? T.sRGBEncoding : T.LinearEncoding; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; TEXS.push(t); return t; }
-  // Les uniformes partagés sont lus au moment de la compilation des shaders (premier rendu) : le lot 1 doit avoir créé
-  // window.SylveGfx.u avant ; ce qui manque est créé ici avec des valeurs par défaut.
-  function uniformes() {
-    const w = window; w.SylveGfx = w.SylveGfx || {}; const u = w.SylveGfx.u = w.SylveGfx.u || {};
-    if (!u.uTemps) u.uTemps = { value: 0 }; if (!u.uVent) u.uVent = { value: new T.Vector2(1, .4) };
-    if (!u.uSoleilDir) u.uSoleilDir = { value: new T.Vector3(-.5, .6, .4).normalize() }; if (!u.uSoleilCouleur) u.uSoleilCouleur = { value: new T.Color(1, .86, .66).multiplyScalar(3) };
-    if (!u.uNuit) u.uNuit = { value: 0 };
-    return u;
-  }
+  const uniformes = () => window.SylveGfx.u;
   // Vent : rafales le long de uVent (direction et force, 1 = brise nominale), frémissement fin ; le poids aFlore.x est une amplitude en unités de monde.
   const GLSL_VENT = [
     'attribute vec2 aFlore; uniform float uTemps; uniform vec2 uVent; varying float vFloreTr; varying vec3 vFlorePos;',

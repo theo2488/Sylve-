@@ -1,5 +1,5 @@
 // Sylve, moteur 3D, lot 1 : géographie, terrain et flancs rocheux.
-// La géographie (relief, milieux, mare, rivière, montagne) est reprise telle quelle de js/scene.js ;
+// La géographie (relief, milieux, mare, rivière, montagne) est reprise telle quelle de l'ancien moteur ;
 // le rendu (sol texturé, falaise en strates, dessous hérissé de pointes, rochers) vient de la direction A.
 (function () {
   'use strict';

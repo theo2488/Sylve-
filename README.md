@@ -3,10 +3,10 @@
 Sylve est un jeu incrémental en 3D, jouable dans le navigateur. Tu fais d'une friche un paysage vivant en t'appuyant sur les **services écosystémiques** :
 - chaque plante produit de la sève ;
 - une pépinière permet d'en acheter d'autres ;
-- des chantiers humains (semer, creuser une mare, planter une haie, renaturer une rivière…) révèlent un à un huit milieux cachés sous la brume ;
+- des chantiers humains (semer, creuser une mare, planter une haie, renaturer une rivière…) révèlent un à un neuf milieux cachés sous la brume ;
 - la montagne, elle, naît d'une cinématique sur le temps géologique.
 
-- **Univers** : nature de France tempérée, 8 biomes, 33 plantes et 20 animaux, chacun avec sa fiche écologique.
+- **Univers** : nature de France tempérée, 9 biomes, 37 plantes et 23 animaux, chacun avec sa fiche écologique.
 - **Technique** : site statique, HTML, CSS et JavaScript sans étape de build, avec three.js r128 fourni dans le dépôt.
 - **Comptes** (facultatifs) : Supabase, pour la connexion par lien e-mail ou GitHub, la sauvegarde en ligne et le classement.
 - **Hébergement** : GitHub Pages, déployé automatiquement à chaque push sur `main`.
@@ -105,11 +105,11 @@ node tools/simulate.js     # durée simulée jusqu'à chaque milieu
 node tools/tables.js       # met à jour docs/matrices.md
 ```
 
-Durées actuelles (simulation, premier cycle sans savoirs) : prairie ≈ 3 min 30, mare ≈ 9 min, haie ≈ 26 min, forêt ≈ 1 h 03, ripisylve ≈ 1 h 41, tourbière ≈ 2 h 53, montagne ≈ 4 h 21.
+Durées actuelles (`node tools/simulate.js`, un joueur prudent, sans rencontres ni savoirs) : prairie ≈ 3 min 30, mare ≈ 9 min, haie ≈ 26 min, forêt ≈ 1 h 17, ripisylve ≈ 3 h 16, tourbière ≈ 10 h 36. Les parties complètes, plus proches d'un vrai joueur, sont dans `docs/conception.md`, § 6.
 
 ## Feuille de route
 
-- [x] Île 3D, 8 biomes, scènes de biome, brume, pépinière, herbier
+- [x] Paysage continu au bord d'un étang littoral, 9 biomes, scènes de biome, brume, pépinière, herbier
 - [x] Chantiers de transition animés et cinématique de la montagne
 - [x] Sauvegarde locale validée, comptes Supabase, sauvegarde en ligne avec choix en cas de conflit, classement contrôlé côté serveur
 - [x] Rencontres (butin d'animaux) avec raretés, pitié, collection et sorties naturalistes
@@ -117,9 +117,9 @@ Durées actuelles (simulation, premier cycle sans savoirs) : prairie ≈ 3 min 3
 - [x] Renouveau (prestige), Humus et Arbre des savoirs jouable (16 savoirs, 4 pivots)
 - [x] Gains hors ligne plafonnés, pseudo modifiable, page de confidentialité, guide des premiers pas
 - [x] Qualité 3D automatique, polices et bibliothèques hébergées dans le dépôt, politique de sécurité du contenu
-- [x] Fiches avec nomenclature TAXREF, famille et liens vers l'INPN et GBIF pour les 40 espèces
+- [x] Fiches avec nomenclature TAXREF, famille et liens vers l'INPN et GBIF pour les 60 espèces
 - [ ] Textes écologiques détaillés, sourcés phrase par phrase (INPN, Tela Botanica, publications)
-- [x] Saisons, objectifs du cycle, 20 animaux, arbre de classement
+- [x] Saisons, objectifs du cycle, 23 animaux, arbre de classement
 - [ ] Extensions vers des biomes du monde
 
 ## Crédits

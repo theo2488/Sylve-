@@ -242,6 +242,22 @@
       const lb = brouette(); for (let i = 0; i < 4; i++) lb.add(tube, man, [-.1 + i * .09, .5, 0, 0, 0, .9, .8, .8, .8]);
       poser(maille(lb.geo(), mm), cx + .2, cz + .3).rotation.y = 2.2;
       etapes.push((t, dt, p) => { const i = Math.min(P.length - 1, Math.floor(p * P.length * 1.02)), e = P[i]; outil.position.set(e.x + .3, e.y, e.z + .12); outil.visible = p < .98; });
+    } else if (biome === 'marais') {
+      // dépoldérisation : la digue de terre est ouverte à la pelle, l'eau de l'étang remonte dans les chenaux
+      const pel = pelleteuse(), PIV = 1.9; objet.add(pel); accessoires.push(pel);
+      const tr = o.trace || [[cx - 4, cz], [cx - 1, cz + .5], [cx + 2, cz - .2], [cx + 4, cz]], pts = lisser(tr, 30), me = matEau(); me.color = new T.Color('#5f8a8c').convertSRGBToLinear(); voiles.push(me);
+      const eau = ruban(pts, k => .8 * smooth(1, .8, k) + .1, sol, .16, me); eau.renderOrder = 2; objet.add(eau);
+      const ib = Math.round(pts.length * .42), b0 = pts[ib], b1 = pts[ib + 1], l = Math.hypot(b1[0] - b0[0], b1[1] - b0[1]) || 1, ux = (b1[0] - b0[0]) / l, uz = (b1[1] - b0[1]) / l, levee = [];
+      for (let i = -4; i <= 4; i++) { const x = b0[0] - uz * i * .72, z = b0[1] + ux * i * .72, t0 = tas(i % 2 ? '#75593a' : '#6b4f33'); t0.position.set(x, sol(x, z) - .04, z); t0.rotation.y = i * 1.3; objet.add(t0); accessoires.push(t0); t0.userData.libre = true; levee.push({ t0, i }); }
+      const ax = b0[0] + ux * 2.2, az = b0[1] + uz * 2.2, cap = Math.atan2(uz, -ux); pel.position.set(ax, Math.max(sol(ax, az), -.34), az); pel.rotation.y = cap - PIV;
+      const lp = new Lot(), rg = C('#d8452e'), piq = []; lp.add(G.cyl6, C('#e9dfc6'), [0, .24, 0, 0, 0, 0, .022, .48, .022]); lp.add(G.cyl6, rg, [0, .43, 0, 0, 0, 0, .026, .1, .026]);
+      for (let i = 3; i < pts.length; i += 4) [-1, 1].forEach(s => { const x = pts[i][0] - uz * s * 1.0, z = pts[i][1] + ux * s * 1.0; piq.push({ x, y: sol(x, z), z }); });
+      groupesInst.push({ im: instances(lp.geo(), M.obj, piq), retard: -.5, etendue: .8 });
+      etapes.push((t, dt, p, anime) => {
+        pel.userData.anim(anime ? t / 6.5 : .36, PIV);
+        levee.forEach(({ t0, i }) => { const ouvre = Math.abs(i) < 2 ? 1 - smooth(.15, .6, p) : 1; t0.scale.set(.95, Math.max(.02, .95 * ouvre), .8); });
+        montrer(eau, clamp((p - .35) * 1.6, 0, 1));
+      });
     } else if (biome === 'tourbiere') {
       // remise en eau : de petits barrages de bois ferment les fossés de drainage, l'eau remonte derrière chacun
       const NF = 4, lp = new Lot(), fosses = [], eaux = [], planches = [];

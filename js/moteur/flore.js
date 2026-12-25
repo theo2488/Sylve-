@@ -1,5 +1,5 @@
 // Sylve, nouveau moteur 3D, lot 2 : la flore.
-// Les 33 plantes de js/data.js et la touffe d'herbe de fond, dans le style « naturaliste réaliste ».
+// Les 37 plantes de js/data.js et la touffe d'herbe de fond, dans le style « naturaliste réaliste ».
 // three.js r128 (UMD), script classique, aucune ressource externe : les textures sont peintes dans
 // deux atlas en canvas (herbacées, ligneux), les géométries sont procédurales et déterministes.
 // Interface : window.SylveFlore (voir docs/moteur.md).
@@ -1095,6 +1095,39 @@
     if (L) g.croix(.005, 0, 0, .03, .14, 1, { cel: 'drosHampe', rot: .5, w: .01 });
     else { g.croix(.005, 0, 0, .032, .15, 2, { cel: 'drosHampe', rot: .5, w: .012, c0: gris(1.1) }); g.croix(-.012, 0, .01, .026, .11, 2, { cel: 'drosHampe', rot: 2, w: .008, c0: gris(1.1) }); }
   });
+  // ---------- marais saumâtre ----------
+  esp('scirpe', 'herbe', 'h', .95, .24, .3, (g, L, r) => { // touffe dressée de tiges à trois angles, longues bractées, glomérule d'épillets bruns
+    const v0 = C('#4f7434'), v1 = C('#94ab56'), b0 = C('#5a3418'), b1 = C('#9a6a38');
+    for (let i = 0; i < (L ? 4 : 9); i++) g.ruban((r() - .5) * .16, -.05, (r() - .5) * .16, r() * 6.28, 1.45 - r() * .3, .6 + r() * .25, L ? .036 : .022, .35 + r() * .5, v0, v1, { segs: L ? 1 : 3, base: 1, forme: .15, haut: .5 });
+    [[.03, .72, .03], [-.09, .62, -.04], [.1, .8, -.07], [-.02, .66, .1]].slice(0, L ? 2 : 4).forEach((s, q) => {
+      if (L) g.trait([s[0] * .3, -.05, s[2] * .3], [s[0], s[1], s[2]], .011, v0, v1); else g.tige([s[0] * .3, -.05, s[2] * .3], [s[0], s[1], s[2]], .006, .004, v0, v1);
+      for (let k = 0; k < (L ? 1 : 4); k++) { const a = k * 1.7 + q, d = L ? 0 : .026; g.boule(s[0] + Math.cos(a) * d, s[1] - .01 + k * .008, s[2] + Math.sin(a) * d, L ? .032 : .014, L ? .04 : .03, L ? .032 : .014, b0, b1, L ? 4 : 5, L ? 2 : 3, { tr: .2 }); }
+      if (!L) for (let k = 0; k < 2; k++) g.ruban(s[0], s[1] - .01, s[2], q * 2 + k * 3 + .4, .9, .2, .01, 1.1, v0, v1, { segs: 2, base: 1, forme: .2, haut: .8 });
+    });
+  });
+  esp('obione', 'herbe', 'h', .34, .3, .32, (g, L, r) => { // sous-arbrisseau argenté, étalé, à feuilles ovales épaisses
+    g.ws = .1; const a0 = [1.75, 1.6, 2.3], a1 = [2.7, 2.35, 3.3];
+    for (let i = 0; i < (L ? 6 : 15); i++) { const a = i * 2.4 + r() * .5, d = Math.sqrt(r()) * .12; g.ruban(Math.cos(a) * d, 0, Math.sin(a) * d, a, .55 + r() * .75, .22 + r() * .12, L ? .12 : .085, -.35 + r() * .4, a0, a1, { cel: 'canTige', segs: L ? 1 : 2, haut: .9, tr: .4 }); }
+  });
+  esp('salicorne', 'herbe', 'h', .24, .18, .26, (g, L, r) => { // tiges charnues articulées, ramifiées en candélabre, vertes puis rouges aux extrémités
+    g.ws = .05; const v0 = C('#4d7a34'), v1 = C('#86b04a'), r1 = C('#b8443a');
+    for (let i = 0; i < (L ? 3 : 5); i++) {
+      const a = i * 2.4 + r(), d = .02 + r() * .08, x = Math.cos(a) * d, z = Math.sin(a) * d, H = .15 + r() * .08, bout = mixC(v1, r1, .25 + r() * .75);
+      if (L) { g.trait([x, 0, z], [x * 1.4, H, z * 1.4], .02, v0, bout); continue; }
+      g.tige([x, 0, z], [x * 1.3, H, z * 1.3], .009, .007, v0, bout, null, { segs: 2 });
+      for (let k = 0; k < 4; k++) { const b = a + k * 1.57, h = H * (.3 + (k >> 1) * .28), l = .05 - (k >> 1) * .008; g.tige([x * 1.15, h, z * 1.15], [x * 1.15 + Math.cos(b) * l * .6, h + l * 1.3, z * 1.15 + Math.sin(b) * l * .6], .0075, .0065, mixC(v0, bout, .4), bout, null, { segs: 1 }); }
+    }
+  });
+  esp('limonium', 'herbe', 'h', .42, .22, .28, (g, L, r) => { // rosette de feuilles coriaces, hampes ramifiées couvertes de petites fleurs violettes
+    const v0 = C('#4f7a3a'), v1 = C('#87a552');
+    for (let i = 0; i < (L ? 3 : 7); i++) g.ruban(0, .004, 0, i * (L ? 2.1 : .9) + r() * .3, .5 + r() * .35, .16 + r() * .04, .05, .3, tt(r, .85), tt(r, 1.1), { cel: 'arnicaFeuille', segs: L ? 1 : 2, haut: .8 });
+    for (let s = 0; s < (L ? 2 : 3); s++) {
+      const a = s * 2.1 + r(), x = Math.cos(a) * .06, z = Math.sin(a) * .06, H = .24 + r() * .06;
+      if (L) g.trait([0, 0, 0], [x, H, z], .009, v0, v1); else g.tige([0, 0, 0], [x, H, z], .004, .003, v0, v1, null, { segs: 2 });
+      g.croix(x, H - .04, z, .2, .15, 2, { cel: 'reineFleur', rot: a, c0: [.34, .2, .72], c1: [.5, .3, .95], tr: .7 });
+      if (!L) g.disque(x, H + .06, z, .09, 6, -.25, { cel: 'reineFleur', c0: [.48, .29, .92], tr: .7 });
+    }
+  });
   // ---------- ligneux ----------
   ['aubepine', 'noisetier', 'sureau', 'prunellier'].forEach(id => esp(id, 'arbuste', 'l', ARBRES[id].hauteur, ARBRES[id].rayon, .75, (g, L) => arbre(g, ARBRES[id], L, ESP[id].graine)));
   ['chene', 'hetre', 'saule', 'aulne', 'peuplier'].forEach(id => esp(id, 'arbre', 'l', ARBRES[id].hauteur, ARBRES[id].rayon, Math.min(1.1, ARBRES[id].rayon * .8), (g, L) => arbre(g, ARBRES[id], L, ESP[id].graine)));
@@ -1235,7 +1268,7 @@
     if (!T) T = window.THREE;
     const g = new GB(e.atlas, lod); e.gen(g, lod, RNG(e.graine + 1)); const geo = g.geo(); geo.name = 'flore-' + id + '-' + lod; return geo;
   }
-  const TEINTES = { friche: '#8a9248', prairie: '#679a36', mare: '#58913c', bocage: '#5f9238', foret: '#46752e', ripisylve: '#5c8c3a', montagne: '#74964c', tourbiere: '#93904a' };
+  const TEINTES = { friche: '#8a9248', prairie: '#679a36', mare: '#58913c', bocage: '#5f9238', foret: '#46752e', ripisylve: '#5c8c3a', montagne: '#74964c', tourbiere: '#93904a', marais: '#7f9a58' };
   const especes = {}; Object.keys(ESP).forEach(id => { const e = ESP[id]; especes[id] = { type: e.type, hauteur: e.hauteur, emprise: e.emprise, rayonClic: e.rayonClic }; });
   window.SylveFlore = {
     especes,

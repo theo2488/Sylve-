@@ -16,7 +16,8 @@ A = Approvisionnement, R = Régulation, S = Soutien, C = Culturel. VE = A + R + 
 | 5 | Forêt tempérée | 3 | 5 | 5 | 4 | Stock de carbone, habitat | Canicule (ombre et fraîcheur) | Planter une forêt | 50 000 | 24 000 · 10 000 |
 | 6 | Ripisylve | 3 | 5 | 4 | 3 | Tenue des berges | Crue | Renaturer la rivière | 1 200 000 | 500 000 · 180 000 |
 | 7 | Tourbière | 1 | 5 | 5 | 3 | Stock de carbone millénaire | Toutes : elle amortit les chocs | Réhumidifier la tourbière | 25 000 000 | 8 000 000 · 2 800 000 |
-| 8 | Montagne | 3 | 4 | 3 | 4 | Protection contre les chutes de pierres | Avalanche, glissement de terrain | Le temps long | 300 000 000 | aucun (cinématique) |
+| 8 | Marais saumâtre | 2 | 5 | 5 | 4 | Carbone bleu, nourricerie | Tempête et submersion marine | Rouvrir le marais à la mer | 110 000 000 | 32 000 000 · 11 000 000 |
+| 9 | Montagne | 3 | 4 | 3 | 4 | Protection contre les chutes de pierres | Avalanche, glissement de terrain | Le temps long | 600 000 000 | aucun (cinématique) |
 
 ## Plantes
 
@@ -86,14 +87,23 @@ Rendement en sève par minute et par pied ; prix du premier achat (chaque achat 
 | Canneberge | *Vaccinium oxycoccos* | 3 | 2 | 2 | 3 | 10 | 100 | 1 200 | — | Petite baie sauvage qui rampe sur les sphaignes. Elle diffère de la canneberge cultivée d'Amérique. |
 | Droséra | *Drosera rotundifolia* | 0 | 1 | 1 | 5 | 7 | 50 | 600 | — | Plante carnivore protégée en France. Ses poils gluants capturent des insectes, ce qui compense la pauvreté du sol en azote. |
 
+### Marais saumâtre
+
+| Espèce | Nom latin | A | R | S | C | VE | Sève/min | Prix | Sensible à | Écologie |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Scirpe maritime | *Bolboschoenus maritimus* | 1 | 5 | 4 | 2 | 12 | 400 | 4 800 | — | Plante typique des eaux saumâtres. Ses touffes serrées bordent les chenaux et les mares du marais, entre la roselière d'eau douce et les plantes du sel. |
+| Obione faux-pourpier | *Halimione portulacoides* | 1 | 5 | 5 | 1 | 12 | 500 | 6 000 | — | Petit arbrisseau argenté des prés salés, installé surtout au bord des chenaux. Ses feuilles épaisses et ses tiges qui s'enracinent retiennent les sédiments. |
+| Salicorne d'Europe | *Salicornia europaea* | 4 | 3 | 3 | 4 | 14 | 300 | 3 600 | — | Plante charnue et comestible des vases salées. Elle fait partie des espèces qui poussent les premières là où la mer revient, et rougit à l'automne. |
+| Lilas de mer | *Limonium vulgare* | 0 | 3 | 2 | 5 | 10 | 200 | 2 400 | — | Aussi appelé statice ou saladelle commune. En été, ses panicules violettes colorent les prés salés de la façade atlantique. |
+
 ### Montagne
 
 | Espèce | Nom latin | A | R | S | C | VE | Sève/min | Prix | Sensible à | Écologie |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Sapin pectiné | *Abies alba* | 4 | 5 | 3 | 3 | 15 | 360 | 4 320 | Scolytes | Il forme des forêts de protection qui retiennent la neige et les pierres sur les pentes. |
-| Myrtille | *Vaccinium myrtillus* | 4 | 2 | 3 | 3 | 12 | 360 | 4 320 | — | Elle couvre les sous-bois acides. Ses baies nourrissent les oiseaux, les mammifères et les cueilleurs. |
-| Gentiane jaune | *Gentiana lutea* | 3 | 1 | 1 | 4 | 9 | 120 | 1 440 | — | Elle peut vivre plus de cinquante ans. Sa racine sert aux liqueurs, et sa cueillette est réglementée. |
-| Arnica | *Arnica montana* | 3 | 1 | 1 | 4 | 9 | 120 | 1 440 | — | Plante médicinale des prairies d'altitude acides, dont la cueillette est réglementée. |
+| Sapin pectiné | *Abies alba* | 4 | 5 | 3 | 3 | 15 | 600 | 7 200 | Scolytes | Il forme des forêts de protection qui retiennent la neige et les pierres sur les pentes. |
+| Myrtille | *Vaccinium myrtillus* | 4 | 2 | 3 | 3 | 12 | 600 | 7 200 | — | Elle couvre les sous-bois acides. Ses baies nourrissent les oiseaux, les mammifères et les cueilleurs. |
+| Gentiane jaune | *Gentiana lutea* | 3 | 1 | 1 | 4 | 9 | 200 | 2 400 | — | Elle peut vivre plus de cinquante ans. Sa racine sert aux liqueurs, et sa cueillette est réglementée. |
+| Arnica | *Arnica montana* | 3 | 1 | 1 | 4 | 9 | 200 | 2 400 | — | Plante médicinale des prairies d'altitude acides, dont la cueillette est réglementée. |
 
 ## Animaux (rencontres)
 
@@ -119,3 +129,6 @@ Rendement en sève par minute et par pied ; prix du premier achat (chaque achat 
 | Nacré de la canneberge | *Boloria aquilonaris* | Tourbière | Épique | 0 | 3 | 1 | 5 | Tourbière +50 % pendant 15 min et 10 min d’Émerveillement. | Papillon des tourbières : sa chenille se nourrit de la canneberge. L'assèchement des tourbières le menace. |
 | Chamois | *Rupicapra rupicapra* | Montagne | Rare | 1 | 2 | 3 | 4 | Montagne +40 % pendant 10 min. | Ses sabots souples accrochent la roche des pentes raides. Les jeunes naissent au printemps. |
 | Apollon | *Parnassius apollo* | Montagne | Épique | 0 | 3 | 1 | 5 | Montagne +50 % pendant 15 min et 15 min d’Émerveillement. | Grand papillon blanc de montagne. Sa chenille se nourrit d'orpins et de joubarbes. L'espèce est protégée en France. |
+| Pélodyte ponctué | *Pelodytes punctatus* | Marais saumâtre | Peu commune | 0 | 3 | 2 | 3 | Marais et mare +20 % pendant 10 min. | Petit amphibien svelte de 3 à 5 cm, à la pupille verticale. Discret, il s'abrite sous la végétation et fréquente aussi les marais saumâtres. |
+| Avocette élégante | *Recurvirostra avosetta* | Marais saumâtre | Rare | 0 | 2 | 2 | 5 | Marais +40 % pendant 10 min et 5 min d’Émerveillement. | Elle balance son bec retroussé de droite et de gauche dans l'eau et la vase pour trouver au toucher petits crustacés, vers et insectes. |
+| Leste à grands stigmas | *Lestes macrostigma* | Marais saumâtre | Épique | 0 | 3 | 1 | 5 | Marais +50 % pendant 15 min et 10 min d’Émerveillement. | Demoiselle vert métallique poudrée de bleu, classée « en danger ». Elle a été redécouverte en 2023 dans le marais de Tasdon, à La Rochelle, après sa restauration. |

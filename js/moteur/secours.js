@@ -89,7 +89,7 @@
         mHerbe = mHerbe || vent(new T.MeshStandardMaterial({ vertexColors: true, roughness: .95, metalness: 0 }));
         return { geometrie: gHerbe[lod], materiau: mHerbe };
       },
-      solTeinte(b) { return new T.Color({ friche: '#a9a252', prairie: '#5f9a35', mare: '#4f8f38', bocage: '#55953a', foret: '#3f7a30', ripisylve: '#4f8f40', tourbiere: '#8a8a3c', montagne: '#6a9a45' }[b] || '#5f9a35').convertSRGBToLinear(); }
+      solTeinte(b) { return new T.Color({ friche: '#a9a252', prairie: '#5f9a35', mare: '#4f8f38', bocage: '#55953a', foret: '#3f7a30', ripisylve: '#4f8f40', tourbiere: '#8a8a3c', marais: '#7f9a58', montagne: '#6a9a45' }[b] || '#5f9a35').convertSRGBToLinear(); }
     };
   }
   function fauneSimple() {

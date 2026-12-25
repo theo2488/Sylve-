@@ -72,7 +72,7 @@
     const o = new T.Mesh(new T.SphereGeometry(350, 32, 20), m); o.frustumCulled = false; o.renderOrder = -10; return o;
   }
 
-  const JOUR = { sol: new T.Color(1, .82, .6), iSol: 3.0, ciel: new T.Color(.56, .70, .98), terre: new T.Color(.78, .70, .58), iHemi: .68, brume: G.decor ? new T.Color(.66, .74, .86) : new T.Color(.86, .76, .66) };
+  const JOUR = { sol: new T.Color(1, .82, .6), iSol: 3.0, ciel: new T.Color(.56, .70, .98), terre: new T.Color(.78, .70, .58), iHemi: .68, brume: new T.Color(.66, .74, .86) };
   const NUIT = { sol: new T.Color(.56, .68, 1), iSol: .95, ciel: new T.Color(.22, .32, .62), terre: new T.Color(.06, .09, .12), iHemi: .55, brume: new T.Color(.035, .06, .12) };
   const DIR0 = u.uSoleilDir.value.clone();
 
@@ -80,7 +80,7 @@
     creer(scene, rendu) {
       const renderer = rendu.renderer;
       const dome = domeCiel(1, rendu.qualite === 0); scene.add(dome);
-      scene.fog = new T.FogExp2(JOUR.brume.clone(), .0036);
+      scene.fog = new T.FogExp2(JOUR.brume.clone(), .0040);
       const soleil = new T.DirectionalLight(JOUR.sol.clone(), JOUR.iSol);
       soleil.position.copy(DIR0).multiplyScalar(45); scene.add(soleil, soleil.target);
       soleil.castShadow = true;

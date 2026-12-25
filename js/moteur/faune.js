@@ -420,6 +420,24 @@
     return { corps, tete: h.geo(), queue: q.geo(), aile: a.geo(), mCorps: matPoil(.8, .0015) };
   };
 
+  // ----- avocette : échassier blanc et noir, longues pattes gris bleu, bec fin retroussé -----
+  MODELES.avocette = function () {
+    const bl = C('#f6f5ef'), no = C('#17181b'), patte = C('#7f97a8'), bec = C('#1a1a1c');
+    const b = new B(); b.grain = .05;
+    b.loft(affiner([[-.19, .33, .01, .01, .01], [-.15, .33, .04, .035, .03], [-.06, .335, .072, .066, .07], [.03, .345, .07, .066, .068], [.1, .37, .046, .05, .05], [.13, .4, .03, .034, .03]], 14).map(a => ({ c: [0, a[1], a[0]], rx: a[2], ry: a[3], ryb: a[4] })), S(18), (k, sa, ca, p) =>
+      sa > .15 && Math.abs(ca) > .35 && ((p[2] < -.04 && Math.abs(ca) > .62) || Math.abs(p[2] - .02) < .022) ? no : bl, { uvk: 20 }); // deux bandes noires sur l'aile, pointe noire
+    b.tube([[0, .4, .12], [0, .47, .15], [0, .53, .145]], [.028, .02, .019], S(9), bl);
+    [-1, 1].forEach(s => {
+      b.tube([[s * .025, .29, -.01], [s * .027, .15, -.02], [s * .027, .0, .0]], [.0085, .007, .006], 5, patte);
+      [[0, .05], [.028, .036], [-.028, .036]].forEach(d => b.tube([[s * .027, .005, 0], [s * .027 + d[0], .003, d[1]]], [.005, .003], 3, patte));
+    });
+    const h = new B(); h.grain = .04;
+    h.ell([0, 0, 0], [.027, .027, .034], (dx, dy, dz) => dy > .12 || (dz < -.3 && dy > -.7) ? no : bl, S(14), S(10));
+    h.tube([[0, -.004, .028], [0, -.014, .07], [0, -.014, .115], [0, .004, .16]], [.0065, .0045, .003, .0014], 5, bec);
+    [-1, 1].forEach(s => h.ell([s * .022, .004, .012], [.0045, .005, .005], C('#050506'), 6, 4));
+    return { corps: b.geo(), tete: h.geo(), mCorps: matPoil(.8, .0012) };
+  };
+
   // ----- chevreuil -----
   MODELES.chevreuil = function () {
     const roux = C('#a5633a'), roux2 = C('#8a4f2e'), clair = C('#c79a70'), creme = C('#efe6d2'), sombre = C('#4a3324'), no = C('#16120f'), gris = C('#8a7460'), bois = C('#6a543c'), rose = C('#c9a590');
@@ -489,6 +507,8 @@
     nacre: { base: 'machaon', ech: .7, pal: { '#f1d24a': '#8a4a1e' }, aile: { fond: '#e88a32', base: '#a9551f', bord: '#3a2216', lb: 12, points: 26, g: 8 } },
     apollon: { base: 'machaon', ech: 1.1, pal: { '#f1d24a': '#b9b3a4' }, aile: { fond: '#f4f0e6', base: '#9d988c', bord: '#c9c4b8', lb: 20, haut: [[120, 50, 11, '#1b1916'], [166, 38, 10, '#1b1916'], [92, 84, 9, '#1b1916']], bas: [[60, 160, 13, '#1b1916', '#d9372a'], [88, 192, 13, '#1b1916', '#d9372a']] } },
     calopteryx: { base: 'libellule', ech: .8, tache: 0x24408c, pal: { '#5c9a2e': '#1c4a8c', '#8fc24a': '#2f7fc0', '#1c78cc': '#1a3f9a', '#5ab0f2': '#3fb0c8', '#2c8c8a': '#1a2a4a', '#72d4c2': '#4a6fa0' } },
+    pelodyte: { base: 'grenouille', ech: .72, pal: { '#6aa835': '#8f9a6a', '#8fc24a': '#a3a878', '#3f6a22': '#3f7a34', '#e2e3b8': '#e6e2cc', '#c9a33a': '#c98a3a' } },
+    leste: { base: 'libellule', ech: .72, tache: 0x3a5a78, pal: { '#5c9a2e': '#2f6a5a', '#8fc24a': '#7fa8c8', '#1c78cc': '#2f7a62', '#5ab0f2': '#8fb4d6', '#2c8c8a': '#1f4a44', '#72d4c2': '#8aa8c0' } },
     crapaud: { base: 'grenouille', ech: 1.15, pal: { '#6aa835': '#8a6a44', '#8fc24a': '#9a7a50', '#3f6a22': '#5a4228', '#e2e3b8': '#cdbd98', '#c9a33a': '#d0702a' } },
     rousse: { base: 'grenouille', ech: .95, pal: { '#6aa835': '#a8713a', '#8fc24a': '#c08a4a', '#3f6a22': '#4a2f1a', '#e2e3b8': '#e6d8b0' } },
     rougegorge: { base: 'mesange', pal: { '#141518': '#d9652a', '#eccf30': '#e8753a', '#6e8a3a': '#7a6a4a', '#5b6f88': '#77684a', '#44556c': '#5f5238', '#f4f2ea': '#d9652a' } },
@@ -669,6 +689,20 @@
     return { objet, corps, rayonClic: .5, maj, materiaux: [m.mCorps] };
   };
 
+  FABRIQUES.avocette = function (opt) { // elle avance à petits pas et fauche la vase du bec, de droite et de gauche
+    const m = modele('avocette'), objet = new T.Group(), corps = new T.Group(), cou = new T.Group(); objet.add(corps);
+    corps.add(maille(m.corps, m.mCorps)); cou.position.set(0, .54, .15); cou.add(maille(m.tete, m.mCorps)); corps.add(cou);
+    const r = RNG(31 + ((opt && opt.graine) || 0)), ph = r() * 9, s = { h: 0 };
+    function maj(t, dt, survol) {
+      if (RM()) { corps.rotation.set(.12, .4, 0); cou.rotation.set(.35, 0, 0); return; }
+      s.h = vers(s.h, +survol || 0, dt, 6);
+      const k = (1 - s.h) * smooth(-.2, .3, Math.sin(t * .35 + ph)), f = Math.sin(t * 3.2 + ph);
+      corps.position.set(Math.sin(t * .13 + ph) * .5, Math.abs(Math.sin(t * 2.4)) * .006 * k, Math.cos(t * .17 + ph) * .3);
+      corps.rotation.set(.34 * k, Math.sin(t * .13 + ph) * 1.4 + f * .1 * k, 0); cou.rotation.set(.5 * k + s.h * -.1, f * .5 * k, 0, 'YXZ');
+    }
+    return { objet, corps, rayonClic: .55, maj, materiaux: [m.mCorps] };
+  };
+
   FABRIQUES.mesange = function (opt) {
     const m = modele('mesange'), objet = new T.Group(), corps = new T.Group(); objet.add(corps);
     const tronc = new T.Group(); corps.add(tronc);   // le corps bascule, les pattes suivent
@@ -759,7 +793,7 @@
       machaon: { appui: 'sol', rayon: 1.6, hauteur: 1.4 }, bourdon: { appui: 'sol', rayon: 1, hauteur: .75 },
       libellule: { appui: 'eau', rayon: 1.6, hauteur: .85 }, grenouille: { appui: 'eau ou berge', rayon: .35, hauteur: .2 },
       herisson: { appui: 'sol', rayon: .9, hauteur: .32 }, mesange: { appui: 'perchoir', rayon: .8, hauteur: .3 },
-      chevreuil: { appui: 'sol', rayon: .7, hauteur: 1.4 }
+      chevreuil: { appui: 'sol', rayon: .7, hauteur: 1.4 }, avocette: { appui: 'vase', rayon: .8, hauteur: .7 }
     },
     variantes: Object.keys(VARIANTES),
     init(three, o) { T = three || window.THREE; Q = o && o.qualite != null ? o.qualite : 2; RMF = !!(o && o.mouvementReduit); for (const k in cache) delete cache[k]; _poil = _aileClaire = _aileMachaon = null; },

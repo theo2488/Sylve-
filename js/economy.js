@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   // Sève par minute et par point de Soutien : petites valeurs au début, croissance par biome.
-  const TIER = { friche: .1, prairie: .3, mare: 1, bocage: 3, foret: 8, ripisylve: 20, tourbiere: 50, montagne: 120 };
+  const TIER = { friche: .1, prairie: .3, mare: 1, bocage: 3, foret: 8, ripisylve: 20, tourbiere: 50, marais: 100, montagne: 200 };
   // Chantiers : chaque milieu se gagne par une intervention humaine (sauf la montagne).
   const PROJ = {
     prairie: { t: 'Semer une prairie fleurie', reveal: 20, cost: [30, 0], dur: 20, what: "Semer un mélange de graines de fleurs sauvages d'origine locale sur une partie de la friche.", why: "Les fleurs nourrissent les pollinisateurs, et les graminées protègent le sol de l'érosion." },
@@ -12,7 +12,8 @@
     foret: { t: 'Planter une forêt', reveal: 50000, cost: [24000, 10000], dur: 45, what: "Planter de jeunes chênes et hêtres, protégés par des manchons contre la dent du gibier.", why: "Les arbres stockent du carbone pendant des siècles et rafraîchissent le sol sous leur couvert." },
     ripisylve: { t: 'Renaturer la rivière', reveal: 1.2e6, cost: [500000, 180000], dur: 50, what: "Rouvrir le lit de la rivière, lui rendre ses courbes et replanter ses berges.", why: "Une rivière vivante ralentit les crues, filtre l'eau et relie les milieux entre eux." },
     tourbiere: { t: 'Réhumidifier la tourbière', reveal: 2.5e7, cost: [8e6, 2.8e6], dur: 55, what: "Boucher les fossés de drainage avec de petits barrages de bois pour que l'eau remonte.", why: "Gorgée d'eau, la sphaigne revient et la tourbe recommence à stocker du carbone." },
-    montagne: { t: 'Le temps long', reveal: 3e8, cost: [0, 0], dur: 0, cine: true, what: "Aucun chantier humain ne fabrique une montagne. Observe le temps géologique faire son œuvre.", why: "Les montagnes naissent de la collision des plaques tectoniques, sur des dizaines de millions d'années." }
+    marais: { t: 'Rouvrir le marais à la mer', reveal: 1.1e8, cost: [3.2e7, 1.1e7], dur: 60, what: "Ouvrir une brèche dans la digue et dégager les chenaux, pour que la marée et ses sédiments reviennent dans l'ancien polder.", why: "Les plantes du sel recolonisent la vase et y enfouissent du carbone. Le marais amortit aussi les tempêtes et abrite les jeunes poissons." },
+    montagne: { t: 'Le temps long', reveal: 6e8, cost: [0, 0], dur: 0, cine: true, what: "Aucun chantier humain ne fabrique une montagne. Observe le temps géologique faire son œuvre.", why: "Les montagnes naissent de la collision des plaques tectoniques, sur des dizaines de millions d'années." }
   };
   const yieldS = o => Math.max(o.S, .5) * TIER[o.biome] / 60;      // sève par seconde et par objet
   const PRICE_K = 12, GROWTH = 1.15;
@@ -38,14 +39,14 @@
   const cover = id => WOODY.includes(id) ? 4 : 1;
   const DOM = [.5, .65, .8]; // vigilance, stress, dégradation
   const penalty = q => q > DOM[2] ? .3 : q > DOM[1] ? .6 : q > DOM[0] ? .85 : 1;
-  // Nombre d'objets présents au départ sur l'île (valeurs nominales de js/moteur/scene3.js ;
+  // Nombre d'objets présents au départ sur la parcelle (valeurs nominales de js/moteur/scene3.js ;
   // le placement réel peut en perdre quelques-uns). Sert à la simulation et au mode sans 3D.
   const START = {
     polytric: 26, trefle: 22, pissenlit: 22, ortie: 16, dactyle: 26, luzerne: 18, sauge: 20, marguerite: 24, coquelicot: 26,
     roseau: 22, massette: 14, iris: 14, nenuphar: 13, aubepine: 4, noisetier: 3, sureau: 3, prunellier: 3,
     chene: 7, hetre: 5, lierre: 20, ail: 22, saule: 4, aulne: 4, peuplier: 3, reine: 16,
-    sphaigne: 26, linaigrette: 22, canneberge: 12, drosera: 12, sapin: 9, myrtille: 5, gentiane: 12, arnica: 14,
-    paon: 1, chardonneret: 1, azure: 1, crapaud: 1, rougegorge: 1, pic: 1, cerf: 1, martin: 1, calopteryx: 1, rousse: 1, nacre: 1, chamois: 1, apollon: 1,
+    sphaigne: 26, linaigrette: 22, canneberge: 12, drosera: 12, scirpe: 22, obione: 20, salicorne: 26, limonium: 18, sapin: 9, myrtille: 5, gentiane: 12, arnica: 14,
+    paon: 1, chardonneret: 1, azure: 1, crapaud: 1, rougegorge: 1, pic: 1, cerf: 1, martin: 1, calopteryx: 1, rousse: 1, nacre: 1, chamois: 1, apollon: 1, pelodyte: 1, avocette: 1, leste: 1,
     machaon: 1, bourdon: 2, libellule: 1, grenouille: 1, herisson: 1, mesange: 1, chevreuil: 1
   };
   // Renouveau (prestige) : on repart de la friche avec de l'Humus, calculé sur la sève récoltée pendant le cycle.
@@ -124,6 +125,9 @@
     calopteryx: { b: ['ripisylve'], m: 1.25, d: 600, txt: 'Ripisylve +25 % pendant 10 min' },
     rousse: { b: ['tourbiere', 'mare'], m: 1.2, d: 600, txt: 'Tourbière et mare +20 % pendant 10 min' },
     nacre: { b: ['tourbiere'], m: 1.5, d: 900, emerv: 600, txt: 'Tourbière +50 % pendant 15 min et 10 min d’Émerveillement' },
+    pelodyte: { b: ['marais', 'mare'], m: 1.2, d: 600, txt: 'Marais et mare +20 % pendant 10 min' },
+    avocette: { b: ['marais'], m: 1.4, d: 600, emerv: 300, txt: 'Marais +40 % pendant 10 min et 5 min d’Émerveillement' },
+    leste: { b: ['marais'], m: 1.5, d: 900, emerv: 600, txt: 'Marais +50 % pendant 15 min et 10 min d’Émerveillement' },
     chamois: { b: ['montagne'], m: 1.4, d: 600, txt: 'Montagne +40 % pendant 10 min' },
     apollon: { b: ['montagne'], m: 1.5, d: 900, emerv: 900, txt: 'Montagne +50 % pendant 15 min et 15 min d’Émerveillement' }
   };
@@ -132,8 +136,8 @@
   const GOALS = {
     obs: { n: s => pas(5, s), t: n => `Observer ${n} rencontres` },
     sorties: { n: s => pas(3, s), t: n => `Faire ${n} sorties naturalistes` },
-    especes: { n: s => pas(4, s), max: 33, t: n => `Planter 5 pieds de ${n} espèces différentes` },
-    paliers: { n: s => pas(6, s), max: 132, t: n => `Atteindre ${n} paliers d’espèce` },
+    especes: { n: s => pas(4, s), max: 37, t: n => `Planter 5 pieds de ${n} espèces différentes` },
+    paliers: { n: s => pas(6, s), max: 148, t: n => `Atteindre ${n} paliers d’espèce` },
     plants: { n: s => pas(60, s), max: 2600, t: n => `Planter ${n} pieds` }
   };
   const goalSet = (runs, s) => {

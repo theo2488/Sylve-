@@ -31,6 +31,9 @@ window.SYLVE = {
     { id: 'tourbiere', nom: 'Tourbière', A: 1, R: 5, S: 5, C: 3, signe: 'Stock de carbone millénaire',
       contre: 'Toutes : elle amortit les chocs',
       eco: "Gorgée d'eau, la tourbe se décompose à peine et accumule le carbone pendant des milliers d'années. Les tourbières couvrent environ 3 % des terres et stockent deux fois plus de carbone que toutes les forêts du monde (PNUE)." },
+    { id: 'marais', nom: 'Marais saumâtre', A: 2, R: 5, S: 5, C: 4, signe: 'Carbone bleu, nourricerie',
+      contre: 'Tempête et submersion marine',
+      eco: "Là où l'eau douce rencontre l'eau de mer, les plantes du marais retiennent les vases et y enfouissent du carbone : c'est le « carbone bleu ». Dans ces sols salés et pauvres en oxygène, la matière végétale se décompose mal. En baie de l'Aiguillon, les prés salés voisins captent en moyenne 9 tonnes de CO2 par hectare et par an (La Rochelle Université, 2025)." },
     { id: 'montagne', nom: 'Montagne', A: 3, R: 4, S: 3, C: 4, signe: 'Protection contre les chutes de pierres',
       contre: 'Avalanche, glissement de terrain',
       eco: "Les forêts de pente retiennent la neige et les pierres. Plus haut, les pelouses d'altitude abritent une flore adaptée au froid, souvent rare et protégée." }
@@ -110,7 +113,16 @@ window.SYLVE = {
     { id: 'canneberge', nom: 'Canneberge', latin: 'Vaccinium oxycoccos', biome: 'tourbiere', A: 3, R: 2, S: 2, C: 3,
       eco: "Petite baie sauvage qui rampe sur les sphaignes. Elle diffère de la canneberge cultivée d'Amérique." },
     { id: 'drosera', nom: 'Droséra', latin: 'Drosera rotundifolia', biome: 'tourbiere', A: 0, R: 1, S: 1, C: 5,
-      eco: "Plante carnivore protégée en France. Ses poils gluants capturent des insectes, ce qui compense la pauvreté du sol en azote." }
+      eco: "Plante carnivore protégée en France. Ses poils gluants capturent des insectes, ce qui compense la pauvreté du sol en azote." },
+    // Marais saumâtre, de l'eau la moins salée à la plus salée
+    { id: 'scirpe', nom: 'Scirpe maritime', latin: 'Bolboschoenus maritimus', biome: 'marais', A: 1, R: 5, S: 4, C: 2,
+      eco: "Plante typique des eaux saumâtres. Ses touffes serrées bordent les chenaux et les mares du marais, entre la roselière d'eau douce et les plantes du sel." },
+    { id: 'obione', nom: 'Obione faux-pourpier', latin: 'Halimione portulacoides', biome: 'marais', A: 1, R: 5, S: 5, C: 1,
+      eco: "Petit arbrisseau argenté des prés salés, installé surtout au bord des chenaux. Ses feuilles épaisses et ses tiges qui s'enracinent retiennent les sédiments." },
+    { id: 'salicorne', nom: "Salicorne d'Europe", latin: 'Salicornia europaea', biome: 'marais', A: 4, R: 3, S: 3, C: 4,
+      eco: "Plante charnue et comestible des vases salées. Elle fait partie des espèces qui poussent les premières là où la mer revient, et rougit à l'automne." },
+    { id: 'limonium', nom: 'Lilas de mer', latin: 'Limonium vulgare', biome: 'marais', A: 0, R: 3, S: 2, C: 5,
+      eco: "Aussi appelé statice ou saladelle commune. En été, ses panicules violettes colorent les prés salés de la façade atlantique." }
   ],
 
   animaux: [
@@ -153,7 +165,13 @@ window.SYLVE = {
     { id: 'chamois', nom: "Chamois", latin: 'Rupicapra rupicapra', biome: 'montagne', rarete: 'Rare', A: 1, R: 2, S: 3, C: 4,
       eco: "Ses sabots souples accrochent la roche des pentes raides. Les jeunes naissent au printemps." },
     { id: 'apollon', nom: "Apollon", latin: 'Parnassius apollo', biome: 'montagne', rarete: 'Épique', A: 0, R: 3, S: 1, C: 5,
-      eco: "Grand papillon blanc de montagne. Sa chenille se nourrit d'orpins et de joubarbes. L'espèce est protégée en France." }
+      eco: "Grand papillon blanc de montagne. Sa chenille se nourrit d'orpins et de joubarbes. L'espèce est protégée en France." },
+    { id: 'pelodyte', nom: "Pélodyte ponctué", latin: 'Pelodytes punctatus', biome: 'marais', rarete: 'Peu commune', A: 0, R: 3, S: 2, C: 3,
+      eco: "Petit amphibien svelte de 3 à 5 cm, à la pupille verticale. Discret, il s'abrite sous la végétation et fréquente aussi les marais saumâtres." },
+    { id: 'avocette', nom: "Avocette élégante", latin: 'Recurvirostra avosetta', biome: 'marais', rarete: 'Rare', A: 0, R: 2, S: 2, C: 5,
+      eco: "Elle balance son bec retroussé de droite et de gauche dans l'eau et la vase pour trouver au toucher petits crustacés, vers et insectes." },
+    { id: 'leste', nom: "Leste à grands stigmas", latin: 'Lestes macrostigma', biome: 'marais', rarete: 'Épique', A: 0, R: 3, S: 1, C: 5,
+      eco: "Demoiselle vert métallique poudrée de bleu, classée « en danger ». Elle a été redécouverte en 2023 dans le marais de Tasdon, à La Rochelle, après sa restauration." }
   ]
 };
 
@@ -193,6 +211,13 @@ window.SYLVE.ref = {
   linaigrette: [96844, 2730127, 'Cyperaceae', 'Eriophorum angustifolium Honck., 1782'],
   canneberge: [128347, 2882940, 'Ericaceae', 'Vaccinium oxycoccos L., 1753'],
   drosera: [95442, 3191030, 'Droseraceae', 'Drosera rotundifolia L., 1753'],
+  scirpe: [86131, 2718307, 'Cyperaceae', 'Bolboschoenus maritimus (L.) Palla, 1905'],
+  obione: [100719, 3756031, 'Amaranthaceae', 'Halimione portulacoides (L.) Aellen, 1938'],
+  salicorne: [119881, 12239479, 'Amaranthaceae', 'Salicornia europaea L., 1753'],
+  limonium: [106112, 3082322, 'Plumbaginaceae', 'Limonium vulgare Mill., 1768'],
+  pelodyte: [252, 2424293, 'Pelodytidae', 'Pelodytes punctatus (Daudin, 1803)'],
+  avocette: [3116, 2480259, 'Recurvirostridae', 'Recurvirostra avosetta Linnaeus, 1758'],
+  leste: [65205, 1423981, 'Lestidae', 'Lestes macrostigma (Eversmann, 1836)'],
   machaon: [54468, 8225376, 'Papilionidae', 'Papilio machaon Linnaeus, 1758'],
   bourdon: [53104, 1340503, 'Apidae', 'Bombus terrestris (Linnaeus, 1758)'],
   libellule: [65473, 5051775, 'Aeshnidae', 'Anax imperator Leach, 1815'],
@@ -214,5 +239,6 @@ window.SYLVE.ref = {
   chamois: [61119, 5220170, 'Bovidae', 'Rupicapra rupicapra (Linnaeus, 1758)'],
   apollon: [54496, 1938810, 'Papilionidae', 'Parnassius apollo (Linnaeus, 1758)']
 };
+// marais saumâtre : INPN et GBIF, relevés le 25 décembre 2026 ; faits tirés du livret « Carbone bleu » (LIENSs, La Rochelle Université, 2025) et des fiches de l'INPN
 // références des nouveaux animaux : même source, relevées le 25 décembre 2026
 // l'effet d'une observation est décrit une seule fois, dans SYLVE_ECO.ENC (js/economy.js)

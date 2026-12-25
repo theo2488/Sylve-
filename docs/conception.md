@@ -4,7 +4,7 @@ Ce document rassemble toutes les décisions de conception prises jusqu'ici. Les 
 
 ## 1. Le concept
 
-Sylve est un jeu incrémental (type *Cookie Clicker*) jouable dans le navigateur. Le joueur part d'une friche et la transforme, chantier après chantier, en un paysage vivant de huit milieux.
+Sylve est un jeu incrémental (type *Cookie Clicker*) jouable dans le navigateur. Le joueur part d'une friche et la transforme, chantier après chantier, en un paysage vivant de neuf milieux.
 
 Le moteur du jeu, ce sont les **services écosystémiques**, dans la classification du *Millennium Ecosystem Assessment* (2005) :
 
@@ -17,7 +17,7 @@ Le moteur du jeu, ce sont les **services écosystémiques**, dans la classificat
 
 Le jeu est **anthropocentré** : chaque nouveau milieu se gagne par une intervention humaine cohérente (semer, creuser, planter, renaturer, réhumidifier). La seule exception est la montagne, que seul le temps géologique peut faire naître.
 
-## 2. La progression : huit milieux, sept chantiers
+## 2. La progression : neuf milieux, sept chantiers et une montagne
 
 1. **Friche** (départ).
 2. **Prairie fleurie** : *Semer une prairie fleurie*. Des graines tombent en pluie dorée.
@@ -26,15 +26,35 @@ Le jeu est **anthropocentré** : chaque nouveau milieu se gagne par une interven
 5. **Forêt tempérée** : *Planter une forêt*. Des manchons protègent les plants, puis les arbres grandissent.
 6. **Ripisylve** : *Renaturer la rivière*. Une pelleteuse rouvre le lit, et l'eau avance jusqu'à la mare.
 7. **Tourbière** : *Réhumidifier la tourbière*. De petits barrages de bois bouchent les drains.
-8. **Montagne** : *Le temps long*. C'est une cinématique, pas un chantier.
+8. **Marais saumâtre** : *Rouvrir le marais à la mer*. Une pelleteuse perce la digue, la marée remonte les chenaux.
+9. **Montagne** : *Le temps long*. C'est une cinématique, pas un chantier.
 
 Le cycle d'un chantier :
 1. Le chantier est **révélé** quand le total de sève récoltée atteint un seuil.
 2. Il se **lance** contre un coût en sève et en récoltes.
-3. Il dure de 20 à 55 secondes de **travaux**. Pendant ce temps, une clairière s'ouvre dans la brume, depuis le centre du chantier, et les engins se voient au travail.
+3. Il dure de 20 à 60 secondes de **travaux**. Pendant ce temps, une clairière s'ouvre dans la brume, depuis le centre du chantier, et les engins se voient au travail.
 4. À la fin, la **brume se lève** et la transition propre au milieu se joue (l'eau qui monte, la rivière qui coule, les plantes qui poussent).
 
 Les milieux non atteints restent cachés sous une mer de nuages bas. Leurs plantes et animaux sont invisibles et ne se cliquent pas.
+
+## 2 bis. La carte : un gradient d'eau (déc. 2026)
+
+L'île flottante a disparu. La parcelle est posée dans un paysage continu, au bord d'un **étang littoral** relié à la mer par une passe dans les dunes. Le choix de l'étang plutôt que d'un lac vient du marais : sans contact avec la mer, ni eau saumâtre ni carbone bleu.
+
+Les milieux se rangent selon l'eau, du plus sec au plus salé :
+
+| Place | Milieu | Pourquoi là |
+|---|---|---|
+| En haut | Montagne | Source de la rivière |
+| Pente | Forêt | Sol profond et drainé |
+| Le long de l'eau douce | Ripisylve | Suit la rivière jusqu'à l'étang |
+| Plateau | Friche, prairie, bocage | Terres fraîches, hors d'eau |
+| Creux | Mare, puis tourbière | Eau douce qui stagne, côté bas de la parcelle, à l'abri du sel |
+| Rive | Marais saumâtre | Seul milieu touché par la marée |
+
+Dans le marais, les plantes suivent la hauteur : salicorne sur la vase basse, obione au bord des chenaux, lilas de mer au-dessus, scirpe côté eau douce.
+
+C'est un paysage **composé** : une montagne et une tourbière à sphaignes à quelques pas d'une lagune ne se rencontrent guère ainsi. Le jeu rapproche des milieux réels, il ne décrit pas un site.
 
 ## 3. La cinématique de la montagne
 
@@ -43,7 +63,7 @@ Avant la cinématique, l'emplacement de la montagne est une plaine. La séquence
 | Temps | Récit | 3D |
 |---|---|---|
 | 0 s | Aucune pelleteuse ne fait naître une montagne : seul le temps géologique en est capable. | La caméra passe en vue rasante, toute la brume se dissipe. |
-| 2,6 s | Deux plaques de la croûte terrestre se rapprochent, de quelques millimètres à quelques centimètres par an. | Deux plaques glissent l'une vers l'autre sous l'île. Le jour et la nuit défilent en accéléré, en douceur et sans flash. |
+| 2,6 s | Deux plaques de la croûte terrestre se rapprochent, de quelques millimètres à quelques centimètres par an. | Deux plaques glissent l'une vers l'autre sous la parcelle. Le jour et la nuit défilent en accéléré, en douceur et sans flash. |
 | 8 s | Elles se percutent. Les roches se plissent, se fracturent et se soulèvent. | La montagne se soulève, avec des secousses et de la poussière. |
 | 12,5 s | Le relief monte sur des millions d'années, comme les Alpes nées de la rencontre des plaques africaine et eurasienne. | La caméra s'approche du sommet, la neige apparaît. |
 | 17 s | Le gel, l'eau et le vent sculptent les pentes. La vie s'installe. | Les plaques s'enfoncent. Les sapins, la myrtille et les fleurs d'altitude poussent. |
@@ -104,29 +124,29 @@ Raretés : Commune 70 % ●, Peu commune 22 % ◆, Rare 6,5 % ★, Épique 1,3 %
 
 Les valeurs sont dans [`js/economy.js`](../js/economy.js) :
 - rendement d'un objet = max(S, 0,5) × palier du biome, en sève par minute ;
-- paliers : friche 0,1 · prairie 0,3 · mare 1 · bocage 3 · forêt 8 · ripisylve 20 · tourbière 50 · montagne 120 ;
+- paliers : friche 0,1 · prairie 0,3 · mare 1 · bocage 3 · forêt 8 · ripisylve 20 · tourbière 50 · marais 100 · montagne 200 ;
 - prix du premier achat = rendement × 25 ; chaque achat suivant coûte 15 % de plus.
 
 Durée de vie mesurée par `node tools/parties.js` (120 parties, dix profils de joueurs, rencontres et absences comprises), 25 décembre 2026 :
 
-| Profil | Montagne | Montagne, arbre et 20 animaux | En jours |
+| Profil | Montagne | Montagne, arbre et 23 animaux | En jours |
 |---|---|---|---|
-| Petites pauses | 1 h 12 | 2 h 29 | 4 |
-| Marathonien | 2 h 09 | 3 h 00 | 1 |
-| Régulier | 2 h 22 | 4 h 08 | 4 |
-| Week-end | 3 h 52 | 5 h 50 | 15 |
+| Petites pauses | 1 h 28 | 3 h 16 | 6 |
+| Marathonien | 3 h 01 | 4 h 56 | 1 |
+| Régulier | 2 h 30 | 5 h 00 | 5 |
+| Week-end | 4 h 05 | 7 h 38 | 21 |
 
 ## 7. La direction artistique : « heure dorée »
 
 - **3D stylisée** en formes géométriques simples (three.js r128), sous une lumière chaude de fin d'après-midi.
-- Une **île flottante** avec sa coupe de sol, posée sur une mer de nuages, avec des îlots et des reliefs lointains, pour qu'il n'y ait aucun vide dans l'image.
+- Un **paysage continu** : montagne et collines boisées d'un côté, étang, dunes et mer de l'autre (`js/moteur/decor.js`).
 - **Panneaux** : vert sous-bois #1F3326, avec un texte crème #F6ECD6.
 - **Accents** : Pollen #F2B33D et Coquelicot #E8573A.
 - **Couleurs des services** : Soutien #8FD05A, Approvisionnement #F5A94A, Régulation #5CB6E2, Culturel #BF9BEC.
 - **Typographie** : *Cabin Sketch* 700, effet craie, pour les titres de 20 px et plus ; *Inter* 500/600/700 pour l'interface.
 - **Animations** :
   - au survol : rebond, lueur dorée de toute l'espèce, anneau au sol, réaction des animaux ;
-  - entre les vues : l'île qui monte, la pousse en cascade, les vols de caméra, les fondus dorés entre scènes, l'ouverture circulaire des vues.
+  - entre les vues : la pousse en cascade, les vols de caméra, les fondus dorés entre scènes, l'ouverture circulaire des vues.
 - **Une scène 3D par biome**, ouverte par « Visiter ce milieu ».
 - **Caméra adaptative** : elle cadre seulement les milieux révélés, et se décale quand un panneau latéral est ouvert.
 
@@ -225,9 +245,11 @@ Une saison dure 15 min de jeu. Chacune apporte un avantage, aucune ne pénalise 
 
 Trois objectifs à la fois, 1 Humus chacun. Quand les trois sont tenus, une nouvelle série deux fois plus exigeante apparaît, sans fin. Une fois la montagne révélée, la carte d'objectif du HUD les suit. Règles : `GOALS` et `goalSet` dans `js/economy.js`.
 
-## Animaux : 20 espèces
+## Animaux : 23 espèces
 
 Treize espèces s'ajoutent le 25 décembre 2026 (références TAXREF relevées ce jour via GBIF). En 3D, ce sont des déclinaisons (couleurs, taille, bois) des sept modèles existants, dessinées à moins de 26 unités de la caméra. Une espèce jamais vue passe une fois sur deux devant les autres au tirage.
+
+Le marais en ajoute trois : pélodyte ponctué, avocette élégante et leste à grands stigmas. Source principale du milieu : livret du LIENSs (La Rochelle Université) sur le carbone bleu et les marais littoraux.
 
 ## Mises en scène
 

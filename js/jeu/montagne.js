@@ -5,7 +5,7 @@
 // ---------- cinématique de la montagne ----------
 const STORY = [
   "Ta parcelle est devenue un paysage vivant. Mais aucune pelleteuse ne fait naître une montagne : seul le temps géologique en est capable.",
-  "Remontons le temps. Sous l'île, deux plaques de la croûte terrestre se rapprochent, de quelques millimètres à quelques centimètres par an.",
+  "Remontons le temps. Sous la parcelle, deux plaques de la croûte terrestre se rapprochent, de quelques millimètres à quelques centimètres par an.",
   "Elles finissent par se percuter. Les roches se plissent, se fracturent et se soulèvent.",
   "Le relief monte très lentement, sur des millions d'années. Les Alpes sont nées ainsi, de la rencontre entre les plaques africaine et eurasienne.",
   "Le gel, l'eau et le vent sculptent les pentes. Les sapins, la myrtille et les fleurs d'altitude s'installent.",

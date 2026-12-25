@@ -32,7 +32,7 @@ Le ton est pédagogique et juste sur le plan écologique, sans jamais faire la m
 
 | Fichier | Rôle |
 |---|---|
-| `js/data.js` | `window.SYLVE` : 8 biomes (ordre : friche, prairie, mare, bocage, forêt, ripisylve, tourbière, montagne), 33 plantes, 20 animaux, avec nom, nom latin, biome, A/R/S/C, texte écologique, rôle en jeu et ravageur éventuel |
+| `js/data.js` | `window.SYLVE` : 9 biomes (ordre : friche, prairie, mare, bocage, forêt, ripisylve, tourbière, marais saumâtre, montagne), 37 plantes, 23 animaux, avec nom, nom latin, biome, A/R/S/C, texte écologique, rôle en jeu et ravageur éventuel |
 | `js/economy.js` | `window.SYLVE_ECO` : paliers de rendement par biome, chantiers (seuil de révélation, coût en sève et récoltes, durée, textes), `yieldS`, `baseCost`, `costOf` (×1,15 par achat), `penalty` (dominance) |
 | `js/moteur/` | `window.SylveScene` (façade dans `scene3.js`) : mondes 3D, brume, survol et clic, chantiers animés, eau, relief, cinématique de la montagne, caméra adaptative. Détail dans `docs/moteur.md` |
 | `js/cloud.js` | `window.SylveCloud` : connexion (lien e-mail, GitHub), sauvegarde, score, classement, effacement des données |
@@ -45,8 +45,8 @@ Le ton est pédagogique et juste sur le plan écologique, sans jamais faire la m
 
 ## Ce que le jeu doit faire
 
-1. **L'île** : une île flottante (coupe de sol, racines, rochers dessous), posée sur une mer de nuages, avec des îlots et des reliefs lointains. Aucun vide dans l'image. Lumière « heure dorée », vent dans la végétation, pollen, nuages qui dérivent, mode nuit avec lucioles.
-2. **Les huit biomes** sur l'île, chacun avec ses plantes (InstancedMesh pour les plantes basses, Group pour les arbres et arbustes) et ses animaux animés : machaon, bourdons, libellule, grenouille qui saute de nénuphar en nénuphar, hérisson qui longe la haie, mésange qui vole d'arbuste en arbuste, chevreuil qui broute.
+1. **Le paysage** : un décor continu, sans bord. La parcelle descend de la montagne vers un étang littoral, fermé par un cordon de dunes et relié à la mer. Aucun vide dans l'image. Lumière « heure dorée », vent dans la végétation, pollen, nuages qui dérivent, mode nuit avec lucioles.
+2. **Les neuf biomes** sur la parcelle, rangés selon l'eau (voir `docs/conception.md`, § 2 bis), chacun avec ses plantes (InstancedMesh pour les plantes basses, Group pour les arbres et arbustes) et ses animaux animés : machaon, bourdons, libellule, grenouille qui saute de nénuphar en nénuphar, hérisson qui longe la haie, mésange qui vole d'arbuste en arbuste, chevreuil qui broute.
 3. **Tout se clique** : plante, animal ou sol d'un biome ouvre une fiche (losange A/R/S/C, rendement, écologie, ravageur, rôle). Au survol : rebond, lueur de toute l'espèce, anneau au sol, réaction de l'animal.
 4. **La brume** : les milieux non révélés sont couverts de nuages bas et leurs éléments sont cachés et non cliquables. La caméra ne cadre que les milieux révélés.
 5. **La production passive** : chaque objet produit de la sève par minute. De petits « +x » s'élèvent au-dessus des plantes. Les petites valeurs du début ne doivent pas surcharger le joueur.
@@ -62,10 +62,11 @@ Le ton est pédagogique et juste sur le plan écologique, sans jamais faire la m
    | Forêt | reboiser | des manchons protègent les plants | les arbres grandissent |
    | Ripisylve | renaturer | une pelleteuse rouvre le lit | l'eau s'écoule jusqu'à la mare |
    | Tourbière | réhumidifier | de petits barrages bouchent les drains | la sphaigne revient |
+   | Marais saumâtre | rouvrir à la mer | une pelleteuse perce la digue | la marée remonte les chenaux |
 
    Pendant les travaux, un panneau de chantier dépasse de la brume, et une clairière s'ouvre depuis le centre à mesure que les travaux avancent.
-9. **La montagne** (dernier milieu) : « Le temps long ». Une cinématique de 25 secondes avec bandes noires, compteur de 100 millions d'années à aujourd'hui, récit en 6 temps, plaques qui se rapprochent sous l'île, soulèvement du relief (interpolation des hauteurs du terrain et des couleurs, de la plaine à la montagne), secousses, poussière, cycle jour/nuit doux, puis neige et sapins. Bouton « Passer » et touche Échap.
-10. **Une scène par biome** (« Visiter ce milieu ») : une île ronde, en gros plan, plus dense, avec le relief propre au biome. Transition par un fondu doré.
+9. **La montagne** (dernier milieu) : « Le temps long ». Une cinématique de 25 secondes avec bandes noires, compteur de 100 millions d'années à aujourd'hui, récit en 6 temps, plaques qui se rapprochent sous la parcelle, soulèvement du relief (interpolation des hauteurs du terrain et des couleurs, de la plaine à la montagne), secousses, poussière, cycle jour/nuit doux, puis neige et sapins. Bouton « Passer » et touche Échap.
+10. **Une scène par biome** (« Visiter ce milieu ») : le milieu seul, en gros plan dans le même paysage, plus dense, avec le relief propre au biome. Transition par un fondu doré.
 11. **Le HUD** : une barre fine de ressources en haut à gauche ; une carte « objectif » en haut à droite (chantier en cours ou suivant, bouton Lancer ou Voir, santé du milieu, accélération ×20 pour tester) ; un dock centré en bas (Parcelle, Herbier, Arbre, Pépinière, Milieux, Liste, Compte, Recentrer). Les tailles sont en `rem` et l'échelle suit l'écran, du téléphone à la 4K (voir `docs/conception.md`, § 8 bis).
 12. **L'herbier** : un onglet par milieu, des tuiles simples, les espèces cachées indiquées « dans la brume ».
 13. **La sauvegarde** : `localStorage` toutes les 10 s et à la fermeture de la page. Avec Supabase, synchronisation toutes les 60 s ; la partie la plus avancée l'emporte. Envoi du score au classement. Effacement complet des données (RGPD).

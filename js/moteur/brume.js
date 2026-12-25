@@ -12,7 +12,7 @@
   //  Rien d'autre n'est requis : ni cible flottante, ni texture de profondeur, ni texture 3D. Même image sur téléphone et sur ordinateur,
   //  seul le nombre de pas change. La profondeur du point touché est écrite : plantes, panneaux et reliefs percent la nappe au bon endroit.
   // =====================================================================================
-  const EPAIS = { foret: 3.5, ripisylve: 3.0, montagne: 4.8, bocage: 2.5, mare: 2.3, prairie: 2.4, tourbiere: 2.3, friche: 2.2 };
+  const EPAIS = { foret: 3.5, ripisylve: 3.0, montagne: 4.8, bocage: 2.5, mare: 2.3, prairie: 2.4, tourbiere: 2.3, marais: 2.4, friche: 2.2 };
   // texture de volutes répétable : R grandes volutes, V moyennes, B fines (cellules inversées, lisses au sommet)
   let _volutes = null; K.auDepart.push(() => { _volutes = null; });
   function volutes() {
@@ -38,7 +38,7 @@
     return (_volutes = t);
   }
   function brume(o) {
-    const zones = o.zones || {}, sol = o.hauteurSol || (() => 0), geo = o.geo, noms = Object.keys(zones).slice(0, 8), nb = noms.length;
+    const zones = o.zones || {}, sol = o.hauteurSol || (() => 0), geo = o.geo, noms = Object.keys(zones).slice(0, 12), nb = noms.length;
     // ----- carte des milieux : R présence, V sol, B épaisseur, A levée -----
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; const D = [];
     noms.forEach((nom, b) => zones[nom].forEach(d => { D.push([d.x, d.z, d.r, b]); x0 = Math.min(x0, d.x - d.r); x1 = Math.max(x1, d.x + d.r); z0 = Math.min(z0, d.z - d.r); z1 = Math.max(z1, d.z + d.r); }));
@@ -48,10 +48,9 @@
     for (let j = 0, k = 0; j < TH; j++) for (let i = 0; i < TW; i++, k++) {
       const x = PX[k] = x0 + (i + .5) / TW * LX, z = PZ[k] = z0 + (j + .5) / TH * LZ; let m = 1e9, b = -1;
       for (let q = 0; q < D.length; q++) { const e = Math.hypot(x - D[q][0], z - D[q][1]) - D[q][2]; if (e < m) { m = e; b = D[q][3]; } }
-      if (m < .7) W[b][k] = 1;                          // la nappe déborde un peu du bord de l'île
-      if (b >= 0) ep[k] = EPAIS[noms[b]] || o.epaisseur || 2.3;
-      const sd = geo && geo.sdBox && !G.decor ? geo.sdBox(x, z) : -1; // hors de l'île, elle coule le long de la falaise
-      hs[k] = sd > 0 ? -sd * 1.3 : geo && geo.height ? Math.max(geo.height(x, z, true), -.38) : sol(x, z);
+      if (m < .7) W[b][k] = 1;                          // la nappe déborde un peu du milieu
+      if (b >= 0) ep[k] = EPAIS[noms[b]] || 2.3;
+      hs[k] = geo && geo.height ? Math.max(geo.height(x, z, true), -.38) : sol(x, z);
     }
     const tmp = new Float32Array(nT);
     function flouter(A, n) { // flou en deux sens, pour des lisières douces
@@ -104,7 +103,7 @@
       uniforms: U, transparent: true, depthWrite: true, side: T.FrontSide,
       // l'alpha de l'image reçoit la part de scène encore visible (lue par la composition finale)
       blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor, extensions: { fragDepth: true },
-      defines: { ECH: (o.echelle || 1).toFixed(3), DET: (o.echelle ? o.echelle * 1.3 : 1).toFixed(3), PAS: K.q === 2 ? 34 : K.q === 1 ? 28 : 22, OMBRES: K.q === 2 ? 3 : 2, PMIN: K.q === 2 ? '.09' : K.q === 1 ? '.11' : '.14' },
+      defines: { PAS: K.q === 2 ? 34 : K.q === 1 ? 28 : 22, OMBRES: K.q === 2 ? 3 : 2, PMIN: K.q === 2 ? '.09' : K.q === 1 ? '.11' : '.14' },
       vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: [
         'precision highp float; precision highp sampler2D;',
@@ -113,12 +112,12 @@
         // relief des nuages en un point : renvoie la hauteur ; z reçoit la carte, n les volutes
         'float haut(vec2 q, out vec4 z, out vec2 n){',
         '  z = texture2D(tZ, (q - uB.xy) / uB.zw); vec2 v = uVent * uT * .004;',
-        '  n = vec2(texture2D(tV, q * .058 * ECH + v).r, texture2D(tV, q * .087 * ECH - v * 1.7 + .37).g);',
+        '  n = vec2(texture2D(tV, q * .058 + v).r, texture2D(tV, q * .087 - v * 1.7 + .37).g);',
         '  z.r = clamp(z.r + (n.y - .5) * z.r * (1. - z.r) * 1.1, 0., 1.);', // lisière festonnée
         '  float t = smoothstep(0., .92, z.r); t *= 1.6 - .6 * t;',
         '  return z.g * 5. - 3. + z.b * 6. * t * (.10 + .52 * n.x + .36 * n.y) + z.a * 1.5; }',
         // détail fin en volume, tiré de la même texture par trois coupes
-        'float detail(vec3 p){ vec2 v = uVent * uT * .006; return .40 * texture2D(tV, p.xz * .15 * DET + v).b + .30 * texture2D(tV, p.xy * .15 * DET + vec2(v.x, .31)).b + .30 * texture2D(tV, p.zy * .15 * DET + vec2(v.y, .67)).b; }',
+        'float detail(vec3 p){ vec2 v = uVent * uT * .006; return .40 * texture2D(tV, p.xz * .15 + v).b + .30 * texture2D(tV, p.xy * .15 + vec2(v.x, .31)).b + .30 * texture2D(tV, p.zy * .15 + vec2(v.y, .67)).b; }',
         'void main(){',
         '  vec3 rd = normalize(vW - cameraPosition), ro = cameraPosition - uOrig; float t = uDedans > .5 ? .4 : distance(vW, cameraPosition);',
         '  float mu = dot(rd, uSoleilDir), T = 1., pf = 0.; vec3 L = vec3(0.); vec4 z, zz; vec2 n, nn;',
@@ -129,7 +128,7 @@
         '    if (d < .30 && z.r > .012){',
         '      float f = detail(p), mou = .34 + .010 * t, dens = clamp((.16 - d - (1. - f) * .62) / mou + .35, 0., 1.);',
         // pied : la matière s'amincit au ras du sol, sans arête
-        '      dens *= mix(smoothstep(-.12, .40, p.y - sol + f * .25), 1., smoothstep(.45, .8, z.r)) * smoothstep(-2.0, -.6, sol + (f - .5) * .8);', // la coulée s'évapore le long de la falaise
+        '      dens *= mix(smoothstep(-.12, .40, p.y - sol + f * .25), 1., smoothstep(.45, .8, z.r));',
         // lisière et levée : la nappe s'effiloche par petites volutes, sans bord net
         '      dens *= smoothstep(.0, .30, z.r + (f - .5) * .20) * (1. - smoothstep(-.3, .2, z.a * 1.5 - .2 - (n.y * .4 + f * .6)));',
         '      if (dens > .004){',

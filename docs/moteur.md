@@ -8,7 +8,7 @@ Style « naturaliste réaliste », lumière cinématographique claire et dorée.
 - Commentaires et textes en français, sans emoji.
 - `prefers-reduced-motion` : aucune animation continue ; rendu à la demande.
 - Y vers le haut ; un chêne mesure environ 2,5 à 3 unités, une herbe 0,2 à 0,5.
-- Budget, île entière, 7 milieux révélés, qualité normale : **au plus 400 000 triangles par image, toutes passes comprises, et 150 appels de dessin**. Qualité basse : au plus 100 000 triangles, sans post-traitement, ni ombres, ni reflet.
+- Budget, parcelle entière, 9 milieux révélés, qualité normale : **au plus 400 000 triangles par image, toutes passes comprises, et 150 appels de dessin**. Qualité basse : au plus 125 000 triangles, sans post-traitement, ni ombres, ni reflet.
 - Trois niveaux de qualité : 2 (normale), 1 (moyenne), 0 (basse).
 
 ## Les fichiers, dans l'ordre de chargement
@@ -20,13 +20,16 @@ Style « naturaliste réaliste », lumière cinématographique claire et dorée.
 | `rendu.js` | Cibles, post-traitement, définition, détection des capacités de l'appareil |
 | `secours.js` | Remplaçants simples, utilisés si la flore, la faune ou les effets échouent |
 | `ciel.js`, `terrain.js`, `eau.js` | Ciel et lumière, relief et géographie, plans d'eau |
-| `flore.js`, `faune.js` | Les 33 plantes, les 20 animaux |
+| `decor.js` | Paysage autour de la parcelle : anneau de relief continu, carte peinte du pays, étang et mer, massif, arbres en silhouettes (photos des vrais modèles, 2 triangles chacun). `definirMontagne(k)` fait monter le massif |
+| `flore.js`, `faune.js` | Les 37 plantes, les 23 animaux |
 | `effets.js` | Outils communs des mises en scène (`SylveGfx.effets`) et façade `SylveEffets` |
 | `brume.js`, `chantiers.js`, `orogenese.js`, `ambiance.js` | Une mise en scène chacun ; se chargent après `effets.js` et s'y inscrivent |
 | `signes.js` | Pluie, essaim, halo |
 | `scene3.js` | Placement, caméra, sélection, boucle, et la façade `SylveScene` utilisée par le jeu |
 
 Pages d'essai : `essais/flore.html` (présentoir des plantes) et `essais/effets.html` (animaux, brume, chantiers, orogenèse). Elles ne sont pas mises en ligne.
+
+**Vocabulaire** : dans le code, le monde principal garde l'identifiant interne `'ile'`. Il désigne la parcelle dans son paysage. `terrain.rive(x, z)` donne l'avancée vers l'étang : 0 au centre, 6 à l'entrée du marais, 11 en eau libre.
 
 ## Contrat de la flore
 
@@ -57,7 +60,7 @@ window.SylveEffets = {
   // brume des milieux cachés : mer de nuages, une coque de maillage et un shader (aucune passe plein écran)
   brume({ zones: { prairie: [{ x, z, r }, ...], ... }, hauteurSol(x, z) }) {},
       // -> { objet, opacite(biome, a), clairiere(biome, x, z, rayon), maj(t, dt) }
-  chantier(biome, { x, z, hauteurSol }) {},   // -> { objet, maj(t, dt, progression 0..1), fin() } : engins et travaux des 6 chantiers
+  chantier(biome, { x, z, hauteurSol }) {},   // -> { objet, maj(t, dt, progression 0..1), fin() } : engins et travaux des chantiers
   orogenese({ centre, definirMontagne(k), secousse(force) }) {},
       // -> { objet, maj(t, dt) -> étape 0..5, fini } : plaques, plis, poussière ; temps des étapes : 0, 2.6, 8, 12.5, 17, 21 s, fin à 25 s
   ambiance({ emprise }) {}                 // -> { objet, maj(t, dt) } : pollen, rayons de lumière, insectes
@@ -74,7 +77,7 @@ Principe : **la brume allège, les modèles restent simples, la lumière fait la
 - **Champ de la caméra** : `dansLeChamp` écarte l'herbe par carrés de 3 unités et les plantes une à une ; les listes sont refaites quand la caméra a bougé de 0,6 unité ou tourné d'environ 3 degrés.
 - **Brume** : un seul modèle pour tous les appareils. `brume()` renvoie `objet`, une coque de 3 700 triangles posée sur la nappe ; dans chaque pixel, un rayon avance jusqu'au relief des nuages (carte des milieux 128 px + texture de volutes 256 px) puis traverse quelques couches de matière cotonneuse. Il ne faut ni cible flottante, ni texture de profondeur, ni texture 3D : WebGL 1 suffit. Seul le nombre de pas change avec la qualité (`qualite(q)` : 22, 28, 34). La profondeur du nuage est écrite, donc arbres et panneaux percent au bon endroit. `couvert(x, z)` dit si un point est sous une nappe pleine ; `terrain.sousBrume()` y remplace neuf mailles de sol par une et retire les rochers.
 - **Téléphones** : cibles à demi-précision acceptées (`EXT_color_buffer_half_float`), départ en qualité 1, définition calculée sur un nombre de pixels visé (0,7 à 1,7 million) et non sur la densité de l'écran. Au démarrage, `verifier()` écrit une profondeur connue et la relit : si le pilote ne la rend pas, l'anticrénelage matériel puis les effets lus dans la profondeur sont coupés, jamais la brume.
-- **Cadrage en hauteur** : sous un rapport largeur/hauteur de 0,8, la caméra regarde l'île dans sa longueur et recule pour que sa largeur tienne ; elle se recadre quand l'écran pivote.
+- **Cadrage en hauteur** : sous un rapport largeur/hauteur de 0,8, la caméra regarde la parcelle dans sa longueur et recule pour que sa largeur tienne ; elle se recadre quand l'écran pivote.
 - **Lumière** : ombres de nuages, trouées dorées et ombre portée de la brume sont calculées dans la composition finale (`rendu.js`), à partir de la profondeur. Absentes en qualité 0.
 - **Qualité automatique** : au-delà de 22 ms par image, la définition baisse d'abord (100, 82, 67 %), puis le niveau de qualité.
 - **Mesurer** : `SylveGfx.debug.mesurer()` dans la console donne triangles et appels par passe.

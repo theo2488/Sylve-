@@ -64,6 +64,8 @@ confidentialite.html          données et confidentialité
 supabase/migrations/001_init.sql   schéma de la base et règles d'accès
 supabase/migrations/002_scores_stricts.sql   contrôles du classement et des sauvegardes
 tools/simulate.js             simulation d'équilibrage (node tools/simulate.js)
+tools/parties.js              fait jouer 120 parties à dix profils de joueurs (durée de vie, blocages)
+tools/savoirs.js              mesure l'effet de chaque savoir de l'arbre
 tools/tables.js               génère docs/matrices.md depuis les données
 docs/conception.md            document de conception
 docs/matrices.md              matrices de valeur environnementale (générées)

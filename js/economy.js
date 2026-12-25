@@ -26,7 +26,8 @@
   const level = b => MILES.filter(m => b >= m).length;
   const nextMile = b => MILES.find(m => m > b) || null;
   // Nombre « effectif » d'une espèce : owned = pieds présents, b = pieds achetés.
-  const effCount = (owned, b) => (Math.max(0, owned - b) * WILD + b) * Math.pow(MS, level(b));
+  // w et ms : rendement des pieds sauvages et force des paliers, que deux savoirs améliorent.
+  const effCount = (owned, b, w, ms) => (Math.max(0, owned - b) * (w || WILD) + b) * Math.pow(ms || MS, level(b));
   // Récoltes : part de l'Approvisionnement convertie en récoltes (contrainte des chantiers).
   const AF = .15;
   // Limite de place par espèce et par achat (voir cap dans js/scene.js).
@@ -46,26 +47,44 @@
   // Il devient possible dès qu'il rapporte au moins 1 Humus et que la haie est plantée.
   const HUMUS_K = 3000, HUMUS_BONUS = .02, RENEW_AT = 'bocage';
   const humusFor = total => Math.floor(Math.sqrt(Math.max(0, total) / HUMUS_K));
-  // Arbre des savoirs : coût en Humus de chaque nœud (rang 1 à 4 dans sa branche), pivots à 6.
-  const NODE_COST = [1, 2, 4, 8], PIVOT_COST = 6;
+  // Arbre des savoirs : quatre branches de services, du bas vers le haut, et quatre pivots qui relient deux branches.
+  // Un savoir demande le précédent de sa branche ; un pivot demande les deux premiers savoirs des deux branches reliées.
+  // Chaque effet est mesuré par tools/savoirs.js : un savoir qui ne change rien n'a pas sa place ici.
+  const TREE_IDS = {
+    C: ['floraison', 'oeil', 'carnet', 'grand_herbier'], S: ['humus_vivant', 'mycorhize', 'dormance', 'succession'],
+    A: ['recolte', 'pepiniere', 'pluie', 'greniers'], R: ['auxiliaires', 'genie', 'seuils', 'resilience']
+  };
+  const PIVOT_IDS = { sciences: ['C', 'S'], agroforesterie: ['S', 'A'], haies: ['A', 'R'], mare_peda: ['R', 'C'] };
+  const NODE_COST = [1, 3, 10, 25], PIVOT_COST = 15;
+  // Terreau : au pied de l'arbre, il s'approfondit sans limite. Il donne un usage à l'Humus une fois l'arbre complet.
+  const terreauCost = n => Math.ceil(2 * Math.pow(1.35, n)), TERREAU = .04;
   const SKILL = {
-    humus_vivant: 1.15,     // friche et prairie
+    humus_vivant: 2,        // friche, prairie et mare
     mycorhize: .01,         // par espèce de plante présente
-    dormance: [24, 1],      // gains hors ligne : heures, part
+    dormance: [12, .75],    // gains hors ligne : heures, part
     succession: .5,         // durée des chantiers
-    recolte: 1.25,          // récoltes
-    pepiniere: .9,          // prix des plantes
-    pluie: [3600, 10, 7],   // toutes les heures de jeu, 10 s, ×7
+    chantiers: .7,          // coût des chantiers (Succession rapide)
+    recolte: 1.5,           // récoltes
+    pepiniere: .8,          // prix des plantes
+    pluie: [1200, 60, 5],   // toutes les 20 min de jeu, 60 s, ×5
     auxiliaires: .7,        // probabilité d'une pullulation
+    stabilite: .003,        // sève par point d'Équilibre (Auxiliaires)
     genie: .5,              // durée d'une pullulation
+    diversite: 1.5,         // bonus de diversité (Génie écologique)
     seuils: .05,            // seuils de concentration repoussés
+    sauvages: 1,            // rendement des pieds présents au départ (Régénération naturelle)
     resilience: .6,         // dégâts d'une pullulation
-    floraison: .8,          // intervalle entre deux rencontres
-    oeil: 25,               // rencontre rare garantie
+    palier: 1.6,            // multiplicateur de chaque palier d'espèce (Résilience)
+    floraison: .7,          // intervalle entre deux rencontres
+    oeil: 20,               // rencontre rare garantie
+    bonusDuree: 2,          // durée des bonus des animaux (Œil de naturaliste)
     carnet: 60,             // secondes d'Émerveillement par fiche lue la 1re fois
-    grand_herbier: 2,       // bonus de collection
-    agroforesterie: 1.5,    // récoltes des arbres et arbustes
-    sciences: .02           // sève par espèce animale observée
+    emerveillement: 2,      // Émerveillement (Carnet de terrain)
+    sortie: 1.12,           // hausse du prix d'une sortie à chaque fois (Carnet de terrain), au lieu de 1,25
+    grand_herbier: 3,       // bonus de collection
+    agroforesterie: 2,      // récoltes des arbres et arbustes
+    lisieres: 1.25,         // sève de la haie, de la forêt et de la ripisylve (Haies productives)
+    sciences: .03           // sève par espèce animale observée
   };
   // Hors ligne : 8 h au plus, à 50 % de la production.
   const OFFLINE = [8, .5];
@@ -84,5 +103,5 @@
   const TIP = { share: .8, time: 3600, alerts: [900, 1800, 2700], hit: .5, back: 2, cure: 600, dur: 60, minCost: 50 };
   const DEATH_EVERY = 60;
   root.SYLVE_ECO = { TIER, PROJ, START, yieldS, baseCost, costOf, penalty, WILD, MILES, MS, level, nextMile, effCount, AF, CAP,
-    HUMUS_K, HUMUS_BONUS, RENEW_AT, humusFor, NODE_COST, PIVOT_COST, SKILL, OFFLINE, PEST, MODES, TIP, DEATH_EVERY };
+    HUMUS_K, HUMUS_BONUS, RENEW_AT, humusFor, TREE_IDS, PIVOT_IDS, terreauCost, TERREAU, NODE_COST, PIVOT_COST, SKILL, OFFLINE, PEST, MODES, TIP, DEATH_EVERY };
 })(typeof window !== 'undefined' ? window : globalThis);

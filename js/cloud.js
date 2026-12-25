@@ -71,6 +71,13 @@
       if (error) throw error;
       return data || [];
     },
+    // Place d'un score : combien de joueurs sont devant, et combien de classés en tout.
+    async rank(total) {
+      const compte = q => q.then(({ count, error }) => { if (error) throw error; return count || 0; });
+      const t = () => sb.from('scores').select('user_id', { count: 'exact', head: true });
+      const [devant, tous] = await Promise.all([compte(t().gt('total', total)), compte(t())]);
+      return { devant, total: tous };
+    },
     // Droit à l'effacement (RGPD) : supprime la sauvegarde, le score et le profil.
     async eraseMyData() {
       if (!user) return;

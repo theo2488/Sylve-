@@ -189,17 +189,26 @@ Voir la feuille de route dans le [README](../README.md#feuille-de-route).
 - Le Renouveau devient possible une fois la haie plantée, s'il rapporte au moins 1 Humus. Humus = ⌊√(sève récoltée pendant le cycle / 3 000)⌋ : 1 à la haie, 2 à la forêt, 8 à la ripisylve, 23 à la tourbière, 60 à la montagne.
 - On repart de la friche. On garde l'Humus, les savoirs, les animaux observés (et leur bonus), le mode, et le score du classement (sève de tous les cycles).
 - Chaque Humus gagné ajoute 2 % de sève, pour toujours.
-- L'arbre compte 4 branches de 4 savoirs (1, 2, 4 et 8 Humus) et 4 pivots (6 Humus, qui demandent les deux premiers savoirs des deux branches reliées). Effets : voir `SKILL` dans `js/economy.js`.
+- L'arbre compte 4 branches de 4 savoirs (1, 3, 10 et 25 Humus) et 4 pivots (15 Humus, qui demandent les deux premiers savoirs des deux branches reliées), soit 216 Humus. Effets : `SKILL` dans `js/economy.js`.
+- Au pied de l'arbre, le **terreau** s'approfondit sans limite : +4 % de sève par couche, pour 2 × 1,35ⁿ Humus.
+- Chaque savoir doit changer quelque chose : `node tools/savoirs.js` mesure son effet sur le temps de jeu jusqu'à la montagne. Avant le 25 décembre 2026, 9 savoirs sur 20 n'en avaient aucun, dont toute la branche Régulation.
+- Un savoir se choisit au clic, jamais au survol : sinon la sélection change en route vers le bouton « Acquérir ».
+
+## Arbre des naturalistes (classement, 25 déc. 2026)
+
+- Même vue que l'arbre des savoirs, onglet « Classement ». Les joueurs sont posés sur cinq étages selon la sève récoltée en tout : Graine, Plantule (3 000, la haie), Arbrisseau (200 000, la rivière), Arbre (11 M, la montagne), Arbre remarquable (500 M).
+- On voit au plus 8 joueurs par étage, sa propre place, l'écart avec le suivant et les dix premiers. Hors connexion, on voit sa hauteur sans être classé.
+- Aucun joueur fictif : une branche sans joueur affiche « Branche libre ».
 
 ## Hors ligne
 
-Hors ligne, la parcelle produit à 50 % pendant 8 h au plus (100 % pendant 24 h avec le savoir Dormance). Les travaux et la restauration continuent ; les rencontres, les ravageurs et le Basculement s'arrêtent.
+Hors ligne, la parcelle produit à 50 % pendant 8 h au plus (75 % pendant 12 h avec le savoir Dormance). Les travaux et la restauration continuent ; les rencontres, les ravageurs et le Basculement s'arrêtent.
 
 ## Sauvegarde et compte
 
 - La sauvegarde locale est validée au chargement : valeurs non numériques, espèces inconnues et achats au-delà de la limite sont écartés. Une sauvegarde illisible est mise de côté (`sylve-save-corrupt`), jamais écrasée.
 - Connecté, si le compte et l'appareil ont deux parties différentes, le joueur choisit laquelle garder ; rien ne se recharge sans lui.
-- Le serveur refuse un score dont la progression dépasse 2 millions de sève par minute depuis la création du compte ou depuis le dernier envoi, et ignore les envois espacés de moins de 30 s.
+- Le serveur refuse un score dont la progression dépasse 200 millions de sève par minute (migration 003) depuis la création du compte ou depuis le dernier envoi, et ignore les envois espacés de moins de 30 s.
 
 ## Fiches naturalistes (déc. 2026)
 

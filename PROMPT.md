@@ -64,7 +64,7 @@ Le ton est pédagogique et juste sur le plan écologique, sans jamais faire la m
    Pendant les travaux, un panneau de chantier dépasse de la brume, et une clairière s'ouvre depuis le centre à mesure que les travaux avancent.
 9. **La montagne** (dernier milieu) : « Le temps long ». Une cinématique de 25 secondes avec bandes noires, compteur de 100 millions d'années à aujourd'hui, récit en 6 temps, plaques qui se rapprochent sous l'île, soulèvement du relief (interpolation des hauteurs du terrain et des couleurs, de la plaine à la montagne), secousses, poussière, cycle jour/nuit doux, puis neige et sapins. Bouton « Passer » et touche Échap.
 10. **Une scène par biome** (« Visiter ce milieu ») : une île ronde, en gros plan, plus dense, avec le relief propre au biome. Transition par un fondu doré.
-11. **Le HUD** : une barre fine de ressources en haut à gauche ; une carte « objectif » en haut à droite (chantier en cours ou suivant, bouton Lancer ou Voir, santé du milieu, accélération ×20 pour tester) ; un dock centré en bas (Parcelle, Herbier, Arbre, Pépinière, Milieux, Liste, Compte, Recentrer).
+11. **Le HUD** : une barre fine de ressources en haut à gauche ; une carte « objectif » en haut à droite (chantier en cours ou suivant, bouton Lancer ou Voir, santé du milieu, accélération ×20 pour tester) ; un dock centré en bas (Parcelle, Herbier, Arbre, Pépinière, Milieux, Liste, Compte, Recentrer). Les tailles sont en `rem` et l'échelle suit l'écran, du téléphone à la 4K (voir `docs/conception.md`, § 8 bis).
 12. **L'herbier** : un onglet par milieu, des tuiles simples, les espèces cachées indiquées « dans la brume ».
 13. **La sauvegarde** : `localStorage` toutes les 10 s et à la fermeture de la page. Avec Supabase, synchronisation toutes les 60 s ; la partie la plus avancée l'emporte. Envoi du score au classement. Effacement complet des données (RGPD).
 
@@ -77,7 +77,7 @@ Le ton est pédagogique et juste sur le plan écologique, sans jamais faire la m
 
 ## Déjà fait (déc. 2026)
 
-Rencontres et sorties naturalistes, ravageurs, Basculement et modes de difficulté, Renouveau et Arbre des savoirs jouable, gains hors ligne, pseudo modifiable, page de confidentialité, guide des premiers pas, choix de partie en cas de conflit avec le compte. Détails dans docs/conception.md.
+Rencontres et sorties naturalistes, ravageurs, Basculement et modes de difficulté, Renouveau et Arbre des savoirs jouable, gains hors ligne, pseudo modifiable, page de confidentialité, guide des premiers pas, choix de partie en cas de conflit avec le compte, interface adaptée à la taille de l'écran. Détails dans docs/conception.md.
 
 ## Prochaines étapes (dans l'ordre)
 

@@ -46,13 +46,14 @@
       let h = n2(x * .35, z * .35) * .32;
       const dm = Math.hypot(x - MT.x, z - MT.z);
       if (!noMt) {
-        h += (ile ? 6 : 6.6) * Math.exp(-dm * dm / 18);
+        h += (ile ? 6 : 6.6) * Math.exp(-dm * dm / 18) * (ile && G.decor ? lisse(0, 2.4, -sdBox(x, z)) : 1);
         if (dm < 5) h += (n2(x * 1.4 + 3, z * 1.4) * .55 + n2(x * 3.1, z * 2.9) * .25) * (1 - dm / 5);
       }
       h -= 1.15 * (1 - lisse(1.8, 3.4, dPond(x, z)));
       h -= .5 * (1 - lisse(.3, 1, dLine(STREAM, x, z)));
       const pk = g.peatAll ? 1 : 1 - lisse(2.4, 3.6, Math.hypot(x - PEAT.x, z - PEAT.z));
       h = h * (1 - pk) + (-.1 + n2(x * 2, z * 2) * .05) * pk;
+      if (ile && G.decor) { const d = sdBox(x, z); return d > 0 ? h + G.decor.relief(x, z, d) : h; } // le sol continue au-delà de la parcelle
       return h * lisse(0, 1.6, -sdBox(x, z));
     };
     g.mtDelta = (x, z) => ile ? height(x, z) - height(x, z, true) : 0;
@@ -102,7 +103,7 @@
           if (h < WATER_Y) c = mixC(c, [.30, .34, .22], lisse(0, .5, WATER_Y - h));
         }
       }
-      const e = -sdBox(x, z); if (e < .5) sol = Math.max(sol, lisse(.5, .05, e) * .8);
+      const e = -sdBox(x, z); if (e < .5 && !(ile && G.decor)) sol = Math.max(sol, lisse(.5, .05, e) * .8);
       return { c, sol, roche, neige, biome: b };
     };
     // Tire un point libre dans un milieu (test facultatif sur x, z, h) ; même règle que spot() de l'ancien moteur.
@@ -131,9 +132,10 @@
   G.CENTERS = CENTERS; G.WATER_Y = WATER_Y;
 
   // ---------- matériau du sol : herbe rase, terre nue, roche et neige mélangées par sommet ----------
-  function materiauSol(TX) {
+  function materiauSol(TX, pays) {
     const m = new T.MeshStandardMaterial({ map: TX.solHerbe, normalMap: TX.terreN, normalScale: new T.Vector2(.8, .8), vertexColors: true, roughness: .95, metalness: 0, envMapIntensity: .35 });
     m.onBeforeCompile = sh => {
+      if (pays) { sh.uniforms.tPays = { value: pays.carte }; sh.uniforms.uPays = { value: pays.r }; }
       sh.uniforms.tTerre = { value: TX.terre }; sh.uniforms.tRoche = { value: TX.roche };
       sh.vertexShader = 'attribute vec3 aSol; varying vec3 vSol;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSol = aSol;');
       sh.fragmentShader = 'uniform sampler2D tTerre; uniform sampler2D tRoche; varying vec3 vSol;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
@@ -146,7 +148,11 @@
         diffuseColor.rgb *= alb;`).replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .60, .64, .72 ) * ( .9 + tB.g * .5 ), smoothstep( .3, .7, vSol.z + ( tR.g - .24 ) * .9 + ( mapTexelToLinear( texture2D( tRoche, vUv * .11 ) ).r - .24 ) * 1.6 ) );`);
     };
-    m.customProgramCacheKey = () => 'solSylve';
+    if (pays) { // décor lointain : la teinte des champs et l'ombre des arbres viennent d'une carte
+      const base = m.onBeforeCompile;
+      m.onBeforeCompile = sh => { base(sh); sh.vertexShader = 'varying vec2 vPays; uniform float uPays;\n' + sh.vertexShader.replace('vSol = aSol;', 'vSol = aSol; vPays = ( position.xz + uPays ) / ( 2. * uPays );'); sh.fragmentShader = 'uniform sampler2D tPays; varying vec2 vPays;\n' + sh.fragmentShader.replace('diffuseColor.rgb *= alb;', 'alb = mix( alb, mix( mapTexelToLinear( texture2D( map, vUv, 7. ) ).rgb * 1.2, mapTexelToLinear( texture2D( tRoche, vUv, 7. ) ).rgb * 1.55, kr ), smoothstep( 22., 75., length( vViewPosition ) ) * .85 ); diffuseColor.rgb *= alb * texture2D( tPays, vPays ).rgb * 4.;'); };
+    }
+    m.customProgramCacheKey = () => pays ? 'solPays' : 'solSylve';
     return m;
   }
 
@@ -163,6 +169,7 @@
   let gRocher = null, mSol = null, mFlanc = null, mRoche = null;
 
   G.terrain = {
+    materiauSol,
     // o : { qualite, rnd } ; rnd est le générateur du monde (les rochers consomment des tirages, comme avant)
     creer(geo, o) {
       const q = o.qualite, TX = G.textures(q), ile = geo.ile, { W, DP } = geo, height = geo.height, sdBox = geo.sdBox;
@@ -180,7 +187,7 @@
       for (let i = 0; i <= NX; i++) for (let j = 0; j <= NZ; j++) {
         let x = -W + i * sx, z = -DP + j * sz; const k = i * (NZ + 1) + j, sd = sdBox(x, z);
         if (sd > 0) { const e = .01, gx = (sdBox(x + e, z) - sdBox(x - e, z)) / (2 * e), gz = (sdBox(x, z + e) - sdBox(x, z - e)) / (2 * e); x -= gx * sd; z -= gz * sd; }
-        const h = sd > 0 ? 0 : height(x, z), d = sd > 0 || !ile ? 0 : h - height(x, z, true), m = geo.matiere(x, z, h);
+        const h = sd > 0 && !(ile && G.decor) ? 0 : height(x, z), d = sd > 0 || !ile ? 0 : h - height(x, z, true), m = geo.matiere(x, z, h);
         P[k * 3] = x; P[k * 3 + 1] = h; P[k * 3 + 2] = z; U[k * 2] = x * .42; U[k * 2 + 1] = z * .42;
         Co.set(m.c, k * 3); S[k * 3] = m.sol; S[k * 3 + 1] = m.roche; S[k * 3 + 2] = m.neige; dedans[k] = sd < 0 ? 1 : 0;
         if (Math.abs(d) > 1e-4) { const m0 = geo.matiere(x, z, h - d); m0.roche = 0; m0.neige = 0; mt.push({ k, y1: h, d, c1: m.c, c0: m0.c, s1: [m.sol, m.roche, m.neige], s0: [m0.sol, 0, 0] }); }
@@ -245,7 +252,7 @@
       gF.setIndex(fI); gF.computeVertexNormals();
       const N = gF.attributes.normal; // raccord des normales sur la couture
       for (let i = 0; i < rg; i++) { const a = i * (NS + 1), b = a + NS, x = N.getX(a) + N.getX(b), y = N.getY(a) + N.getY(b), z = N.getZ(a) + N.getZ(b), l = Math.hypot(x, y, z) || 1; N.setXYZ(a, x / l, y / l, z / l); N.setXYZ(b, x / l, y / l, z / l); }
-      const flanc = new T.Mesh(gF, mFlanc); flanc.receiveShadow = false; flanc.castShadow = false; grp.add(flanc); // pas d'ombre reçue : le bord du sol y dessinerait des rayures
+      const flanc = new T.Mesh(gF, mFlanc); flanc.receiveShadow = false; flanc.castShadow = false; if (!(ile && G.decor)) grp.add(flanc); // pas d'ombre reçue : le bord du sol y dessinerait des rayures
 
       // ----- rochers : pierriers de la montagne et de la friche, source de la rivière, blocs détachés -----
       const rnd = o.rnd, rr = (a, b) => a + (b - a) * rnd(), roches = [];
@@ -259,7 +266,7 @@
       }
       if (ile && geo.stream) for (let i = 0; i < 5; i++) { const x = 8.6 + rr(-.6, .6), z = -3.4 + rr(-.6, .4), s = rr(.2, .42); roches.push({ x, y: height(x, z) + s * .1, z, s, sy: rr(.6, .9), ry: rnd() * 6.28, del: geo.mtDelta(x, z) }); }
       const nSol = roches.length;
-      [[-1.14, -4.5, .25, .8], [1.06, -7.5, .75, .55], [-1.0, -8, .68, .35]].forEach((b, i) => roches.push({ x: b[0] * W, y: b[1], z: b[2] * DP, s: b[3] * (ile ? 1 : .7), sy: 1.5, ry: i, rx: .4 * i, del: 0 }));
+      if (!(ile && G.decor)) [[-1.14, -4.5, .25, .8], [1.06, -7.5, .75, .55], [-1.0, -8, .68, .35]].forEach((b, i) => roches.push({ x: b[0] * W, y: b[1], z: b[2] * DP, s: b[3] * (ile ? 1 : .7), sy: 1.5, ry: i, rx: .4 * i, del: 0 }));
       const rochers = new T.InstancedMesh(gRocher, mRoche, roches.length), m4 = new T.Matrix4(), qt = new T.Quaternion(), eu = new T.Euler(), v3 = new T.Vector3(), sc = new T.Vector3();
       let cachee = null, mtK = 1;
       const poseRoches = k => {

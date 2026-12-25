@@ -401,6 +401,7 @@
     r.hoverRing = anneau(new T.Color(1.9, 1.7, 1.2), .88); r.selRing = anneau(new T.Color(1.9, 1.9, 1.9), .9); r.grp.add(r.hoverRing, r.selRing);
     r.surb = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial()); r.surb.visible = false; r.surb.matrixAutoUpdate = false; r.surb.frustumCulled = false; r.grp.add(r.surb);
     const sol = (x, z) => Math.max(r.terrain.hauteur(x, z), WATER_Y);
+    if (isle && G.decor) { r.decor = G.decor.creer(g, { qualite: quality, renderer, materiauSol: G.terrain.materiauSol }); r.grp.add(r.decor.objet); }
     if (isle) { r.brume = fx('brume', { zones: r.zones, hauteurSol: sol, geo: g }); r.grp.add(r.brume.objet); for (const b in r.zones) r.fogA[b] = 1; }
     const dedans = (x, z) => g.sdBox(x, z) < -.4;
     r.ambiance = fx('ambiance', { emprise: { x0: -g.W, x1: g.W, z0: -g.DP, z1: g.DP, y0: .3, y1: 4.8 }, hauteurSol: sol, dedans, geo: g }); r.grp.add(r.ambiance.objet);
@@ -529,7 +530,7 @@
     return new T.Vector3(0, R.geo.mode === 'montagne' ? 1.6 : .3, 0);
   };
   // Écran en hauteur (téléphone tenu droit) : on regarde l'île dans sa longueur et on recule juste assez pour que sa largeur tienne.
-  const PAYSAGE = new T.Vector3(.5, .62, .78).normalize(), PORTRAIT = new T.Vector3(.92, .86, .13).normalize();
+  const PAYSAGE = G.decor ? G.decor.dir.clone() : new T.Vector3(.5, .62, .78).normalize(), PORTRAIT = new T.Vector3(.92, .86, .13).normalize();
   const homeDist = () => {
     const bb = frameBox(), el = renderer.domElement.parentElement, vrai = (el.clientWidth - insetPx) / (el.clientHeight || 1), asp = Math.max(.5, vrai);
     homeDir.copy(vrai < .8 && R.geo.ile ? PORTRAIT : PAYSAGE);
@@ -829,6 +830,7 @@
     }
     if (r.ambiance && quality > 0) { try { r.ambiance.maj(t, RM ? 0 : dt); } catch (e) { /* rien */ } }
     if (ilots) ilots.maj(t);
+    if (R && R.decor) R.decor.maj(t, dt);
     if (ciel.maj(dt, camera)) actif = true;
     if (!simule) autoQuality(raw);
     if (actif) besoin = Math.max(besoin, 1);
@@ -863,10 +865,10 @@
       quality = rendu.qualite;
       const qp = G.params.get('q'); if (qp !== null && qp !== '' && !isNaN(+qp)) { qFixe = true; quality = clamp(Math.round(+qp), 0, rendu.qMax); rendu.definirQualite(quality); }
       scene = new T.Scene();
-      camera = new T.PerspectiveCamera(35, 1.5, .1, 800);
+      camera = new T.PerspectiveCamera(G.decor ? 42 : 35, 1.5, .1, 800);
       ciel = G.ciel.creer(scene, rendu); ciel.ombres(21, 0, 0);
       brancher();
-      ilots = G.terrain.ilots(); scene.add(ilots.objet);
+      if (!G.decor) { ilots = G.terrain.ilots(); scene.add(ilots.objet); } else scene.fog.density = G.decor.densite;
       const r = worlds.ile = makeWorld('ile');
       (unlocked || []).forEach(b => { if (r.bvis[b]) { r.bvis[b].t = 1; r.bvis[b].v = 1; } });
       r.eau.pondK = r.eau.pondT = r.bvis.mare.t; r.eau.streamK = r.eau.streamT = r.bvis.ripisylve.t; r.eau.peatK = r.eau.peatT = r.bvis.tourbiere.t;

@@ -325,7 +325,7 @@ body.flat #scene,body.flat #hint{display:none}
 @media(max-width:520px){.toast{left:.625rem;right:.625rem;max-width:none;transform:translateY(-1.25rem)}.toast.on{transform:none}.toast p{font-size:.875rem}}
 /* pullulation, Renouveau, guide, pastille, choix de partie */
 .encb.pest{border-color:#ff9a7a;animation:none}
-.encb.pest:disabled{opacity:.85;cursor:help}
+.encb.pest[aria-disabled=true]{opacity:.85;cursor:help}
 .renew{margin:1.125rem auto 0;max-width:35rem;padding:1rem 1.125rem;border-radius:1.125rem;background:var(--panel2);border:1px solid var(--line)}
 .renew b{color:var(--gold);font-size:1.125rem}
 .nst{color:var(--gold);font-weight:700}
@@ -372,3 +372,16 @@ body.flat #scene,body.flat #hint{display:none}
 .nat summary{cursor:pointer;font-weight:700;min-height:2.75rem;display:flex;align-items:center;color:var(--gold)}
 .nat dl{margin:.25rem 0 .625rem}.nat dt{color:var(--ink2);font-size:.8125rem;margin-top:.5rem}.nat dd{margin:2px 0 0}
 .nat .srcs{font-size:.875rem;color:var(--ink2)}.nat a{color:var(--gold)}
+
+/* Notifications : au doigt, elles se glissent hors de la vue ; le bouton rond les range ou les ramène (js/jeu/notifications.js). */
+.encb,.ready,.goal,.toast{touch-action:none;user-select:none;-webkit-user-select:none}
+.goal[hidden]{display:none}
+.rangeb{display:none;margin-left:auto;min-width:2.75rem;min-height:2.75rem;padding:0 .625rem;align-items:center;justify-content:center;gap:.375rem;border:1px solid var(--line);border-radius:.875rem;background:var(--panel);color:var(--ink);font-weight:800;font-size:.9375rem;box-shadow:var(--sh)}
+.rangeb svg{width:1.25rem;height:1.25rem;flex:none}
+.rangeb .barre{opacity:0}.rangeb:not([data-etat="0"]) .barre{opacity:1}
+.rangeb.alerte{border:2px solid #ff9a7a}
+@media(pointer:coarse),(max-width:700px){.rangeb{display:inline-flex}}
+@media(pointer:coarse){.toast{padding-bottom:1.125rem}.toast::after{content:'';position:absolute;left:50%;bottom:.375rem;width:2.5rem;height:3px;margin-left:-1.25rem;border-radius:3px;background:rgba(246,236,214,.4)}}
+#toastGo{margin-left:auto}
+@media(max-height:480px) and (orientation:landscape){.toast{top:7.25rem;left:auto;right:.625rem;max-width:21.5rem;transform:translateY(-1.25rem)}.toast.on{transform:none}.toast h3{font-size:1.125rem}}
+@media(max-width:520px){.toast{padding:.5rem .75rem .875rem;gap:.625rem}.toast h3{font-size:1.125rem}.toast p{line-height:1.3}}

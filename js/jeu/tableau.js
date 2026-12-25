@@ -16,9 +16,10 @@ function draw() {
   const nx = ORDER.find(b => !isOpen(b)), gb = $('goBtn');
   if (!nx) { // tous les milieux sont là : la carte suit l'objectif le plus avancé
     const L = goals().filter(g => !g.ok).sort((a, b) => b.v / b.n - a.v / a.n)[0];
-    $('ready').hidden = true; gb.hidden = true;
+    notifier('ready', null); gb.hidden = true; notifier('next', L ? 'carte' : null);
     if (L) { $('nxL').textContent = 'Objectif : ' + L.t; $('nxB').style.width = Math.min(100, L.v / L.n * 100) + '%'; $('nxT').textContent = fr(L.v) + ' / ' + fr(L.n); }
     return; }
+  notifier('next', 'carte');
   const P = PROJ[nx], pc = projCost(nx), st = projState(nx);
   gb.hidden = st === 'hidden';
   if (st === 'run') { $('nxL').textContent = 'Travaux : ' + P.t; $('nxB').style.width = G.proj.p * 100 + '%'; $('nxT').textContent = fr(G.proj.p * 100) + ' %'; gb.textContent = 'Voir'; gb.disabled = false; }
@@ -30,8 +31,10 @@ function draw() {
     $('nxT').textContent = P.cine ? 'Prêt' : big(pc[0]) + ' sève' + (pc[1] ? ' · ' + big(pc[1]) + ' récoltes' : '');
     gb.textContent = P.cine ? 'Remonter le temps' : 'Lancer'; gb.disabled = !canStart(nx);
   }
-  const rd = $('ready'), ok = st === 'ready' && canStart(nx) && view === 'parcelle';
-  if (rd.hidden === ok) { rd.hidden = !ok; if (ok) { rd.textContent = (P.cine ? 'Remonter le temps' : 'Lancer : ' + P.t); announce('Chantier prêt : ' + P.t + '.'); } }
+  const ok = st === 'ready' && canStart(nx), nouveau = ok && cleNotif.ready !== nx;
+  if (nouveau) $('ready').textContent = P.cine ? 'Remonter le temps' : 'Lancer : ' + P.t;
+  notifier('ready', ok ? nx : null, view === 'parcelle');
+  if (nouveau) announce('Chantier prêt : ' + P.t + '.');
 }
 // L'accélération ×20 sert aux tests : elle n'apparaît qu'avec ?debug dans l'adresse (le score part au classement).
 if (!/[?&]debug\b/.test(location.search)) $('demo').hidden = true;
@@ -49,6 +52,7 @@ const canStart = b => projState(b) === 'ready' && G.seve >= projCost(b)[0] && G.
 function toastHide() { clearTimeout(toast.t); toast.t = setTimeout(() => { const t = $('toast'); if (t.matches(':hover,:focus-within')) toastHide(); else t.classList.remove('on'); }, 12000); }
 function toast(title, sub, label, fn) {
   $('toastN').textContent = title; $('toastP').textContent = sub; $('toastGo').textContent = label; toast.fn = fn;
+  if ($('toast').liberer) $('toast').liberer();
   $('toast').classList.add('on'); clearTimeout(toast.t); toastHide();
 }
 $('toastGo').addEventListener('click', () => { $('toast').classList.remove('on'); if (toast.fn) toast.fn(); });

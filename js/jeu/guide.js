@@ -28,6 +28,7 @@ function tutoTick() {
     el.hidden = false; tutoShown = tutoStep; announce(S.t);
   }
   const tg = S.at(); if (!tg) return;
+  if (tg.closest('#next[hidden]')) toutMontrer(); // le guide a besoin de la carte qu'il montre
   // la bulle se pose sous toute la barre de ressources (sur deux lignes au téléphone), la flèche reste sur l'élément visé
   const r = tg.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, bas = (tg.closest('.bar1') || tg).getBoundingClientRect().bottom;
   let x = r.left + r.width / 2 - w / 2, y = bas + 12, up = false;

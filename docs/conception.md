@@ -167,6 +167,8 @@ Seuls les filets de moins de 4 px restent en px. Les seuils `@media` sont en px 
 - Sur téléphone couché, les panneaux (pépinière, fiche, herbier, arbre) passent devant le HUD pour garder une hauteur utile ; ils sont alors opaques.
 - La place du dock est la variable `--dock`, celle du HUD `--hud-h` (mesurée) : les panneaux se calent dessus.
 
+**Les notifications.** Au doigt, chaque notification (message, rencontre, ravageur, basculement, chantier prêt, carte du prochain milieu) se glisse à gauche, à droite ou vers le haut pour dégager la vue. Un message disparaît ; les autres sont rangées derrière un bouton en forme de cloche qui affiche leur nombre, bordé d'orange si une alerte s'y trouve. Une notification rangée revient quand elle annonce autre chose ; la carte du prochain milieu, elle, reste rangée d'une partie à l'autre. Le bouton range ou ramène tout sans geste, pour le clavier et les aides techniques.
+
 ## 9. Ce qui reste à faire
 
 Voir la feuille de route dans le [README](../README.md#feuille-de-route).

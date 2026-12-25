@@ -63,6 +63,7 @@ js/
     etat.js               état de la partie, prix, diversité, production
     fiches.js             fiches et infobulle
     pepiniere.js          achats
+    notifications.js      notifications à glisser, rangement
     tableau.js            barre de ressources, messages, chantiers
     montagne.js           cinématique de la montagne
     rencontres.js         animaux, sorties, annonces

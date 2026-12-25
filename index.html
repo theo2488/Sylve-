@@ -27,7 +27,7 @@
 <div class="chip" title="Équilibre : la stabilité du milieu, qui protège des perturbations"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4c5 6 7 9 7 13a7 7 0 0 1-14 0c0-4 2-7 7-13z" fill="#5cb6e2"/><path d="M8 28h16" stroke="#5cb6e2" stroke-width="2.6" stroke-linecap="round"/></svg><div><span class="sr">Équilibre</span><b id="vR">0 %</b><small id="rR">stabilité</small></div></div>
 <div class="chip" title="Émerveillement : attire les rencontres rares"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4l3 8.6L28 16l-9 3.4L16 28l-3-8.6L4 16l9-3.4z" fill="#bf9bec"/></svg><div><span class="sr">Émerveillement</span><b id="vC">0</b><small id="rC">+0/min</small></div></div>
 </div>
-<div class="pills"><div class="saison pill" id="saison"><i aria-hidden="true"></i><b id="saisonN"></b><span id="saisonD"></span></div><button type="button" class="encb" id="encBtn" hidden></button><button type="button" class="encb pest" id="pestBtn" hidden></button><button type="button" class="encb pest" id="tipBtn" hidden></button></div></div><span class="sr" id="encLive" aria-live="polite"></span>
+<div class="pills"><div class="saison pill" id="saison"><i aria-hidden="true"></i><b id="saisonN"></b><span id="saisonD"></span></div><button type="button" class="rangeb" id="rangeBtn" data-etat="0" aria-label="Ranger les notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5h-15z" stroke-linejoin="round"/><path d="M10 21h4"/><path class="barre" d="M4 4l16 16"/></svg><span id="rangeN"></span></button><button type="button" class="encb" id="encBtn" hidden></button><button type="button" class="encb pest" id="pestBtn" hidden></button><button type="button" class="encb pest" id="tipBtn" hidden></button></div></div><span class="sr" id="encLive" aria-live="polite"></span>
 <div class="goal pill" id="next">
 <button type="button" class="l" id="nxL">Prochain milieu</button>
 <button type="button" class="gob" id="goBtn" hidden>Lancer</button>
@@ -129,6 +129,7 @@
 <script src="js/jeu/etat.js"></script>
 <script src="js/jeu/fiches.js"></script>
 <script src="js/jeu/pepiniere.js"></script>
+<script src="js/jeu/notifications.js"></script>
 <script src="js/jeu/tableau.js"></script>
 <script src="js/jeu/montagne.js"></script>
 <script src="js/jeu/rencontres.js"></script>

@@ -45,6 +45,12 @@ const verifie = (ok, t) => { if (!ok) throw new Error(t); };
         const n = s => Object.values(s.bought).reduce((a, b) => a + b, 0);
         verifie(n(await sauve()) > n(avant), 'l’achat ne passe pas');
       }
+      if (c.tel) { // glisser la carte du doigt la range, la cloche la ramène
+        const cdp = await ctx.newCDPSession(pg), r = await pg.locator('#next').boundingBox(), x = r.x + 60, y = r.y + r.height - 14, t = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+        await t('touchStart', [{ x, y }]); for (let i = 1; i <= 6; i++) await t('touchMove', [{ x: x + i * 40, y }]); await t('touchEnd', []);
+        await pg.waitForFunction(() => document.getElementById('next').hidden, null, { timeout: 10000 });
+        await clic('#rangeBtn'); verifie(!await pg.evaluate(() => document.getElementById('next').hidden), 'la carte rangée ne revient pas');
+      }
       for (const v of ['herbier', 'arbre', 'parcelle']) { await clic('#t-' + v); await pg.waitForFunction(v => document.getElementById('t-' + v).getAttribute('aria-current') === 'page', v); }
       await pg.waitForTimeout(1500);
       verifie((await sauve()).seve > 0, 'la sève ne monte pas');

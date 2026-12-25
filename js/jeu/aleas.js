@@ -59,9 +59,9 @@ function cure() {
 }
 function drawPest() {
   const b = $('pestBtn');
-  if (!G.pest) { b.hidden = true; return; }
+  if (!G.pest) { notifier('pestBtn', null); return; }
   const o = byId[G.pest.id], c = cureCost();
-  b.hidden = false; b.disabled = G.rec < c;
+  notifier('pestBtn', G.pest); b.setAttribute('aria-disabled', G.rec < c); // pas « disabled » : le bouton ne recevrait plus le geste du doigt
   const dis = isDisease(o.id);
   b.innerHTML = `${esc(pestName(o.id))} sur ${esc(o.nom)} · ${dis ? 'Assainir' : 'Auxiliaires'} : ${big(c)} récoltes`;
   b.title = G.rec < c ? 'Récoltes insuffisantes : diversifie tes plantes pour faire reculer le problème.' : dis ? 'Tailler et évacuer les parties atteintes.' : 'Installer haies, nichoirs et bandes fleuries pour accueillir les prédateurs des ravageurs.';
@@ -102,12 +102,12 @@ function drawTip() {
   const el = $('tipBtn'), b = degNow();
   if (b) {
     const d = G.deg[b], c = restoreCost();
-    el.hidden = false;
-    if (d.left != null) { el.disabled = true; el.textContent = `Restauration de ${bName(b)} : ${Math.ceil(d.left)} s`; }
-    else { el.disabled = G.rec < c; el.textContent = `${bName(b)} a basculé · Restaurer : ${big(c)} récoltes`; }
+    notifier('tipBtn', b + (d.left != null ? ' restauration' : ''));
+    if (d.left != null) { el.setAttribute('aria-disabled', true); el.textContent = `Restauration de ${bName(b)} : ${Math.ceil(d.left)} s`; }
+    else { el.setAttribute('aria-disabled', G.rec < c); el.textContent = `${bName(b)} a basculé · Restaurer : ${big(c)} récoltes`; }
     return;
   }
-  if (G.tipA > 0 && mode().tip) { el.hidden = false; el.disabled = true; el.textContent = `Concentration trop forte : bascule dans ${Math.ceil((TIP.time - G.tipT) / 60)} min`; return; }
-  el.hidden = true;
+  if (G.tipA > 0 && mode().tip) { notifier('tipBtn', 'concentration'); el.setAttribute('aria-disabled', true); el.textContent = `Concentration trop forte : bascule dans ${Math.ceil((TIP.time - G.tipT) / 60)} min`; return; }
+  notifier('tipBtn', null);
 }
 function floatMsg(t) { const f = document.createElement('div'); f.className = 'float'; f.style.fontSize = '1.125rem'; f.textContent = t; f.style.left = '50%'; f.style.top = '40%'; document.body.appendChild(f); setTimeout(() => f.remove(), 1200); }

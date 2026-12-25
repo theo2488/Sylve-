@@ -62,10 +62,11 @@ function outing() {
 }
 function drawEnc() {
   const b = $('encBtn'), e = G.enc.pending;
-  if (e) { const R0 = RAR[e.r]; b.hidden = false; b.dataset.mode = 'obs'; b.className = 'encb r' + e.r; b.innerHTML = `<span aria-hidden="true">${R0[2]}</span> Observer : ${esc(byId[e.id].nom)}`; b.setAttribute('aria-label', `Observer ${byId[e.id].nom}, rencontre ${R0[0].toLowerCase()}`); return; }
+  if (e) { const R0 = RAR[e.r]; b.dataset.mode = 'obs'; b.className = 'encb r' + e.r; const h = `<span aria-hidden="true">${R0[2]}</span> Observer : ${esc(byId[e.id].nom)}`; if (drawEnc.h !== h || !b.firstElementChild) { drawEnc.h = h; b.innerHTML = h; } // sinon l'élément sous le doigt disparaîtrait en plein geste
+     b.setAttribute('aria-label', `Observer ${byId[e.id].nom}, rencontre ${R0[0].toLowerCase()}`); notifier('encBtn', e); return; }
   const c = outingCost(), any = D.animaux.some(a => isOpen(a.biome));
-  if (any && G.emerv >= c) { b.hidden = false; b.dataset.mode = 'out'; b.className = 'encb'; b.textContent = `Sortie naturaliste · ${big(c)} Émerveillement`; b.removeAttribute('aria-label'); }
-  else b.hidden = true;
+  if (any && G.emerv >= c) { b.dataset.mode = 'out'; b.className = 'encb'; b.textContent = `Sortie naturaliste · ${big(c)} Émerveillement`; b.removeAttribute('aria-label'); notifier('encBtn', 'sortie'); }
+  else notifier('encBtn', null);
 }
 
 // ---------- annonces pour lecteur d'écran (états seulement, jamais les compteurs) ----------

@@ -96,7 +96,7 @@ Durées actuelles (simulation, premier cycle sans savoirs) : prairie ≈ 3 min 3
 - [x] Qualité 3D automatique, polices et bibliothèques hébergées dans le dépôt, politique de sécurité du contenu
 - [x] Fiches avec nomenclature TAXREF, famille et liens vers l'INPN et GBIF pour les 40 espèces
 - [ ] Textes écologiques détaillés, sourcés phrase par phrase (INPN, Tela Botanica, publications)
-- [ ] Saisons
+- [x] Saisons, objectifs du cycle, 20 animaux, arbre de classement
 - [ ] Extensions vers des biomes du monde
 
 ## Crédits

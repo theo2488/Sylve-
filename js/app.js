@@ -16,7 +16,7 @@
   const bName = id => byId[id] ? byId[id].nom : id;
 
   // ---------- économie (voir js/economy.js) ----------
-  const { TIER, PROJ, yieldS, baseCost, level, nextMile, MILES, AF, CAP, HUMUS_BONUS, RENEW_AT, humusFor, TREE_IDS, PIVOT_IDS, terreauCost, TERREAU, NODE_COST, PIVOT_COST, SKILL, OFFLINE, PEST, MODES, TIP, DEATH_EVERY } = window.SYLVE_ECO;
+  const { TIER, PROJ, yieldS, baseCost, level, nextMile, MILES, AF, CAP, HUMUS_BONUS, RENEW_AT, humusFor, cover, DOM, SEASONS, SEASON_T, seasonAt, GOALS, goalSet, goalHumus, TREE_IDS, PIVOT_IDS, terreauCost, TERREAU, NODE_COST, PIVOT_COST, SKILL, OFFLINE, PEST, MODES, TIP, DEATH_EVERY } = window.SYLVE_ECO;
   const has = id => G.nodes.includes(id);
   // prix et pénalité, une fois appliqués les savoirs acquis
   const costOf = (o, k) => Math.ceil(window.SYLVE_ECO.costOf(o, k) * (has('pepiniere') ? SKILL.pepiniere : 1));
@@ -24,9 +24,10 @@
   // force d'un palier et rendement des pieds présents au départ, que deux savoirs améliorent
   const msNow = () => has('resilience') ? SKILL.palier : window.SYLVE_ECO.MS;
   const effCount = (owned, b) => window.SYLVE_ECO.effCount(owned, b, has('seuils') ? SKILL.sauvages : 0, msNow());
-  const projCost = b => PROJ[b].cost.map(c => Math.round(c * (has('succession') ? SKILL.chantiers : 1)));
+  const projCost = b => PROJ[b].cost.map(c => Math.round(c * (has('succession') ? SKILL.chantiers : 1) * (saison().proj || 1)));
+  const saison = () => seasonAt(G.time);
   const HV = new Set(['friche', 'prairie', 'mare']), LIS = new Set(['bocage', 'foret', 'ripisylve']);
-  const WOODY = new Set(['chene', 'hetre', 'sapin', 'saule', 'aulne', 'peuplier', 'aubepine', 'noisetier', 'sureau', 'prunellier', 'myrtille']);
+  const WOODY = new Set(window.SYLVE_ECO.WOODY);
   const UNLOCK = {}; for (const b in PROJ) UNLOCK[b] = PROJ[b].reveal;
   const ORDER = D.biomes.map(b => b.id);
   const costN = (o, n) => { let c = 0; for (let i = 0; i < n; i++) c += costOf(o, (G.bought[o.id] || 0) + i); return c; };
@@ -34,7 +35,7 @@
   const hot = window.claude && window.claude.hot;
   // total : sève récoltée pendant ce cycle ; life : pendant les cycles précédents (le classement additionne les deux).
   const fresh = () => ({ seve: 0, rec: 0, emerv: 0, total: 0, bought: {}, unl: ['friche'], proj: null, seen: [], time: 0, enc: null,
-    life: 0, humus: 0, humusAll: 0, terreau: 0, gifts: {}, nodes: [], runs: 0, pest: null, pestT: 0, rainT: 0, read: [], uid: null, fast: false,
+    life: 0, humus: 0, humusAll: 0, terreau: 0, gifts: {}, obj: { s: 0, done: [], obs: 0, sorties: 0 }, nodes: [], runs: 0, pest: null, pestT: 0, rainT: 0, read: [], uid: null, fast: false,
     mode: 'equilibre', tipT: 0, tipA: 0, deg: {} });
   const mode = () => MODES[G.mode] || MODES.equilibre;
   let G = fresh();
@@ -47,11 +48,12 @@
   function health() {
     let n = 0, d = 0, max = 0, maxId = null;
     const ps = D.plantes.filter(p => isOpen(p.biome));
-    for (const p of ps) n += counts[p.id] || 0;
-    const share = {};
-    for (const p of ps) { const q = (counts[p.id] || 0) / (n || 1); share[p.id] = q; d += q * q; if (q > max) { max = q; maxId = p.id; } }
+    // part de chaque espèce dans le couvert de son milieu (share) ; la diversité, elle, se mesure sur toute la parcelle
+    const share = {}, nb = {};
+    for (const p of ps) { const c = (counts[p.id] || 0) * cover(p.id); n += c; nb[p.biome] = (nb[p.biome] || 0) + c; }
+    for (const p of ps) { const c = (counts[p.id] || 0) * cover(p.id), g = c / (n || 1), q = c / (nb[p.biome] || 1); share[p.id] = q; d += g * g; if (q > max) { max = q; maxId = p.id; } }
     const eff = d ? 1 / d : 0;
-    const stage = max > .65 ? ['Diversité dégradée', '#ff7a5c'] : max > .5 ? ['Diversité sous stress', '#f5a94a'] : max > .35 ? ['Diversité à surveiller', '#f2d34a'] : ['Diversité bonne', '#8fd05a'];
+    const stage = max > DOM[2] ? ['Diversité dégradée', '#ff7a5c'] : max > DOM[1] ? ['Diversité sous stress', '#f5a94a'] : max > DOM[0] ? ['Diversité à surveiller', '#f2d34a'] : ['Diversité bonne', '#8fd05a'];
     return { eff, max, maxId, share, stage, pct: Math.round(Math.min(1, eff / 24) * 100), mult: 1 + Math.min(eff, 30) / 60 * (has('genie') ? SKILL.diversite : 1) };
   }
   function rates() {
@@ -70,10 +72,10 @@
     const coll = G.enc.coll * (has('grand_herbier') ? SKILL.grand_herbier : 1);
     const sci = has('sciences') ? SKILL.sciences * Object.keys(G.enc.seen).length : 0;
     const myco = has('mycorhize') ? SKILL.mycorhize * kinds : 0;
-    const R = n ? Math.min(100, r / n * 20 * (1 - Math.max(0, h.max - .35))) : 0;
+    const R = n ? Math.min(100, r / n * 20 * (1 - Math.max(0, h.max - DOM[0]))) : 0;
     const stab = has('auxiliaires') ? SKILL.stabilite * R : 0;
     const perm = (1 + coll + sci + myco + stab + G.terreau * TERREAU) * (1 + G.humusAll * HUMUS_BONUS);
-    return { S: s * h.mult * perm, A: a * h.mult * (has('recolte') ? SKILL.recolte : 1), C: c * h.mult * (has('carnet') ? SKILL.emerveillement : 1), R, h, perm };
+    return { S: s * h.mult * perm, A: a * h.mult * (has('recolte') ? SKILL.recolte : 1) * (saison().rec || 1), C: c * h.mult * (saison().emerv || 1) * (has('carnet') ? SKILL.emerveillement : 1), R, h, perm };
   }
 
   function radar(o, size) {
@@ -143,8 +145,8 @@
           <div>Par ${o.kind === 'plante' ? 'pied' : 'individu'}<b style="color:${SV.S}">+${num(y)} sève/min</b></div>
           <div>Dans ta parcelle (${n})<b style="color:${SV.S}">+${num(y * (o.kind === 'plante' ? effCount(n, G.bought[id] || 0) : n) * pen * h.mult)} /min</b></div></div>
           ${o.kind === 'plante' ? `<p class="note">${esc(mileTxt(id))} Les pieds présents au départ produisent moitié moins que ceux que tu plantes.</p>` : ''}
-          ${pen < 1 ? `<p class="note warn">Cette espèce domine ta parcelle : son rendement est réduit (×${fr(pen, 2)}).</p>` : ''}
-          ${o.kind === 'animal' ? `<p class="note">Quand tu l’observes : ${esc(o.role)}</p>` : ''}</div>`;
+          ${pen < 1 ? `<p class="note warn">Cette espèce domine son milieu : son rendement est réduit (×${fr(pen, 2)}).</p>` : ''}
+          ${o.kind === 'animal' ? `<p class="note">Quand tu l’observes : ${esc(ENC[id].txt)}.</p>` : ''}</div>`;
       } else {
         const pl = D.plantes.filter(p => p.biome === id), an = D.animaux.filter(a => a.biome === id);
         body += `<div class="sec"><h3>Service signature</h3><p>${esc(o.signe)}</p></div>
@@ -157,7 +159,7 @@
         const best = ['S', 'A', 'R', 'C'].reduce((m, q) => o[q] > o[m] ? q : m, 'S');
         const what = { S: 'beaucoup de sève', A: 'des récoltes, utiles aux chantiers', R: 'de la stabilité, qui freine les ravageurs', C: 'de l’Émerveillement, qui paie les sorties naturalistes' }[best];
         body += `<div class="sec"><h3>Rôle dans le jeu</h3><p>Son point fort (${SN[best]}) : elle apporte ${what}.</p></div>`;
-        body += `<div class="sec"><h3>Sensible à</h3><p class="warn">${esc(pestName(id))}, si l’espèce dépasse 35 % de la parcelle.</p></div>`;
+        body += `<div class="sec"><h3>Sensible à</h3><p class="warn">${esc(pestName(id))}, si l’espèce dépasse la moitié du couvert de son milieu (un arbre compte pour quatre herbacées).</p></div>`;
       }
       const rf = D.ref && D.ref[id];
       if (rf) body += `<details class="sec nat"><summary>Fiche naturaliste et sources</summary>
@@ -257,8 +259,8 @@
       lv.textContent = b0 >= CAP ? 'Plus de place' : nm ? `×${fr(msNow(), 1)} dans ${nm - b0} achat${nm - b0 > 1 ? 's' : ''}` : `Palier max · ×${fr(Math.pow(msNow(), MILES.length), 1)}`;
       lv.style.setProperty('--m', nm ? Math.round((b0 - (MILES[MILES.indexOf(nm) - 1] || 0)) / (nm - (MILES[MILES.indexOf(nm) - 1] || 0)) * 100) + '%' : '100%');
       if (b0 >= CAP) { btn.disabled = true; }
-      const dom = el.querySelector('[data-k=dom]'); dom.hidden = q <= .35;
-      dom.title = q > .35 ? `Cette espèce domine (${fr(q * 100)} %) : son rendement baisse.` : '';
+      const dom = el.querySelector('[data-k=dom]'); dom.hidden = q <= DOM[0];
+      dom.title = q > DOM[0] ? `Cette espèce domine son milieu (${fr(q * 100)} %) : son rendement baisse.` : '';
     });
     // « Meilleur choix » : le plus de sève gagnée par sève dépensée pour le prochain plant, pénalité de concentration comprise
     let best = null, bv = 0;
@@ -285,6 +287,7 @@
       counts = SylveScene.counts();
       const lv = level(G.bought[o.id]), was = level(G.bought[o.id] - got);
       floatAt(b, lv > was ? `Palier ${lv} : ${o.nom} ×${fr(Math.pow(msNow(), lv), 1)}` : '+' + got + ' ' + o.nom);
+      if (lv > was) scene3('vague', o.id, lv);
       if (lv > was) SylveScene.highlight(o.id, true), setTimeout(() => SylveScene.highlight(o.id, false), 1500);
       announceBuy(o, got); draw(); drawShop(); tutoTick();
     }
@@ -309,7 +312,11 @@
     $('hBar').style.width = r.h.pct + '%';
     $('hTxt').textContent = '≈ ' + fr(r.h.eff) + ' espèces équivalentes · ×' + fr(r.h.mult, 2);
     const nx = ORDER.find(b => !isOpen(b)), gb = $('goBtn');
-    if (!nx) { $('ready').hidden = true; $('nxL').textContent = 'Tous les milieux sont révélés'; $('nxB').style.width = '100%'; $('nxT').textContent = big(G.total) + ' sève récoltée'; gb.hidden = true; return; }
+    if (!nx) { // tous les milieux sont là : la carte suit l'objectif le plus avancé
+      const L = goals().filter(g => !g.ok).sort((a, b) => b.v / b.n - a.v / a.n)[0];
+      $('ready').hidden = true; gb.hidden = true;
+      if (L) { $('nxL').textContent = 'Objectif : ' + L.t; $('nxB').style.width = Math.min(100, L.v / L.n * 100) + '%'; $('nxT').textContent = fr(L.v) + ' / ' + fr(L.n); }
+      return; }
     const P = PROJ[nx], pc = projCost(nx), st = projState(nx);
     gb.hidden = st === 'hidden';
     if (st === 'run') { $('nxL').textContent = 'Travaux : ' + P.t; $('nxB').style.width = G.proj.p * 100 + '%'; $('nxT').textContent = fr(G.proj.p * 100) + ' %'; gb.textContent = 'Voir'; gb.disabled = false; }
@@ -378,7 +385,7 @@
     else startProject(nx);
   });
   $('ready').addEventListener('click', () => { const nx = ORDER.find(b => !isOpen(b)); if (nx) startProject(nx); });
-  $('nxL').addEventListener('click', () => { const nx = ORDER.find(b => !isOpen(b)); if (nx) openProject(nx); });
+  $('nxL').addEventListener('click', () => { const nx = ORDER.find(b => !isOpen(b)); if (nx) openProject(nx); else setView('arbre'); });
 
   // ---------- cinématique de la montagne ----------
   const STORY = [
@@ -419,19 +426,10 @@
 
   // ---------- rencontres (butin d'animaux) ----------
   // Raretés affichées au joueur : nom, probabilité, symbole, secondes de production offertes, bonus permanent à la 1re observation.
-  const RAR = [['Commune', .70, '●', 30, .005], ['Peu commune', .22, '◆', 60, .01], ['Rare', .065, '★', 180, .02], ['Épique', .013, '⬢', 480, .04], ['Légendaire', .002, '✿', 1200, .08]];
+  const { RAR, ENC } = window.SYLVE_ECO;
   const RIDX = Object.fromEntries(RAR.map((x, i) => [x[0], i]));
   const pityMax = () => has('oeil') ? SKILL.oeil : 40;
   // Effet de chaque animal : milieux renforcés (b), multiplicateur (m), durée en secondes (d), Émerveillement offert, plants offerts.
-  const ENC = {
-    bourdon: { b: ['prairie'], m: 1.15, d: 300, txt: 'Prairie +15 % pendant 5 min' },
-    grenouille: { b: ['mare'], m: 1.15, d: 300, txt: 'Mare +15 % pendant 5 min' },
-    mesange: { b: ['bocage', 'foret'], m: 1.1, d: 300, txt: 'Haie et forêt +10 % pendant 5 min' },
-    libellule: { b: ['mare'], m: 1.25, d: 600, txt: 'Mare +25 % pendant 10 min' },
-    herisson: { b: ['friche', 'prairie'], m: 1.25, d: 600, txt: 'Friche et prairie +25 % pendant 10 min' },
-    machaon: { b: ['prairie'], m: 1.4, d: 600, emerv: 600, txt: 'Prairie +40 % pendant 10 min et 10 min d’Émerveillement' },
-    chevreuil: { seed: 5, txt: '5 jeunes pieds plantés dans chaque milieu, parmi les espèces les plus rares' }
-  };
   function buffMap() { const m = {}; (G.enc.buffs || []).forEach(x => { if (x.until > G.time) x.b.forEach(b => { m[b] = (m[b] || 1) * x.m; }); }); return m; }
   const outingCost = () => Math.round(30 * Math.pow(has('carnet') ? SKILL.sortie : 1.25, G.enc.outings));
   function rollEnc() {
@@ -445,6 +443,7 @@
     while (!p.length && r > 0) { r--; p = pool(r); }
     if (!p.length) { r = 0; while (!p.length && r < RAR.length - 1) { r++; p = pool(r); } }
     if (!p.length) return null;
+    const neuves = p.filter(a => !G.enc.seen[a.id]); if (neuves.length && Math.random() < .5) p = neuves; // une espèce jamais vue passe une fois sur deux devant les autres
     G.enc.pity = r >= 2 ? 0 : G.enc.pity + 1;
     return { id: p[Math.floor(Math.random() * p.length)].id, r };
   }
@@ -452,7 +451,7 @@
     if (document.hidden || G.enc.pending) return;
     G.enc.next -= dt;
     if (G.enc.next > 0) return;
-    G.enc.next = (120 + Math.random() * 120) * (has('floraison') ? SKILL.floraison : 1);
+    G.enc.next = (120 + Math.random() * 120) * (has('floraison') ? SKILL.floraison : 1) * (saison().enc || 1);
     const e = rollEnc(); if (!e) return;
     G.enc.pending = e; drawEnc();
     const o = byId[e.id], R0 = RAR[e.r];
@@ -460,7 +459,7 @@
   }
   function observe() {
     const e = G.enc.pending; if (!e) return;
-    G.enc.pending = null;
+    G.enc.pending = null; G.obj.obs++;
     const o = byId[e.id], R0 = RAR[e.r], fx = ENC[e.id] || {}, gain = rates().S * R0[3];
     G.seve += gain; G.total += gain;
     if (fx.b) G.enc.buffs = G.enc.buffs.filter(x => x.until > G.time).concat([{ b: fx.b, m: fx.m, until: G.time + fx.d * ((G.enc.seen[e.id] || 0) >= 5 ? 1.5 : 1) * (has('oeil') ? SKILL.bonusDuree : 1) }]);
@@ -473,7 +472,7 @@
     G.enc.seen[e.id] = (G.enc.seen[e.id] || 0) + 1;
     if (first) G.enc.coll += R0[4];
     counts = SylveScene.counts();
-    if (view === 'parcelle') SylveScene.focus(e.id);
+    if (view === 'parcelle') { SylveScene.focus(e.id); scene3('halo', e.id, e.r); }
     toast(`${R0[2]} ${o.nom}`, `+${big(gain)} sève · ${fx.txt || ''}${first ? ` · Nouvelle espèce : +${fr(R0[4] * 100 * (has('grand_herbier') ? SKILL.grand_herbier : 1), 1)} % de sève pour toujours` : ''}`, 'Fiche', () => openFiche(e.id));
     drawEnc(); draw();
   }
@@ -481,7 +480,7 @@
     const c = outingCost();
     if (G.enc.pending || G.emerv < c) return;
     const e = rollEnc(); if (!e) return;
-    G.emerv -= c; G.enc.outings++; G.enc.pending = e; drawEnc(); observe();
+    G.emerv -= c; G.enc.outings++; G.obj.sorties++; G.enc.pending = e; drawEnc(); observe();
   }
   function drawEnc() {
     const b = $('encBtn'), e = G.enc.pending;
@@ -506,6 +505,7 @@
     if (G.rainT < SKILL.pluie[0]) return;
     G.rainT = 0;
     G.enc.buffs.push({ b: ORDER.slice(), m: SKILL.pluie[2], until: G.time + SKILL.pluie[1] });
+    scene3('pluie', SKILL.pluie[1]);
     toast("Pluie d'été", `Toute la parcelle produit ×${SKILL.pluie[2]} pendant ${SKILL.pluie[1]} s.`, 'Compris', null);
   }
 
@@ -546,9 +546,9 @@
     const o = byId[h.maxId];
     toast(`${pestName(o.id)} sur ${o.nom}`, `Trop de ${o.nom} au même endroit : sa production baisse de moitié. Varie tes plantes, ou ${isDisease(o.id) ? 'assainis les pieds atteints' : 'installe des auxiliaires'}.`, 'Voir', () => openFiche(o.id));
     SylveScene.highlight(o.id, true); setTimeout(() => SylveScene.highlight(o.id, false), 2500);
-    drawPest();
+    scene3('ravage', o.id); drawPest();
   }
-  function endPest(msg) { if (!G.pest) return; G.pest = null; announce(msg); drawPest(); }
+  function endPest(msg) { if (!G.pest) return; G.pest = null; scene3('ravage', null); announce(msg); drawPest(); }
   function cure() {
     const c = cureCost(); if (!G.pest || G.rec < c) return;
     G.rec -= c; endPest(isDisease(G.pest.id) ? 'Parties atteintes taillées et évacuées : la maladie recule.' : 'Haies, nichoirs et bandes fleuries installés : les auxiliaires régulent la pullulation.'); draw();
@@ -575,7 +575,7 @@
       if (n > G.tipA) {
         G.tipA = n;
         const o = byId[h.maxId], left = Math.ceil((TIP.time - G.tipT) / 60);
-        toast(`Alerte ${n} sur 3 : ${o.nom}`, `${o.nom} occupe ${fr(h.max * 100)} % de ta parcelle. Dans ${left} min, ${bName(o.biome)} basculera si rien ne change.`, 'Voir', () => openFiche(o.id));
+        toast(`Alerte ${n} sur 3 : ${o.nom}`, `${o.nom} occupe ${fr(h.max * 100)} % de son milieu. Dans ${left} min, ${bName(o.biome)} basculera si rien ne change.`, 'Voir', () => openFiche(o.id));
       }
       if (G.tipT >= TIP.time) {
         const b = byId[h.maxId].biome;
@@ -624,8 +624,51 @@
     });
     noSave = true;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(Object.assign(n, { v: SAVE_V, t: Date.now() }))); } catch (e) { /* rien */ }
-    pushCloud(n).finally(() => location.reload());
+    // la partie est déjà enregistrée : la scène peut se passer à tout moment sans rien perdre
+    Promise.all([Promise.race([pushCloud(n), new Promise(ok => setTimeout(ok, 6000))]), sceneRenouveau(gain)]).finally(() => location.reload());
   }
+  // Scène du Renouveau : les feuilles tombent, deviennent humus, un germe sort.
+  function sceneRenouveau(gain) {
+    const el = $('renouv'), T0 = [['Les feuilles tombent.', 0], ['Champignons, vers et bactéries les transforment en humus.', 1900], [`+${fr(gain)} Humus. Une graine germe.`, 3900]];
+    $('feuilles').innerHTML = RMq.matches ? '' : Array.from({ length: 34 }, (_, i) => `<i style="--x:${(i * 37) % 100};--d:${(i * 53 % 100) / 55}s;--r:${(i * 71) % 360}deg;--c:${['#e0a33a', '#c9682f', '#a9b64a', '#d98a3a', '#8f5a2e'][i % 5]}"></i>`).join('');
+    el.hidden = false; el.classList.add('on'); $('renouvPasse').focus();
+    return new Promise(ok => {
+      T0.forEach(([t, d]) => setTimeout(() => { $('renouvTxt').textContent = t; }, RMq.matches ? d / 2.5 : d));
+      setTimeout(ok, RMq.matches ? 2600 : 6200); $('renouvPasse').onclick = ok;
+    });
+  }
+
+  // ---------- saisons ----------
+  // Effets de la 3D facultatifs : absents du mode sans 3D, une erreur ici ne doit jamais arrêter la partie.
+  function scene3(nom, a, b) { try { if (SylveScene[nom]) SylveScene[nom](a, b); } catch (e) { console.warn(e); } }
+  let saisonVue = null;
+  function seasonTick() {
+    const s = saison(); if (s === saisonVue) { return; }
+    const debut = saisonVue === null; saisonVue = s;
+    scene3('saison', SEASONS.indexOf(s), debut);
+    const el = $('saison'); el.dataset.s = s.id; $('saisonN').textContent = s.nom; $('saisonD').textContent = s.d;
+    el.title = `${s.nom} : ${s.d}. Une saison dure ${SEASON_T / 60} min de jeu.`;
+    if (!debut) announce(`${s.nom} : ${s.d}.`);
+  }
+
+  // ---------- objectifs du cycle ----------
+  function goals() {
+    const B = Object.values(G.bought), val = { obs: G.obj.obs, sorties: G.obj.sorties, especes: B.filter(x => x >= 5).length, paliers: B.reduce((q, x) => q + level(x), 0), plants: B.reduce((q, x) => q + x, 0) };
+    return goalSet(G.runs, G.obj.s).map(g => ({ k: g.k, n: g.n, v: Math.min(g.n, val[g.k]), t: GOALS[g.k].t(g.n), ok: G.obj.done.includes(g.k) }));
+  }
+  function goalTick() {
+    let fait = null; const h = goalHumus(G.obj.s);
+    for (const g of goals()) if (!g.ok && g.v >= g.n) { G.obj.done.push(g.k); G.humus += h; G.humusAll += h; fait = g; }
+    if (!fait) return;
+    const tous = goals().every(g => g.ok);
+    if (tous) { G.obj.s++; G.obj.done = []; }
+    toast('Objectif tenu', `${fait.t} : +${h} Humus.${tous ? ' Trois nouveaux objectifs t’attendent.' : ''}`, 'Voir l’arbre', () => setView('arbre'));
+    saveLocal(); if (view === 'arbre') buildTree();
+  }
+  function drawGoals() {
+    $('goals').innerHTML = `<h3>Objectifs du cycle</h3><ul>${goals().map(g => `<li class="${g.ok ? 'ok' : ''}"><span>${esc(g.t)}</span><b>${g.ok ? 'Tenu' : fr(g.v) + ' / ' + fr(g.n)}</b><div class="bar"><i style="width:${g.v / g.n * 100}%"></i></div></li>`).join('')}</ul><p class="note">Chaque objectif rapporte ${goalHumus(G.obj.s)} Humus.</p>`;
+  }
+
   function drawRenew() {
     const g = humusGain(), b = $('renewBtn');
     $('humusN').textContent = fr(G.humus);
@@ -634,14 +677,15 @@
     b.disabled = !canRenew();
     b.classList.toggle('arm', renewArm);
     b.textContent = renewArm ? `Confirmer : repartir de la friche (+${g} Humus)` : g >= 1 ? `Faire un Renouveau : +${g} Humus` : `Renouveau : encore ${big(window.SYLVE_ECO.HUMUS_K - G.total)} sève à récolter dans ce cycle`;
+    drawGoals();
   }
   let last = performance.now(), tick = 0;
   setInterval(() => {
     const now = performance.now(), dt = (now - last) / 1000 * speed; last = now;
     const r = rates(); G.seve += r.S * dt; G.total += r.S * dt; G.rec += r.A * dt; G.emerv += r.C * dt;
-    G.time += dt; encTick(dt); pestTick(dt); tipTick(dt); rainTick(dt);
+    G.time += dt; seasonTick(); encTick(dt); pestTick(dt); tipTick(dt); rainTick(dt);
     stepProject(dt); draw();
-    if (++tick % 2 === 0) { drawShop(); drawEnc(); drawPest(); drawTip(); if (view === 'arbre') drawRenew(); drawHumusTab(); tutoTick(); }
+    if (++tick % 2 === 0) { drawShop(); drawEnc(); drawPest(); drawTip(); if (view === 'arbre') drawRenew(); drawHumusTab(); goalTick(); tutoTick(); }
   }, 250);
 
   // petites bulles de sève au-dessus des plantes
@@ -693,7 +737,7 @@
   // ---------- herbier ----------
   let herbB = 'friche';
   const animIcon = c => `<svg width="40" height="40" viewBox="0 0 38 38" aria-hidden="true"><ellipse cx="19" cy="24" rx="8" ry="6" fill="${c}"/><circle cx="11" cy="14" r="3.4" fill="${c}"/><circle cx="19" cy="11" r="3.4" fill="${c}"/><circle cx="27" cy="14" r="3.4" fill="${c}"/></svg>`;
-  const ACOL = { machaon: '#f6d34a', bourdon: '#f2c230', libellule: '#4fa9d6', grenouille: '#7dbe4a', herisson: '#b08a64', mesange: '#f2d34a', chevreuil: '#c98a5a' };
+  const ACOL = { machaon: '#f6d34a', bourdon: '#f2c230', libellule: '#4fa9d6', grenouille: '#7dbe4a', herisson: '#b08a64', mesange: '#f2d34a', chevreuil: '#c98a5a', paon: '#c2482e', chardonneret: '#d9a441', azure: '#6f9ff0', crapaud: '#a08257', rougegorge: '#e2743a', pic: '#d9d4c8', cerf: '#a8693f', martin: '#2f9fd6', calopteryx: '#3f63c9', rousse: '#b5763f', nacre: '#e08a34', chamois: '#8c6a4a', apollon: '#f3efe4' };
   function buildHerb() {
     const all = D.plantes.concat(D.animaux), seen = all.filter(o => isOpen(o.biome)).length;
     $('herbCount').textContent = `${seen} espèces découvertes sur ${all.length}. Rencontres : ${RAR.map(x => x[2] + ' ' + x[0].toLowerCase() + ' ' + fr(x[1] * 100, 1) + ' %').join(', ')}. Rare garanti dans ${pityMax() - G.enc.pity} rencontres au plus.`;
@@ -730,7 +774,7 @@
     grand_herbier: ['Grand herbier', 'Le bonus de sève des animaux observés est triplé.'],
     humus_vivant: ['Humus vivant', 'La friche, la prairie et la mare produisent deux fois plus de sève. Idéal pour repartir vite après un Renouveau.'],
     mycorhize: ['Réseau mycorhizien', 'Chaque espèce de plante présente augmente toute la sève de 1 %.'],
-    dormance: ['Dormance', 'Hors ligne, la parcelle produit à 75 % pendant 12 h, au lieu de 50 % pendant 8 h.'],
+    dormance: ['Dormance', 'Hors ligne, la parcelle produit à 50 % pendant 12 h, au lieu de 25 % pendant 8 h.'],
     succession: ['Succession rapide', 'Les chantiers coûtent 30 % de moins et durent deux fois moins longtemps.'],
     recolte: ['Récolte raisonnée', 'Les récoltes augmentent de 50 %.'],
     pepiniere: ['Pépinière', 'Les plantes coûtent 20 % de sève en moins.'],
@@ -808,7 +852,7 @@
 
   // ---------- arbre de classement ----------
   // Les joueurs sont posés sur un arbre : plus la sève récoltée en tout est grande, plus la branche est haute.
-  const PALIERS = [['Graine', 0], ['Plantule', 3000], ['Arbrisseau', 200000], ['Arbre', 1.1e7], ['Arbre remarquable', 5e8]];
+  const PALIERS = [['Graine', 0], ['Plantule', 3000], ['Arbrisseau', 1.2e6], ['Arbre', 3e8], ['Arbre remarquable', 1e10]];
   const court = x => x >= 1e9 ? fr0(x / 1e9) + ' Md' : x >= 1e6 ? fr0(x / 1e6) + ' M' : x >= 1e4 ? fr0(x / 1e3) + ' k' : fr(Math.floor(x)), fr0 = x => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
   const palierDe = x => PALIERS.reduce((m, p, i) => x >= p[1] ? i : m, 0), PAR_PALIER = 8;
   let treeTab = 'savoirs', rankData = null, rankAt = 0;
@@ -898,7 +942,7 @@
   });
 
   // hauteur réelle du HUD, pour placer les panneaux juste dessous
-  if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--hud-h', Math.round(document.querySelector('.hud').getBoundingClientRect().bottom) + 'px')).observe(document.querySelector('.hud'));
+  if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--hud-h', (document.querySelector('.hud').offsetTop + document.querySelector('.hud').offsetHeight) + 'px')).observe(document.querySelector('.hud'));
 
   // ---------- thème ----------
   const dm = matchMedia('(prefers-color-scheme: dark)');
@@ -923,6 +967,7 @@
     for (const k of ['seve', 'rec', 'emerv', 'total', 'time', 'life', 'humus', 'humusAll', 'terreau', 'runs', 'pestT', 'rainT']) n[k] = fin(s[k], 0);
     for (const id in s.bought || {}) if (byId[id] && byId[id].kind === 'plante') n.bought[id] = Math.min(CAP, Math.floor(fin(s.bought[id], 0)));
     n.terreau = Math.min(200, Math.floor(n.terreau));
+    if (s.obj && typeof s.obj === 'object') n.obj = { s: Math.min(30, Math.floor(fin(s.obj.s, 0))), done: (Array.isArray(s.obj.done) ? s.obj.done : []).filter(k => GOALS[k]), obs: fin(s.obj.obs, 0), sorties: fin(s.obj.sorties, 0) };
     for (const id in s.gifts || {}) if (byId[id] && byId[id].kind === 'plante') n.gifts[id] = Math.min(60, Math.floor(fin(s.gifts[id], 0)));
     n.unl = ['friche'].concat((Array.isArray(s.unl) ? s.unl : []).filter(b => ORDER.includes(b) && b !== 'friche'));
     n.seen = (Array.isArray(s.seen) ? s.seen : []).filter(b => ORDER.includes(b));

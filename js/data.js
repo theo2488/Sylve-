@@ -127,7 +127,33 @@ window.SYLVE = {
     { id: 'mesange', nom: 'Mésange charbonnière', latin: 'Parus major', biome: 'bocage', rarete: 'Commune', A: 0, R: 4, S: 1, C: 4,
       eco: "Elle nourrit ses petits de milliers de chenilles. Elle consomme aussi des chenilles processionnaires : on installe des nichoirs pour l'attirer contre ces ravageurs.", role: 'Haie et forêt +10 % pendant 5 min.' },
     { id: 'chevreuil', nom: 'Chevreuil', latin: 'Capreolus capreolus', biome: 'foret', rarete: 'Épique', A: 1, R: 2, S: 3, C: 4,
-      eco: "Il disperse des graines en se déplaçant. Trop nombreux, il broute les jeunes arbres et freine la régénération de la forêt.", role: '5 jeunes pieds plantés dans chaque milieu, parmi les espèces les plus rares.' }
+      eco: "Il disperse des graines en se déplaçant. Trop nombreux, il broute les jeunes arbres et freine la régénération de la forêt.", role: '5 jeunes pieds plantés dans chaque milieu, parmi les espèces les plus rares.' },
+    { id: 'paon', nom: "Paon-du-jour", latin: 'Aglais io', biome: 'friche', rarete: 'Commune', A: 0, R: 3, S: 1, C: 4,
+      eco: "Ses chenilles noires vivent en groupe sur l'ortie. L'adulte passe l'hiver à l'abri et vole dès les premiers beaux jours." },
+    { id: 'chardonneret', nom: "Chardonneret élégant", latin: 'Carduelis carduelis', biome: 'friche', rarete: 'Peu commune', A: 0, R: 3, S: 1, C: 5,
+      eco: "Son bec fin extrait les graines des chardons et des cardères. Les friches et leurs herbes hautes le nourrissent." },
+    { id: 'azure', nom: "Azuré commun", latin: 'Polyommatus icarus', biome: 'prairie', rarete: 'Commune', A: 0, R: 3, S: 1, C: 4,
+      eco: "Petit papillon dont le mâle a le dessus des ailes bleu. Sa chenille vit sur des légumineuses comme le lotier et le trèfle." },
+    { id: 'crapaud', nom: "Crapaud commun", latin: 'Bufo bufo', biome: 'mare', rarete: 'Commune', A: 0, R: 4, S: 2, C: 2,
+      eco: "À la fin de l'hiver, il rejoint à pied la mare où il se reproduit. Le reste de l'année, il chasse insectes et limaces à terre." },
+    { id: 'rougegorge', nom: "Rougegorge familier", latin: 'Erithacus rubecula', biome: 'bocage', rarete: 'Commune', A: 0, R: 3, S: 1, C: 5,
+      eco: "Il défend son territoire en chantant, même en hiver. Il cherche insectes et vers au pied des haies." },
+    { id: 'pic', nom: "Pic épeiche", latin: 'Dendrocopos major', biome: 'foret', rarete: 'Peu commune', A: 0, R: 4, S: 3, C: 3,
+      eco: "Il creuse sa loge dans les troncs. Une fois abandonnée, elle sert à d'autres oiseaux, comme les mésanges et les sittelles." },
+    { id: 'cerf', nom: "Cerf élaphe", latin: 'Cervus elaphus', biome: 'foret', rarete: 'Rare', A: 1, R: 2, S: 3, C: 5,
+      eco: "Le mâle perd ses bois chaque année et les refait. À la fin de l'été et au début de l'automne, son brame résonne en forêt." },
+    { id: 'martin', nom: "Martin-pêcheur d’Europe", latin: 'Alcedo atthis', biome: 'ripisylve', rarete: 'Rare', A: 0, R: 3, S: 1, C: 5,
+      eco: "Il plonge depuis un perchoir pour attraper de petits poissons, et creuse son terrier dans les berges abruptes." },
+    { id: 'calopteryx', nom: "Caloptéryx éclatant", latin: 'Calopteryx splendens', biome: 'ripisylve', rarete: 'Peu commune', A: 0, R: 3, S: 1, C: 4,
+      eco: "Demoiselle des eaux courantes ensoleillées. Le mâle a le corps bleu métallique et une large tache sombre sur chaque aile." },
+    { id: 'rousse', nom: "Grenouille rousse", latin: 'Rana temporaria', biome: 'tourbiere', rarete: 'Peu commune', A: 0, R: 3, S: 2, C: 3,
+      eco: "Elle pond très tôt dans l'année, en amas gélatineux dans les eaux peu profondes. On la trouve aussi en montagne." },
+    { id: 'nacre', nom: "Nacré de la canneberge", latin: 'Boloria aquilonaris', biome: 'tourbiere', rarete: 'Épique', A: 0, R: 3, S: 1, C: 5,
+      eco: "Papillon des tourbières : sa chenille se nourrit de la canneberge. L'assèchement des tourbières le menace." },
+    { id: 'chamois', nom: "Chamois", latin: 'Rupicapra rupicapra', biome: 'montagne', rarete: 'Rare', A: 1, R: 2, S: 3, C: 4,
+      eco: "Ses sabots souples accrochent la roche des pentes raides. Les jeunes naissent au printemps." },
+    { id: 'apollon', nom: "Apollon", latin: 'Parnassius apollo', biome: 'montagne', rarete: 'Épique', A: 0, R: 3, S: 1, C: 5,
+      eco: "Grand papillon blanc de montagne. Sa chenille se nourrit d'orpins et de joubarbes. L'espèce est protégée en France." }
   ]
 };
 
@@ -173,5 +199,20 @@ window.SYLVE.ref = {
   grenouille: [444440, 5784980, 'Ranidae', 'Pelophylax kl. esculentus (Linnaeus, 1758)'],
   herisson: [60015, 5219616, 'Erinaceidae', 'Erinaceus europaeus Linnaeus, 1758'],
   mesange: [3764, 9705453, 'Paridae', 'Parus major Linnaeus, 1758'],
-  chevreuil: [61057, 5220126, 'Cervidae', 'Capreolus capreolus (Linnaeus, 1758)']
+  chevreuil: [61057, 5220126, 'Cervidae', 'Capreolus capreolus (Linnaeus, 1758)'],
+  paon: [608364, 4535827, 'Nymphalidae', 'Aglais io (Linnaeus, 1758)'],
+  chardonneret: [4583, 2494686, 'Fringillidae', 'Carduelis carduelis (Linnaeus, 1758)'],
+  azure: [54279, 5140214, 'Lycaenidae', 'Polyommatus icarus (Rottemburg, 1775)'],
+  crapaud: [259, 5217160, 'Bufonidae', 'Bufo bufo (Linnaeus, 1758)'],
+  rougegorge: [4001, 2492462, 'Muscicapidae', 'Erithacus rubecula (Linnaeus, 1758)'],
+  pic: [3611, 2477968, 'Picidae', 'Dendrocopos major (Linnaeus, 1758)'],
+  cerf: [61000, 2440958, 'Cervidae', 'Cervus elaphus Linnaeus, 1758'],
+  martin: [3571, 2475532, 'Alcedinidae', 'Alcedo atthis (Linnaeus, 1758)'],
+  calopteryx: [653281, 1427067, 'Calopterygidae', 'Calopteryx splendens (Harris, 1780)'],
+  rousse: [351, 2426805, 'Ranidae', 'Rana temporaria Linnaeus, 1758'],
+  nacre: [53926, 1912372, 'Nymphalidae', 'Boloria aquilonaris (Stichel, 1908)'],
+  chamois: [61119, 5220170, 'Bovidae', 'Rupicapra rupicapra (Linnaeus, 1758)'],
+  apollon: [54496, 1938810, 'Papilionidae', 'Parnassius apollo (Linnaeus, 1758)']
 };
+// références des nouveaux animaux : même source, relevées le 25 décembre 2026
+// l'effet d'une observation est décrit une seule fois, dans SYLVE_ECO.ENC (js/economy.js)

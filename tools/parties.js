@@ -11,9 +11,8 @@ const D = window.SYLVE, E = window.SYLVE_ECO, SK = E.SKILL, fs = require('fs');
 const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
 const NB = +process.argv[2] || 12, ORDER = D.biomes.map(b => b.id);
 const PL = D.plantes, AN = D.animaux, BY = {}; PL.concat(AN).forEach(o => { BY[o.id] = o; });
-const WOODY = new Set(['chene', 'hetre', 'sapin', 'saule', 'aulne', 'peuplier', 'aubepine', 'noisetier', 'sureau', 'prunellier', 'myrtille']);
-const RAR = [['Commune', .70, 30, .005], ['Peu commune', .22, 60, .01], ['Rare', .065, 180, .02], ['Épique', .013, 480, .04], ['Légendaire', .002, 1200, .08]], RI = Object.fromEntries(RAR.map((x, i) => [x[0], i]));
-const ENC = { bourdon: { b: ['prairie'], m: 1.15, d: 300 }, grenouille: { b: ['mare'], m: 1.15, d: 300 }, mesange: { b: ['bocage', 'foret'], m: 1.1, d: 300 }, libellule: { b: ['mare'], m: 1.25, d: 600 }, herisson: { b: ['friche', 'prairie'], m: 1.25, d: 600 }, machaon: { b: ['prairie'], m: 1.4, d: 600, emerv: 600 }, chevreuil: { seed: 5 } };
+const WOODY = new Set(E.WOODY);
+const RAR = E.RAR, ENC = E.ENC, RI = Object.fromEntries(RAR.map((x, i) => [x[0], i]));
 // structure de l'arbre : [savoir, coût, prérequis]
 const BR = E.TREE_IDS, PV = E.PIVOT_IDS;
 const NODES = {};
@@ -46,7 +45,7 @@ function partie(P, graine, opt) {
   const J = { milieux: {}, cycles: [], renc: 0, encAtt: 0, pest: 0, pestT: 0, bascul: 0, morts: 0, achats: 0, attentes: [], premier: {}, humus1: null, arbre: null, collec: null, sommet: null, noeuds: [], achatsMin: [], fin: null };
   let G, r, sale;
   const has = id => S.nodes.has(id) && !SANS.has(id);
-  const neuf = garde => { G = { seve: 0, rec: garde || 0, emerv: 0, total: 0, b: {}, off: {}, open: ['friche'], proj: null, t0: S.t, reel0: S.reel, buffs: [], sorties: 0, next: 150, pest: null, pestT: 0, rain: 0, tip: 0, deg: null, dead: 0 }; sale = true; };
+  const neuf = garde => { G = { seve: 0, rec: garde || 0, emerv: 0, total: 0, b: {}, off: {}, open: ['friche'], proj: null, t0: S.t, reel0: S.reel, buffs: [], sorties: 0, next: 150, pest: null, pestT: 0, rain: 0, tip: 0, obs: 0, gs: 0, gd: [], deg: null, dead: 0 }; sale = true; };
   neuf(0);
   if (opt.recolte) G.rec = opt.recolte;
   if (opt.etat) { G.b = opt.etat.bought; G.open = opt.etat.unl; S.nodes = new Set(opt.etat.nodes); S.humusAll = opt.etat.humusAll; S.enc = opt.etat.enc; S.terreau = opt.etat.terreau || 0; }
@@ -54,13 +53,13 @@ function partie(P, graine, opt) {
   const own = id => (E.START[id] || 0) + (G.b[id] || 0) + (G.off[id] || 0);
   const cout = (o, k) => Math.ceil(E.costOf(o, k) * (has('pepiniere') ? SK.pepiniere : 1));
   const eff = (raw, b) => E.effCount(raw, b, has('seuils') ? SK.sauvages : 0, has('resilience') ? SK.palier : 0);
-  const prix = b => E.PROJ[b].cost.map(c => Math.round(c * (has('succession') ? SK.chantiers : 1)));
+  const prix = b => E.PROJ[b].cost.map(c => Math.round(c * (has('succession') ? SK.chantiers : 1) * (E.seasonAt(S.t - G.t0).proj || 1)));
   const pen = q => E.penalty(q - (has('seuils') ? SK.seuils : 0));
   function calc() {
     if (!sale) return r; sale = false;
-    let n = 0, d = 0, max = 0, maxId = null, kinds = 0; const sh = {};
-    for (const p of PL) if (G.open.includes(p.biome)) n += own(p.id);
-    for (const p of PL) if (G.open.includes(p.biome)) { const q = own(p.id) / n; sh[p.id] = q; d += q * q; if (q > max) { max = q; maxId = p.id; } if (q > 0) kinds++; }
+    let n = 0, d = 0, max = 0, maxId = null, kinds = 0; const sh = {}, nb = {}, sai = E.seasonAt(S.t - G.t0);
+    for (const p of PL) if (G.open.includes(p.biome)) { const c = own(p.id) * E.cover(p.id); n += c; nb[p.biome] = (nb[p.biome] || 0) + c; }
+    for (const p of PL) if (G.open.includes(p.biome)) { const c = own(p.id) * E.cover(p.id), g = c / n, q = c / nb[p.biome]; sh[p.id] = q; d += g * g; if (q > max) { max = q; maxId = p.id; } if (q > 0) kinds++; }
     const bm = {}; G.buffs = G.buffs.filter(x => x.u > S.t); G.buffs.forEach(x => x.b.forEach(b => { bm[b] = (bm[b] || 1) * x.m; }));
     let s = 0, a = 0, c = 0, rr = 0, nn = 0; const div = 1 + Math.min(1 / d, 30) / 60 * (has('genie') ? SK.diversite : 1);
     for (const o of PL) if (G.open.includes(o.biome)) {
@@ -69,9 +68,9 @@ function partie(P, graine, opt) {
       s += k * E.yieldS(o) * pe * ps * dg * hv * (bm[o.biome] || 1); a += k * o.A * T / 60 * E.AF * pe * ps * dg * (has('agroforesterie') && WOODY.has(o.id) ? SK.agroforesterie : 1); c += k * o.C * T / 60 * .3; rr += raw * o.R; nn += raw;
     }
     for (const o of AN) if (G.open.includes(o.biome)) { const k = E.START[o.id], T = E.TIER[o.biome]; s += k * E.yieldS(o) * (bm[o.biome] || 1); a += k * o.A * T / 60 * E.AF; c += k * o.C * T / 60 * .3; rr += k * o.R; nn += k; }
-    const stab = Math.min(100, rr / nn * 20 * (1 - Math.max(0, max - .35)));
+    const stab = Math.min(100, rr / nn * 20 * (1 - Math.max(0, max - E.DOM[0])));
     const perm = (1 + S.enc.coll * (has('grand_herbier') ? SK.grand_herbier : 1) + (has('sciences') ? SK.sciences * Object.keys(S.enc.seen).length : 0) + (has('mycorhize') ? SK.mycorhize * kinds : 0) + (has('auxiliaires') ? SK.stabilite * stab : 0) + S.terreau * E.TERREAU) * (1 + S.humusAll * E.HUMUS_BONUS);
-    return (r = { S: s * div * perm, A: a * div * (has('recolte') ? SK.recolte : 1), C: c * div * (has('carnet') ? SK.emerveillement : 1), stab, sh, max, maxId, n, div, perm, eff: 1 / d });
+    return (r = { S: s * div * perm, A: a * div * (has('recolte') ? SK.recolte : 1) * (sai.rec || 1), C: c * div * (sai.emerv || 1) * (has('carnet') ? SK.emerveillement : 1), stab, sh, max, maxId, n, div, perm, eff: 1 / d });
   }
   if (opt.sortie) { const c = calc(); opt.sortie({ S: Math.round(c.S * 600) / 10, A: Math.round(c.A * 600) / 10, C: Math.round(c.C * 600) / 10 }); return J; }
   const nx = () => ORDER.find(b => !G.open.includes(b));
@@ -80,14 +79,14 @@ function partie(P, graine, opt) {
     const pool = i => AN.filter(a => G.open.includes(a.biome) && RI[a.rarete] === i); if (!AN.some(a => G.open.includes(a.biome))) return null;
     const lo = S.enc.pity >= (has('oeil') ? SK.oeil : 40) - 1 ? 2 : 0, w = i => RAR[i][1] * (has('mare_peda') && i >= 2 ? 2 : 1); let sum = 0; for (let i = lo; i < 5; i++) sum += w(i);
     let x = R() * sum, k = lo; for (let i = lo; i < 5; i++) { x -= w(i); if (x <= 0) { k = i; break; } }
-    let p = pool(k); while (!p.length && k > 0) { k--; p = pool(k); } if (!p.length) { k = 0; while (!p.length && k < 4) { k++; p = pool(k); } } if (!p.length) return null;
+    let p = pool(k); while (!p.length && k > 0) { k--; p = pool(k); } if (!p.length) { k = 0; while (!p.length && k < 4) { k++; p = pool(k); } } if (!p.length) return null; { const nv = p.filter(a => !S.enc.seen[a.id]); if (nv.length && R() < .5) p = nv; } // une espèce jamais vue passe une fois sur deux devant les autres
     S.enc.pity = k >= 2 ? 0 : S.enc.pity + 1; return { id: p[Math.floor(R() * p.length)].id, k };
   }
   function observe(e) {
-    const f = ENC[e.id], c = calc(), g = c.S * RAR[e.k][2]; G.seve += g; G.total += g; J.renc++; J.premier.gainRenc = (J.premier.gainRenc || 0) + g;
+    const f = ENC[e.id], c = calc(), g = c.S * RAR[e.k][3]; G.seve += g; G.total += g; J.renc++; G.obs++; J.premier.gainRenc = (J.premier.gainRenc || 0) + g;
     if (f.b) G.buffs.push({ b: f.b, m: f.m, u: S.t + f.d * ((S.enc.seen[e.id] || 0) >= 5 ? 1.5 : 1) * (has('oeil') ? SK.bonusDuree : 1) }); if (f.emerv) G.emerv += c.C * f.emerv;
     if (f.seed) ORDER.filter(b => G.open.includes(b)).forEach(b => { const q = PL.filter(p => p.biome === b).sort((x, y) => own(x.id) - own(y.id))[0]; G.off[q.id] = (G.off[q.id] || 0) + f.seed; });
-    if (!S.enc.seen[e.id]) { S.enc.coll += RAR[e.k][3]; decision(); } S.enc.seen[e.id] = (S.enc.seen[e.id] || 0) + 1; sale = true;
+    if (!S.enc.seen[e.id]) { S.enc.coll += RAR[e.k][4]; decision(); } S.enc.seen[e.id] = (S.enc.seen[e.id] || 0) + 1; sale = true;
     if (!J.collec && Object.keys(S.enc.seen).length === AN.length) J.collec = { actif: S.t, jour: S.reel / 86400 };
   }
   const produit = dt => { const c = calc(); G.seve += c.S * dt; G.total += c.S * dt; G.rec += c.A * dt; G.emerv += c.C * dt; };
@@ -137,10 +136,10 @@ function partie(P, graine, opt) {
   while (S.t < (opt.max || MAX_ACTIF) && S.reel < MAX_JOURS * 86400) {
     const [min, abs] = P.seances[i++ % P.seances.length], fin = S.t + min * 60; let act = 0;
     while (S.t < fin) {
-      const dt = Math.min(10, P.tic, fin - S.t); produit(dt); S.t += dt; S.reel += dt; act += dt; if (G.buffs.length) sale = true;
+      const dt = Math.min(10, P.tic, fin - S.t); produit(dt); S.t += dt; S.reel += dt; act += dt; if (G.buffs.length || E.seasonAt(S.t - G.t0) !== G.sai) { G.sai = E.seasonAt(S.t - G.t0); sale = true; }
       if (G.proj) { const b = G.proj.b; G.proj.p += dt / (E.PROJ[b].dur * (has('succession') ? SK.succession : 1)); if (G.proj.p >= 1) ouvre(b); }
       // rencontres (elles attendent le clic)
-      if (!G.pend) { G.next -= dt; if (G.next <= 0) { G.next = (120 + R() * 120) * (has('floraison') ? SK.floraison : 1); const e = tirage(); if (e) { G.pend = e; } } }
+      if (!G.pend) { G.next -= dt; if (G.next <= 0) { G.next = (120 + R() * 120) * (has('floraison') ? SK.floraison : 1) * (E.seasonAt(S.t - G.t0).enc || 1); const e = tirage(); if (e) { G.pend = e; } } }
       if (has('pluie')) { G.rain += dt; if (G.rain >= SK.pluie[0]) { G.rain = 0; const c = calc(), g = c.S * (SK.pluie[2] - 1) * SK.pluie[1]; G.seve += g; G.total += g; } }
       if (M.pest) {
         const c = calc();
@@ -158,6 +157,10 @@ function partie(P, graine, opt) {
         if (n && !G.proj && G.total >= E.PROJ[n].reveal && G.seve >= prix(n)[0] && G.rec >= prix(n)[1]) {
           { const q = prix(n); G.seve -= q[0]; G.rec -= q[1]; } decision(); if (E.PROJ[n].cine) { S.t += 25; S.reel += 25; ouvre(n); } else G.proj = { b: n, p: 0 };
         }
+        // objectifs du cycle
+        for (const g of E.goalSet(S.runs, G.gs)) if (!G.gd.includes(g.k)) { const B = Object.values(G.b), v = { obs: G.obs, sorties: G.sorties, especes: B.filter(x => x >= 5).length, paliers: B.reduce((q, x) => q + E.level(x), 0), plants: B.reduce((q, x) => q + x, 0) }[g.k]; if (v >= g.n) { G.gd.push(g.k); const h = E.goalHumus(G.gs); S.humus += h; S.humusAll += h; J.objectifs = (J.objectifs || 0) + 1; sale = true; } }
+        if (G.gd.length >= E.goalSet(S.runs, G.gs).length) { G.gs++; G.gd = []; }
+        if (S.humus > 0 && J.objectifs) { savoirs(); terreau(); }
         acheter(P.tic >= 60 ? 60 : Math.max(2, Math.round(P.tic / 1.5))); if (opt.stop && opt.stop(G, S, J)) return J.t = S.t, J; renouveau();
       }
       if (fini() && !J.fin) { J.fin = { actif: S.t, jour: S.reel / 86400, runs: S.runs }; if (!opt.continuer) { J.humusAll = S.humusAll; J.life = S.life + G.total; J.prod = calc().S * 60; J.t = S.t; return J; } }

@@ -29,6 +29,9 @@
   // uSoleilCouleur porte l'intensité du soleil (la flore l'attend ainsi) ; uSoleilTeinte est la même couleur ramenée entre 0 et 1 (effets)
   uni('uSoleilTeinte', new T.Color(1, .82, .6)); // direction du soleil dans le repère de la caméra (translucidité)
 
+  // saison (poids de printemps, été, automne, hiver), vague de lumière (x, z, avancée 0..1, force) et sa couleur, pluie
+  uni('uSaison', new T.Vector4(1, 0, 0, 0)); uni('uOnde', new T.Vector4(0, 0, 1, 0)); uni('uOndeC', new T.Color(1, .8, .4)); uni('uPluie', 0);
+
   // ---------- outils ----------
   function RNG(s) { let a = s >>> 0; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -207,8 +210,8 @@
         flou: sm({ tC: { value: null }, uDir: { value: new T.Vector2() } }, `varying vec2 vUv; uniform sampler2D tC; uniform vec2 uDir;
           void main(){ vec3 c = texture2D( tC, vUv ).rgb * .227; c += ( texture2D( tC, vUv + uDir * 1.38 ).rgb + texture2D( tC, vUv - uDir * 1.38 ).rgb ) * .316; c += ( texture2D( tC, vUv + uDir * 3.23 ).rgb + texture2D( tC, vUv - uDir * 3.23 ).rgb ) * .07; gl_FragColor = vec4( c, 1. ); }`),
         // composition : halo, voile solaire, ACES, puis étalonnage de la direction C en version claire
-        comp: sm({ tC: { value: null }, tL: { value: null }, tF: { value: null }, tD: { value: null }, uBr: { value: 0 }, tN: { value: G.tex.nuages() }, tZ: { value: null }, uB: { value: new T.Vector4() }, uInv: { value: new T.Matrix4() }, uCam: { value: new T.Vector3() }, uSol: u.uSoleilDir, uTps: u.uTemps, uTf: { value: new T.Vector2() }, uPlans: { value: new T.Vector2() }, uSolEcr: { value: new T.Vector2(.5, .5) }, uSolVis: { value: 0 }, uAspect: { value: 1 }, uExpo: { value: EXPO }, uNuit: u.uNuit },
-          'varying vec2 vUv; uniform sampler2D tC; uniform sampler2D tL; uniform vec2 uSolEcr; uniform float uSolVis; uniform float uAspect; uniform float uExpo; uniform float uNuit; uniform sampler2D tF; uniform sampler2D tD; uniform float uBr; uniform vec2 uTf; uniform vec2 uPlans; uniform sampler2D tN; uniform sampler2D tZ; uniform vec4 uB; uniform mat4 uInv; uniform vec3 uCam; uniform vec3 uSol; uniform float uTps;' + ACES + `
+        comp: sm({ tC: { value: null }, tL: { value: null }, tF: { value: null }, tD: { value: null }, uBr: { value: 0 }, tN: { value: G.tex.nuages() }, tZ: { value: null }, uB: { value: new T.Vector4() }, uInv: { value: new T.Matrix4() }, uCam: { value: new T.Vector3() }, uSol: u.uSoleilDir, uTps: u.uTemps, uSaison: u.uSaison, uOnde: u.uOnde, uOndeC: u.uOndeC, uPluie: u.uPluie, uTf: { value: new T.Vector2() }, uPlans: { value: new T.Vector2() }, uSolEcr: { value: new T.Vector2(.5, .5) }, uSolVis: { value: 0 }, uAspect: { value: 1 }, uExpo: { value: EXPO }, uNuit: u.uNuit },
+          'varying vec2 vUv; uniform sampler2D tC; uniform sampler2D tL; uniform vec2 uSolEcr; uniform float uSolVis; uniform float uAspect; uniform float uExpo; uniform float uNuit; uniform sampler2D tF; uniform sampler2D tD; uniform float uBr; uniform vec2 uTf; uniform vec2 uPlans; uniform sampler2D tN; uniform sampler2D tZ; uniform vec4 uB; uniform mat4 uInv; uniform vec3 uCam; uniform vec3 uSol; uniform float uTps; uniform vec4 uSaison; uniform vec4 uOnde; uniform vec3 uOndeC; uniform float uPluie;' + ACES + `
           float prof( vec2 p ){ float z = texture2D( tD, p ).r * 2. - 1.; return 2. * uPlans.x * uPlans.y / ( uPlans.y + uPlans.x - z * ( uPlans.y - uPlans.x ) ); }
           // la brume est calculée à demi-définition : on l'agrandit en respectant les contours de la scène
           vec4 brume(){
@@ -225,7 +228,26 @@
             float zd = texture2D( tD, vUv ).r;
             if( zd < .9999 ){
               vec4 w = uInv * vec4( vec3( vUv, zd ) * 2. - 1., 1.); vec3 p = w.xyz / w.w;
+              vec3 nx = dFdx( p ), nz = dFdy( p );
               if( distance( p, uCam ) < 75. ){
+                // saisons : les verts tournent à l'ocre en automne, la neige se pose sur ce qui regarde le ciel en hiver
+                float lum = dot( col, vec3( .3, .59, .11 ) ), haut = smoothstep( -.55, -.25, p.y );
+                float vert = smoothstep( .04, .4, ( col.g - max( col.r * .92, col.b ) ) / max( col.g, .001 ) ) * haut;
+                float caduc = vert * ( 1. - smoothstep( .75, 1.15, col.b / max( col.r, .001 ) ) ); // les conifères, plus bleus, restent verts
+                float ns = texture2D( tN, p.xz * .11 + p.y * .07 ).r;
+                col = mix( col, col * vec3( 1.02, 1.10, .92 ) + vec3( .012, .0, .008 ), uSaison.x * vert * .8 );
+                col = mix( col, mix( vec3( 1.75, .92, .22 ), vec3( 1.6, .52, .16 ), smoothstep( .35, .7, ns ) ) * lum * 1.15, uSaison.z * caduc * ( .55 + .4 * ns ) );
+                col = mix( col, col * vec3( 1.2, 1.05, .76 ), uSaison.y * haut );
+                if( uSaison.w > .01 ){
+                  vec3 N = cross( nx, nz ); N /= max( length( N ), 1e-6 ); if( dot( N, uCam - p ) < 0. ) N = -N;
+                  float ng = smoothstep( .30, .62, N.y + ( ns - .5 ) * .55 ) * haut * ( .62 + .38 * smoothstep( .25, .6, ns ) );
+                  ng = max( ng, vert * ( .30 + .45 * ns ) );
+                  col = mix( col, mix( vec3( lum ), col, .55 ), uSaison.w * haut * .6 );
+                  col = mix( col, vec3( .80, .87, 1.0 ) * ( .42 + min( lum, .8 ) * 1.5 ) * mix( 1., .32, uNuit ), ng * uSaison.w * .82 );
+                }
+                // vague de lumière : un anneau qui court sur l'île quand une espèce passe un palier
+                if( uOnde.w > .01 ){ float dz = distance( p.xz, uOnde.xy ) - uOnde.z * 17.; float an = exp( -dz * dz * .9 ) + .25 * exp( -max( -dz, 0. ) * .55 ) * step( dz, 0. ); col += uOndeC * an * ( 1. - uOnde.z ) * uOnde.w * haut * ( .10 + lum ); }
+                col = mix( col, col * vec3( .52, .64, .84 ), uPluie );
                 vec2 q = p.xz - uSol.xz * p.y / max( uSol.y, .2 );
                 float n = texture2D( tN, q * .021 + uTps * vec2( .0045, .0018 ) ).r * .7 + texture2D( tN, q * .058 - uTps * vec2( .002, .004 ) ).r * .3;
                 float s = smoothstep( .36, .62, n ) * ( 1. - uNuit );

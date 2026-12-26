@@ -84,7 +84,7 @@ Avant la cinématique, l'emplacement de la montagne est une plaine. La séquence
 | 17 s | Le gel, l'eau et le vent sculptent les pentes. La vie s'installe. | Les plaques s'enfoncent. Les sapins, la myrtille et les fleurs d'altitude poussent. |
 | 21 s | Aujourd'hui. | Retour à la vue d'ensemble. |
 
-Si le joueur a demandé moins de mouvement : ni secousses ni cycle jour/nuit, et la séquence est accélérée.
+Si le joueur a demandé moins de mouvement : ni secousses, ni poussière, ni course du soleil : des plans fixes, à la même durée, pour que le texte reste lisible.
 
 ## 4. Le système punitif : contre la monoculture
 
@@ -161,7 +161,7 @@ Durée de vie mesurée par `node tools/parties.js` (120 parties, dix profils de 
 - **Typographie** : *Cabin Sketch* 700, effet craie, pour les titres de 20 px et plus ; *Inter* 500/600/700 pour l'interface.
 - **Animations** :
   - au survol : rebond, lueur dorée de toute l'espèce, anneau au sol, réaction des animaux ;
-  - entre les vues : la pousse en cascade, les vols de caméra, les fondus dorés entre scènes, l'ouverture circulaire des vues.
+  - entre les vues : la pousse en cascade, les vols de caméra, les fondus dorés entre scènes, le fondu glissé des vues (voir § 8 ter).
 - **Une scène 3D par biome**, ouverte par « Visiter ce milieu ».
 - **Caméra adaptative** : elle cadre seulement les milieux révélés, et se décale quand un panneau latéral est ouvert.
 
@@ -203,6 +203,29 @@ Seuls les filets de moins de 4 px restent en px. Les seuils `@media` sont en px 
 - La place du dock est la variable `--dock`, celle du HUD `--hud-h` (mesurée) : les panneaux se calent dessus.
 
 **Les notifications.** Au doigt, chaque notification (message, rencontre, ravageur, basculement, chantier prêt, carte du prochain milieu) se glisse à gauche, à droite ou vers le haut pour dégager la vue. Un message disparaît ; les autres sont rangées derrière un bouton en forme de cloche qui affiche leur nombre, bordé d'orange si une alerte s'y trouve. Une notification rangée revient quand elle annonce autre chose ; la carte du prochain milieu, elle, reste rangée d'une partie à l'autre. Le bouton range ou ramène tout sans geste, pour le clavier et les aides techniques.
+
+## 8 ter. Le mouvement de l'interface (déc. 2026)
+
+**Les jetons de mouvement.** Toute animation de l'interface (hors 3D) puise dans une seule échelle, déclarée dans `:root` (`css/interface.css`) et reprise en millisecondes par l'objet `MOUV` (`js/jeu/etat.js`), que les minuteries utilisent au lieu de recopier des durées.
+
+| Jeton | Valeur | Usage |
+|---|---|---|
+| `--t-1` | 0,12 s | appui |
+| `--t-2` | 0,2 s | survol, sortie |
+| `--t-3` | 0,32 s | entrée d'un panneau, d'une vue, d'une notification |
+| `--t-4` | 0,5 s | récompense, rideau de visite |
+| `--t-5` | 0,9 s | scène (cinématique, Renouveau) |
+| `--t-pas` | 0,25 s | pas de l'horloge du jeu : les barres glissent d'un pas à l'autre, en linéaire |
+| `--e-out`, `--e-in`, `--e-io` | | entrée, sortie, aller-retour |
+| `--e-rebond` | | réservée aux récompenses |
+| `--d-1`, `--d-2`, `--d-3` | 0,25, 0,75 et 1,5 rem | distances de glissement |
+
+- Une sortie est plus courte que l'entrée (`--t-2`, `--e-in`) et ne rebondit jamais.
+- On n'anime que `transform`, `translate`, `scale` et `opacity` ; le placement reste dans `transform`, le mouvement passe par `translate` et `scale`. Seules exceptions, sur de petits éléments : des changements de couleur (survol, onglet actif, pastille de saison, teinte d'un compteur) et le tracé du liseré de récompense.
+- Les survols vivent sous `@media (hover:hover)` : rien ne reste « collé » au doigt. Tous les boutons répondent à l'appui (`scale:.96`). Une cible ne se déplace pas pendant qu'on peut la toucher.
+- Ce qui apparaît par `hidden` passe par `montrer()` (`js/jeu/notifications.js`) : classe `.entre`, puis `.sort` avant `hidden`.
+- Les compteurs de ressources rejoignent leur valeur (`compter()`), la pastille se soulève sur un gain ou une dépense ; les récompenses passent par `celebrer(niveau, élément)` (`js/jeu/tableau.js`) : 1 anneau doré, 2 liseré tracé sur le message, 3 envol de feuilles.
+- **Mouvement réduit** : plus aucun déplacement ni boucle ; il reste des fondus d'opacité de 0,12 s, et les valeurs s'écrivent directement.
 
 ## 9. Ce qui reste à faire
 

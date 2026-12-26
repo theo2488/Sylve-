@@ -77,9 +77,10 @@
                 col *= mix( vec3( .70, .76, .90 ), vec3( 1.13, 1.07, .95 ), mix( .72, s, 1. - uNuit ) );
               }
             }
-            col += texture2D( tL, vUv ).rgb * .2;
+            if( zd >= .9999 ) col = mix( col, vec3( dot( col, vec3( .3, .5, .2 ) ) ) * vec3( .62, .70, .84 ), uPluie * .8 ); // sous l'averse, le ciel se ferme lui aussi
+            col += texture2D( tL, vUv ).rgb * .2 * ( 1. - uPluie * .6 );
             vec2 dv = ( vUv - uSolEcr ) * vec2( uAspect, 1. ); float d2 = dot( dv, dv );
-            col += mix( vec3( 1., .7, .4 ), vec3( .5, .6, 1. ), uNuit ) * ( exp( -d2 * 2.4 ) * .05 + exp( -d2 * 14. ) * .09 ) * uSolVis;
+            col += mix( vec3( 1., .7, .4 ), vec3( .5, .6, 1. ), uNuit ) * ( exp( -d2 * 2.4 ) * .05 + exp( -d2 * 14. ) * .09 ) * uSolVis * ( 1. - uPluie * .85 );
             col = aces( col * uExpo / .6 );
             col = pow( col, vec3( 1. / 2.2 ) );
             float l = dot( col, vec3( .299, .587, .114 ) );

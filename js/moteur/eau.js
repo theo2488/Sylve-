@@ -15,11 +15,17 @@
       float hx = fbm3( q + vec2( e, 0. ) ) + fbm3( q2 + vec2( e, 0. ) ) * .35, hz = fbm3( q + vec2( 0., e ) ) + fbm3( q2 + vec2( 0., e ) ) * .35;
       return normalize( vec3( -( hx - h0 ) / e * force, 1., -( hz - h0 ) / e * force ) );
     }`;
-  const FS_PLAN = () => 'varying vec3 vW; uniform sampler2D tH; uniform sampler2D tMir; uniform mat4 uMirM; uniform float uMir; uniform float uEau; uniform vec3 uOrigine; uniform vec4 uBoite; uniform vec3 uCentre;' + G.GLSL.CIEL + ONDES + `
+  const FS_PLAN = () => 'varying vec3 vW; uniform sampler2D tH; uniform sampler2D tMir; uniform mat4 uMirM; uniform float uMir; uniform float uEau; uniform vec3 uOrigine; uniform vec4 uBoite; uniform vec3 uCentre; uniform float uMonte;' + G.GLSL.CIEL + ONDES + `
     float n2( vec2 p ){ return sin( p.x * .7 + sin( p.y * .5 ) * 1.3 ) * .5 + sin( p.y * .9 + p.x * .3 ) * .35 + sin( ( p.x + p.y ) * 1.7 ) * .12; }
     void main(){
       vec3 L = vW - uOrigine;
       vec3 N = ondes( L.xz, .045 );
+      #ifndef TOURBE
+        // remplissage (uMonte > 0) : des rides concentriques partent du milieu de la cuvette
+        vec2 dC = L.xz - uCentre.xy; float rC = length( dC ) + .001;
+        float ride = sin( rC * 6.5 - uTemps * 4.2 ) * uMonte * smoothstep( 0., .5, rC );
+        N = normalize( N + vec3( dC.x, 0., dC.y ) / rC * ride * .16 );
+      #endif
       vec3 V = normalize( cameraPosition - vW );
       float F = .025 + .975 * pow( 1. - max( dot( N, V ), 0. ), 5. );
       vec3 R = reflect( -V, N ); R.y = abs( R.y );
@@ -30,17 +36,20 @@
         float opa = 1. - exp( -prof * 46. );
         vec3 corps = mix( vec3( .11, .08, .04 ), vec3( .04, .03, .02 ), smoothstep( 0., .05, prof ) ) * ( 1. - uNuit * .7 );
         float bord = smoothstep( 0., .006, prof ) * smoothstep( uCentre.z, uCentre.z - .5, length( L.xz - uCentre.xy ) );
+        float lis = ( 1. - smoothstep( .004, .02, prof ) ) * uMonte; // l'eau qui gagne : un liseré clair au bord des gouilles
       #else
         if( uMir > .5 ){ vec4 mc = uMirM * vec4( vW, 1. ); vec2 mu = mc.xy / mc.w + N.xz * .05; vec4 mt = texture2D( tMir, clamp( mu, .002, .998 ) ); refl = mix( refl, mt.rgb, mt.a ); }
         float g = texture2D( tH, ( L.xz - uBoite.xy ) / uBoite.zw ).r * 1.75 - 1.5;
         float prof = max( uEau - g, 0. );
+        float lis = smoothstep( 0., .03, prof ) * ( 1. - smoothstep( .04, .16, prof ) ) * uMonte * .6 + ride * .12; // liseré humide : la ligne d'eau qui monte sur la berge
         float opa = 1. - exp( -prof * 3.2 );
         vec3 corps = mix( vec3( .10, .13, .07 ), vec3( .03, .068, .062 ), smoothstep( 0., .8, prof ) ) * ( 1. - uNuit * .7 );
-        float bord = smoothstep( 0., .035, prof );
+        float bord = smoothstep( 0., .035, prof ) * smoothstep( uCentre.z, uCentre.z - .5, length( dC * vec2( .8, 1. ) ) );
       #endif
       vec3 col = mix( corps, refl, F );
       col += mix( vec3( 1., .86, .62 ), vec3( .6, .7, 1. ), uNuit ) * pow( max( dot( R, uSoleilDir ), 0. ), 420. ) * mix( 18., 4., uNuit );
       float a = mix( opa * .93, 1., F ) * bord;
+      col = mix( col, vec3( .62, .58, .47 ) * ( 1. - uNuit * .7 ), lis * .55 ); a = max( a, lis * .4 * bord );
       gl_FragColor = vec4( col, a );
       #include <tonemapping_fragment>
       #include <encodings_fragment>
@@ -48,7 +57,10 @@
   const FS_RIVIERE = () => 'varying vec3 vW; varying vec2 vR; uniform float uAvance; uniform float uLong;' + G.GLSL.CIEL + `
     void main(){
       if( vR.x > uAvance ) discard;
-      float s = vR.x * uLong;
+      float s = vR.x * uLong, c = abs( vR.y );
+      // front : une langue arrondie (le fil de l'eau devance les rives), bordée d'écume
+      float fr = uAvance - c * c * 1.1 / uLong, df = ( fr - vR.x ) * uLong;
+      if( df < 0. ) discard;
       vec2 q = vec2( vR.y * 1.6, s * 1.3 - uTemps * .55 ), q2 = vec2( vR.y * 4.2 + 3., s * 3.4 - uTemps * 1.1 );
       float e = .07, h0 = fbm3( q ) + fbm3( q2 ) * .4;
       float hx = fbm3( q + vec2( e, 0. ) ) + fbm3( q2 + vec2( e, 0. ) ) * .4, hz = fbm3( q + vec2( 0., e ) ) + fbm3( q2 + vec2( 0., e ) ) * .4;
@@ -56,13 +68,14 @@
       vec3 V = normalize( cameraPosition - vW );
       float F = .03 + .97 * pow( 1. - max( dot( N, V ), 0. ), 5. );
       vec3 R = reflect( -V, N ); R.y = abs( R.y );
-      float c = abs( vR.y );
       vec3 corps = mix( vec3( .10, .14, .10 ), vec3( .035, .07, .065 ), smoothstep( .9, .2, c ) ) * ( 1. - uNuit * .7 );
       vec3 col = mix( corps, ciel( R, 0. ), F );
       col += mix( vec3( 1., .86, .62 ), vec3( .6, .7, 1. ), uNuit ) * pow( max( dot( R, uSoleilDir ), 0. ), 300. ) * mix( 12., 3., uNuit );
       float ecume = smoothstep( .6, .82, fbm3( vec2( vR.y * 3.5, s * 2.6 - uTemps * 1.3 ) ) ) * ( .25 + .75 * smoothstep( .35, .95, c ) );
-      col = mix( col, vec3( 1.25, 1.25, 1.2 ) * ( 1. - uNuit * .75 ), ecume * .42 );
-      float a = mix( .62, 1., max( F, ecume * .6 ) ) * smoothstep( 1., .82, c ) * smoothstep( uAvance, uAvance - .03, vR.x );
+      float tete = ( 1. - smoothstep( .15, .8, df ) ) * ( .55 + .45 * fbm3( vec2( vR.y * 5., s * 4. - uTemps * 2. ) ) ) * step( uAvance, 1.05 );
+      ecume = max( ecume, tete );
+      col = mix( col, vec3( 1.25, 1.25, 1.2 ) * ( 1. - uNuit * .75 ), ecume * .42 + tete * .3 );
+      float a = mix( .62, 1., max( F, ecume * .6 ) ) * smoothstep( 1., .82, c ) * smoothstep( 0., .12, df );
       gl_FragColor = vec4( col, a );
       #include <tonemapping_fragment>
       #include <encodings_fragment>
@@ -75,10 +88,10 @@
       const commun = () => ({ uSoleilDir: u.uSoleilDir, uTemps: u.uTemps, uNuit: u.uNuit });
       const E = { objet: grp, mare: null, riviere: null, tourbe: null, courbe: null, pondK: 1, pondT: 1, streamK: 1, streamT: 1, peatK: 1, peatT: 1 };
       let mPlan = null, rtMir = null, mirCam = null;
-      const planU = (eau, centre) => Object.assign(commun(), { tH: { value: terrain.texH }, tMir: { value: null }, uMirM: { value: new T.Matrix4() }, uMir: { value: 0 }, uEau: { value: eau }, uOrigine: { value: new T.Vector3() }, uBoite: { value: new T.Vector4(bo.x0, bo.z0, bo.w, bo.d) }, uCentre: { value: centre || new T.Vector3() } });
+      const planU = (eau, centre) => Object.assign(commun(), { tH: { value: terrain.texH }, tMir: { value: null }, uMirM: { value: new T.Matrix4() }, uMir: { value: 0 }, uEau: { value: eau }, uOrigine: { value: new T.Vector3() }, uBoite: { value: new T.Vector4(bo.x0, bo.z0, bo.w, bo.d) }, uCentre: { value: centre || new T.Vector3() }, uMonte: { value: 0 } });
 
       if (geo.pond) {
-        mPlan = new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: planU(WATER_Y), vertexShader: VS, fragmentShader: FS_PLAN(), defines: Object.assign({}, simple) });
+        mPlan = new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: planU(WATER_Y, new T.Vector3(geo.POND.x, geo.POND.z, 3.45 * geo.ech)), vertexShader: VS, fragmentShader: FS_PLAN(), defines: Object.assign({}, simple) });
         const m = new T.Mesh(new T.CircleGeometry(3.45 * geo.ech, 56).rotateX(-Math.PI / 2), mPlan);
         m.scale.set(1.25, 1, 1); m.position.set(geo.POND.x, WATER_Y, geo.POND.z); m.renderOrder = 2; grp.add(m); E.mare = m;
       }
@@ -112,22 +125,27 @@
       }
       if (!E.definirMontagne) E.definirMontagne = () => {};
 
-      // niveaux animés ; renvoie vrai tant que quelque chose bouge
+      // niveaux animés ; renvoie vrai UNIQUEMENT pendant une transition : chaque niveau rejoint sa cible exactement, puis plus rien ne bouge
+      // (les rides et la houle passent par uTemps et ne comptent pas)
       E.maj = function (dt, origine) {
         const RM = G.RM; let bouge = false;
         if (E.mare) {
-          const a = E.pondK; E.pondK += (E.pondT - E.pondK) * Math.min(1, dt * (RM ? 99 : .7)); if (Math.abs(E.pondT - E.pondK) < .001) E.pondK = E.pondT; bouge = bouge || a !== E.pondK;
+          // remplissage en sortie douce, six secondes environ : vif au début, puis de plus en plus lent, à vitesse plancher pour finir net
+          const a = E.pondK, d = E.pondT - a, pas = dt * Math.max(.035, Math.abs(d) * .6);
+          E.pondK = RM || Math.abs(d) <= pas ? E.pondT : a + Math.sign(d) * pas; bouge = bouge || a !== E.pondK;
           E.mare.position.y = WATER_Y - 1.3 * (1 - E.pondK); E.mare.visible = E.pondK > .02;
           mPlan.uniforms.uEau.value = E.mare.position.y; mPlan.uniforms.uOrigine.value.copy(origine);
+          mPlan.uniforms.uMonte.value = RM ? 0 : clamp((E.pondT - E.pondK) * 5, 0, 1);
         }
         if (E.riviere) {
-          const a = E.streamK; E.streamK = RM ? E.streamT : E.streamK + clamp(E.streamT - E.streamK, -dt * .5, dt * .35); bouge = bouge || a !== E.streamK;
+          const a = E.streamK; E.streamK = RM ? E.streamT : E.streamK + clamp(E.streamT - E.streamK, -dt * .5, dt * .12); bouge = bouge || a !== E.streamK;
           E.riviere.visible = E.streamK > .005; E.riviere.material.uniforms.uAvance.value = E.streamK >= 1 ? 1.1 : E.streamK;
         }
         if (E.tourbe) {
           const a = E.peatK; E.peatK = RM ? E.peatT : E.peatK + clamp(E.peatT - E.peatK, -dt * .5, dt * .12); bouge = bouge || a !== E.peatK;
           const y = -.118 - .09 * (1 - E.peatK); E.tourbe.position.y = y; E.tourbe.visible = E.peatK > .02;
           E.tourbe.material.uniforms.uEau.value = y; E.tourbe.material.uniforms.uOrigine.value.copy(origine);
+          E.tourbe.material.uniforms.uMonte.value = RM ? 0 : clamp((E.peatT - E.peatK) * 4, 0, 1);
         }
         return bouge;
       };

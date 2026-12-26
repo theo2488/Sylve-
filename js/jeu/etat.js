@@ -8,6 +8,13 @@ const fr = (n, d) => n.toLocaleString('fr-FR', { maximumFractionDigits: d || 0, 
 const num = n => n < 10 && n % 1 ? fr(n, 1) : big(n);
 const big = n => n >= 1e9 ? fr(n / 1e9, 2) + ' Md' : n >= 1e6 ? fr(n / 1e6, 2) + ' M' : n >= 1e4 ? fr(n / 1e3, 1) + ' k' : fr(Math.floor(n));
 const RMq = matchMedia('(prefers-reduced-motion: reduce)');
+// Jetons de mouvement, en millisecondes : les mêmes durées que --t-1 à --t-5 dans css/interface.css (pas : la cadence de l'horloge du jeu).
+const MOUV = { t1: 120, t2: 200, t3: 320, t4: 500, t5: 900, pas: 250 };
+const COURBE = { out: 'cubic-bezier(.2,.8,.2,1)', rebond: 'cubic-bezier(.2,1.4,.4,1)' };
+// Délai à attendre côté JS pour une transition CSS : en mouvement réduit, tout se ramène au fondu court.
+const mouv = k => RMq.matches ? Math.min(MOUV[k], MOUV.t1) : MOUV[k];
+// Petite animation ponctuelle (Web Animations API), sur transform, scale, translate ou opacity. Rien en mouvement réduit.
+const animer = (el, images, duree, courbe) => el && el.animate && !RMq.matches ? el.animate(images, { duration: duree, easing: courbe || COURBE.out }) : null;
 const SV = { S: '#8fd05a', A: '#f5a94a', R: '#5cb6e2', C: '#bf9bec' };
 const SN = { S: 'Soutien', A: 'Approvisionnement', R: 'Régulation', C: 'Culturel' };
 const BCOL = { friche: '#d2bf74', prairie: '#9ddb5c', mare: '#46b6e2', bocage: '#e8eac8', foret: '#4f9f45', ripisylve: '#7fc7c0', montagne: '#b9b3a6', tourbiere: '#c46d5c', marais: '#5f9fb0' };

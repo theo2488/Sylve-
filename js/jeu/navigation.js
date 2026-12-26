@@ -12,8 +12,7 @@ function setView(v) {
   if (v === 'arbre') { buildTree(); if (treeTab === 'rang') drawRank(true); 
     else if (innerWidth < 1000) { const c = $('tree').querySelector('[aria-pressed=true]'); if (c) setTimeout(() => { const V = $('vTree'), r = c.getBoundingClientRect(), t = V.getBoundingClientRect(); V.scrollTop += r.top - t.top - V.clientHeight * .4; }, 60); } } // sur petit écran, on arrive sur le savoir à acquérir
   tutoTick();
-  const tb = $('t-' + v).getBoundingClientRect();
-  for (const k in views) { views[k].style.setProperty('--ox', (tb.left + tb.width / 2 - 12) + 'px'); views[k].classList.toggle('on', k === v); }
+  for (const k in views) views[k].classList.toggle('on', k === v);
   if (v !== 'parcelle') { closeFiche(); toggleList(false); shopOpen(false); }
   if (v === 'herbier') { const here = SylveScene.current(); if (here !== 'ile') herbB = here; counts = SylveScene.counts(); buildHerb(); }
   SylveScene.setView(v);
@@ -34,8 +33,8 @@ function visit(mode, focusId) {
     const inB = mode !== 'ile';
     $('where').classList.toggle('on', inB); $('whereN').textContent = inB ? bName(mode) : '';
     buildShop(); buildChips();
-    setTimeout(() => { $('trans').classList.remove('on'); busy = false; if (focusId) setTimeout(() => SylveScene.focus(focusId), 600); }, RMq.matches ? 50 : 350);
-  }, RMq.matches ? 30 : 480);
+    setTimeout(() => { $('trans').classList.remove('on'); busy = false; if (focusId) setTimeout(() => SylveScene.focus(focusId), 600); }, RMq.matches ? 50 : MOUV.t3);
+  }, RMq.matches ? 30 : MOUV.t4); // le rideau (.trans) se ferme en --t-4
 }
 $('back').addEventListener('click', () => visit('ile'));
 

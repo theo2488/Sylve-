@@ -14,18 +14,20 @@ const TUTO = [
 let tutoStep = (() => { try { const v = localStorage.getItem('sylve-tuto'); return v === 'done' ? TUTO.length : +v || 0; } catch (e) { return 0; } })();
 let tutoShown = -1;
 function tutoSave() { try { localStorage.setItem('sylve-tuto', tutoStep >= TUTO.length ? 'done' : String(tutoStep)); } catch (e) { /* rien */ } }
-function tutoNext() { tutoStep++; tutoSave(); $('tuto').hidden = true; tutoShown = -1; tutoTick(); }
+// la bulle sort, puis la suivante entre à sa place
+function tutoNext() { tutoStep++; tutoSave(); montrer($('tuto'), false); tutoShown = -1; setTimeout(tutoTick, mouv('t2') + 20); }
 function tutoTick() {
   const el = $('tuto');
-  if (tutoStep >= TUTO.length || view !== 'parcelle' || document.body.classList.contains('cine') || $('toast').classList.contains('on') || $('choice').open) { el.hidden = true; tutoShown = -1; return; }
+  if (tutoStep >= TUTO.length || view !== 'parcelle' || document.body.classList.contains('cine') || $('toast').classList.contains('on') || $('choice').open) { montrer(el, false); tutoShown = -1; return; }
   const S = TUTO[tutoStep];
   if (S.until && S.until()) { tutoNext(); return; }
-  if (S.when && !S.when()) { el.hidden = true; return; }
+  if (S.when && !S.when()) { montrer(el, false); return; }
   if (tutoShown !== tutoStep) {
+    if (el.classList.contains('sort')) return; // la bulle précédente finit de sortir
     if (S.prep) S.prep();
     $('tutoT').textContent = S.t; $('tutoN').textContent = `${tutoStep + 1} / ${TUTO.length}`;
     $('tutoOk').hidden = !S.ok; $('tutoOk').textContent = S.ok || '';
-    el.hidden = false; tutoShown = tutoStep; announce(S.t);
+    montrer(el, true); tutoShown = tutoStep; announce(S.t);
   }
   const tg = S.at(); if (!tg) return;
   if (tg.closest('#next[hidden]')) toutMontrer(); // le guide a besoin de la carte qu'il montre
@@ -37,7 +39,7 @@ function tutoTick() {
   el.classList.toggle('up', up); el.style.setProperty('--ax', (r.left + r.width / 2 - Math.max(10, Math.min(innerWidth - w - 10, x))) + 'px');
 }
 $('tutoOk').addEventListener('click', tutoNext);
-$('tutoSkip').addEventListener('click', () => { tutoStep = TUTO.length; tutoSave(); $('tuto').hidden = true; announce('Guide fermé.'); });
+$('tutoSkip').addEventListener('click', () => { tutoStep = TUTO.length; tutoSave(); montrer($('tuto'), false); announce('Guide fermé.'); });
 addEventListener('resize', () => { tutoShown = -1; tutoTick(); inset(); });
 
 // ---------- gains hors ligne ----------

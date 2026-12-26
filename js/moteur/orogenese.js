@@ -3,12 +3,19 @@
   'use strict';
   const G = window.SylveGfx, T = window.THREE;
   if (!T || !G.effets) return;
-  const K = G.effets, { PI, TAU, clamp, mix, smooth, easeIO, RNG, C, mixC, h3, toile, texture, RM, BRUIT, SORTIE } = K;
+  const K = G.effets, { PI, TAU, clamp, mix, smooth, easeIO, RNG, C, mixC, h3, toile, texture, RM } = K;
 
   // =====================================================================================
   //  OROGENÈSE : la naissance de la montagne
   // =====================================================================================
+  // la seule table des temps du récit : scene3.js (BEATS) et js/jeu/montagne.js la lisent ici
   const ETAPES = [0, 2.6, 8, 12.5, 17, 21], FIN = 25;
+  K.etapesOrogenese = ETAPES; K.dureeOrogenese = FIN;
+  // le choc et ses deux répliques : [instant, force, durée de l'amortissement]
+  const CHOCS = [[ETAPES[2], 1, 1.25], [ETAPES[2] + 2.3, .45, .8], [ETAPES[2] + 4.7, .3, .7]];
+  // bruit lissé à une dimension, entre -1 et 1 (secousse : pas de sinus pur)
+  const h1 = i => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
+  const bruit1 = x => { const i = Math.floor(x), f = x - i, k = f * f * (3 - 2 * f); return h1(i) + (h1(i + 1) - h1(i)) * k; };
   function texStrates(teintes, graine) {
     const c = toile(256, 128), x = c.getContext('2d'), r = RNG(graine);
     let y = 0, i = 0;
@@ -68,13 +75,14 @@
     const da = new Float32Array(NP * 4), db = new Float32Array(NP * 2);
     for (let i = 0; i < NP; i++) { const bas = i % 3 === 0; da.set([r() * TAU, bas ? (r() - .5) * 26 : 1.6 + r() * 4.2, .6 + r() * .8, r()], i * 4); db.set([bas ? 1 : 0, r()], i * 2); }
     gd.setAttribute('iA', new T.InstancedBufferAttribute(da, 4)); gd.setAttribute('iB', new T.InstancedBufferAttribute(db, 2)); gd.instanceCount = NP;
+    const T_CHOC = ETAPES[2];
     const UD = { uT: { value: 0 }, uK: { value: 0 }, uF: { value: 0 }, uY: { value: new T.Vector2(y0, PROF) }, uSoleilDir: G.u.uSoleilDir, uSoleilCouleur: G.u.uSoleilCouleur, uNuit: G.u.uNuit };
     const md = new T.ShaderMaterial({
       uniforms: UD, transparent: true, depthWrite: false,
       vertexShader: [
         'attribute vec4 iA; attribute vec2 iB; uniform float uT; uniform float uK; uniform vec2 uY; varying vec2 vQ; varying vec3 vP; varying vec3 vW;',
         'void main(){',
-        '  float vie = fract((uT - 8.) * iA.z / 1.7 + iA.w);',
+        '  float vie = fract((uT - ' + T_CHOC.toFixed(1) + ') * iA.z / 1.7 + iA.w);',
         '  vec3 c; float taille;',
         '  if (iB.x < .5) { float rr = iA.y + vie * 1.6; c = vec3(cos(iA.x) * rr, uY.x + 6. * uK * exp(-rr * rr / 18.) * .9 + .15 + vie * 2.4, sin(iA.x) * rr); taille = .5 + vie * 1.25; }',
         '  else { c = vec3(-1.5 + sin(iA.x) * 2.2 + vie * cos(iA.x * 3.), uY.y + 1.8 + vie * 3.4, iA.y); taille = .9 + vie * 2.1; }',
@@ -84,53 +92,62 @@
         '  vQ = position.xy; vP = vec3(sin(vie * 3.14159), iB.y, iB.x); vW = w;',
         '  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);',
         '}'].join('\n'),
-      fragmentShader: [
-        'uniform float uT; uniform float uF; uniform vec3 uSoleilDir; uniform vec3 uSoleilCouleur; uniform float uNuit; varying vec2 vQ; varying vec3 vP; varying vec3 vW;', BRUIT,
-        'void main(){',
-        '  float r2 = dot(vQ, vQ); if (r2 > 1.) discard;',
-        '  float n = n3(vW * 1.1 + vP.y * 40.) * .6 + n3(vW * 2.9) * .4;',
-        '  float a = smoothstep(0., .6, (1. - sqrt(r2)) + (n - .5) * .9) * smoothstep(1., .75, sqrt(r2)) * vP.x * uF * .62;',
-        '  if (a < .004) discard;',
-        '  vec3 sv = normalize((viewMatrix * vec4(uSoleilDir, 0.)).xyz);',
-        '  float lu = clamp(dot(normalize(vec3(vQ + (n - .5) * .6, sqrt(1. - r2) * .8 + .2)), sv) * .5 + .55, 0., 1.);',
-        '  vec3 col = mix(vec3(.46, .40, .36), vec3(.98, .86, .68) * mix(vec3(1.), uSoleilCouleur * 1.1, .5), lu);',
-        '  col = mix(col, col * vec3(.25, .3, .45), uNuit);',
-        '  gl_FragColor = vec4(col, a);', SORTIE, '}'].join('\n')
+      fragmentShader: K.FS_VOLUTE
     });
     const poussiere = new T.Mesh(gd, md); poussiere.frustumCulled = false; poussiere.renderOrder = 7; objet.add(poussiere);
+    // salves : au choc et à chaque réplique, une couronne de volutes jaillit au pied du massif (absente en mouvement réduit et en qualité basse)
+    const salve = K.volutes(K.q === 2 ? 36 : 24, 2.8, 1.25);
+    if (salve) objet.add(salve.objet);
+    function jaillir(force) {
+      if (!salve) return;
+      const n = Math.round((K.q === 2 ? 18 : 12) * (.4 + .6 * force));
+      for (let i = 0; i < n; i++) { const a = (i + r()) / n * TAU, d = 2.2 + r() * 2.6, v = (1.6 + r() * 1.8) * force; salve.emettre(Math.cos(a) * d, y0 + .25 + r() * .5, Math.sin(a) * d, Math.cos(a) * v, .7 + r() * 1.2 * force, Math.sin(a) * v, (1.1 + r() * 1.1) * (.6 + .4 * force)); }
+    }
 
     let T0 = 0, etape = -1, clos = false;
     function poserA(t) {
-      // plaques qui se rapprochent (2,6 à 8,2 s), l'océanique plonge sous la continentale ; tout s'enfonce après 17 s
-      const kp = easeIO(clamp((t - 2.6) / 5.6, 0, 1)), ko = easeIO(clamp((t - 17) / 3, 0, 1)), km = easeIO(clamp((t - 8) / 9, 0, 1));
+      // plaques qui se rapprochent (dès 2,6 s) : elles se heurtent à 8 s, s'arrêtent net un instant, puis finissent de se serrer lentement ;
+      // l'océanique plonge sous la continentale ; tout s'enfonce après 17 s
+      const x = clamp((t - ETAPES[1]) / (T_CHOC - ETAPES[1]), 0, 1), kp = t < T_CHOC + .45 ? .93 * (.35 * x + .65 * x * x * (3 - 2 * x)) : .93 + .07 * easeIO(clamp((t - T_CHOC - .45) / 3, 0, 1));
+      const ko = easeIO(clamp((t - ETAPES[4]) / 3, 0, 1)), km = easeIO(clamp((t - T_CHOC) / 9, 0, 1));
       A.position.set(-39 + kp * 26, PROF - ko * 8, 0);
       Bp.position.set(35 - kp * 22, PROF - .6 - kp * 1.4 - ko * 8, 0); Bp.rotation.z = kp * .2;
       const serre = smooth(.72, 1, kp);
       plis.visible = serre > .01 && ko < 1;
       if (plis.visible) plisser(serre * 1.1, km * 1.7, PROF + 1.5 - ko * 8);
-      const fv = t > 2.6 && t < 12;
+      const fv = t > ETAPES[1] && t < 12;
       f1.visible = f2.visible = fv;
       if (fv) {
-        const puls = RM() ? 0 : Math.sin(t * 5) * .35;
+        const puls = RM() ? 0 : Math.sin(t * 5) * .35 * (1 - smooth(T_CHOC - .3, T_CHOC, t));
         f1.position.set(-17 + kp * 9 + puls, PROF + 1.1, 15.2); f2.position.set(17 - kp * 9 - puls, PROF + 1.1, 15.5);
-        mf.opacity = smooth(2.6, 3.4, t) * (1 - smooth(11, 12, t));
+        mf.opacity = smooth(ETAPES[1], ETAPES[1] + .8, t) * (1 - smooth(11, 12, t));
       }
       UD.uT.value = t; UD.uK.value = km;
-      UD.uF.value = RM() ? 0 : smooth(8, 9, t) * (1 - smooth(16, 18, t));
+      UD.uF.value = RM() ? 0 : smooth(T_CHOC, T_CHOC + .35, t) * (1 - smooth(16, 18, t));
       poussiere.visible = UD.uF.value > .01;
       return km;
+    }
+    // force de la secousse à l'instant t : attaque vive (80 ms) puis décroissance pour le choc et chaque réplique, sur un grondement sourd
+    function force(t) {
+      let f = .05 * Math.sin(clamp((t - T_CHOC) / 9, 0, 1) * PI);
+      for (let i = 0; i < CHOCS.length; i++) { const d = t - CHOCS[i][0]; if (d >= 0) f += CHOCS[i][1] * .3 * Math.min(1, d / .08) * Math.exp(-Math.max(0, d - .08) / CHOCS[i][2] * 2.2); }
+      return f;
     }
     const api = {
       objet, fini: false, etape: 0, etapes: ETAPES, duree: FIN,
       get temps() { return T0; },
       // avance la cinématique ; renvoie l'étape (0 à 5). À la fin : montagne à 1, secousse à 0, objet masqué, fini = true.
+      // Mouvement réduit : même durée, mais ni tremblement ni poussière, et tout avance par paliers (un par seconde et demie).
       maj(t, dt) {
         if (clos) return 5;
-        T0 += dt * (RM() ? 3 : 1);
+        const avant = T0; T0 += dt;
         if (T0 >= FIN) { api.terminer(); return 5; }
-        const km = poserA(T0);
+        const rm = RM(), km = poserA(rm ? Math.floor(T0 / 1.5) * 1.5 : T0);
         if (o.definirMontagne) o.definirMontagne(km);
-        if (o.secousse) o.secousse(RM() ? 0 : Math.sin(clamp((T0 - 8) / 9, 0, 1) * PI) * .16);
+        if (!rm) for (let i = 0; i < CHOCS.length; i++) if (avant < CHOCS[i][0] && T0 >= CHOCS[i][0]) jaillir(CHOCS[i][1]);
+        if (salve) salve.maj(T0);
+        // secousse : force, puis décalages x et z déjà calculés (bruit lissé à deux fréquences)
+        if (o.secousse) { const f = rm ? 0 : force(T0); o.secousse(f, f * (bruit1(T0 * 17) * .7 + bruit1(T0 * 41 + 9) * .3), f * (bruit1(T0 * 19 + 40) * .7 + bruit1(T0 * 37 + 71) * .3)); }
         for (let i = ETAPES.length - 1; i >= 0; i--) if (T0 >= ETAPES[i]) { if (etape !== i) { etape = i; api.etape = i; if (o.etape) o.etape(i); } break; }
         return etape;
       },
@@ -139,8 +156,9 @@
       terminer() {
         if (clos) return; clos = true; T0 = FIN; api.fini = true; api.etape = 5; objet.visible = false;
         if (o.definirMontagne) o.definirMontagne(1);
-        if (o.secousse) o.secousse(0);
-      }
+        if (o.secousse) o.secousse(0, 0, 0);
+      },
+      liberer() { if (salve) salve.liberer(); }
     };
     poserA(0); if (o.definirMontagne) o.definirMontagne(0);
     return api;

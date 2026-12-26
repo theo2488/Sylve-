@@ -93,7 +93,7 @@
     if (b === 'tourbiere') { // briques de tourbe mises à sécher
       const t1 = C('#4a3527'), t2 = C('#6b4d38'), x0 = g.PEAT.x + 1.5 * E, z0 = g.PEAT.z - 1.3 * E, y0 = sol(x0, z0);
       for (let e = 0; e < 4; e++) for (let i = 0; i < 5 - e; i++) for (let j = 0; j < 2; j++) l.add(P.boite, mx(t1, t2, r()), [x0 + (i - (4 - e) / 2) * .27, y0 + .07 + e * .125, z0 + j * .3, 0, (r() - .5) * .16, 0, .24, .11, .27]);
-      const mf = K.matTerre('#2a1f18'); jeter.push(mf); K.fossesTourbe(g.PEAT.x, g.PEAT.z, 0, E).forEach(f => grp.add(K.ruban(f.pts, k => .5 * lisse(0, .1, k) * lisse(1, .9, k) + .04, sol, .022, mf)));
+      materiaux(); const mf = K.matTerre('#2a1f18'); jeter.push(mf); K.fossesTourbe(g.PEAT.x, g.PEAT.z, 0, E).forEach(f => grp.add(K.ruban(f.pts, k => .5 * lisse(0, .1, k) * lisse(1, .9, k) + .04, sol, .022, mf)));
     }
     if (b === 'ripisylve') { // eau terne entre deux berges bétonnées
       const me = new T.MeshStandardMaterial({ color: new T.Color('#3f5149').convertSRGBToLinear(), roughness: .12, metalness: .2, transparent: true }); jeter.push(me);

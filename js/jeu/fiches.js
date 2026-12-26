@@ -28,7 +28,7 @@ function lockedFiche(b) {
 function projFiche(b) {
   const P = PROJ[b], st = projState(b);
   let act = '';
-  if (st === 'run') act = `<div class="bar" style="margin-top:.75rem"><i style="width:${G.proj.p * 100}%;background:linear-gradient(90deg,#8fd05a,#c6e06a)"></i></div><p class="note">Travaux en cours : ${fr(G.proj.p * 100)} %</p>`;
+  if (st === 'run') act = `<div class="bar" style="margin-top:.75rem"><i style="transform:scaleX(${G.proj.p.toFixed(3)});background:linear-gradient(90deg,#8fd05a,#c6e06a)"></i></div><p class="note">Travaux en cours : ${fr(G.proj.p * 100)} %</p>`;
   else if (st === 'hidden') act = `<p class="note">Ce chantier se débloque à ${big(P.reveal)} sève récoltée (${big(G.total)} pour l'instant).</p>`;
   else if (st === 'ready') act = `<button class="go" type="button" data-start="${b}" ${canStart(b) ? '' : 'disabled style="opacity:.5;cursor:not-allowed"'}>${P.cine ? 'Remonter le temps' : 'Lancer les travaux'}</button>`;
   else if (st === 'wait') act = `<p class="note">Termine d'abord le chantier précédent.</p>`;
@@ -58,7 +58,7 @@ function openFiche(id, opts) {
     if (has('carnet') && !G.read.includes(id)) { G.read.push(id); const g = rates().C * SKILL.carnet; G.emerv += g; announce(`Carnet de terrain : +${big(g)} Émerveillement.`); }
     const n = counts[id] || 0, inScene = SylveScene.current();
     $('fK').textContent = o.kind === 'biome' ? 'Biome' : o.kind === 'plante' ? 'Plante · ' + bName(o.biome) : 'Animal · ' + bName(o.biome) + ' · ' + o.rarete;
-    const rows = ['S', 'A', 'R', 'C'].map(q => `<div class="row"><span>${SN[q]}</span><span>${o[q]}/5</span><div class="b"><i style="width:${o[q] * 20}%;background:${SV[q]}"></i></div></div>`).join('');
+    const rows = ['S', 'A', 'R', 'C'].map(q => `<div class="row"><span>${SN[q]}</span><span>${o[q]}/5</span><div class="b"><i style="--v:${o[q] / 5};background:${SV[q]}"></i></div></div>`).join('');
     let body = `<h2 id="fN">${esc(o.nom)}</h2>${o.latin ? `<p class="latin">${esc(o.latin)}</p>` : '<p class="latin">Milieu</p>'}
       <div class="prof">${radar(o, 150)}<div class="rows">${rows}</div></div>`;
     if (o.kind !== 'biome') {
@@ -92,7 +92,7 @@ function openFiche(id, opts) {
     else body += `<button class="go" type="button" data-go="${id}">${inScene === 'ile' ? 'Voir dans la parcelle' : 'Voir de près'}</button>`;
     fB.innerHTML = body; fB.scrollTop = 0; fB.classList.remove('swap');
   };
-  if (already && ficheId !== id) { fB.classList.add('swap'); setTimeout(render, 180); } else render();
+  if (already && ficheId !== id) { fB.classList.add('swap'); setTimeout(render, mouv('t2')); } else render();
   fiche.classList.add('on'); inset();
   if (opts && opts.focus) setTimeout(() => $('fX').focus(), 50);
 }

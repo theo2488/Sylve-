@@ -21,13 +21,17 @@ function renew() {
   Promise.all([Promise.race([pushCloud(n), new Promise(ok => setTimeout(ok, 6000))]), sceneRenouveau(gain)]).finally(() => location.reload());
 }
 // Scène du Renouveau : les feuilles tombent, deviennent humus, un germe sort.
+// RENOUV_T : les temps de la scène (humus, germe, fin), seule source ; le germe du CSS reçoit le sien par --germe.
+const RENOUV_T = { humus: 1900, germe: 3900, fin: 6200 };
 function sceneRenouveau(gain) {
-  const el = $('renouv'), T0 = [['Les feuilles tombent.', 0], ['Champignons, vers et bactéries les transforment en humus.', 1900], [`+${fr(gain)} Humus. Une graine germe.`, 3900]];
+  const el = $('renouv'), T0 = [['Les feuilles tombent.', 0], ['Champignons, vers et bactéries les transforment en humus.', RENOUV_T.humus], [`+${fr(gain)} Humus. Une graine germe.`, RENOUV_T.germe]];
+  el.style.setProperty('--germe', RENOUV_T.germe + 'ms');
   $('feuilles').innerHTML = RMq.matches ? '' : Array.from({ length: 34 }, (_, i) => `<i style="--x:${(i * 37) % 100};--d:${(i * 53 % 100) / 55}s;--r:${(i * 71) % 360}deg;--c:${['#e0a33a', '#c9682f', '#a9b64a', '#d98a3a', '#8f5a2e'][i % 5]}"></i>`).join('');
   el.hidden = false; el.classList.add('on'); $('renouvPasse').focus();
   return new Promise(ok => {
     T0.forEach(([t, d]) => setTimeout(() => { $('renouvTxt').textContent = t; }, RMq.matches ? d / 2.5 : d));
-    setTimeout(ok, RMq.matches ? 2600 : 6200); $('renouvPasse').onclick = ok;
+    if (!RMq.matches) setTimeout(() => celebrer(3, el.querySelector('svg')), RENOUV_T.germe + MOUV.t3);
+    setTimeout(ok, RMq.matches ? RENOUV_T.fin / 2.5 : RENOUV_T.fin); $('renouvPasse').onclick = ok;
   });
 }
 
@@ -55,11 +59,20 @@ function goalTick() {
   if (!fait) return;
   const tous = goals().every(g => g.ok);
   if (tous) { G.obj.s++; G.obj.done = []; }
-  toast('Objectif tenu', `${fait.t} : +${h} Humus.${tous ? ' Trois nouveaux objectifs t’attendent.' : ''}`, 'Voir l’arbre', () => setView('arbre'));
+  toast('Objectif tenu', `${fait.t} : +${h} Humus.${tous ? ' Trois nouveaux objectifs t’attendent.' : ''}`, 'Voir l’arbre', () => setView('arbre'), 2);
   saveLocal(); if (view === 'arbre') buildTree();
 }
+// La liste n'est reconstruite que si les objectifs changent : entre-temps, textes et jauges se mettent à jour sur place (les jauges glissent).
 function drawGoals() {
-  $('goals').innerHTML = `<h3>Objectifs du cycle</h3><ul>${goals().map(g => `<li class="${g.ok ? 'ok' : ''}"><span>${esc(g.t)}</span><b>${g.ok ? 'Tenu' : fr(g.v) + ' / ' + fr(g.n)}</b><div class="bar"><i style="width:${g.v / g.n * 100}%"></i></div></li>`).join('')}</ul><p class="note">Chaque objectif rapporte ${goalHumus(G.obj.s)} Humus.</p>`;
+  const L = goals(), el = $('goals'), cle = G.obj.s + '/' + L.map(g => g.k + ':' + g.n).join('|');
+  if (el.dataset.cle !== cle) {
+    el.dataset.cle = cle;
+    el.innerHTML = `<h3>Objectifs du cycle</h3><ul>${L.map(g => `<li><span>${esc(g.t)}</span><b></b><div class="bar"><i></i></div></li>`).join('')}</ul><p class="note">Chaque objectif rapporte ${goalHumus(G.obj.s)} Humus.</p>`;
+  }
+  el.querySelectorAll('li').forEach((li, i) => {
+    const g = L[i], b = li.querySelector('b'), t = g.ok ? 'Tenu' : fr(g.v) + ' / ' + fr(g.n);
+    li.classList.toggle('ok', g.ok); if (b.textContent !== t) b.textContent = t; jauge(li.querySelector('i'), g.v / g.n);
+  });
 }
 
 function drawRenew() {
@@ -81,7 +94,7 @@ function lancerHorloge() {
     G.time += dt; seasonTick(); encTick(dt); pestTick(dt); tipTick(dt); rainTick(dt);
     stepProject(dt); draw();
     if (++tick % 2 === 0) { drawShop(); drawEnc(); drawPest(); drawTip(); if (view === 'arbre') drawRenew(); drawHumusTab(); goalTick(); tutoTick(); }
-  }, 250);
+  }, MOUV.pas);
 
   // petites bulles de sève au-dessus des plantes
   setInterval(() => {
@@ -89,6 +102,6 @@ function lancerHorloge() {
     const p = SylveScene.sample(counts); if (!p) return;
     const o = byId[p.id], f = document.createElement('div');
     f.className = 'pf'; f.textContent = '+' + num(yieldS(o) * 60); f.style.left = p.x + 'px'; f.style.top = p.y + 'px';
-    document.body.appendChild(f); setTimeout(() => f.remove(), 1400);
+    document.body.appendChild(f); setTimeout(() => f.remove(), MOUV.t5 * 1.5);
   }, 420);
 }

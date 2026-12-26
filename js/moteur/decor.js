@@ -152,13 +152,16 @@
         fragmentShader: 'varying vec3 vW; uniform sampler2D tH; uniform sampler2D tF; uniform vec4 uB; uniform float uR; uniform float uEau; uniform float uFog;' + G.GLSL.CIEL + `
           void main(){ vec3 V = cameraPosition - vW; float D = length( V ); V /= D; vec2 uw = ( vW.xz + uR ) / ( 2. * uR ), uf = ( vW.xz - uB.xy ) / uB.zw; float h = uw.x > .004 && uw.y > .004 && uw.x < .996 && uw.y < .996 ? texture2D( tH, uw ).a * 6. - 4. : -4.;
             if( uf.x > .03 && uf.y > .03 && uf.x < .97 && uf.y < .97 ){ vec4 m = texture2D( tF, uf ); h = m.b > .5 ? ( m.r < .01 ? min( h, -1.45 ) : m.r * 1.75 - 1.5 ) : 9.; }
-            float prof = uEau - h; if( prof < 0. ) discard;
+            // houle lente : deux trains d'ondes longues ; l'eau se retire un peu de la rive puis revient (aucun sommet ne bouge)
+            float h1 = dot( vW.xz, vec2( .17, .11 ) ) - uTemps * .42, h2 = dot( vW.xz, vec2( -.08, .21 ) ) - uTemps * .31, houle = sin( h1 ) + .6 * sin( h2 );
+            float prof = uEau - h - ( .5 - .31 * houle ) * .035 * ( 1. - smoothstep( 0., .5, uEau - h ) ); if( prof < 0. ) discard;
             vec2 q = vW.xz * .55 + uTemps * vec2( .05, .03 ), q2 = vW.xz * 1.7 - uTemps * vec2( .04, .08 ); float e = .08, f = .055 / ( 1. + D * .012 );
             float a = fbm3( q ) + .4 * fbm3( q2 ), ax = fbm3( q + vec2( e, 0. ) ) + .4 * fbm3( q2 + vec2( e, 0. ) ), az = fbm3( q + vec2( 0., e ) ) + .4 * fbm3( q2 + vec2( 0., e ) );
-            vec3 N = normalize( vec3( ( a - ax ) / e * f, 1., ( a - az ) / e * f ) ), R = reflect( -V, N ); R.y = abs( R.y ) + .02; float F = .03 + .97 * pow( 1. - max( dot( N, V ), 0. ), 5. );
+            vec2 gh = ( vec2( .17, .11 ) * cos( h1 ) + .6 * vec2( -.08, .21 ) * cos( h2 ) ) * .22 / ( 1. + D * .01 );
+            vec3 N = normalize( vec3( ( a - ax ) / e * f - gh.x, 1., ( a - az ) / e * f - gh.y ) ), R = reflect( -V, N ); R.y = abs( R.y ) + .02; float F = .03 + .97 * pow( 1. - max( dot( N, V ), 0. ), 5. );
             vec3 corps = mix( vec3( .13, .16, .10 ), vec3( .018, .085, .105 ), smoothstep( 0., 1.6, prof ) ) * ( 1. - uNuit * .8 );
             vec3 c = mix( corps, ciel( normalize( R ), 0. ), F ) + mix( vec3( 1., .86, .62 ), vec3( .6, .7, 1. ), uNuit ) * pow( max( dot( R, uSoleilDir ), 0. ), 260. ) * mix( 9., 3., uNuit );
-            c = mix( c, vec3( .95, .93, .88 ) * ( 1. - uNuit * .8 ), ( 1. - smoothstep( .02, .13, prof + ( a - .7 ) * .1 ) ) * .35 );
+            c = mix( c, vec3( .95, .93, .88 ) * ( 1. - uNuit * .8 ), ( 1. - smoothstep( .02, .13, prof + ( a - .7 ) * .1 ) ) * ( .3 + .12 * houle ) );
             c = mix( cielBase( normalize( vec3( -V.x, .015, -V.z ) ) ), c, exp( -uFog * uFog * D * D * .8 ) );
             gl_FragColor = vec4( c, mix( smoothstep( 0., .5, prof ) * .9 + .06, 1., F ) );
             #include <tonemapping_fragment>

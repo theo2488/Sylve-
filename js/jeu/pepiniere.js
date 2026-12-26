@@ -59,11 +59,11 @@ function drawShop() {
     el.querySelector('[data-k=own]').textContent = '×' + own;
     el.querySelector('[data-k=cost]').textContent = (qty > 1 ? qty + ' pour ' : '') + big(c);
     const btn = el.querySelector('.buy'); btn.disabled = !can; btn.setAttribute('aria-label', `Acheter ${qty} ${o.nom} pour ${big(c)} sève`);
-    btn.style.setProperty('--p', Math.min(100, G.seve / c * 100) + '%');
+    btn.style.setProperty('--p', Math.min(1, G.seve / c).toFixed(3));
     el.classList.toggle('can', can);
     const b0 = G.bought[o.id] || 0, nm = nextMile(b0), lv = el.querySelector('[data-k=lv]');
     lv.textContent = b0 >= CAP ? 'Plus de place' : nm ? `×${fr(msNow(), 1)} dans ${nm - b0} achat${nm - b0 > 1 ? 's' : ''}` : `Palier max · ×${fr(Math.pow(msNow(), MILES.length), 1)}`;
-    lv.style.setProperty('--m', nm ? Math.round((b0 - (MILES[MILES.indexOf(nm) - 1] || 0)) / (nm - (MILES[MILES.indexOf(nm) - 1] || 0)) * 100) + '%' : '100%');
+    lv.style.setProperty('--m', nm ? ((b0 - (MILES[MILES.indexOf(nm) - 1] || 0)) / (nm - (MILES[MILES.indexOf(nm) - 1] || 0))).toFixed(2) : '1');
     if (b0 >= CAP) { btn.disabled = true; }
     const dom = el.querySelector('[data-k=dom]'); dom.hidden = q <= DOM[0];
     dom.title = q > DOM[0] ? `Cette espèce domine son milieu (${fr(q * 100)} %) : son rendement baisse.` : '';
@@ -96,6 +96,10 @@ $('shopList').addEventListener('click', e => {
     if (lv > was) scene3('vague', o.id, lv);
     if (lv > was) SylveScene.highlight(o.id, true), setTimeout(() => SylveScene.highlight(o.id, false), 1500);
     announceBuy(o, got); draw(); drawShop(); tutoTick();
+    // retour sur la tuile : l'icône gonfle un instant (anneau doré si un palier est franchi), le « ×n » monte à sa place
+    const tuile = b.closest('.it'), ico = tuile.querySelector('.ico');
+    if (lv > was) celebrer(1, ico); else animer(ico, [{ scale: 1 }, { scale: 1.15, offset: .4 }, { scale: 1 }], MOUV.t3);
+    animer(tuile.querySelector('[data-k=own]'), [{ translate: '0 .25rem', opacity: .4 }, { translate: '0 0', opacity: 1 }], MOUV.t2);
   }
 });
 $('shopList').addEventListener('mouseover', e => { const it = e.target.closest('.it'); if (it) SylveScene.highlight(it.dataset.id, true); });
@@ -103,5 +107,5 @@ $('shopList').addEventListener('mouseout', e => { const it = e.target.closest('.
 function floatAt(el, txt) {
   const r = el.getBoundingClientRect(), f = document.createElement('div');
   f.className = 'float'; f.style.fontSize = '1rem'; f.textContent = txt; f.style.left = (r.left + r.width / 2) + 'px'; f.style.top = r.top + 'px';
-  document.body.appendChild(f); setTimeout(() => f.remove(), 1000);
+  document.body.appendChild(f); setTimeout(() => f.remove(), MOUV.t5);
 }

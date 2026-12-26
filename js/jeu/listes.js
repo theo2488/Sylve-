@@ -19,7 +19,7 @@ list.addEventListener('click', e => {
   const b = e.target.closest('[data-open]'); if (!b) return;
   const o = byId[b.dataset.open], bio = o.kind === 'biome' ? o.id : o.biome, here = SylveScene.current();
   toggleList(false);
-  if (here !== 'ile' && here !== bio) { visit(isOpen(bio) && o.kind !== 'biome' ? bio : 'ile', o.kind === 'biome' ? null : o.id); setTimeout(() => openFiche(o.id), 900); return; }
+  if (here !== 'ile' && here !== bio) { visit(isOpen(bio) && o.kind !== 'biome' ? bio : 'ile', o.kind === 'biome' ? null : o.id); setTimeout(() => openFiche(o.id), MOUV.t4 + MOUV.t3 + 80); return; }
   if (o.kind === 'biome') SylveScene.flyToBiome(o.id); else SylveScene.focus(o.id);
   openFiche(o.id);
 });
@@ -33,13 +33,13 @@ $('biomes').addEventListener('click', e => {
   const c = e.target.closest('[data-b]'); if (!c) return;
   bioPop(false);
   const b = c.dataset.b, here = SylveScene.current();
-  if (here !== 'ile') { if (isOpen(b)) visit(b); else { visit('ile'); setTimeout(() => { SylveScene.flyToBiome(b); openFiche(b); }, 900); } return; }
+  if (here !== 'ile') { if (isOpen(b)) visit(b); else { visit('ile'); setTimeout(() => { SylveScene.flyToBiome(b); openFiche(b); }, MOUV.t4 + MOUV.t3 + 80); } return; }
   setView('parcelle'); SylveScene.flyToBiome(b); openFiche(b);
 });
 $('homeBtn').addEventListener('click', () => { setView('parcelle'); if (SylveScene.current() !== 'ile') visit('ile'); else SylveScene.home(); closeFiche(); });
 addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if (document.body.classList.contains('cine')) { SylveScene.skipOrogeny(); return; }
+  if (document.body.classList.contains('cine')) { passerCine(); return; }
   if (acct.classList.contains('on')) { acctOpen(false); return; }
   if ($('biomes').classList.contains('on')) { bioPop(false); $('bioBtn').focus(); }
   else if (list.classList.contains('on')) { toggleList(false); $('allBtn').focus(); }

@@ -308,7 +308,7 @@
         hauteurAvant(x, z) { return height(x, z, true) + (av ? av.dh(x, z, geo.biomeAt(x, z)) : 0); },
         // Restauration d'un milieu, de 0 (terre abîmée) à 1 (milieu vivant) : c = couleurs, h = relief. Renvoie vrai si le sol a changé.
         restaurer(b, c, h, net) {
-          if (!av) return false; const e = etat[b] || (etat[b] = { c: 1, h: 1 }), q = v => v >= 1 ? 1 : Math.floor(v * 36) / 36; c = q(c); h = q(h);
+          if (!av) return false; const e = etat[b] || (etat[b] = { c: 1, h: 1 }), q = v => v >= 1 ? 1 : Math.floor(v * 144) / 144; c = q(c); h = q(h);
           if (e.c === c && e.h === h) return false; e.c = c; e.h = h; if (!net) relever(); return true;
         },
         relever, front,

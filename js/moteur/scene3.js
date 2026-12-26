@@ -16,7 +16,7 @@
   let rendu, renderer, scene, camera, controls, ciel, cb = {};
   const worlds = {}, extra = {};
   let R = null;
-  let flight = null, night = false, insetPx = 0, insetCur = 0;
+  let flight = null, dernGeste = -9, night = false, insetPx = 0, insetCur = 0;
   let frameN = 0, lastHit = 0, veiled = false, quality = 2, qFixe = false, perfT = 0, perfN = 0, perfS = 0, besoin = 6, temps = 0;
   const homeDir = new T.Vector3(.5, .62, .78).normalize();
   const demande = n => { besoin = Math.max(besoin, n || 3); };
@@ -83,8 +83,13 @@
   // ---------- monde courant : raccourcis ----------
   const locked = b => !!(R.bvis[b] && R.bvis[b].t < 1);
   const grow = (r, bt) => G.RM ? 1 : Math.max(0, easeBack(clamp((r.introT - bt) / .75, 0, 1)));
+  // Pousse d'un pied : la hauteur part en premier, la largeur suit (x de 0 à 1).
+  const pousseY = x => x >= 1 ? 1 : x <= 0 ? 0 : Math.max(0, easeBack(x)), pousseL = x => x >= 1 ? 1 : pousseY(clamp(x * 1.3 - .3, 0, 1));
+  // Ouverture d'un milieu : la végétation gagne le terrain depuis le chantier, derrière le front du sol (rg = rang du pied, 0 au chantier, 1 au bord).
+  const ouvre = (v, rg) => !v ? 1 : G.RM ? (v.t ? 1 : 0) : v.v >= 1 ? 1 : v.v <= 0 ? 0 : clamp(v.v * 1.9 - rg * .75 - .12, 0, 1);
   const visOf = (r, b) => { const v = r.bvis[b]; if (!v) return 1; return G.RM ? (v.t ? 1 : 0) : Math.max(0, easeBack(clamp(v.v, 0, 1))); };
-  const birth = (r, d) => r.building ? 1.1 + d * .045 : r.introT;
+  // achats groupés : les pieds lèvent l'un après l'autre
+  const birth = (r, d) => r.building ? 1.1 + d * .045 : (r.dernNaiss = Math.max(r.introT, Math.min((r.dernNaiss || 0) + .07, r.introT + .9)));
 
   // ---------- placement (règles de buildPlants et spot de l'ancien moteur) ----------
   function spot(r, biome, test, minD, essais) {
@@ -111,14 +116,14 @@
     const sc = (ligneux ? lerp(.85, 1.15, rnd()) : .8 + rnd() * .45) * (r.geo.ile ? 1.25 : 1), incl = ty === 'arbre' ? .03 : ty === 'arbuste' ? .05 : ty === 'flottante' || s.id === 'lierre' ? 0 : .11;
     _e.set((rnd() - .5) * 2 * incl, p.yaw != null ? p.yaw : rnd() * 6.283, (rnd() - .5) * 2 * incl, 'YXZ'); _m4.makeRotationFromEuler(_e);
     const e = _m4.elements, k = .88 + rnd() * .24, d = Math.hypot(p.x, p.z), bt = birth(r, d);
-    const it = { x: p.x, y: p.y, z: p.z, sc, m: [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10]], tint: [k, k, k * (.94 + rnd() * .12)], d, bt };
+    const it = { x: p.x, y: p.y, z: p.z, sc, rg: r.terrain.avant ? r.terrain.avant.rang(p.x, p.z, s.bio) : 0, m: [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10]], tint: [k, k, k * (.94 + rnd() * .12)], d, bt };
     if (r.geo.ile) { it.dm = r.geo.mtDelta(p.x, p.z); if (it.dm > .004) { it.yH = p.y; it.y = p.y - it.dm * (1 - r.terrain.mtK); } }
     if (ligneux) { // chaque arbre a son port et sa nuance, tirés de sa position (le hasard du placement n'est pas touché)
       const h = q => { const v = Math.sin(p.x * 127.1 + p.z * 311.7 + q * 74.7) * 43758.5453; return v - Math.floor(v); }, l = .84 + h(1) * .34, ht = .86 + h(2) * .32, m = it.m, chaud = h(3);
       for (let j = 0; j < 3; j++) { m[j] *= l; m[3 + j] *= ht; m[6 + j] *= l * (.92 + h(4) * .16); }
       it.tint = [k * (.84 + chaud * .36), k * (.94 + chaud * .1), k * (1.06 - chaud * .3)];
     }
-    s.inst.push(it); s.count++; s.sale = true; s.animFin = Math.max(s.animFin, bt + .8);
+    s.inst.push(it); s.count++; s.sale = true; s.animFin = Math.max(s.animFin, bt + 1);
     if (s.lods && s.inst.length > s.cap) monter(r, s, s.cap * 2);
     return it;
   }
@@ -285,9 +290,9 @@
       const H = r.herbes[b], v = r.bvis[b], anime = v && v.sale;
       if (!H.sale && !force && !anime) continue;
       H.sale = false;
-      const vb = visOf(r, b), a0 = H.im[0], a1 = H.im[1];
-      const ferme = r.geo.ile && H.sec > 0, v1 = Math.min(1, vb), tk = r.terrain.mtK, sec = H.sec * (1 - v1), fh = ferme && r.avant[b] ? r.avant[b].h : 1;
-      if (vb <= .001 && !ferme) { a0.count = a1.count = 0; H.montre[0] = H.montre[1] = false; continue; }
+      const vr = !v ? 1 : G.RM ? (v.t ? 1 : 0) : v.v, a0 = H.im[0], a1 = H.im[1], av = r.avant[b];
+      const ferme = r.geo.ile && H.sec > 0, tk = r.terrain.mtK, fh = ferme && av ? av.h : 1, fc = ferme && av ? av.c : 1;
+      if (vr <= 0 && !ferme) { a0.count = a1.count = 0; H.montre[0] = H.montre[1] = false; continue; }
       const e0 = a0.instanceMatrix.array, e1 = a1.instanceMatrix.array, c0 = a0.instanceColor.array, c1 = a1.instanceColor.array, M0 = H.M0, col = H.col;
       let n0 = 0, n1 = 0;
       for (const q of H.carres) {
@@ -295,7 +300,8 @@
         if (!dansLeChamp(q.x, cy, q.z, 2.3 + (q.y1 - q.y0) / 2, q2)) continue;
         const part = base * (1 - (1 - pMin) * lisse(e0d, e1d, Math.sqrt(q2))), gr = Math.min(1.7, Math.pow(part, -.5));
         for (let i = q.i0; i < q.i1; i++) {
-          const g1 = H.garde[i]; if (g1 === 2 ? v1 >= 1 : !g1 && vb <= .001) continue; // 2 : herbe de la plaine, avant la montagne
+          const g1 = H.garde[i], vb = vr >= 1 ? 1 : pousseY(ouvre(v, H.rg[i])), v1 = Math.min(1, vb); if (g1 === 2 ? v1 >= 1 : !g1 && vb <= .001) continue; // 2 : herbe de la plaine, avant la montagne
+          const sec = fc < 1 ? H.sec * (1 - r.terrain.front(fc, H.rg[i])) : 0; // la touffe verdit quand le sol sous elle se restaure
           const vk = g1 === 2 ? 1 - v1 : g1 && vb < 1 ? Math.max(.72, vb) : vb, o = i * 16, dx = M0[o + 12] - cam.x, dy = M0[o + 13] - cam.y, dz = M0[o + 14] - cam.z, pres = reste > 0 && dx * dx + dy * dy + dz * dz < dn2;
           if (!pres && (i * .618034) % 1 > part) continue;
           const e = pres ? e0 : e1, c = pres ? c0 : c1, w = (pres ? n0 : n1), p = w * 16, k = pres ? vk : vk * gr, ky = pres ? vk : vk * Math.sqrt(gr);
@@ -312,33 +318,51 @@
   // répartit les pieds d'une espèce entre le niveau proche et le niveau lointain, avec pousse et dévoilement
   function majEspece(r, s, cam, contenu) { // contenu : la liste ou la taille des pieds a changé, pas seulement la caméra
     s.sale = false;
-    const vb = visOf(r, s.bio), a0 = s.lods[0], a1 = s.lods[1];
+    const v = r.bvis[s.bio], vr = !v ? 1 : G.RM ? (v.t ? 1 : 0) : v.v, a0 = s.lods[0], a1 = s.lods[1];
     const px = contenu ? s.prox : null; if (contenu) ombresSales = true;
-    if (vb <= .001) { a0.count = a1.count = 0; if (px) px.visible = false; s.montre[0] = s.montre[1] = false; return; }
+    if (vr <= 0) { a0.count = a1.count = 0; if (px) px.visible = false; s.montre[0] = s.montre[1] = false; return; }
     const ty = s.def.type, dl = D_PLANTE[ty] ? D_PLANTE[ty][quality] : 0, d2 = dl * dl, max0 = MAX0[ty] || 40;
     const e0 = a0.instanceMatrix.array, e1 = a1.instanceMatrix.array, c0 = a0.instanceColor.array, c1 = a1.instanceColor.array;
     const ep = px && px.instanceMatrix.array, cp = px && px.instanceColor.array, H = s.def.hauteur, ray = Math.max(H * .6, s.def.emprise || .3);
     let n0 = 0, n1 = 0, np = 0;
-    const ecrit = (e, c, w, it, k) => {
+    const ecrit = (e, c, w, it, k, ky) => { // k : largeur, ky : hauteur
       const q = w * 16, m = it.m;
-      e[q] = m[0] * k; e[q + 1] = m[1] * k; e[q + 2] = m[2] * k; e[q + 3] = 0; e[q + 4] = m[3] * k; e[q + 5] = m[4] * k; e[q + 6] = m[5] * k; e[q + 7] = 0;
+      e[q] = m[0] * k; e[q + 1] = m[1] * k; e[q + 2] = m[2] * k; e[q + 3] = 0; e[q + 4] = m[3] * ky; e[q + 5] = m[4] * ky; e[q + 6] = m[5] * ky; e[q + 7] = 0;
       e[q + 8] = m[6] * k; e[q + 9] = m[7] * k; e[q + 10] = m[8] * k; e[q + 11] = 0; e[q + 12] = it.x; e[q + 13] = it.y; e[q + 14] = it.z; e[q + 15] = 1;
       c[w * 3] = it.tint[0]; c[w * 3 + 1] = it.tint[1]; c[w * 3 + 2] = it.tint[2];
     };
     for (let i = 0; i < s.inst.length; i++) {
-      const it = s.inst[i], k = it.sc * grow(r, it.bt) * vb; it.k = k;
-      if (k <= .002) continue;
-      if (px) ecrit(ep, cp, np++, it, k);
+      const it = s.inst[i], xn = G.RM ? 1 : (r.introT - it.bt) / .9, xo = vr >= 1 ? 1 : ouvre(v, it.rg), ky = it.sc * pousseY(xn) * pousseY(xo), k = it.sc * pousseL(xn) * pousseL(xo); it.k = ky;
+      if (ky <= .002) continue;
+      if (px) ecrit(ep, cp, np++, it, k, ky);
       const dx = it.x - cam.x, dy = it.y - cam.y, dz = it.z - cam.z, dd = dx * dx + dy * dy + dz * dz;
       if (!dansLeChamp(it.x, it.y + H * k * .5, it.z, ray * k * 1.3, dd)) continue;
-      if (n0 < max0 && dd < d2) ecrit(e0, c0, n0++, it, k); else ecrit(e1, c1, n1++, it, k);
+      if (n0 < max0 && dd < d2) ecrit(e0, c0, n0++, it, k, ky); else ecrit(e1, c1, n1++, it, k, ky);
+    }
+    // pieds qui meurent : ils brunissent, s'affaissent, puis disparaissent
+    if (s.mourants) for (let i = s.mourants.length - 1; i >= 0; i--) {
+      const it = s.mourants[i], x = (r.introT - it.mort) / 1.1;
+      if (x >= 1 || n1 >= s.cap) { s.mourants.splice(i, 1); continue; }
+      const f = easeIO(x), w = n1++; ecrit(e1, c1, w, it, it.sc * (1 - f * .35), it.sc * (1 - f) * (1 - f * .5));
+      c1[w * 3] = it.tint[0] * (1 + f * .25); c1[w * 3 + 1] = it.tint[1] * (1 - f * .3); c1[w * 3 + 2] = it.tint[2] * (1 - f * .6);
     }
     envoie(a0, n0); envoie(a1, n1); if (px) { envoie(px, np); px.visible = np > 0; } s.montre[0] = n0 > 0; s.montre[1] = n1 > 0;
   }
 
   // ---------- animaux ----------
+  const VOLANTS = { machaon: 1, paon: 1, azure: 1, nacre: 1, apollon: 1, bourdon: 1 }, SAUTEURS = { grenouille: 1 }, PERCHEURS = { mesange: 1, rougegorge: 1, chardonneret: 1, pic: 1, martin: 1 };
+  function ciblesPour(r, id, x, z) {
+    const genre = VOLANTS[id] ? 'herbe' : SAUTEURS[id] ? 'flottante' : PERCHEURS[id] ? 'ligneux' : null, L = []; if (!genre) return L;
+    for (const sp of r.liste) {
+      if (sp.kind !== 'plante' || sp.bio !== BIO[id]) continue;
+      const ty = sp.def.type, lig = ty === 'arbre' || ty === 'arbuste'; if (genre === 'ligneux' ? !lig : ty !== genre) continue;
+      for (const it of sp.inst) { const d = Math.hypot(it.x - x, it.z - z); if (d < (lig ? 1.6 : ty === 'flottante' ? 1.1 : 1.9)) L.push({ x: it.x, y: it.y + (ty === 'flottante' ? .03 : sp.def.hauteur * it.sc * (lig ? .92 : .85)), z: it.z, d }); }
+    }
+    return L.sort((a, b) => a.d - b.d).slice(0, 8);
+  }
   function animal(r, id, x, y, z, yaw, graine) {
-    const s = spOf(r, id, 'animal'), opt = { hauteurSol: (px, pz) => r.terrain.hauteur(px, pz), graine };
+    // l'animal reçoit la surface où il peut se tenir (l'eau de la mare comprise) et des cibles réelles : fleurs, nénuphars, branches de son milieu
+    const s = spOf(r, id, 'animal'), g = r.geo, opt = { hauteurSol: (px, pz) => { const h = r.terrain.hauteur(px, pz); return g.pond && g.dPond(px, pz) < 2.6 ? Math.max(h, WATER_Y) : h; }, graine, cibles: ciblesPour(r, id, x, z) };
     let a = null;
     try { a = Faune.creer(id, opt); } catch (e) { avert('animal « ' + id + ' »', e); }
     if (!a || !a.objet) a = secFaune().creer(id, opt);
@@ -395,7 +419,7 @@
       if (a.c === cc && a.h === ch) continue;
       if (v.t && v.delay > 0) continue;
       const pas = G.RM ? 9 : dt; actif = true;
-      a.h = a.h < ch ? Math.min(ch, a.h + pas / 1.4) : ch; a.c = a.c < cc ? Math.min(cc, a.c + pas / 2.8) : cc;
+      a.h = a.h < ch ? Math.min(ch, a.h + pas / 1.4) : ch; a.c = a.c < cc ? Math.min(cc, a.c + pas / 3) : cc;
       regleAvant(r, b);
     }
     return actif;
@@ -524,7 +548,7 @@
     if (cb.hover) cb.hover(h ? (h.biome ? { id: h.biome, kind: 'biome', locked: h.locked } : { id: h.sp.id, kind: h.sp.kind }) : null, cx, cy);
   }
   function onMove(e) { pend = e; }
-  function onDown(e) { down = { x: e.clientX, y: e.clientY }; }
+  function onDown(e) { down = { x: e.clientX, y: e.clientY }; dernGeste = clock.elapsedTime; if (flight && !oro && R.introT > 3 && !G.RM) { flight = null; controls.enabled = true; } } // un geste reprend la main sur un vol de caméra
   function onUp(e) {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) { down = null; return; }
     down = null;
@@ -550,7 +574,8 @@
     const pos = tg.clone().addScaledVector(d, dist);
     demande(4);
     if (G.RM) { controls.target.copy(tg); camera.position.copy(pos); controls.update(); return; }
-    flight = { t: 0, dur: dur || 1.6, p0: camera.position.clone(), p1: pos, q0: controls.target.clone(), q1: tg, arc: dist * .12 };
+    const o0 = camera.position.clone().sub(controls.target), d0 = Math.max(.1, o0.length()), a0 = Math.atan2(o0.x, o0.z), a1 = Math.atan2(d.x, d.z); let da = a1 - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+    flight = { t: 0, dur: dur || 1.6, q0: controls.target.clone(), q1: tg, l0: Math.log(d0), l1: Math.log(dist), a0, da, e0: Math.asin(clamp(o0.y / d0, -1, 1)), e1: Math.asin(clamp(d.y, -1, 1)), recul: clamp(tg.distanceTo(controls.target) / 12, 0, 1), debut: clock.elapsedTime };
   }
   // Cadrage : sur l'île, la caméra englobe seulement les milieux débloqués.
   function frameBox() {
@@ -622,14 +647,25 @@
 
   // ---------- cinématique : la naissance de la montagne ----------
   let oro = null;
-  const BEATS = [0, 2.6, 8, 12.5, 17, 21];
+  const BEATS = (G.effets && G.effets.etapesOrogenese) || [0, 2.6, 8, 12.5, 17, 21]; // la table est dans orogenese.js ; les nombres ne servent que si les effets manquent
   function startOrogeny(cbs) {
     const r = worlds.ile, MT = r.geo.MT;
-    oro = { t: 0, fx: null, beat: -1, cbs: cbs || {}, unlocked: false, shake: 0, mtVu: false };
-    oro.fx = fx('orogenese', { centre: { x: MT.x, y: 0, z: MT.z }, definirMontagne: k => { oro.mtVu = true; setMountain(k); }, secousse: f => { oro.shake = f || 0; }, hauteurSol: (x, z) => r.terrain.hauteur(x, z), profondeur: -15.5, geo: r.geo }); // les plaques passent loin sous la parcelle
+    oro = { t: 0, fx: null, beat: -1, cbs: cbs || {}, unlocked: false, shake: 0, sx: null, sz: 0, mtVu: false, sol: u.uSoleilDir.value.clone(), rail: null };
+    oro.fx = fx('orogenese', { centre: { x: MT.x, y: 0, z: MT.z }, definirMontagne: k => { oro.mtVu = true; setMountain(k); }, secousse: (f, x, z) => { oro.shake = f || 0; oro.sx = x == null ? null : x; oro.sz = z || 0; }, hauteurSol: (x, z) => r.terrain.hauteur(x, z), profondeur: -15.5, geo: r.geo }); // les plaques passent loin sous la parcelle
     r.grp.add(oro.fx.objet);
     setMountain(0);
-    flyTo(new T.Vector3(5.5, -3.5, 0), 62, new T.Vector3(.12, .14, 1), G.RM ? .1 : 2.4);
+    // rail de caméra : six poses clés (une par temps du récit), lissées ; créé une fois, évalué à chaque image dans stepOrogeny.
+    // Départ de la vue du moment ; travelling bas le long de la parcelle ; contre-plongée au choc ; montée en arc autour du sommet.
+    // Écran en hauteur : chaque pose recule de 70 % pour que le massif tienne dans la largeur.
+    flight = null;
+    const haut = camera.aspect < .8, P = [camera.position.clone()], Q = [controls.target.clone()];
+    const cle = (px, py, pz, tx, ty, tz) => { const q = new T.Vector3(tx, ty, tz), p = new T.Vector3(px, py, pz); if (haut) { p.sub(q).multiplyScalar(1.7).add(q); p.y = Math.max(p.y, py + 1.5); } P.push(p); Q.push(q); };
+    cle(-10, 4.2, 19, 2, .8, -2);
+    cle(8, 2.6, 18.5, MT.x - 1, 3, MT.z);
+    cle(MT.x - 11, 5.5, MT.z + 16, MT.x, 3.4, MT.z);
+    cle(MT.x - 2, 9, MT.z + 21, MT.x, 3.8, MT.z);
+    cle(MT.x + 9, 11.5, MT.z + 20, MT.x - 1, 3.2, MT.z);
+    oro.rail = { p: new T.CatmullRomCurve3(P), q: new T.CatmullRomCurve3(Q), P, Q };
   }
   function endOrogeny() {
     if (!oro) return;
@@ -644,22 +680,37 @@
     if (done) done();
   }
   function stepOrogeny(t, dt) {
-    const o = oro, RM = G.RM, r = worlds.ile; o.t += dt * (RM ? 3 : 1);
-    const T0 = o.t; o.mtVu = false;
+    const o = oro, RM = G.RM, r = worlds.ile; o.t += dt; // même durée avec ou sans mouvement réduit
+    o.mtVu = false;
     try { o.fx.maj(t, dt); } catch (e) { avert("l'orogenèse", e); }
     if (!oro) return; // la mise en scène a pu demander la fin
-    if (!o.mtVu) setMountain(easeIO(clamp((T0 - 8) / 9, 0, 1)));
-    for (let i = BEATS.length - 1; i >= 0; i--) if (T0 >= BEATS[i]) { if (o.beat < i) { o.beat = i; if (o.cbs.beat) o.cbs.beat(i); } break; }
-    const shake = RM ? 0 : clamp(o.shake, 0, .3);
-    r.grp.position.x = Math.sin(t * 43) * shake; r.grp.position.z = Math.cos(t * 37) * shake;
-    // cycle jour/nuit accéléré (doux, sans flash)
-    if (!RM && T0 < 20) {
-      const a = T0 * 1.6, day = (Math.sin(a) + 1) / 2, fade = clamp((20 - T0) / 3, 0, 1);
-      ciel.soleilLibre(_v.set(Math.cos(a) * 22, Math.max(4, 6 + Math.sin(a) * 16), 8), 1 - fade + fade * (.35 + .65 * day), 1 - fade + fade * (.55 + .45 * day));
-    } else ciel.soleilLibre(null);
-    if (T0 >= 17 && !o.unlocked) { o.unlocked = true; r.bvis.montagne.t = 1; r.bvis.montagne.delay = .3; }
-    if (T0 >= 9.5 && !o.up) { o.up = true; flyTo(new T.Vector3(r.geo.MT.x - 2, 2.5, r.geo.MT.z + 2), 38, new T.Vector3(.35, .32, 1), RM ? .1 : 4); }
-    if (T0 >= 21 && !o.home) { o.home = true; flyTo(homeT(), homeDist(), homeDir, RM ? .1 : 3); }
+    if (o.fx.temps != null) o.t = o.fx.temps; // une seule horloge : celle de la mise en scène
+    const T0 = o.t, N = BEATS.length - 1;
+    if (!o.mtVu) setMountain(easeIO(clamp((T0 - BEATS[2]) / 9, 0, 1)));
+    let b = 0; for (let i = N; i >= 0; i--) if (T0 >= BEATS[i]) { b = i; break; }
+    if (o.beat < b) { o.beat = b; if (o.cbs.beat) o.cbs.beat(b); }
+    if (o.cbs.temps) o.cbs.temps(T0);
+    // secousse : décalages de bruit lissé fournis par la mise en scène (à défaut, un tremblement simple)
+    const shake = RM ? 0 : clamp(o.shake, 0, .4);
+    if (o.sx == null) { r.grp.position.x = Math.sin(t * 43) * shake; r.grp.position.z = Math.cos(t * 37) * shake; }
+    else { r.grp.position.x = RM ? 0 : clamp(o.sx, -.4, .4); r.grp.position.z = RM ? 0 : clamp(o.sz, -.4, .4); }
+    // soleil : une seule lente course des ombres, aller puis retour, sur toute la séquence (aucun clignotement)
+    const TS = BEATS[N] - .5;
+    if (!RM && T0 < TS) {
+      const k = T0 / TS, a = Math.sin(k * Math.PI * 2) * 1.05, bas = Math.sin(k * Math.PI), ca = Math.cos(a), sa = Math.sin(a), s = o.sol;
+      ciel.soleilLibre(_v.set(s.x * ca - s.z * sa, s.y * (1 - .3 * bas * bas), s.x * sa + s.z * ca), 1 - .18 * bas * bas, 1 - .1 * bas * bas);
+    } else if (!o.jour) { o.jour = true; ciel.soleilLibre(null); }
+    if (T0 >= BEATS[4] && !o.unlocked) { o.unlocked = true; r.bvis.montagne.t = 1; r.bvis.montagne.delay = .3; }
+    // caméra : jusqu'au retour, elle suit le rail sans jamais s'arrêter ; en mouvement réduit, un plan fixe par temps du récit
+    if (T0 >= BEATS[N]) { if (!o.home) { o.home = true; flyTo(homeT(), homeDist(), homeDir, RM ? .1 : 3); } }
+    else {
+      const ra = o.rail;
+      if (RM) { camera.position.copy(ra.P[b]); controls.target.copy(ra.Q[b]); camera.lookAt(controls.target); }
+      else {
+        const f = (T0 - BEATS[b]) / (BEATS[b + 1] - BEATS[b]), k = (b + f * .45 + f * f * (3 - 2 * f) * .55) / N; // ralentit aux poses clés sans s'y arrêter
+        flight = null; ra.p.getPoint(k, camera.position); ra.q.getPoint(k, controls.target); camera.lookAt(controls.target);
+      }
+    }
     if (T0 >= 25) endOrogeny();
   }
 
@@ -677,6 +728,7 @@
   function removeIn(r, id) {
     const s = r.species[id]; if (!s || s.kind !== 'plante' || s.count <= 0 || !s.inst.length) return false;
     const it = s.inst.pop(); s.count--; s.sale = true;
+    if (!G.RM && r === R) { it.mort = r.introT; (s.mourants = s.mourants || []).push(it); s.animFin = Math.max(s.animFin, r.introT + 1.3); }
     if (hov && hov.it === it) { hov = null; r.surb.visible = false; }
     demande(); return true;
   }
@@ -737,7 +789,9 @@
   // ---------- boucle ----------
   const clock = new T.Clock(), frustum = new T.Frustum(), _pv = new T.Matrix4(), _sph = new T.Sphere(), camL = new T.Vector3();
   let saisonC = 0, simule = false, ombresSales = true, imageN = 0;
-  const camDir = new T.Vector3();
+  const camDir = new T.Vector3(), CTX = { nuit: 0, pluie: 0 }, camAv = new T.Vector3(), cibAv = new T.Vector3();
+  // Cadence : pleine tant que quelque chose d'important bouge (geste, vol de caméra, chantier, pousse), sinon 30 images par seconde pour l'ambiance (vent, animaux) : la batterie y gagne.
+  let vifT = 0, dernImage = 0, pleine = false;
   function frame() {
     requestAnimationFrame(frame);
     if (document.hidden) return;
@@ -749,25 +803,28 @@
     if (!RM) { temps += dt; u.uTemps.value = temps; }
     const t = temps;
     r.introT += dt; frameN++;
-    let actif = !RM;
+    let actif = false;
     if (pend && clock.elapsedTime - lastHit > 1 / 15) { const e = pend; pend = null; lastHit = clock.elapsedTime; if (!down) setHover(hitAt(e.clientX, e.clientY), e.clientX, e.clientY); }
 
     r.grp.position.y = RM ? 0 : -9 * (1 - easeOut(clamp(r.introT / 1.6, 0, 1)));
 
     if (flight) {
-      flight.t += dt / flight.dur; const k = easeIO(clamp(flight.t, 0, 1));
-      camera.position.lerpVectors(flight.p0, flight.p1, k); camera.position.y += Math.sin(k * Math.PI) * flight.arc;
-      controls.target.lerpVectors(flight.q0, flight.q1, k);
+      flight.t += dt / flight.dur; const k = easeIO(clamp(flight.t, 0, 1)), F = flight;
+      // la caméra tourne autour de ce qu'elle regarde : distance, azimut et hauteur changent ensemble, avec un léger recul à mi-course
+      controls.target.lerpVectors(F.q0, F.q1, k);
+      const d = Math.exp(F.l0 + (F.l1 - F.l0) * k) * (1 + .07 * Math.sin(k * Math.PI) * F.recul), az = F.a0 + F.da * k, el = F.e0 + (F.e1 - F.e0) * k, ce = Math.cos(el);
+      camera.position.set(controls.target.x + Math.sin(az) * ce * d, controls.target.y + Math.sin(el) * d, controls.target.z + Math.cos(az) * ce * d);
       if (flight.t >= 1) flight = null;
       actif = true;
     }
-    { const g = r.geo, bb = frameBox(); if (bb && !flight) { controls.target.x = clamp(controls.target.x, bb.x0 - 3, bb.x1 + 3); controls.target.z = clamp(controls.target.z, bb.z0 - 3, bb.z1 + 3); controls.maxDistance = homeDist() * 1.35; } else if (!bb) { controls.target.x = clamp(controls.target.x, -g.W, g.W); controls.target.z = clamp(controls.target.z, -g.DP, g.DP); controls.maxDistance = 60; } }
+    { const g = r.geo, bb = frameBox(); if (bb && !flight) { const kb = RM ? 1 : Math.min(1, dt * 7); controls.target.x += (clamp(controls.target.x, bb.x0 - 3, bb.x1 + 3) - controls.target.x) * kb; controls.target.z += (clamp(controls.target.z, bb.z0 - 3, bb.z1 + 3) - controls.target.z) * kb; controls.maxDistance = homeDist() * 1.35; } else if (!bb) { controls.target.x = clamp(controls.target.x, -g.W, g.W); controls.target.z = clamp(controls.target.z, -g.DP, g.DP); controls.maxDistance = 60; } }
     controls.target.y = clamp(controls.target.y, -1, 6);
     const enOro = oro && r === worlds.ile;
     controls.enabled = !flight && !enOro; controls.enableDamping = !RM;
     controls.update();
     if (enOro) { stepOrogeny(t, Math.min(raw, .25)); actif = true; }
     camera.updateMatrixWorld();
+    if (camAv.distanceToSquared(camera.position) > 1e-7 || cibAv.distanceToSquared(controls.target) > 1e-7) { actif = true; camAv.copy(camera.position); cibAv.copy(controls.target); }
     camL.copy(camera.position).sub(r.grp.position);
 
     // eau : la mare se remplit, la rivière s'écoule, la tourbière se gorge d'eau
@@ -775,7 +832,7 @@
     // chantier en cours
     if (r.works) {
       const w = r.works; actif = true;
-      if (w.ending) { w.fade -= dt / 1.6; if (!w.ch.fin) w.ch.objet.scale.setScalar(Math.max(.001, RM ? 0 : w.fade)); try { w.ch.maj(t, dt, 1); } catch (e) { /* rien */ } if (w.fade <= 0 || RM || w.ch.fini === true) retireChantier(r); }
+      if (w.ending) { w.fade -= dt / ((w.ch.dureeFin || 1.4) + .2); if (!w.ch.fin) w.ch.objet.scale.setScalar(Math.max(.001, RM ? 0 : w.fade)); try { w.ch.maj(t, dt, 1); } catch (e) { /* rien */ } if (w.fade <= 0 || RM || w.ch.fini === true) retireChantier(r); }
       else {
         try { w.ch.maj(t, dt, w.p); } catch (e) { avert('le chantier', e); }
         if (w.b === 'ripisylve') r.eau.streamT = w.p * .85;
@@ -789,8 +846,7 @@
       const v = r.bvis[b]; if (v.v === v.t) continue;
       dev = v.sale = true;
       if (v.delay > 0) { v.delay -= dt; continue; }
-      v.v += (v.t - v.v) * Math.min(1, dt * (v.t ? .9 : 3));
-      if (Math.abs(v.t - v.v) < .002 || RM) v.v = v.t;
+      v.v = RM ? v.t : v.t ? Math.min(1, v.v + dt / 5.5) : Math.max(0, v.v - dt * 2.5);
     }
     if (majAvant(r, dt)) actif = true;
     if (dev) actif = true;
@@ -816,15 +872,16 @@
     for (const b in r.herbes) { const H = r.herbes[b], vu = !r.sph[b] || r.sph[b].vu; H.im[0].visible = vu && H.montre[0]; H.im[1].visible = vu && H.montre[1]; }
 
     // animaux
+    CTX.nuit = u.uNuit.value; CTX.pluie = u.uPluie ? u.uPluie.value : 0;
     const gi = (night ? .5 : .32) * (RM ? 1 : .8 + .2 * Math.sin(t * 6));
     for (const it of r.animaux) {
-      const s = it.sp, vb = visOf(r, s.bio);
+      const s = it.sp, bv = r.bvis[s.bio], vb = !bv ? 1 : RM ? (bv.t ? 1 : 0) : pousseY(clamp(bv.v * 4 - 3, 0, 1));
       it.o.visible = vb > .005 && (!it.variante || it.ht > 0 || it.vu2 > temps || it.o.position.distanceToSquared(camL) < 676); if (!it.o.visible) continue; // les déclinaisons, petites, ne sont dessinées qu'à moins de 26 unités
       const om = it.o.position.distanceToSquared(camL) < 484; // au-delà de 22 unités, l'ombre d'un animal ne se voit plus
       if (om !== it.om) { it.om = om; it.ombre.forEach(m => { if (om) m.layers.enable(2); else m.layers.disable(2); }); }
       if (RM) it.hv = it.ht; else { it.hvv += (it.ht - it.hv) * 200 * dt; it.hvv *= Math.pow(.0009, dt); it.hv += it.hvv * dt; }
       it.o.scale.setScalar(it.s0 * grow(r, 1.1) * vb * (1 + .25 * it.hv));
-      try { it.a.maj(t, RM ? 0 : dt, clamp(it.hv, 0, 1)); } catch (e) { /* rien */ }
+      try { it.a.maj(t, RM ? 0 : dt, clamp(it.hv, 0, 1), CTX); } catch (e) { /* rien */ }
     }
     for (const s of r.liste) {
       if (s.kind !== 'animal' || !s.mats) continue;
@@ -836,7 +893,8 @@
     // survol : copie surlignée du pied visé, anneau au sol
     const hr = r.hoverRing, sr = r.selRing;
     if (hov && hov.sp && hov.sp.kind === 'plante') {
-      const it = hov.it, k = (it.k || it.sc) * 1.1, m = it.m, e = r.surb.matrix.elements;
+      r.hk = RM ? 1 : r.hIt === hov.it ? Math.min(1, (r.hk || 0) + dt * 8) : 0; r.hIt = hov.it; if (r.hk < 1) actif = true;
+      const it = hov.it, k = (it.k || it.sc) * (1 + .1 * easeOut(r.hk)), m = it.m, e = r.surb.matrix.elements;
       e[0] = m[0] * k; e[1] = m[1] * k; e[2] = m[2] * k; e[4] = m[3] * k; e[5] = m[4] * k; e[6] = m[5] * k; e[8] = m[6] * k; e[9] = m[7] * k; e[10] = m[8] * k; e[12] = it.x; e[13] = it.y; e[14] = it.z;
       r.surb.geometry = hov.sp.F.g[quality === 0 ? 1 : 0]; r.surb.material = hov.sp.F.matHL; r.surb.matrixWorldNeedsUpdate = true; r.surb.visible = true;
     } else r.surb.visible = false;
@@ -855,12 +913,20 @@
     }
     if (r.ambiance && quality > 0) { try { r.ambiance.maj(t, RM ? 0 : dt); } catch (e) { /* rien */ } }
     if (ciel.maj(dt, camera)) actif = true;
-    if (!simule) autoQuality(raw);
-    if (actif) besoin = Math.max(besoin, 1);
+    if (!RM) { // le vent respire : rafales lentes, plus fort sous la pluie, plus calme la nuit, direction qui dérive
+      const f = (1 + .26 * Math.sin(t * .13) + .16 * Math.sin(t * .31 + 1.3)) * (1 + .8 * CTX.pluie) * (1 - .3 * CTX.nuit) * 1.06, a = .34 + .22 * Math.sin(t * .047);
+      u.uVent.value.set(Math.cos(a) * f, Math.sin(a) * f);
+    }
+    if (!simule && pleine && raw < .1) autoQuality(raw); // jugée seulement sur des images réellement dessinées à pleine cadence ; un retour d'onglet ne compte pas
+    if (actif || pend || down) vifT = clock.elapsedTime + 1.2;
+    if (actif || !RM) besoin = Math.max(besoin, 1);
   }
   function dessine() {
     const r = R, RM = G.RM;
     if (besoin <= 0) return; // « moins d'animations » : rendu à la demande
+    const maint = clock.elapsedTime; pleine = RM || simule || maint < vifT;
+    if (!pleine && maint - dernImage < 1 / 30 - .003) return; // au repos : cadence d'ambiance
+    dernImage = maint;
     if (veiled && !flight && (frameN & 3) !== 0) return; // sous un panneau, l'animation tourne au ralenti
     besoin--;
     const eau = r.eau, miroir = quality > 0 && eau.mare && eau.mare.visible && camera.position.y > eau.mare.position.y + r.grp.position.y + .25 && (!r.sph.mare || r.sph.mare.vu);
@@ -944,7 +1010,7 @@
       if (b === 'ripisylve') r.eau.streamT = 1;
       if (b === 'tourbiere') r.eau.peatT = 1;
       demande(6);
-      if (R.mode === 'ile' && show) setTimeout(() => flyTo(homeT(), homeDist(), homeDir, 2.2), G.RM ? 0 : 300);
+      if (R.mode === 'ile' && show) { const t0 = clock.elapsedTime; setTimeout(() => { if (R.mode === 'ile' && !oro && dernGeste < t0) flyTo(homeT(), homeDist(), homeDir, 2.6); }, G.RM ? 0 : 5200); } // sauf si le joueur a repris la main
     },
     enter(mode) { enterWorld(mode); },
     flyToBiome(id) {
@@ -1006,6 +1072,7 @@
     // entrée en scène d'un animal : colonne de lumière et vague, plus fortes quand il est rare
     halo(id, rarete) {
       const s = R.species[id], it = s && s.inst[0]; if (!it) return; it.vu2 = temps + 20;
+      if (it.a && it.a.evenement) { try { it.a.evenement('rencontre', rarete || 0); } catch (e) { /* rien */ } }
       const p = anchorOf({ sp: s, it }), c = [[1, .85, .5], [.6, 1, .4], [.4, .75, 1], [.8, .55, 1], [1, .6, .35]][rarete || 0];
       if (R.signes) R.signes.eclairer(p, new T.Color(c[0], c[1], c[2]), .5 + .35 * (rarete || 0));
       if (rarete >= 1) { u.uOnde.value.set(p.x, p.z, 0, .5 + .35 * rarete); u.uOndeC.value.setRGB(c[0] * 1.4, c[1] * 1.2, c[2] * 1.2); }

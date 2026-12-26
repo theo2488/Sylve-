@@ -1175,7 +1175,10 @@
     '  vec2 d = uVent / f; float ph = dot( p.xz, d );',
     '  float g = sin( ph * .42 - uTemps * 1.1 + p.z * .13 ) * .6 + sin( ph * 1.1 - uTemps * 1.9 + p.x * .4 ) * .25;',
     '  float fr = sin( p.x * 5.1 + p.z * 4.3 + uTemps * 4.7 ) * .12;',
-    '  float k = ( g + .4 ) * w * f;',
+    // rafales : de larges bandes plus fortes traversent la parcelle dans le sens du vent
+    '  float raf = .62 + .6 * sin( ph * .085 - uTemps * .42 + sin( dot( p.xz, vec2( -d.y, d.x ) ) * .06 + uTemps * .09 ) * 1.9 );',
+    '  fr *= .6 + raf * .7;',
+    '  float k = ( g * ( .55 + raf * .75 ) + .4 * raf ) * w * f;',
     '  return vec3( d.x * k + fr * w * f, - abs( k ) * .28, d.y * k + fr * w * f * .7 );',
     '}'].join('\n');
   const GLSL_PROJ = [

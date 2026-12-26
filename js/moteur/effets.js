@@ -99,8 +99,20 @@
     MAT.panneau = new T.MeshStandardMaterial({ map: MAT.texPanneau, roughness: .6 });
     return MAT;
   }
-  const matTerre = hex => new T.MeshStandardMaterial({ color: new T.Color(hex).convertSRGBToLinear(), map: MAT.texTerre, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const matEau = () => new T.MeshStandardMaterial({ color: new T.Color('#4f8ba6').convertSRGBToLinear(), map: MAT.texEau, transparent: true, opacity: .92, depthWrite: false, roughness: .08, metalness: .25, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  // front fondu : le ruban porte sa progression (aK.x) et la longueur du fondu (aK.y) ; le matériau n'affiche que ce qui est en deçà de uAv,
+  // en langue arrondie (les bords sont en retard sur le milieu). Sans réglage, uAv est grand : le ruban est entier.
+  function frontal(m) {
+    const U = m.userData.uAv = { value: 1e3 };
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uAv = U;
+      sh.vertexShader = 'attribute vec2 aK; varying vec2 vK;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vK = aK;');
+      sh.fragmentShader = 'uniform float uAv; varying vec2 vK;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  #ifdef USE_UV\n    float cF = abs( vUv.x - .5 ) * 2.;\n  #else\n    float cF = 0.;\n  #endif\n  diffuseColor.a *= smoothstep( 0., vK.y, uAv - vK.x - vK.y * cF * cF * 1.3 );');
+    };
+    m.customProgramCacheKey = () => 'front';
+    return m;
+  }
+  const matTerre = hex => frontal(new T.MeshStandardMaterial({ color: new T.Color(hex).convertSRGBToLinear(), map: MAT.texTerre, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const matEau = () => frontal(new T.MeshStandardMaterial({ color: new T.Color('#4f8ba6').convertSRGBToLinear(), map: MAT.texEau, transparent: true, opacity: .92, depthWrite: false, roughness: .08, metalness: .25, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
 
   // courbe lissée passant par des points [x, z]
   function lisser(pts, n) {
@@ -108,8 +120,11 @@
     return new T.CatmullRomCurve3(pts.map(p => new T.Vector3(p[0], 0, p[1]))).getSpacedPoints(n).map(v => [v.x, v.z]);
   }
   // ruban drapé sur le sol le long de points [x, z] ; largeur : nombre ou fonction de k (0..1)
-  function ruban(pts, largeur, sol, dy, materiau) {
-    const P = [], U = [], I = [], n = pts.length; let L = 0;
+  // k0, k1 : progression portée par le début et la fin du ruban (0 et 1 par défaut) ; plusieurs rubans d'un même matériau
+  // se suivent en se partageant une seule échelle
+  function ruban(pts, largeur, sol, dy, materiau, k0, k1) {
+    const P = [], U = [], I = [], A = [], n = pts.length; let L = 0;
+    if (k0 == null) { k0 = 0; k1 = 1; }
     for (let i = 0; i < n; i++) {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], p = pts[i];
       let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
@@ -118,12 +133,79 @@
       for (let k = -1; k <= 1; k++) { const x = p[0] - tz * w * k, z = p[1] + tx * w * k; P.push(x, sol(x, z) + dy, z); U.push((k + 1) / 2, L * .8); }
     }
     for (let i = 0; i < n - 1; i++) { const a = i * 3; I.push(a, a + 1, a + 3, a + 1, a + 4, a + 3, a + 1, a + 2, a + 4, a + 2, a + 5, a + 4); }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
-    const o = new T.Mesh(g, materiau); o.receiveShadow = true; o.renderOrder = 1; o.userData.segs = n - 1;
+    const dk = (k1 - k0) * Math.min(.3, .45 / (L || 1)); // le fondu du front couvre 0,45 unité
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) A.push(k0 + (k1 - k0) * i / (n - 1), dk);
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setAttribute('aK', new T.Float32BufferAttribute(A, 2)); g.setIndex(I); g.computeVertexNormals();
+    const o = new T.Mesh(g, materiau); o.receiveShadow = true; o.renderOrder = 1; o.userData.segs = n - 1; o.userData.k0 = k0; o.userData.k1 = k1; o.userData.dk = dk;
     return o;
   }
-  // ne montre que la part k (0..1) d'un ruban, depuis son début
-  function montrer(r, k) { r.geometry.setDrawRange(0, Math.round(clamp(k, 0, 1) * r.userData.segs) * 12); r.visible = k > 0; }
+  // ne montre que la part k (0..1) d'un ruban, depuis son début : le front avance en continu (uniforme uAv du matériau),
+  // seuls les segments atteints sont dessinés. À utiliser quand le ruban est seul sur son matériau.
+  function montrer(r, k) {
+    const d = r.userData; k = clamp(k, 0, 1);
+    const U = r.material.userData.uAv; if (U) U.value = d.k0 + k * (d.k1 - d.k0 + d.dk * 2.4);
+    r.geometry.setDrawRange(0, Math.min(d.segs, Math.ceil(k * (1 + d.dk * 2.4 / (d.k1 - d.k0)) * d.segs)) * 12); r.visible = k > 0;
+  }
+  // même chose pour des rubans qui partagent un matériau : av est l'avance commune, sur l'échelle donnée à ruban()
+  function montrerA(r, av) {
+    const d = r.userData, k = clamp((av - d.k0) / (d.k1 - d.k0), 0, 1);
+    r.material.userData.uAv.value = av; r.geometry.setDrawRange(0, Math.ceil(k * d.segs) * 12); r.visible = k > 0;
+  }
+
+  // ---------- volutes de poussière : un seul maillage instancié, bouffées lancées à la demande ----------
+  // pixel commun avec la poussière de l'orogenèse : vQ = coin du carré, vP = (force, graine, -), vW = position du monde
+  const FS_VOLUTE = [
+    'uniform float uF; uniform vec3 uSoleilDir; uniform vec3 uSoleilCouleur; uniform float uNuit; varying vec2 vQ; varying vec3 vP; varying vec3 vW;', BRUIT,
+    'void main(){',
+    '  float r2 = dot(vQ, vQ); if (r2 > 1.) discard;',
+    '  float n = n3(vW * 1.1 + vP.y * 40.) * .6 + n3(vW * 2.9) * .4;',
+    '  float a = smoothstep(0., .6, (1. - sqrt(r2)) + (n - .5) * .9) * smoothstep(1., .75, sqrt(r2)) * vP.x * uF * .62;',
+    '  if (a < .004) discard;',
+    '  vec3 sv = normalize((viewMatrix * vec4(uSoleilDir, 0.)).xyz);',
+    '  float lu = clamp(dot(normalize(vec3(vQ + (n - .5) * .6, sqrt(1. - r2) * .8 + .2)), sv) * .5 + .55, 0., 1.);',
+    '  vec3 col = mix(vec3(.46, .40, .36), vec3(.98, .86, .68) * mix(vec3(1.), uSoleilCouleur * 1.1, .5), lu);',
+    '  col = mix(col, col * vec3(.25, .3, .45), uNuit);',
+    '  gl_FragColor = vec4(col, a);', SORTIE, '}'].join('\n');
+  // n bouffées au plus à la fois ; rend null en mouvement réduit et en qualité basse (l'appelant s'en passe)
+  // emettre(x, y, z, vx, vy, vz, taille) : la bouffée part de (x, y, z), dérive selon v et se dissipe en `duree` secondes
+  function volutes(n, duree, force) {
+    if (Q === 0 || RM()) return null;
+    const S0 = window.SylveGfx.u, g = new T.InstancedBufferGeometry(); duree = duree || 1.5;
+    g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 1, 3, 2]);
+    const a = new Float32Array(n * 4).fill(-1e3), b = new Float32Array(n * 4), aP = new T.InstancedBufferAttribute(a, 4), aV = new T.InstancedBufferAttribute(b, 4);
+    aP.setUsage(T.DynamicDrawUsage); aV.setUsage(T.DynamicDrawUsage); g.setAttribute('iP', aP); g.setAttribute('iV', aV); g.instanceCount = n;
+    const U = { uT: { value: 0 }, uD: { value: duree }, uF: { value: force || 1 }, uSoleilDir: S0.uSoleilDir, uSoleilCouleur: S0.uSoleilCouleur, uNuit: S0.uNuit };
+    const m = new T.ShaderMaterial({
+      uniforms: U, transparent: true, depthWrite: false,
+      vertexShader: [
+        'attribute vec4 iP; attribute vec4 iV; uniform float uT; uniform float uD; varying vec2 vQ; varying vec3 vP; varying vec3 vW;',
+        'void main(){',
+        '  float vie = (uT - iP.w) / uD;',
+        '  if (vie < 0. || vie > 1.) { gl_Position = vec4(2., 2., 2., 1.); return; }',
+        '  float e = 1. - exp(-vie * 3.2);',
+        '  vec4 mc = modelMatrix * vec4(iP.xyz + iV.xyz * e + vec3(0., vie * vie * .35 * iV.w, 0.), 1.);',
+        '  float taille = iV.w * (.4 + e * 1.1);',
+        '  vec3 dr = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), ht = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);',
+        '  vec3 w = mc.xyz + (dr * position.x + ht * position.y * .8) * taille;',
+        '  vQ = position.xy; vP = vec3(smoothstep(0., .1, vie) * pow(1. - vie, 1.4), fract(iP.w * 7.31 + iP.x), 0.); vW = w;',
+        '  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);',
+        '}'].join('\n'),
+      fragmentShader: FS_VOLUTE
+    });
+    const objet = new T.Mesh(g, m); objet.frustumCulled = false; objet.renderOrder = 7; objet.visible = false;
+    let i = 0, dernier = -1e3;
+    return {
+      objet, materiau: m,
+      emettre(x, y, z, vx, vy, vz, taille) {
+        a[i * 4] = x; a[i * 4 + 1] = y; a[i * 4 + 2] = z; a[i * 4 + 3] = U.uT.value;
+        b[i * 4] = vx; b[i * 4 + 1] = vy; b[i * 4 + 2] = vz; b[i * 4 + 3] = taille;
+        i = (i + 1) % n; aP.needsUpdate = aV.needsUpdate = true; dernier = U.uT.value; objet.visible = true;
+      },
+      // t : horloge propre à l'appelant (secondes) ; le maillage n'est dessiné que tant qu'une bouffée vit
+      maj(t) { U.uT.value = t; if (objet.visible && t - dernier > duree) objet.visible = false; },
+      liberer() { g.dispose(); m.dispose(); }
+    };
+  }
   function disque(x, z, rx, rz, rot, sol, dy, materiau) {
     const pts = [], c = Math.cos(rot), s = Math.sin(rot);
     for (let i = 0; i <= 14; i++) { const k = i / 14 * 2 - 1; pts.push([x + c * k * rx, z + s * k * rx]); }
@@ -145,7 +227,7 @@
   const K = S.effets = {
     get q() { return Q; }, auDepart: [], // auDepart : à relancer à chaque initialisation (textures mises en cache)
     PI, TAU, clamp, mix, smooth, easeIO, easeBack, RNG, C, mixC, h3, toile, texture, RM, BRUIT, SORTIE,
-    Lot, mat, prim, maille, materiaux, matTerre, matEau, lisser, ruban, montrer, disque, fossesTourbe
+    Lot, mat, prim, maille, materiaux, matTerre, matEau, lisser, ruban, montrer, montrerA, disque, fossesTourbe, volutes, FS_VOLUTE
   };
 
   // ---------- interface ----------

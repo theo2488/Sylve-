@@ -124,9 +124,9 @@
         maj(dt, camera) {
           let change = false;
           if (u.uNuit.value !== cible) {
-            const k = u.uNuit.value + clamp(cible - u.uNuit.value, -dt * 1.4, dt * 1.4);
+            const k = u.uNuit.value + clamp(cible - u.uNuit.value, -dt * .3, dt * .3); // crépuscule de trois secondes
             u.uNuit.value = Math.abs(cible - k) < .004 ? cible : k; C.appliquer(); change = true;
-            if (u.uNuit.value === cible && envNuit !== cible) C.environnement();
+            if ((u.uNuit.value === cible && envNuit !== cible) || Math.abs(u.uNuit.value - envNuit) > .4) C.environnement(); // reflets refaits à mi-course, puis à la fin
           }
           dome.position.copy(camera.position);
           u.uSoleilVue.value.copy(u.uSoleilDir.value).transformDirection(camera.matrixWorldInverse);

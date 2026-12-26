@@ -27,7 +27,7 @@
     const mp = new T.ShaderMaterial({
       uniforms: UP, transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor,
       vertexShader: [
-        'attribute vec2 aG; uniform float uT; uniform float uH; uniform vec2 uVent; uniform vec4 uSaison; varying float vA; varying float vI;',
+        'attribute vec2 aG; uniform float uT; uniform float uH; uniform vec2 uVent; uniform vec4 uSaison; uniform float uNuit; varying float vA; varying float vI; varying float vR;',
         'void main(){',
         '  vec3 q = position; float g = aG.x; vI = aG.y;',
         '  if (aG.y < .5) { float t = uT * (.25 + g * .4) + g * 60.; q += vec3(sin(t) * .5 + sin(t * 2.3) * .15, sin(t * .7 + g * 4.) * .3, cos(t * .8) * .5) + vec3(uVent.x, 0., uVent.y) * sin(uT * .2 + g * 9.) * .3; }',
@@ -35,13 +35,16 @@
         // automne et hiver : le pollen devient feuilles, puis flocons qui descendent
         '  if (aG.y < .5) q.y = mix(q.y, mod(q.y - uT * (.35 + g * .3), 5.), uSaison.z + uSaison.w);',
         '  vec4 mv = modelViewMatrix * vec4(q, 1.);',
-        '  vA = aG.y < .5 ? .55 + .45 * sin(uT * 2.4 + g * 40.) : .8;',
-        '  gl_PointSize = max(1.5, (aG.y < .5 ? (.035 + g * .05) * (1. + uSaison.z * .7 + uSaison.w * .5) : .06 * (1. - uSaison.w)) * projectionMatrix[1][1] * uH * .5 / -mv.z); gl_Position = projectionMatrix * mv;',
+        '  vA = aG.y < .5 ? .55 + .45 * sin(uT * 2.4 + g * 40.) : mix(.8, .15 + 2.6 * pow(max(0., sin(uT * 1.1 + g * 40.)), 4.), uNuit);', // la nuit, les insectes deviennent des lucioles qui pulsent
+        '  vR = uT * (1.2 + g * 2.5) + g * 50.;',
+        '  gl_PointSize = max(1.5, (aG.y < .5 ? (.035 + g * .05) * (1. + uSaison.z * .7 + uSaison.w * .5) : .06 * (1. + uNuit * .8) * (1. - uSaison.w)) * projectionMatrix[1][1] * uH * .5 / -mv.z); gl_Position = projectionMatrix * mv;',
         '}'].join('\n'),
       fragmentShader: [
-        'uniform vec3 uSoleilCouleur; uniform float uNuit; uniform vec4 uSaison; varying float vA; varying float vI;',
-        'void main(){ float r = length(gl_PointCoord - .5) * 2.; float a = smoothstep(1., 0., r); a = a * a * vA * (1. - .75 * uNuit);',
-        '  vec3 c = mix(vec3(1.5, 1.2, .62), vec3(1.25, 1.2, 1.05), vI) * mix(vec3(1.), uSoleilCouleur, .5);',
+        'uniform vec3 uSoleilCouleur; uniform float uNuit; uniform vec4 uSaison; varying float vA; varying float vI; varying float vR;',
+        'void main(){ vec2 pc = gl_PointCoord - .5; float fe = uSaison.z * step(vI, .5); ',
+        '  float cr = cos(vR), sr = sin(vR); pc = mix(pc, vec2(cr * pc.x - sr * pc.y, (sr * pc.x + cr * pc.y) * (1.6 + 1.2 * abs(sin(vR * .7)))), fe);',
+        '  float r = length(pc) * 2.; float a = smoothstep(1., mix(0., .55, fe), r); a = a * a * vA * mix(1. - .75 * uNuit, 1., vI);',
+        '  vec3 c = mix(vec3(1.5, 1.2, .62), mix(vec3(1.25, 1.2, 1.05), vec3(1.7, 2.3, .5), uNuit), vI) * mix(vec3(1.), uSoleilCouleur, .5 * (1. - vI * uNuit));',
         '  c = mix(c, mix(c, vec3(1.1, .42, .12), step(vI, .5)), uSaison.z); c = mix(c, mix(c, vec3(1.1, 1.2, 1.4), step(vI, .5)), uSaison.w);',
         '  gl_FragColor = vec4(c * a, 1.);', SORTIE, '}'].join('\n')
     });

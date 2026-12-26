@@ -83,7 +83,7 @@ $('ninfo').addEventListener('click', e => {
   if (id === 'terreau') { const c = terreauCost(G.terreau); if (G.humus < c || !G.nodes.length) return; G.humus -= c; G.terreau++; announce(`Terreau, profondeur ${G.terreau}.`); }
   else { if (nodeState(id) !== 'dispo') return; G.humus -= NODE[id].cost; G.nodes.push(id); announce(`${NODE[id].nom} acquis.`); }
   saveLocal(); buildTree(); buildShop(); draw();
-  const nb = $('tree').querySelector(`[data-n="${id}"]`); if (nb) { nb.classList.add('neuf'); nb.focus({ preventScroll: true }); }
+  const nb = $('tree').querySelector(`[data-n="${id}"]`); if (nb) { nb.classList.add('neuf'); nb.focus({ preventScroll: true }); celebrer(id === 'terreau' ? 1 : 3, nb.querySelector('.rond')); }
 });
 $('renewBtn').addEventListener('click', renew);
 // pastille sur l'onglet : il reste de l'Humus pour un savoir accessible
@@ -126,7 +126,7 @@ async function drawRank(charger) {
   const nx = PALIERS[i0 + 1], dev = R && R.rows.filter(r => r.total > moi && r.pseudo !== R.pseudo).pop();
   $('rankMe').innerHTML = `<b>${u && R ? `${fr(R.place.devant + 1)}${R.place.devant ? 'e' : 're'} place sur ${fr(Math.max(R.place.total, R.place.devant + 1))}` : PALIERS[i0][0]}</b>
     <p>${big(moi)} sève récoltée en tout, tous cycles compris.</p>
-    ${nx ? `<div class="bar"><i style="width:${Math.max(2, (moi - PALIERS[i0][1]) / (nx[1] - PALIERS[i0][1]) * 100)}%;background:var(--gold)"></i></div><p class="note">Encore ${big(nx[1] - moi)} sève pour devenir ${nx[0]}.</p>` : '<p class="note">Tu es sur la plus haute branche.</p>'}
+    ${nx ? `<div class="bar"><i style="transform:scaleX(${Math.max(.02, Math.min(1, (moi - PALIERS[i0][1]) / (nx[1] - PALIERS[i0][1]))).toFixed(3)});background:var(--gold)"></i></div><p class="note">Encore ${big(nx[1] - moi)} sève pour devenir ${nx[0]}.</p>` : '<p class="note">Tu es sur la plus haute branche.</p>'}
     ${dev ? `<p class="note">Juste devant toi : ${esc(dev.pseudo)}, à ${big(dev.total - moi)} sève.</p>` : ''}
     ${u ? '' : `<button class="go" type="button" id="rankLogin">${cloudOn ? 'Me connecter pour être classé' : 'Voir mon compte'}</button>`}`;
   if (R) $('rankMsg').textContent = R.rows.length ? '' : 'Aucun joueur classé pour l’instant : la cime est libre.';

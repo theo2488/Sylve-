@@ -96,12 +96,12 @@
     const COL = { machaon: ['#f6d34a', '#1d1a16', .16], bourdon: ['#f2c230', '#1f1a14', .1], libellule: ['#2a78d6', '#3ac0e8', .14], grenouille: ['#6aab3c', '#c9df8a', .14], herisson: ['#6e5236', '#d7b28a', .22], mesange: ['#f2d34a', '#1d1d1d', .11], chevreuil: ['#a8653a', '#f3ede2', .5] };
     return {
       simple: true, init() {},
-      creer(id) {
+      creer(id, opt) {
         const c = COL[id] || COL.bourdon, r = c[2], g = new T.Group();
         const m = new T.Mesh(fusion([[forme(new T.IcosahedronGeometry(1, 1), r, r * .7, r * 1.3, 0, id === 'chevreuil' ? .75 : r * .7, 0), c[0]], [forme(new T.IcosahedronGeometry(1, 0), r * .5, r * .5, r * .5, 0, id === 'chevreuil' ? 1.15 : r * .9, r * 1.2), c[1]]]), new T.MeshStandardMaterial({ vertexColors: true, roughness: .8, flatShading: true }));
         if (id === 'chevreuil') [[.2, .3], [.2, -.3], [-.2, .3], [-.2, -.3]].forEach(q => m.add(new T.Mesh(forme(new T.CylinderGeometry(.04, .04, .6, 5), 1, 1, 1, q[0], .3, q[1]), m.material)));
         m.castShadow = true; g.add(m);
-        const vol = id === 'machaon' || id === 'bourdon' || id === 'libellule' || id === 'mesange'; let ph = Math.random() * 6;
+        const vol = id === 'machaon' || id === 'bourdon' || id === 'libellule' || id === 'mesange'; const ph = (((opt && +opt.graine) || 0) * 2.399 + id.length * 1.7 + id.charCodeAt(0) * .37) % 6.283; // phase tirée de la graine et de l'espèce, sans hasard
         return { objet: g, rayonClic: Math.max(.25, r * 1.6), maj(t, dt, survol) { if (G.RM) return; m.position.y = vol ? Math.sin(t * 3 + ph) * .08 * (1 - survol) : 0; if (vol) { m.position.x = Math.sin(t * .6 + ph) * .8 * (id === 'mesange' ? .2 : 1); m.position.z = Math.cos(t * .45 + ph) * .6 * (id === 'mesange' ? .2 : 1); } } };
       }
     };
@@ -126,7 +126,7 @@
         const R = {
           objet: g, fini: false,
           maj(t, dt) {
-            tt += dt * (G.RM ? 3 : 1);
+            tt += dt; // même durée en mouvement réduit : le récit reste lisible
             const kp = E.easeIO(clamp((tt - 2.6) / 5.6, 0, 1)), ko = E.easeIO(clamp((tt - 17) / 3, 0, 1));
             A.position.set(-30 + kp * 26, -9.5 - ko * 8, 0); B.position.set(44 - kp * 22, -9.5 - kp * 1.4 - ko * 8, 0); B.rotation.z = kp * .22;
             o.definirMontagne(E.easeIO(clamp((tt - 8) / 9, 0, 1)));

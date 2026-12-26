@@ -107,7 +107,8 @@
   const _m4 = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _p = new T.Vector3(), _v = new T.Vector3();
   function ajoute(r, s, p) {
     const ty = s.def.type, rnd = r.rnd, ligneux = ty === 'arbre' || ty === 'arbuste';
-    const sc = ligneux ? lerp(.85, 1.15, rnd()) : .8 + rnd() * .45, incl = ty === 'arbre' ? .03 : ty === 'arbuste' ? .05 : ty === 'flottante' || s.id === 'lierre' ? 0 : .11;
+    // la parcelle est vaste et vue de loin : ses plantes sont un peu plus grandes, sans qu'il y en ait davantage (leur nombre règle la production)
+    const sc = (ligneux ? lerp(.85, 1.15, rnd()) : .8 + rnd() * .45) * (r.geo.ile ? 1.25 : 1), incl = ty === 'arbre' ? .03 : ty === 'arbuste' ? .05 : ty === 'flottante' || s.id === 'lierre' ? 0 : .11;
     _e.set((rnd() - .5) * 2 * incl, p.yaw != null ? p.yaw : rnd() * 6.283, (rnd() - .5) * 2 * incl, 'YXZ'); _m4.makeRotationFromEuler(_e);
     const e = _m4.elements, k = .88 + rnd() * .24, d = Math.hypot(p.x, p.z), bt = birth(r, d);
     const it = { x: p.x, y: p.y, z: p.z, sc, m: [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10]], tint: [k, k, k * (.94 + rnd() * .12)], d, bt };
@@ -170,7 +171,7 @@
       hk.forEach(id => { PL[id] = hedgeSpot; spOf(r, id); });
       let k = 0;
       g.rows.forEach((row, ri) => {
-        for (let x = g.hx0 + ri * .4; x < g.hx1; x += 1.15) {
+        for (let x = g.hx0 + ri * .4; x < g.hx1; x += 1.15 * g.ech) {
           const z = g.hedgeZ(x) + row + rr(-.15, .15);
           if (g.sdBox(x, z) > -.8 || g.dPath(x, z) < .7) continue;
           ajoute(r, spOf(r, hk[k++ % 4]), { x, y: g.height(x, z), z }); r.taken.push([x, z, .6]);
@@ -210,7 +211,7 @@
   }
 
   // ---------- herbe de fond : touffes instanciées par milieu, denses seulement près de la caméra ----------
-  const HERBE_N = { ile: [9000, 17000, 26000], milieu: [5000, 9000, 14000] };
+  const HERBE_N = { ile: [13000, 26000, 40000], milieu: [5000, 9000, 14000] };
   function semerHerbe(r) {
     const g = r.geo, isle = g.ile, total = (isle ? HERBE_N.ile : HERBE_N.milieu)[quality], rnd = RNG(isle ? 77 : 170 + r.mode.length * 7), hb = herbeDeFond();
     const L = {}, jaune = [1.35, 1.2, .72];
@@ -351,9 +352,9 @@
   function poserAnimaux(r) {
     const g = r.geo, isle = g.ile, has = b => isle || g.mode === b, sol = (x, z) => g.height(x, z);
     if (has('prairie')) {
-      const mc = isle ? { x: 1, z: -2 } : { x: 0, z: 0 };
+      const mc = isle ? { x: 1.4, z: -2.8 } : { x: 0, z: 0 };
       animal(r, 'machaon', mc.x, sol(mc.x, mc.z), mc.z, null, 1);
-      for (let b = 0; b < (isle ? 2 : 3); b++) { const c = isle ? { x: -3 + b * 5, z: -2.6 + b * 1.6 } : { x: -3 + b * 3, z: -2 + b * 2 }; animal(r, 'bourdon', c.x, sol(c.x, c.z), c.z, null, 2 + b); }
+      for (let b = 0; b < (isle ? 2 : 3); b++) { const c = isle ? { x: -4.2 + b * 7, z: -3.6 + b * 2.2 } : { x: -3 + b * 3, z: -2 + b * 2 }; animal(r, 'bourdon', c.x, sol(c.x, c.z), c.z, null, 2 + b); }
     }
     if (has('mare')) {
       animal(r, 'libellule', g.POND.x, WATER_Y, g.POND.z, null, 5);
@@ -403,7 +404,7 @@
   // ---------- emprise des milieux : cadrage, élimination hors champ ----------
   function zoner(r) {
     const g = r.geo, pts = {}, rnd = r.rnd;
-    for (let x = -g.W + .4; x < g.W; x += 1.35) for (let z = -g.DP + .4; z < g.DP; z += 1.35) {
+    for (let x = -g.W + .4; x < g.W; x += 1.35 * g.ech) for (let z = -g.DP + .4; z < g.DP; z += 1.35 * g.ech) {
       const jx = x + lerp(-.45, .45, rnd()), jz = z + lerp(-.45, .45, rnd());
       if (g.sdBox(jx, jz) > -.3 || g.rive(jx, jz) > 12.6) continue; // l'eau libre de l'étang ne compte pas
       const b = g.biomeAt(jx, jz); (pts[b] = pts[b] || []).push({ x: jx, z: jz, r: 1.15 });
@@ -455,7 +456,7 @@
     return h;
   }
   function toucheSol(o, d) {
-    const g = R.geo, haut = 8.5, bas = -1.6;
+    const g = R.geo, haut = 9.6, bas = -1.6;
     if (d.y >= 0 && o.y > haut) return null;
     let t = d.y < 0 && o.y > haut ? (haut - o.y) / d.y : 0, tp = t;
     const fin = Math.min(260, d.y < 0 ? (bas - o.y) / d.y : 260);
@@ -561,21 +562,21 @@
   }
   const homeT = () => {
     const bb = frameBox();
-    const k = camera.aspect < .8 ? 3 : 0; // en hauteur, on vise un peu plus loin : la parcelle descend et remplit le bas de l'écran
-    if (bb) return new T.Vector3((bb.x0 + bb.x1) / 2 - PORTRAIT.x * k, bb.mt ? 1 : .2, (bb.z0 + bb.z1) / 2 - PORTRAIT.z * k);
+    const haut = camera.aspect < .8, V = haut ? PORTRAIT : LARGE, k = haut ? 5.5 : bb ? lerp(2.2, -2.5, clamp((bb.x1 - bb.x0 - 15) / 26, 0, 1)) : 0; // on vise un peu plus loin : la parcelle descend et remplit le bas de l'écran
+    if (bb) return new T.Vector3((bb.x0 + bb.x1) / 2 - V.x * k, bb.mt ? 1 : .2, (bb.z0 + bb.z1) / 2 - V.z * k);
     return new T.Vector3(0, R.geo.mode === 'montagne' ? 1.6 : .3, 0);
   };
   // Écran en hauteur (téléphone tenu droit) : on regarde l'île dans sa longueur et on recule juste assez pour que sa largeur tienne.
-  const PAYSAGE = new T.Vector3(.40, .36, .84).normalize(), PORTRAIT = new T.Vector3(.52, .50, .69).normalize();
+  const PAYSAGE = new T.Vector3(.40, .36, .84).normalize(), PORTRAIT = new T.Vector3(.52, .50, .69).normalize(), LARGE = new T.Vector3(.40, .47, .80).normalize(); // LARGE : la parcelle vue d'un écran large, un peu plus en plongée
   const homeDist = () => {
     const bb = frameBox(), el = renderer.domElement.parentElement, vrai = (el.clientWidth - insetPx) / (el.clientHeight || 1), asp = Math.max(.5, vrai);
-    homeDir.copy(vrai < .8 && R.geo.ile ? PORTRAIT : PAYSAGE);
+    homeDir.copy(vrai < .8 && R.geo.ile ? PORTRAIT : R.geo.ile ? LARGE : PAYSAGE);
     if (vrai < .8 && bb) {
       const c = homeT(), dr = new T.Vector3(homeDir.z, 0, -homeDir.x).normalize(), v = new T.Vector3(), k = Math.tan(camera.fov * Math.PI / 360) * vrai; let D = 15;
       for (const x of [bb.x0, bb.x1]) for (const z of [bb.z0, bb.z1]) { v.set(x, 0, z).sub(c); D = Math.max(D, v.dot(homeDir) + Math.abs(v.dot(dr)) / k); }
-      return clamp(D * .56, 15, 60); // le décor continue : inutile de montrer toute la largeur
+      return clamp(D * .52, 15, 60); // le décor continue : inutile de montrer toute la largeur
     }
-    if (bb) { const w = bb.x1 - bb.x0 + 3, d = bb.z1 - bb.z0 + 3, need = Math.max(w / Math.min(asp, 1.8), d * 1.2) * .86 + 3; return clamp(need, 14, R.geo.home * Math.max(1, 1.55 / asp)); }
+    if (bb) { const w = bb.x1 - bb.x0 + 3, d = bb.z1 - bb.z0 + 3, need = Math.max(w / Math.min(asp, 1.8), d * 1.2) * .77 + 2; return clamp(need, 14, R.geo.home * Math.max(1, 1.55 / asp)); }
     return R.geo.home * Math.max(1, 1.55 / asp);
   };
   function intro(fromFar) {
@@ -625,10 +626,10 @@
   function startOrogeny(cbs) {
     const r = worlds.ile, MT = r.geo.MT;
     oro = { t: 0, fx: null, beat: -1, cbs: cbs || {}, unlocked: false, shake: 0, mtVu: false };
-    oro.fx = fx('orogenese', { centre: { x: MT.x, y: 0, z: MT.z }, definirMontagne: k => { oro.mtVu = true; setMountain(k); }, secousse: f => { oro.shake = f || 0; }, hauteurSol: (x, z) => r.terrain.hauteur(x, z), profondeur: -15.5, geo: r.geo }); // les plaques passent sous les pointes du dessous de l'île
+    oro.fx = fx('orogenese', { centre: { x: MT.x, y: 0, z: MT.z }, definirMontagne: k => { oro.mtVu = true; setMountain(k); }, secousse: f => { oro.shake = f || 0; }, hauteurSol: (x, z) => r.terrain.hauteur(x, z), profondeur: -15.5, geo: r.geo }); // les plaques passent loin sous la parcelle
     r.grp.add(oro.fx.objet);
     setMountain(0);
-    flyTo(new T.Vector3(4, -3.5, 0), 50, new T.Vector3(.12, .14, 1), G.RM ? .1 : 2.4);
+    flyTo(new T.Vector3(5.5, -3.5, 0), 62, new T.Vector3(.12, .14, 1), G.RM ? .1 : 2.4);
   }
   function endOrogeny() {
     if (!oro) return;
@@ -657,7 +658,7 @@
       ciel.soleilLibre(_v.set(Math.cos(a) * 22, Math.max(4, 6 + Math.sin(a) * 16), 8), 1 - fade + fade * (.35 + .65 * day), 1 - fade + fade * (.55 + .45 * day));
     } else ciel.soleilLibre(null);
     if (T0 >= 17 && !o.unlocked) { o.unlocked = true; r.bvis.montagne.t = 1; r.bvis.montagne.delay = .3; }
-    if (T0 >= 9.5 && !o.up) { o.up = true; flyTo(new T.Vector3(r.geo.MT.x - 2, 2.5, r.geo.MT.z + 2), 30, new T.Vector3(.35, .32, 1), RM ? .1 : 4); }
+    if (T0 >= 9.5 && !o.up) { o.up = true; flyTo(new T.Vector3(r.geo.MT.x - 2, 2.5, r.geo.MT.z + 2), 38, new T.Vector3(.35, .32, 1), RM ? .1 : 4); }
     if (T0 >= 21 && !o.home) { o.home = true; flyTo(homeT(), homeDist(), homeDir, RM ? .1 : 3); }
     if (T0 >= 25) endOrogeny();
   }

@@ -131,11 +131,11 @@
   }
 
   // fossés de drainage de la tourbière : les mêmes avant les travaux et pendant
-  function fossesTourbe(cx, cz, angle) {
+  function fossesTourbe(cx, cz, angle, e) { e = e || 1;
     const r = RNG(207), L = [];
     for (let f = 0; f < 4; f++) {
-      const an = (angle || .5) + (r() - .5) * .12, c = Math.cos(an), s = Math.sin(an), dec = (f - 1.5) * 1.15, fx = cx - s * dec + c * (r() - .5) * .8, fz = cz + c * dec + s * (r() - .5) * .8, pts = [];
-      for (let i = 0; i <= 12; i++) { const k = i / 12 - .5; pts.push([fx + c * k * 4.4 - s * Math.sin(k * 5 + f) * .12, fz + s * k * 4.4 + c * Math.sin(k * 5 + f) * .12]); }
+      const an = (angle || .5) + (r() - .5) * .12, c = Math.cos(an), s = Math.sin(an), dec = (f - 1.5) * 1.15 * e, fx = cx - s * dec + c * (r() - .5) * .8, fz = cz + c * dec + s * (r() - .5) * .8, pts = [];
+      for (let i = 0; i <= 12; i++) { const k = i / 12 - .5; pts.push([fx + c * k * 4.4 * e - s * Math.sin(k * 5 + f) * .12, fz + s * k * 4.4 * e + c * Math.sin(k * 5 + f) * .12]); }
       L.push({ pts, c, s, an });
     }
     return L;

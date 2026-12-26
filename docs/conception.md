@@ -67,6 +67,8 @@ Les milieux se rangent selon l'eau, du plus sec au plus salé :
 
 Dans le marais, les plantes suivent la hauteur : salicorne sur la vase basse, obione au bord des chenaux, lilas de mer au-dessus, scirpe côté eau douce.
 
+La parcelle mesure 42 × 31 unités (déc. 2026 ; 30 × 22 avant), soit deux fois plus de surface. Les plantes sont un quart plus grandes pour rester lisibles, mais **leur nombre ne change pas** : il règle la production. La caméra plonge un peu plus et se rapproche, pour que la parcelle occupe l'écran et que le pays reste un décor.
+
 C'est un paysage **composé** : une montagne et une tourbière à sphaignes à quelques pas d'une lagune ne se rencontrent guère ainsi. Le jeu rapproche des milieux réels, il ne décrit pas un site.
 
 ## 3. La cinématique de la montagne

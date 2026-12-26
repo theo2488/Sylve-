@@ -79,14 +79,14 @@
 
       if (geo.pond) {
         mPlan = new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: planU(WATER_Y), vertexShader: VS, fragmentShader: FS_PLAN(), defines: Object.assign({}, simple) });
-        const m = new T.Mesh(new T.CircleGeometry(3.45, 56).rotateX(-Math.PI / 2), mPlan);
+        const m = new T.Mesh(new T.CircleGeometry(3.45 * geo.ech, 56).rotateX(-Math.PI / 2), mPlan);
         m.scale.set(1.25, 1, 1); m.position.set(geo.POND.x, WATER_Y, geo.POND.z); m.renderOrder = 2; grp.add(m); E.mare = m;
       }
       if (geo.stream) {
         const c0 = new T.CatmullRomCurve3(geo.STREAM.map(p => new T.Vector3(p[0], 0, p[1])));
         const sp = c0.getSpacedPoints(90), P = [], Rr = [], I = [], SD = [];
         sp.forEach((p, i) => {
-          const t = c0.getTangentAt(i / (sp.length - 1)), nx = -t.z, nz = t.x, w = (.32 + i / sp.length * .18) * 1.6;
+          const t = c0.getTangentAt(i / (sp.length - 1)), nx = -t.z, nz = t.x, w = (.32 + i / sp.length * .18) * 1.6 * geo.ech;
           const y = Math.max(height(p.x, p.z) + .17, WATER_Y + .01), d = y - Math.max(height(p.x, p.z, true) + .17, WATER_Y + .01);
           p.y = y;
           P.push(p.x + nx * w, y, p.z + nz * w, p.x - nx * w, y, p.z - nz * w); Rr.push(i / (sp.length - 1), 1, i / (sp.length - 1), -1); SD.push(d, d);
@@ -106,7 +106,7 @@
       }
       const tourbe = geo.peatAll || geo.ile;
       if (tourbe) {
-        const c = geo.peatAll ? new T.Vector3(0, 0, 7.6) : new T.Vector3(geo.PEAT.x, geo.PEAT.z, 2.7), r = c.z + .1;
+        const c = geo.peatAll ? new T.Vector3(0, 0, 7.6) : new T.Vector3(geo.PEAT.x, geo.PEAT.z, 2.7 * geo.ech), r = c.z + .1;
         const mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: planU(-.118, c), vertexShader: VS, fragmentShader: FS_PLAN(), defines: Object.assign({ TOURBE: 1 }, simple) });
         const m = new T.Mesh(new T.CircleGeometry(r, 40).rotateX(-Math.PI / 2), mat); m.position.set(c.x, -.118, c.y); m.renderOrder = 2; grp.add(m); E.tourbe = m;
       }

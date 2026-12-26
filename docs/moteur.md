@@ -32,6 +32,8 @@ Pages d'essai : `essais/flore.html` (présentoir des plantes) et `essais/effets.
 
 **Vocabulaire** : dans le code, le monde principal garde l'identifiant interne `'ile'`. Il désigne la parcelle dans son paysage. `terrain.rive(x, z)` donne l'avancée vers l'étang : 0 au centre, 6 à l'entrée du marais, 11 en eau libre.
 
+**Échelle** : le plan de la parcelle est dessiné en unités de plan, puis agrandi par `G.ECH` (1,4) dans `terrain.js`. `dPond`, `dStream`, `dPath`, `dChenal` et `rive` rendent des distances de plan ; les coordonnées et `sdBox` sont en unités du monde. Tout objet posé à une place fixe multiplie donc ses coordonnées par `G.ECH`. Ne jamais changer le nombre de plants semés : `SylveScene.counts()` alimente l'économie.
+
 ## Contrat de la flore
 
 ```js

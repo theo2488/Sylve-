@@ -13,7 +13,7 @@
   const cordon = (x, z, s) => { const t = long(x, z), c = 74 + 7 * Math.sin(t * .021); return Math.exp(-Math.pow((s - c) / 5.2, 2)) * (1 - Math.exp(-Math.pow((t - T_PASSE) / 7, 2))); };
   const large = (x, z, g) => g.rive(x, z) + (g.ile ? 0 : (-x * .9 - z * .43) * .38 * lisse(4, 40, g.sdBox(x, z)));
   // Le massif dont la montagne de la parcelle est le premier contrefort : il se soulève avec elle.
-  const massif = (x, z, d) => { const b = (a, c, r, h) => h * Math.exp(-((x - a) * (x - a) + (z - c) * (z - c)) / (r * r)), k = b(19.5, -21.5, 8, 11) + b(29, -34, 12, 23) + b(32, -14, 10, 13) + b(48, -44, 19, 33) + b(52, -11, 14, 17); return k < .02 ? 0 : k * lisse(0, 6, d) * (.62 + .8 * fbm2(x * .11 + 3, z * .11, 4)); };
+  const massif = (x, z, d) => { const b = (a, c, r, h) => h * Math.exp(-((x - a) * (x - a) + (z - c) * (z - c)) / (r * r)), k = b(25, -26, 8, 11) + b(35, -39, 12, 23) + b(39, -18, 10, 13) + b(54, -49, 19, 33) + b(59, -15, 14, 17); return k < .02 ? 0 : k * lisse(0, 6, d) * (.62 + .8 * fbm2(x * .11 + 3, z * .11, 4)); };
   const LAGUNE = {
     massif,
     arbres: 12000,
@@ -139,7 +139,7 @@
 
     // ----- herbe haute au bord de la parcelle : la lisière ne se voit pas -----
     const F = window.SylveFlore, hb = F.herbe(1), touffes = [];
-    for (let k = 0; k < 120000 && touffes.length < (q === 0 ? 1800 : 8000); k++) { const x = (rnd() - .5) * 62, z = (rnd() - .5) * 54, d = sd(x, z); if (d < -.6 || d > 16 || rnd() > Math.exp(-Math.max(0, d) / 3.6)) continue; const h = H(x, z); if (h < EAU + .1 || (geo.rive(x, z) > 5 && rnd() > .35)) continue; touffes.push([x, h, z]); }
+    for (let k = 0; k < 120000 && touffes.length < (q === 0 ? 1800 : 8000); k++) { const x = (rnd() - .5) * (2 * geo.W + 32), z = (rnd() - .5) * (2 * geo.DP + 32), d = sd(x, z); if (d < -.6 || d > 16 || rnd() > Math.exp(-Math.max(0, d) / 3.6)) continue; const h = H(x, z); if (h < EAU + .1 || (geo.rive(x, z) > 5 && rnd() > .35)) continue; touffes.push([x, h, z]); }
     const im = new T.InstancedMesh(hb.geometrie, hb.materiau, touffes.length), M = new T.Matrix4(), Qt = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), W = new T.Vector3(), t0 = F.solTeinte('prairie'), col = new T.Color();
     touffes.forEach((p, i) => { const s = (.95 + rnd() * .7) * (1 - .35 * lisse(4, 15, sd(p[0], p[2]))); M.compose(V.set(p[0], p[1], p[2]), Qt.setFromEuler(E.set(0, rnd() * 6.28, 0)), W.set(s, s, s)); im.setMatrixAt(i, M); im.setColorAt(i, col.copy(F.solTeinte(geo.biomeAt(p[0], p[2]))).lerp(t0, lisse(0, 9, sd(p[0], p[2])) * (geo.rive(p[0], p[2]) > 5 ? 0 : 1)).multiplyScalar(.75 + rnd() * .45)); });
     im.frustumCulled = false; im.receiveShadow = true; grp.add(im);

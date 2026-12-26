@@ -258,7 +258,7 @@ h1,h2,h3{font-family:var(--chalk);font-weight:700;line-height:1.05;margin:0;lett
 .pf{position:fixed;z-index:9;pointer-events:none;font:700 .875rem var(--ui);color:#d9f7a8;text-shadow:0 1px .25rem rgba(0,0,0,.6);animation:up2 1.4s ease-out forwards}
 @keyframes up2{from{transform:translate(-50%,0);opacity:0}20%{opacity:1}to{transform:translate(-50%,-2.875rem);opacity:0}}
 
-body.cine .hud,body.cine .dock,body.cine .shop,body.cine .where,body.cine #hint{opacity:0;pointer-events:none;transition:opacity .6s}
+body.cine .hud,body.cine .dock,body.cine .shop,body.cine .where,body.cine #hint,body.cine .toast,body.cine .ready{opacity:0;pointer-events:none;transition:opacity .6s}
 .story{position:fixed;inset:0;z-index:38;pointer-events:none;visibility:hidden}
 .story.on{visibility:visible}
 .story::before,.story::after{content:"";position:absolute;left:0;right:0;height:11vh;background:#120d0a;transition:transform .9s cubic-bezier(.6,0,.2,1)}

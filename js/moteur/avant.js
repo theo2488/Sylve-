@@ -7,14 +7,14 @@
   const G = window.SylveGfx, T = window.THREE;
   if (!G || !T) return;
   const { clamp, lisse, lerp, fbm2, n2, mixC, mulC, RNG } = G.outils;
-  const CANAL = [[7.4, -4.6], [2, -5.15], [-3.6, -5.82], [-6.4, -6.5], [-9.6, -7.5]]; // tracé rectifié de la rivière, jusqu'à la vanne de la digue
+  const E = G.ECH, CANAL = [[7.4, -4.6], [2, -5.15], [-3.6, -5.82], [-6.4, -6.5], [-9.6, -7.5]].map(p => [p[0] * E, p[1] * E]); // tracé rectifié de la rivière, jusqu'à la vanne de la digue
   const DIGUE = 9.9;                           // avancée vers l'étang où passe la digue
-  const BRECHE = [-10.6, -4];                  // là où le chantier du marais ouvre la digue
+  const BRECHE = [-10.6 * E, -4 * E];                  // là où le chantier du marais ouvre la digue
   G.CANAL = CANAL; G.BRECHE = BRECHE; G.DIGUE = DIGUE;
 
   G.avant = function (g) {
     if (!g.ile) return null;
-    const dCanal = (x, z) => g.dLine(CANAL, x, z);
+    const dCanal = (x, z) => g.dLine(CANAL, x, z) / E;
     const portee = {}; // distance du centre au point le plus éloigné : elle règle la vitesse du front de restauration
     for (let x = -g.W; x <= g.W; x += .5) for (let z = -g.DP; z <= g.DP; z += .5) { const b = g.biomeAt(x, z), c = b === 'marais' ? BRECHE : g.CENTERS[b]; portee[b] = Math.max(portee[b] || 1, Math.hypot(x - c[0], z - c[1])); }
     const A = {
@@ -26,7 +26,7 @@
         const sd = g.sdBox(x, z), w = lisse(.1, 1.2, -sd); if (w <= 0) return 0;
         if (b === 'mare') return w * .97 * (1 - lisse(1.8, 3.4, g.dPond(x, z)));
         if (b === 'ripisylve') {
-          const d = dCanal(x, z), dedans = x < 7.4 ? 1 : 0;
+          const d = dCanal(x, z), dedans = x < 7.4 * E ? 1 : 0;
           return w * (.5 * (1 - lisse(.3, 1, g.dStream(x, z))) - dedans * .42 * (1 - lisse(.34, .62, d)) );
         }
         if (b === 'marais') {
@@ -44,7 +44,7 @@
         else if (b === 'mare') { const k = 1 - lisse(1.7, 3.1, g.dPond(x, z) + (n3 - .5) * 2.4); c = mixC([1.35, 1.12, .62], [1.75, 1.6, 1.32], k); sol = .12 + k * .9; }  // creux comblé, terre sèche
         else if (b === 'bocage') { c = [1.7, 1.28, .62]; sol = .26 + lisse(.45, .62, n3) * .4; lab = .55; }  // chaume : la haie a été arrachée
         else if (b === 'foret') { c = mixC([1.3, 1.1, .74], [1.05, .86, .66], lisse(.4, .6, n3)); sol = .3 + lisse(.4, .58, n3) * .65; }  // coupe rase
-        else if (b === 'ripisylve') { const d = dCanal(x, z); c = [1.12, 1.08, .74]; sol = .1; if (x < 7.4) { const k = 1 - lisse(.5, .8, d); c = mixC(c, [.8, .8, .74], k); sol = lerp(sol, 1, k); } }
+        else if (b === 'ripisylve') { const d = dCanal(x, z); c = [1.12, 1.08, .74]; sol = .1; if (x < 7.4 * E) { const k = 1 - lisse(.5, .8, d); c = mixC(c, [.8, .8, .74], k); sol = lerp(sol, 1, k); } }
         else if (b === 'tourbiere') { c = mixC([.62, .52, .46], [.95, .8, .64], lisse(.5, .7, n3)); sol = 1; lab = .25; }  // tourbe à nu, drainée
         else if (b === 'marais') { const r = g.rive(x, z), dg = Math.exp(-Math.pow((r - DIGUE) / .75, 2)); c = mixC([1.25, 1.12, .66], [1.15, 1.06, .7], dg); sol = .1 + lisse(.5, .66, n3) * .3; p = 1 - lisse(DIGUE + .6, DIGUE + 1.3, r); }  // pâture de polder
         else return null;
@@ -73,34 +73,34 @@
     };
     const rondin = (x, y, z, ry, L, e, rz) => { l.add(P.cyl, (a, q) => mx(boisF, boisG, h3(a * 9, q * 3, 1)), [x, y, z, PI / 2, 0, ry, e, L, e]); l.add(P.cyl, coupe, [x, y, z, PI / 2, 0, ry, e * .9, L * 1.012, e * .9]); };
     if (b === 'foret') {
-      for (let i = 0, n = 0; i < 400 && n < 26; i++) { const x = -5 + r() * 12, z = -10.2 + r() * 4; if (g.biomeAt(x, z) !== 'foret' || g.sdBox(x, z) > -.8) continue; souche(x, z, .6 + r() * .55); n++; }
-      const x0 = 1.6, z0 = -7.6, y0 = sol(x0, z0), an = .35; // pile de grumes
+      for (let i = 0, n = 0; i < 700 && n < 38; i++) { const x = (-5 + r() * 12) * E, z = (-10.2 + r() * 4) * E; if (g.biomeAt(x, z) !== 'foret' || g.sdBox(x, z) > -.8) continue; souche(x, z, .6 + r() * .55); n++; }
+      const x0 = 1.6 * E, z0 = -7.6 * E, y0 = sol(x0, z0), an = .35; // pile de grumes
       for (let e = 0; e < 3; e++) for (let i = 0; i < 4 - e; i++) { const d = (i - (3 - e) / 2) * .34; rondin(x0 + Math.cos(an) * d, y0 + .16 + e * .29, z0 - Math.sin(an) * d * -1, an, 2.1 + r() * .3, .16); }
-      for (let i = 0; i < 34; i++) { const x = -4 + r() * 10, z = -10 + r() * 3.6; if (g.biomeAt(x, z) !== 'foret') continue; l.add(P.cyl6, mx(boisF, boisG, r()), [x, sol(x, z) + .04, z, PI / 2 + (r() - .5) * .3, 0, r() * TAU, .018 + r() * .02, .5 + r() * .8, .018]); }
+      for (let i = 0; i < 46; i++) { const x = (-4 + r() * 10) * E, z = (-10 + r() * 3.6) * E; if (g.biomeAt(x, z) !== 'foret') continue; l.add(P.cyl6, mx(boisF, boisG, r()), [x, sol(x, z) + .04, z, PI / 2 + (r() - .5) * .3, 0, r() * TAU, .018 + r() * .02, .5 + r() * .8, .018]); }
     }
     if (b === 'bocage') { // vieux piquets penchés, fil détendu, quelques souches de la haie arrachée
       const ps = []; for (let x = g.hx0 + .5; x < g.hx1 - .4; x += 1.45) { const z = g.hedgeZ(x) + (r() - .5) * .16; if (g.dPath(x, z) < .8 || g.biomeAt(x, z) !== 'bocage') { ps.push(null); continue; } const y = sol(x, z), a = (r() - .5) * .34, e = (r() - .5) * .3, H = .72 + r() * .16; l.add(P.cyl6, (u, q) => mx(boisF, boisG, q + .6), sur(M([x, y, z, a, 0, e]), [0, H / 2 - .06, 0, 0, 0, 0, .045, H, .045])); ps.push([x - Math.sin(e) * H * .8, y + H * .72, z + Math.sin(a) * H * .8]); }
       for (let i = 1; i < ps.length; i++) { const p = ps[i - 1], q = ps[i]; if (!p || !q || i % 5 === 3) continue; let a = p; for (let k = 1; k <= 4; k++) { const t = k / 4, c = [lerp(p[0], q[0], t), lerp(p[1], q[1], t) - Math.sin(t * PI) * .14, lerp(p[2], q[2], t)], dx = c[0] - a[0], dy = c[1] - a[1], dz = c[2] - a[2]; l.add(P.boite, rouille, [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2, 0, -Math.atan2(dz, dx), Math.atan2(dy, Math.hypot(dx, dz)), Math.hypot(dx, dy, dz), .012, .012]); a = c; } }
-      for (let i = 0; i < 6; i++) { const x = g.hx0 + 1 + r() * 13, z = g.hedgeZ(x) + (r() - .5) * .9; if (g.dPath(x, z) > .8) souche(x, z, .42 + r() * .25); }
+      for (let i = 0; i < 9; i++) { const x = g.hx0 + 1 + r() * 13 * E, z = g.hedgeZ(x) + (r() - .5) * .9; if (g.dPath(x, z) > .8) souche(x, z, .42 + r() * .25); }
     }
     if (b === 'mare') { // gravats du comblement
       const gris = C('#79746b'), br = C('#7d4530');
-      for (let i = 0; i < 26; i++) { const a = r() * TAU, d = Math.pow(r(), .7) * 1.25, x = g.POND.x - .5 + Math.cos(a) * d * 1.2, z = g.POND.z - .3 + Math.sin(a) * d, s = .1 + r() * .17; l.add(P.boite, mx(gris, br, r() < .35 ? .9 : r() * .15), [x, sol(x, z) + s * .3 + Math.max(0, .16 - d * .13), z, r() * 3, r() * 3, r() * 3, s * 1.3, s * .7, s]); }
+      for (let i = 0; i < 38; i++) { const a = r() * TAU, d = Math.pow(r(), .7) * 1.6, x = g.POND.x - .5 + Math.cos(a) * d * 1.2, z = g.POND.z - .3 + Math.sin(a) * d, s = .1 + r() * .17; l.add(P.boite, mx(gris, br, r() < .35 ? .9 : r() * .15), [x, sol(x, z) + s * .3 + Math.max(0, .16 - d * .13), z, r() * 3, r() * 3, r() * 3, s * 1.3, s * .7, s]); }
     }
     if (b === 'marais') { // pâture de polder : clôture au pied de la digue
-      let q = null; for (let t = -8; t <= 8; t += 1.5) { const k = 8.6, z = t, x = -(k + z * .43) / .9; if (g.sdBox(x, z) > -.8 || g.biomeAt(x, z) !== 'marais' || g.dStream(x, z) < 1.4) { q = null; continue; } const y = sol(x, z), H = .62; l.add(P.cyl6, mx(boisF, boisG, r()), [x, y + H / 2 - .05, z, (r() - .5) * .12, 0, (r() - .5) * .12, .04, H, .04]); const c = [x, y + H * .8, z]; if (q) [0, -.2].forEach(dy => { const dx = c[0] - q[0], dz = c[2] - q[2]; l.add(P.boite, rouille, [(q[0] + c[0]) / 2, (q[1] + c[1]) / 2 + dy, (q[2] + c[2]) / 2, 0, -Math.atan2(dz, dx), 0, Math.hypot(dx, dz), .012, .012]); }); q = c; }
+      let q = null; for (let t = -8; t <= 8; t += 1.1) { const k = 8.6, z = t * E, x = -(k + t * .43) / .9 * E; if (g.sdBox(x, z) > -.8 || g.biomeAt(x, z) !== 'marais' || g.dStream(x, z) < 1.4) { q = null; continue; } const y = sol(x, z), H = .62; l.add(P.cyl6, mx(boisF, boisG, r()), [x, y + H / 2 - .05, z, (r() - .5) * .12, 0, (r() - .5) * .12, .04, H, .04]); const c = [x, y + H * .8, z]; if (q) [0, -.2].forEach(dy => { const dx = c[0] - q[0], dz = c[2] - q[2]; l.add(P.boite, rouille, [(q[0] + c[0]) / 2, (q[1] + c[1]) / 2 + dy, (q[2] + c[2]) / 2, 0, -Math.atan2(dz, dx), 0, Math.hypot(dx, dz), .012, .012]); }); q = c; }
     }
     if (b === 'tourbiere') { // briques de tourbe mises à sécher
-      const t1 = C('#4a3527'), t2 = C('#6b4d38'), x0 = g.PEAT.x + 1.5, z0 = g.PEAT.z - 1.3, y0 = sol(x0, z0);
+      const t1 = C('#4a3527'), t2 = C('#6b4d38'), x0 = g.PEAT.x + 1.5 * E, z0 = g.PEAT.z - 1.3 * E, y0 = sol(x0, z0);
       for (let e = 0; e < 4; e++) for (let i = 0; i < 5 - e; i++) for (let j = 0; j < 2; j++) l.add(P.boite, mx(t1, t2, r()), [x0 + (i - (4 - e) / 2) * .27, y0 + .07 + e * .125, z0 + j * .3, 0, (r() - .5) * .16, 0, .24, .11, .27]);
-      const mf = K.matTerre('#2a1f18'); jeter.push(mf); K.fossesTourbe(g.PEAT.x, g.PEAT.z).forEach(f => grp.add(K.ruban(f.pts, k => .5 * lisse(0, .1, k) * lisse(1, .9, k) + .04, sol, .022, mf)));
+      const mf = K.matTerre('#2a1f18'); jeter.push(mf); K.fossesTourbe(g.PEAT.x, g.PEAT.z, 0, E).forEach(f => grp.add(K.ruban(f.pts, k => .5 * lisse(0, .1, k) * lisse(1, .9, k) + .04, sol, .022, mf)));
     }
     if (b === 'ripisylve') { // eau terne entre deux berges bétonnées
       const me = new T.MeshStandardMaterial({ color: new T.Color('#3f5149').convertSRGBToLinear(), roughness: .12, metalness: .2, transparent: true }); jeter.push(me);
       const pts = K.lisser(CANAL, 60), zc = x => { let i = 1; while (i < pts.length - 1 && pts[i][0] > x) i++; const p = pts[i - 1], q = pts[i], t = clamp((x - p[0]) / (q[0] - p[0]), 0, 1); return lerp(p[1], q[1], t); };
-      grp.add(K.ruban(pts, .8, x => Math.max(sol(x, zc(x)) + .13, -.34), 0, me));
+      grp.add(K.ruban(pts, .8 * E, x => Math.max(sol(x, zc(x)) + .13, -.34), 0, me));
       const be1 = C('#64625b'), be2 = C('#4c4b45'); // dalles des berges
-      for (let i = 0; i < pts.length - 1; i++) { const p = pts[i], q = pts[i + 1], dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz), x = (p[0] + q[0]) / 2, z = (p[1] + q[1]) / 2; if (x < -9) break; [-1, 1].forEach(s => { const X = x - dz / L * .46 * s, Z = z + dx / L * .46 * s; l.add(P.boite, mx(be1, be2, r()), [X, Math.max(sol(X - dz / L * .2 * s, Z + dx / L * .2 * s) - .1, -.3), Z, 0, -Math.atan2(dz, dx), (r() - .5) * .03, L * .97, .32, .1]); }); }
+      for (let i = 0; i < pts.length - 1; i++) { const p = pts[i], q = pts[i + 1], dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz), x = (p[0] + q[0]) / 2, z = (p[1] + q[1]) / 2; if (x < -9 * E) break; [-1, 1].forEach(s => { const X = x - dz / L * .46 * E * s, Z = z + dx / L * .46 * E * s; l.add(P.boite, mx(be1, be2, r()), [X, Math.max(sol(X - dz / L * .2 * s, Z + dx / L * .2 * s) - .1, -.3), Z, 0, -Math.atan2(dz, dx), (r() - .5) * .03, L * .97, .32, .1]); }); }
     }
     if (l.P.length) { const m = maille(l.geo(), materiaux().obj); m.layers.enable(2); grp.add(m); }
     if (!grp.children.length) return null;

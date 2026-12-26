@@ -8,7 +8,11 @@
   const WATER_Y = -.38;
   const FAR = { x: 999, z: 999 }, FARL = [[999, 999], [1000, 1000]];
   const EAU = -.42; // niveau de l'étang littoral
+  // Échelle de la parcelle : tout le plan ci-dessous est dessiné en unités de plan, puis agrandi. Les plantes, elles, gardent leur taille.
+  // dPond, dStream, dPath, dChenal et rive rendent des distances de plan ; sdBox et les coordonnées sont en unités du monde.
+  const ECH = 1.4, etend = L => L.map(p => [p[0] * ECH, p[1] * ECH]);
   const CENTERS = { friche: [9.6, 6.8], prairie: [.5, -1.9], mare: [1.6, 6.4], bocage: [6.4, 2.4], foret: [.6, -8.6], ripisylve: [-2.8, -5.7], montagne: [10, -6], tourbiere: [-6.4, 4.6], marais: [-9.4, -2.6] };
+  for (const b in CENTERS) CENTERS[b] = CENTERS[b].map(v => v * ECH);
 
   // ---------- géographie d'un monde : l'île ('ile') ou la scène d'un milieu ----------
   G.geo = function (mode) {
@@ -22,7 +26,7 @@
       PATH: [[13.4, 8.6], [9.8, 6.8], [7.4, 4.5], [5.2, 1.2], [1.4, -1.2], [-3.2, -1.7], [-6.6, -1.3]],
       CHENAUX: [[[-14.5, -4.6], [-11.8, -3.8], [-10.1, -4.3], [-8.4, -3.2], [-7.4, -3.5]], [[-14.5, .4], [-12.6, .2], [-11, 1.3], [-9.7, .6], [-8.6, -.4]], [[-14.8, 6.4], [-13, 6.6], [-11.6, 5.4], [-10.6, 6.6]]],
       rows: [0], hx0: -2, hx1: 13.4, walk: [6, 13], clear: { x: .2, z: -8.8 }, peatAll: false, pond: true, stream: true, home: 30
-    };
+    }, ['W', 'DP', 'RAD', 'hx0', 'hx1', 'home'].forEach(k => { g[k] *= ECH; }), ['MT', 'POND', 'PEAT', 'clear'].forEach(k => { g[k].x *= ECH; g[k].z *= ECH; }), g.STREAM = etend(g.STREAM), g.PATH = etend(g.PATH), g.CHENAUX = g.CHENAUX.map(etend), g.walk = g.walk.map(v => v * ECH);
     else {
       g = { mode, W: 9, DP: 9, RAD: 9, MT: FAR, POND: FAR, PEAT: FAR, STREAM: FARL, PATH: FARL, CHENAUX: [], rows: [0], hx0: -8, hx1: 8, walk: [-6.5, 6], clear: { x: 1.8, z: 2.6 }, peatAll: false, pond: false, stream: false, home: 18 };
       if (mode === 'montagne') { g.MT = { x: 0, z: -.6 }; g.home = 24; }
@@ -32,12 +36,12 @@
       if (mode === 'marais') g.CHENAUX = [[[-9, -5], [-5.2, -3.4], [-2.4, -4], [.6, -1.8], [2.6, -2.2]], [[-7.5, 2], [-4.6, 1.4], [-2, 2.8], [.8, 1.6]]];
       if (mode === 'bocage') { g.rows = [-4.3, 0, 4.3]; g.hx0 = -8.6; g.hx1 = 8.6; }
     }
-    const { W, DP, RAD, MT, POND, PEAT, STREAM, PATH, CHENAUX } = g, ile = mode === 'ile';
-    g.ile = ile; g.WATER_Y = WATER_Y; g.CENTERS = CENTERS;
-    g.hedgeZ = x => ile ? .8 + lisse(3, 9, x) * 2.1 + Math.sin(x * .45) * .35 : Math.sin(x * .45) * .5;
+    const { W, DP, RAD, MT, POND, PEAT, STREAM, PATH, CHENAUX } = g, ile = mode === 'ile', E = ile ? ECH : 1;
+    g.ile = ile; g.ech = E; g.WATER_Y = WATER_Y; g.CENTERS = CENTERS;
+    g.hedgeZ = x => ile ? (.8 + lisse(3, 9, x / E) * 2.1 + Math.sin(x / E * .45) * .35) * E : Math.sin(x * .45) * .5;
     // Avancée vers l'étang : 0 au cœur de la parcelle, 6 à l'entrée du marais, 11 au bord de l'eau libre.
     const cote = ile || mode === 'marais';
-    const rive = g.rive = (x, z) => { if (!cote) return -99; const t = x * .43 - z * .9; return (ile ? -x * .9 - z * .43 : 8.3 - (x * .9 + z * .43) * .5) + .7 * Math.sin(t * .42 + 1) + .35 * Math.sin(t * 1.1); };
+    const rive = g.rive = (x, z) => { if (!cote) return -99; x /= E; z /= E; const t = x * .43 - z * .9, r = (ile ? -x * .9 - z * .43 : 8.3 - (x * .9 + z * .43) * .5) + .7 * Math.sin(t * .42 + 1) + .35 * Math.sin(t * 1.1); return r > 12 ? 12 + (r - 12) * E : r < -6 ? -6 + (r + 6) * E : r; }; // au-delà de la parcelle, l'étang garde sa taille
     const sdBox = g.sdBox = (x, z) => {
       const qx = Math.abs(x) - (W - RAD), qz = Math.abs(z) - (DP - RAD);
       return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - RAD;
@@ -48,22 +52,22 @@
       return Math.hypot(px - a[0] - vx * t, pz - a[1] - vz * t);
     }
     const dLine = g.dLine = (L, x, z) => { let m = 1e9; for (let i = 0; i < L.length - 1; i++) m = Math.min(m, dSeg(x, z, L[i], L[i + 1])); return m; };
-    const dPond = g.dPond = (x, z) => Math.hypot((x - POND.x) / 1.25, z - POND.z);
-    g.dStream = (x, z) => dLine(STREAM, x, z); g.dPath = (x, z) => dLine(PATH, x, z);
-    const dChenal = g.dChenal = (x, z) => { let m = 1e9; for (const L of CHENAUX) m = Math.min(m, dLine(L, x, z)); return m; };
+    const dPond = g.dPond = (x, z) => Math.hypot((x - POND.x) / 1.25, z - POND.z) / E;
+    const dStream = g.dStream = (x, z) => dLine(STREAM, x, z) / E, dPath = g.dPath = (x, z) => dLine(PATH, x, z) / E;
+    const dChenal = g.dChenal = (x, z) => { let m = 1e9; for (const L of CHENAUX) m = Math.min(m, dLine(L, x, z)); return m / E; };
     const height = g.height = (x, z, noMt) => {
       const bord = sdBox(x, z);
       let h = n2(x * .35, z * .35) * .32;
-      const dm = Math.hypot(x - MT.x, z - MT.z);
+      const dm = Math.hypot(x - MT.x, z - MT.z) / E;
       if (!noMt) {
         // cime en pointe, arêtes et ravins rayonnants
         const an = Math.atan2(z - MT.z, x - MT.x), ar = Math.abs(Math.sin(an * 2.5 + dm * .45 + n2(x * .5, z * .5))) * dm / (dm + 1.4);
-        h += 7.1 * Math.exp(-Math.pow(dm / 3.75, 1.65)) * (1.06 - .32 * ar) * lisse(0, 2.4, -bord);
-        if (dm < 5) h += (n2(x * 1.4 + 3, z * 1.4) * .55 + n2(x * 3.1, z * 2.9) * .25) * (1 - dm / 5);
+        h += (ile ? 8.3 : 7.1) * Math.exp(-Math.pow(dm / 3.75, 1.65)) * (1.06 - .32 * ar) * lisse(0, 2.4, -bord);
+        if (dm < 5) h += E * (n2(x * 1.4 + 3, z * 1.4) * .55 + n2(x * 3.1, z * 2.9) * .25) * (1 - dm / 5);
       }
       h -= 1.15 * (1 - lisse(1.8, 3.4, dPond(x, z)));
-      h -= .5 * (1 - lisse(.3, 1, dLine(STREAM, x, z)));
-      const pk = g.peatAll ? 1 - lisse(1, 8, bord) : 1 - lisse(2.4, 3.6, Math.hypot(x - PEAT.x, z - PEAT.z));
+      h -= .5 * (1 - lisse(.3, 1, dStream(x, z)));
+      const pk = g.peatAll ? 1 - lisse(1, 8, bord) : 1 - lisse(2.4, 3.6, Math.hypot(x - PEAT.x, z - PEAT.z) / E);
       h = h * (1 - pk) + (-.1 + n2(x * 2, z * 2) * .05) * pk;
       if (cote) { // vers l'étang : replat du marais, chenaux, vasière, puis eau libre
         const r = rive(x, z), k = lisse(5.2, 7.4, r);
@@ -74,14 +78,14 @@
     g.mtDelta = (x, z) => ile ? height(x, z) - height(x, z, true) : 0;
     const biomeAt = g.biomeAt = (x, z) => {
       if (!ile) return mode;
-      if (Math.hypot(x - MT.x, z - MT.z) < 4.6) return 'montagne';
-      if (Math.hypot(x - PEAT.x, z - PEAT.z) < 3.4) return 'tourbiere';
+      if (Math.hypot(x - MT.x, z - MT.z) < 4.6 * E) return 'montagne';
+      if (Math.hypot(x - PEAT.x, z - PEAT.z) < 3.4 * E) return 'tourbiere';
       if (dPond(x, z) < 3.7) return 'mare';
       if (rive(x, z) > 6) return 'marais';
-      if (dLine(STREAM, x, z) < 1.8) return 'ripisylve';
-      if (x > -2.8 && x < 14 && Math.abs(z - g.hedgeZ(x)) < .9) return 'bocage';
-      if (z < -6.2) return 'foret';
-      return z > g.hedgeZ(x) && x > 4.4 ? 'friche' : 'prairie';
+      if (dStream(x, z) < 1.8) return 'ripisylve';
+      if (x > -2.8 * E && x < 14 * E && Math.abs(z - g.hedgeZ(x)) < .9 * E) return 'bocage';
+      if (z < -6.2 * E) return 'foret';
+      return z > g.hedgeZ(x) && x > 4.4 * E ? 'friche' : 'prairie';
     };
     // Matière du sol en un point : teinte (multiplie la texture), part de terre nue, de roche et de neige.
     g.matiere = (x, z, h) => {
@@ -92,7 +96,7 @@
       else if (b === 'mare') c = [.92, 1.02, .86];
       else if (b === 'bocage') c = [.94, 1.02, .84];
       else if (b === 'foret') { c = [.80, .88, .72]; sol = .2 + lisse(.42, .66, fbm2(x * .6 + 3, z * .6 + 31, 3)) * .55; }
-      else if (b === 'ripisylve') { c = [.9, 1, .84]; sol = Math.max(sol, lisse(1.1, .45, dLine(STREAM, x, z)) * .9); }
+      else if (b === 'ripisylve') { c = [.9, 1, .84]; sol = Math.max(sol, lisse(1.1, .45, dStream(x, z)) * .9); }
       else if (b === 'tourbiere') {
         const t = fbm2(x * 1.1 + 2, z * 1.1 + 7, 3);
         c = mixC([1.2, .98, .62], [.95, .62, .5], lisse(.4, .62, fbm2(x * .8 + 40, z * .8, 3))); sol = .3 + lisse(.46, .62, t) * .65;
@@ -102,19 +106,19 @@
         c = mixC([1.05, 1.16, .92], [1.5, .78, .62], lisse(.5, .66, t)); sol = Math.max(.22 + lisse(.4, .6, fbm2(x * 1.5, z * 1.5 + 8, 3)) * .4, v);
         c = mixC(c, [.62, .60, .54], v);
       } else if (b === 'montagne') {
-        const e = .12, pente = Math.hypot(height(x + e, z) - height(x - e, z), height(x, z + e) - height(x, z - e)) / (2 * e);
+        const e = .12, pente = Math.hypot(height(x + e, z) - height(x - e, z), height(x, z + e) - height(x, z - e)) / (2 * e) * E;
         const hn = h + n2(x * 3, z * 3) * .3;
         c = h > 1.2 ? mixC([1, 1.04, .86], [1.12, 1.05, .78], lisse(1.2, 2, h)) : [.96, 1.04, .86];
         sol = h > 1 ? .2 + lisse(.7, 1.3, pente) * .5 : .08;
         roche = Math.max(lisse(2.3, 2.9, hn), h > .8 ? lisse(1.25, 1.9, pente) : 0);
-        neige = lisse(4.0, 4.9, hn + fbm2(x * 1.6, z * 1.6, 3) * .9 - .45) * (1 - lisse(2.2, 3.4, pente) * .7);
+        neige = lisse(ile ? 5.3 : 4.0, ile ? 6.3 : 4.9, hn + fbm2(x * 1.6, z * 1.6, 3) * .9 - .45) * (1 - lisse(2.2, 3.4, pente) * .7);
         if (roche > 0) c = mixC(c, [1, 1, 1], roche);
       }
       c = mulC(c, .8 + n * .45);
-      const dp = dLine(PATH, x, z); // sentier de terre battue
+      const dp = dPath(x, z); // sentier de terre battue
       if (dp < .75) { const k = lisse(.62 + n2(x * 4, z * 4) * .08, .3, dp); sol = Math.max(sol, k); c = mixC(c, [1.3, 1.2, 1.02], k); }
       if (g.pond || g.stream) {      // berges : boue humide, puis fond
-        const pres = Math.min(dPond(x, z) - 3.9, dLine(STREAM, x, z) - 1.3);
+        const pres = Math.min(dPond(x, z) - 3.9, dStream(x, z) - 1.3);
         if (pres < 0) {
           const berge = 1 - lisse(WATER_Y + .02, WATER_Y + .4, h);
           if (berge > 0) { sol = Math.max(sol, berge); c = mixC(c, [.52, .47, .38], berge); }
@@ -128,7 +132,7 @@
       for (let k = 0; k < (essais || 900); k++) {
         const x = lerp(-W + .8, W - .8, rnd()), z = lerp(-DP + .8, DP - .8, rnd());
         if (sdBox(x, z) > -.7 || biomeAt(x, z) !== biome) continue;
-        if (dLine(PATH, x, z) < .6) continue;
+        if (dPath(x, z) < .6) continue;
         const h = height(x, z);
         if (test ? !test(x, z, h) : h < WATER_Y + .1) continue;
         return { x, y: h, z };
@@ -146,7 +150,7 @@
     };
     return g;
   };
-  G.EAU = EAU; G.CENTERS = CENTERS; G.WATER_Y = WATER_Y;
+  G.EAU = EAU; G.ECH = ECH; G.CENTERS = CENTERS; G.WATER_Y = WATER_Y;
 
   // ---------- matériau du sol : herbe rase, terre nue, roche et neige mélangées par sommet ----------
   function materiauSol(TX, pays) {
@@ -209,7 +213,7 @@
 
       // ----- sol de la parcelle : grille dont les sommets extérieurs sont ramenés sur le contour -----
       // multiples de 3 : dans le reflet, on ne garde qu'une maille sur trois
-      const NX = (q === 0 ? 38 : ile ? 44 : 36) * 3, NZ = (q === 0 ? 28 : ile ? 32 : 36) * 3, sx = 2 * W / NX, sz = 2 * DP / NZ;
+      const NX = (q === 0 ? 38 : ile ? 52 : 36) * 3, NZ = (q === 0 ? 28 : ile ? 38 : 36) * 3, sx = 2 * W / NX, sz = 2 * DP / NZ;
       const nv = (NX + 1) * (NZ + 1), P = new Float32Array(nv * 3), Co = new Float32Array(nv * 3), U = new Float32Array(nv * 2), S = new Float32Array(nv * 3), dedans = new Uint8Array(nv);
  // deux relèvements se combinent : la montagne qui se soulève et la restauration des terres abîmées
       const av = ile && G.avant ? G.avant(geo) : null, MTN = [], AV = [], La = new Float32Array(nv), etat = {};
@@ -241,22 +245,22 @@
         for (let i = 0; i < NX; i += pr) for (let j = 0; j < NZ; j += pr) { const a = i * (NZ + 1) + j, b = a + pr * (NZ + 1), c = a + pr, d = b + pr; if (dedans[a] || dedans[c] || dedans[b] || dedans[d]) IR.push(a, c, b, b, c, d); }
         allege(IR, 1);
         if (ile) {
-          for (let i = 0; i < I.length; i += 3) if (Math.hypot(P[I[i] * 3] - geo.MT.x, P[I[i] * 3 + 2] - geo.MT.z) < 7.5) IO.push(I[i], I[i + 1], I[i + 2]);
+          for (let i = 0; i < I.length; i += 3) if (Math.hypot(P[I[i] * 3] - geo.MT.x, P[I[i] * 3 + 2] - geo.MT.z) < 7.5 * ECH) IO.push(I[i], I[i + 1], I[i + 2]);
           allege(IO, 2);
         }
       }
 
       // ----- rochers : pierriers de la montagne et de la friche, source de la rivière, blocs détachés -----
       const rnd = o.rnd, rr = (a, b) => a + (b - a) * rnd(), roches = [];
-      const nR = ile ? 38 : (geo.mode === 'montagne' || geo.mode === 'friche' || geo.mode === 'mare' ? 28 : 10);
+      const nR = ile ? 52 : (geo.mode === 'montagne' || geo.mode === 'friche' || geo.mode === 'mare' ? 28 : 10);
       for (let k = 0; k < nR; k++) {
-        const ou = ile ? (k < 26 ? 'montagne' : 'friche') : geo.mode;
+        const ou = ile ? (k < 34 ? 'montagne' : 'friche') : geo.mode;
         const p = geo.lieu(rnd, ou, (x, z, h) => (ou !== 'montagne' || h > 1 || !ile) && h > WATER_Y - .1);
         if (!p) continue;
         const gros = ou === 'montagne', s = rr(.14, gros ? .55 : .3);
         roches.push({ x: p.x, y: p.y + s * .1, z: p.z, s, sy: rr(.6, 1), ry: rnd() * 6.28, del: ile && gros ? geo.mtDelta(p.x, p.z) : 0, mt: ile && gros });
       }
-      if (ile && geo.stream) for (let i = 0; i < 5; i++) { const x = 7.6 + rr(-.6, .6), z = -4.5 + rr(-.6, .4), s = rr(.2, .42); roches.push({ x, y: height(x, z) + s * .1, z, s, sy: rr(.6, .9), ry: rnd() * 6.28, del: geo.mtDelta(x, z), mt: true }); }
+      if (ile && geo.stream) for (let i = 0; i < 5; i++) { const x = 7.6 * ECH + rr(-.8, .8), z = -4.5 * ECH + rr(-.8, .6), s = rr(.2, .42); roches.push({ x, y: height(x, z) + s * .1, z, s, sy: rr(.6, .9), ry: rnd() * 6.28, del: geo.mtDelta(x, z), mt: true }); }
       const nSol = roches.length;
       const rochers = new T.InstancedMesh(gRocher, mRoche, roches.length), m4 = new T.Matrix4(), qt = new T.Quaternion(), eu = new T.Euler(), v3 = new T.Vector3(), sc = new T.Vector3();
       let mtK = 1;

@@ -83,7 +83,7 @@ function tipTick(dt) {
     if (G.tipT >= TIP.time) {
       const b = byId[h.maxId].biome;
       G.tipT = 0; G.tipA = 0;
-      if (!G.deg[b]) { G.deg[b] = { left: null }; toast(`${bName(b)} a basculé`, 'Trop uniforme, le milieu s’est appauvri : il produit moitié moins jusqu’à sa restauration.', 'Voir', () => openFiche(b)); }
+      if (!G.deg[b]) { G.deg[b] = { left: null }; agrMilieu(b).basc++; toast(`${bName(b)} a basculé`, 'Trop uniforme, le milieu s’est appauvri : il produit moitié moins jusqu’à sa restauration.', 'Voir', () => openFiche(b)); }
     }
   } else if (G.tipT > 0) {
     G.tipT = Math.max(0, G.tipT - dt * TIP.back);

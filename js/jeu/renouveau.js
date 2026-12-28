@@ -13,7 +13,7 @@ function renew() {
   Object.assign(n, {
     life: G.life + G.total, humus: G.humus + gain, humusAll: G.humusAll + gain, terreau: G.terreau, nodes: G.nodes, runs: G.runs + 1,
     enc: Object.assign(newEnc(), { seen: G.enc.seen, coll: G.enc.coll, pity: G.enc.pity }), read: G.read, uid: G.uid, fast: G.fast,
-    rec: has('greniers') ? G.rec : 0, emerv: 0, mode: G.mode
+    rec: has('greniers') ? G.rec : 0, emerv: 0, mode: G.mode, agr: agrBilan()
   });
   noSave = true;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(Object.assign(n, { v: SAVE_V, t: Date.now() }))); } catch (e) { /* rien */ }
@@ -33,6 +33,44 @@ function sceneRenouveau(gain) {
     if (!RMq.matches) setTimeout(() => celebrer(3, el.querySelector('svg')), RENOUV_T.germe + MOUV.t3);
     setTimeout(ok, RMq.matches ? RENOUV_T.fin / 2.5 : RENOUV_T.fin); $('renouvPasse').onclick = ok;
   });
+}
+
+// ---------- bilan écologique (enregistré, ni affiché ni utilisé pour l'instant) ----------
+// Les règles et la formule sont dans js/economy.js ; ici, seulement la mesure pendant le jeu et le bilan au Renouveau.
+const agrArr = x => Math.round(x * 1000) / 1000; // au millième de seconde : la sauvegarde reste courte
+const agrAchats = b => AGR_ESP[b].map(id => G.bought[id] || 0);
+const agrFaune = (b, vus) => { const L = D.animaux.filter(a => a.biome === b); return L.length ? L.filter(a => vus && vus[a.id]).length / L.length : 1; };
+function agrMilieu(b) { return G.agr.m[b] || (G.agr.m[b] = agrVide()); }
+// Appelé à chaque tic, avant les aléas : dt en secondes de jeu, h = health() du tic.
+// Le temps compté suit le jeu (mode démonstration compris), mais un tic ne compte jamais plus de AGR.gel secondes réelles :
+// un onglet en arrière-plan reste du jeu actif, un appareil en veille non. Rien n'est compté pendant l'absence (offline()).
+function agrTick(dt, h) {
+  const d = Math.min(dt, AGR.gel * speed); if (!(d > 0)) return;
+  const A = G.agr, pb = G.pest && mode().pest && byId[G.pest.id] ? byId[G.pest.id].biome : null, dp = pb ? Math.min(d, Math.max(0, G.pest.left)) : 0;
+  A.t = agrArr(A.t + d); A.cyc = agrArr(A.cyc + d);
+  for (const b of G.unl) {
+    const m = agrMilieu(b); let max = 0;
+    for (const id of AGR_ESP[b]) max = Math.max(max, h.share[id] || 0);
+    m.ouv = agrArr(m.ouv + d);
+    if (agrEquilibre(agrAchats(b), max)) m.eq = agrArr(m.eq + d);
+    if (b === pb) m.pest = agrArr(m.pest + dp);
+  }
+}
+// Note de chaque milieu ouvert, d'après l'état présent : null si le milieu n'est pas encore noté.
+function agrNotes() {
+  const N = {};
+  for (const b of G.unl) { const m = agrMilieu(b); N[b] = agrNote({ achats: agrAchats(b), faune: agrFaune(b, G.enc.seen), ouv: m.ouv, eq: m.eq, pest: m.pest, basc: m.basc, deg: !!G.deg[b] }); }
+  return N;
+}
+// Au Renouveau : la mémoire de chaque milieu ouvert reçoit la note du cycle, puis les compteurs repartent de zéro.
+function agrBilan() {
+  const A = G.agr, N = agrNotes(), an = agrAn(A.t), n = agrNeuf();
+  for (const b of ORDER) {
+    if (b in N) n.mem[b] = agrMemoire(A.mem[b] || null, N[b] && N[b].note, A.cyc, an);
+    else if (A.mem[b]) n.mem[b] = A.mem[b];
+  }
+  n.t = A.t; n.dur = A.cyc;
+  return n;
 }
 
 // ---------- saisons ----------
@@ -91,7 +129,7 @@ function lancerHorloge() {
   setInterval(() => {
     const now = performance.now(), dt = (now - last) / 1000 * speed; last = now;
     const r = rates(); G.seve += r.S * dt; G.total += r.S * dt; G.rec += r.A * dt; G.emerv += r.C * dt;
-    G.time += dt; seasonTick(); encTick(dt); pestTick(dt); tipTick(dt); rainTick(dt);
+    agrTick(dt, r.h); G.time += dt; seasonTick(); encTick(dt); pestTick(dt); tipTick(dt); rainTick(dt);
     stepProject(dt); draw();
     if (++tick % 2 === 0) { drawShop(); drawEnc(); drawPest(); drawTip(); if (view === 'arbre') drawRenew(); drawHumusTab(); goalTick(); tutoTick(); }
   }, MOUV.pas);

@@ -161,6 +161,58 @@
   // Sous le seuil, le compteur redescend deux fois plus vite qu'il ne monte.
   const TIP = { share: .8, time: 3600, alerts: [900, 1800, 2700], hit: .5, back: 2, cure: 600, dur: 60, minCost: 50 };
   const DEATH_EVERY = 60;
+  // ---------- Bilan écologique de chaque milieu (déc. 2026) ----------
+  // Enregistré par le jeu dès maintenant, calculé au Renouveau, affiché nulle part et sans aucun effet pour l'instant
+  // (voir docs/conception.md, « Bilan écologique enregistré »). Ces fonctions sont pures : le jeu et tools/parties.js les partagent.
+  const AGR = {
+    poids: { plant: 30, rep: 20, tenue: 30, faune: 10, epreuve: 10 }, // la note d'un milieu va de 0 à 100
+    tenue: 2400,       // secondes : tenue dans le temps = 1 − exp(−secondes en équilibre ÷ 2 400), soit 40 minutes
+    noteMin: 300,      // un milieu ouvert depuis moins de 5 minutes n'est pas noté
+    prov: 35,          // note provisoire d'un milieu jamais noté
+    vet: [40, 25],     // partie déjà renouvelée avant l'enregistrement : 40 + 25 × part des animaux du milieu observés
+    vetMin: 1800,      // durée du cycle à partir de laquelle la note réelle peut remplacer cette note provisoire
+    hausse: 15,        // la mémoire monte de 15 points au plus, une fois par année agricole au plus
+    baisse: 5,         // elle baisse du quart de l'écart (part), de 5 points au plus
+    part: .25,
+    cycleMin: 600,     // un cycle de moins de 10 minutes ne change pas la mémoire
+    cyclePlein: 1800,  // entre 10 et 30 minutes, le mouvement est proportionnel à la durée
+    an: 4 * SEASON_T,  // une année agricole : quatre saisons de jeu actif
+    gel: 120           // secondes réelles comptées au plus par tic d'horloge : au-delà, l'appareil dormait, ce n'est pas du jeu actif
+  };
+  const agrDixieme = x => Math.round(x * 10) / 10;
+  // achats : pieds achetés de chaque espèce du milieu (les pieds présents d'office ne comptent pas).
+  const agrPlantations = achats => achats.length ? achats.reduce((q, x) => q + level(x), 0) / (MILES.length * achats.length) : 0;
+  // Indice de Simpson inverse des pieds achetés, divisé par le nombre d'espèces : 0 sans achat, 1 à parts égales.
+  const agrRepartition = achats => { const n = achats.reduce((q, x) => q + x, 0); return n ? 1 / achats.reduce((q, x) => q + (x / n) * (x / n), 0) / achats.length : 0; };
+  // En équilibre : au moins la moitié des espèces ont leur premier palier, et aucune ne dépasse la moitié du couvert du milieu.
+  const agrEquilibre = (achats, partMax) => achats.length > 0 && achats.filter(x => x >= MILES[0]).length >= Math.ceil(achats.length / 2) && partMax <= DOM[0];
+  // m : { achats, faune (part des animaux du milieu observés, de 0 à 1), ouv, eq, pest (secondes), basc (nombre de Basculements du cycle), deg (basculé au moment du bilan) }.
+  // Rend null si le milieu n'est pas noté, sinon la note et ses cinq composantes.
+  const agrNote = m => {
+    if (!(m.ouv >= AGR.noteMin)) return null;
+    const P = AGR.poids, borne = x => Math.max(0, Math.min(1, x || 0));
+    const plant = P.plant * agrPlantations(m.achats), rep = P.rep * borne(agrRepartition(m.achats));
+    const tenue = P.tenue * (1 - Math.exp(-Math.max(0, m.eq || 0) / AGR.tenue)), faune = P.faune * borne(m.faune);
+    const epreuve = P.epreuve * (m.deg ? 0 : m.basc ? .5 : 1) * (1 - borne(2 * (m.pest || 0) / m.ouv));
+    return { note: plant + rep + tenue + faune + epreuve, plant, rep, tenue, faune, epreuve };
+  };
+  const agrPoids = cycle => cycle < AGR.cycleMin ? 0 : Math.min(1, cycle / AGR.cyclePlein);
+  const agrAn = t => Math.floor(Math.max(0, t) / AGR.an) + 1; // numéro de l'année agricole, à partir de 1
+  const agrProvisoire = faune => agrDixieme(AGR.vet[0] + AGR.vet[1] * Math.max(0, Math.min(1, faune || 0)));
+  // Mémoire lente d'un milieu. mem : null ou { m (mémoire), an (année de la dernière hausse, 0 = jamais), prov (0 réelle, 1 jamais noté, 2 partie ancienne), n (dernière note réelle) }.
+  // note : la note du cycle clos, ou null si le milieu n'est pas noté ; cycle : durée du cycle clos en secondes ; an : année agricole en cours.
+  const agrMemoire = (mem, note, cycle, an) => {
+    if (note == null) return mem ? { m: mem.m, an: mem.an, prov: mem.prov, n: mem.n } : { m: AGR.prov, an: 0, prov: 1, n: null };
+    const n = agrDixieme(note);
+    if (!mem || mem.prov === 1) return { m: n, an, prov: 0, n };                      // première note réelle : elle devient la mémoire
+    let m = mem.m, a = mem.an, prov = mem.prov;
+    if (prov === 2 && cycle >= AGR.vetMin) { if (note > m) return { m: n, an, prov: 0, n }; prov = 0; } // remplacement unique, sans la limite de 15 points
+    const w = agrPoids(cycle);
+    if (note > m) { if (w > 0 && an > a) { m += Math.min(AGR.hausse, note - m) * w; a = an; } }
+    else m -= Math.min(AGR.baisse, (m - note) * AGR.part) * w;
+    return { m: agrDixieme(m), an: a, prov, n };
+  };
   root.SYLVE_ECO = { TIER, PROJ, START, yieldS, baseCost, costOf, penalty, WILD, MILES, MS, level, nextMile, effCount, AF, CAP,
-    HUMUS_K, HUMUS_BONUS, RENEW_AT, humusFor, WOODY, cover, DOM, SEASON_T, SEASONS, seasonAt, RAR, ENC, GOALS, goalSet, goalHumus, TREE_IDS, PIVOT_IDS, terreauCost, TERREAU, NODE_COST, PIVOT_COST, SKILL, OFFLINE, PEST, MODES, TIP, DEATH_EVERY };
+    HUMUS_K, HUMUS_BONUS, RENEW_AT, humusFor, WOODY, cover, DOM, SEASON_T, SEASONS, seasonAt, RAR, ENC, GOALS, goalSet, goalHumus, TREE_IDS, PIVOT_IDS, terreauCost, TERREAU, NODE_COST, PIVOT_COST, SKILL, OFFLINE, PEST, MODES, TIP, DEATH_EVERY,
+    AGR, agrPlantations, agrRepartition, agrEquilibre, agrNote, agrPoids, agrAn, agrProvisoire, agrMemoire };
 })(typeof window !== 'undefined' ? window : globalThis);

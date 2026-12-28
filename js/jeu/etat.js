@@ -25,7 +25,7 @@ D.animaux.forEach(a => byId[a.id] = { ...a, kind: 'animal' });
 const bName = id => byId[id] ? byId[id].nom : id;
 
 // ---------- économie (voir js/economy.js) ----------
-const { TIER, PROJ, yieldS, level, nextMile, MILES, AF, CAP, HUMUS_BONUS, RENEW_AT, humusFor, cover, DOM, SEASONS, SEASON_T, seasonAt, GOALS, goalSet, goalHumus, TREE_IDS, PIVOT_IDS, terreauCost, TERREAU, NODE_COST, PIVOT_COST, SKILL, OFFLINE, PEST, MODES, TIP, DEATH_EVERY } = window.SYLVE_ECO;
+const { TIER, PROJ, yieldS, level, nextMile, MILES, AF, CAP, HUMUS_BONUS, RENEW_AT, humusFor, cover, DOM, SEASONS, SEASON_T, seasonAt, GOALS, goalSet, goalHumus, TREE_IDS, PIVOT_IDS, terreauCost, TERREAU, NODE_COST, PIVOT_COST, SKILL, OFFLINE, PEST, MODES, TIP, DEATH_EVERY, AGR, agrEquilibre, agrNote, agrAn, agrProvisoire, agrMemoire } = window.SYLVE_ECO;
 const has = id => G.nodes.includes(id);
 // prix et pénalité, une fois appliqués les savoirs acquis
 const costOf = (o, k) => Math.ceil(window.SYLVE_ECO.costOf(o, k) * (has('pepiniere') ? SKILL.pepiniere : 1));
@@ -42,10 +42,17 @@ const UNLOCK = {}; for (const b in PROJ) UNLOCK[b] = PROJ[b].reveal;
 const ORDER = D.biomes.map(b => b.id);
 const costN = (o, n) => { let c = 0; for (let i = 0; i < n; i++) c += costOf(o, (G.bought[o.id] || 0) + i); return c; };
 
+// Bilan écologique (voir js/economy.js et docs/conception.md) : ce que le jeu enregistre, sans rien afficher.
+// m : par milieu ouvert, les compteurs du cycle (ouv, eq, pest en secondes de jeu actif ; basc, nombre de Basculements).
+// mem : par milieu, la mémoire qui traverse les Renouveaux. t : secondes de jeu actif enregistrées en tout (jamais remis à zéro) ;
+// cyc : durée du cycle en cours ; dur : durée du cycle clos.
+const AGR_ESP = {}; D.biomes.forEach(b => { AGR_ESP[b.id] = D.plantes.filter(p => p.biome === b.id).map(p => p.id); });
+const agrVide = () => ({ ouv: 0, eq: 0, pest: 0, basc: 0 });
+const agrNeuf = () => ({ v: 1, t: 0, cyc: 0, dur: 0, m: { friche: agrVide() }, mem: {} });
 // total : sève récoltée pendant ce cycle ; life : pendant les cycles précédents (le classement additionne les deux).
 const fresh = () => ({ seve: 0, rec: 0, emerv: 0, total: 0, bought: {}, unl: ['friche'], proj: null, seen: [], time: 0, enc: null,
   life: 0, humus: 0, humusAll: 0, terreau: 0, gifts: {}, obj: { s: 0, done: [], obs: 0, sorties: 0 }, nodes: [], runs: 0, pest: null, pestT: 0, rainT: 0, read: [], uid: null, fast: false,
-  mode: 'equilibre', tipT: 0, tipA: 0, deg: {} });
+  mode: 'equilibre', tipT: 0, tipA: 0, deg: {}, agr: agrNeuf() });
 const mode = () => MODES[G.mode] || MODES.equilibre;
 let G = fresh();
 const newEnc = () => ({ next: 150, pending: null, pity: 0, seen: {}, buffs: [], outings: 0, coll: 0 });

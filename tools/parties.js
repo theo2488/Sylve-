@@ -2,7 +2,8 @@
 // Sylve : parties de test.
 // Fait jouer une centaine de parties complètes à dix profils de joueurs (rythme, façon d'acheter, usage du Renouveau, mode)
 // avec toutes les règles du jeu : achats, chantiers, rencontres, sorties, ravageurs, Basculement, hors ligne, Renouveau et savoirs.
-// Utilisation : node tools/parties.js [parties par profil = 12] [--json fichier] [--sans savoir1,savoir2] [--profil nom]
+// Utilisation : node tools/parties.js [parties par profil = 12] [--json fichier] [--sans savoir1,savoir2] [--profil nom] [--bilan]
+// --bilan : au lieu du tableau principal, la distribution de la note du bilan écologique (js/economy.js, AGR) par profil.
 // Lit les mêmes règles que le jeu (js/data.js et js/economy.js).
 'use strict';
 global.window = globalThis;
@@ -35,6 +36,13 @@ const PROFILS = {
   exigeant: { nom: 'Exigeant', d: 'mode difficile, bon joueur', seances: [[45, 23.25]], tic: 8, achat: 'opt', observe: .9, sorties: 1, renouveau: 'tot', mode: 'exigeant' },
   sans: { nom: 'Sans Renouveau', d: 'refuse de repartir à zéro', seances: [[45, 23.25]], tic: 10, achat: 'opt', observe: .9, sorties: 1, renouveau: 'jamais', mode: 'equilibre' }
 };
+// Profils ajoutés pour --bilan seulement (ils peuplent le bas et le milieu de l'échelle) : le tableau principal ne les joue pas.
+const PROFILS_BILAN = {
+  presse: Object.assign({}, PROFILS.regulier, { nom: 'Régulier pressé', renouveau: 'tot' }),
+  monopresse: Object.assign({}, PROFILS.mono, { nom: 'Monoculture pressée', renouveau: 'tot' }),
+  cheaptot: Object.assign({}, PROFILS.impulsif, { nom: 'Impulsif qui renouvelle tôt', renouveau: 'tot' })
+};
+const AGR_ESP = {}; ORDER.forEach(b => { AGR_ESP[b] = PL.filter(p => p.biome === b).map(p => p.id); });
 const MAX_ACTIF = 60 * 3600, MAX_JOURS = 120;
 
 function rng(s) { let a = s >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -44,6 +52,24 @@ function partie(P, graine, opt) {
   const S = { t: 0, reel: 0, life: 0, humus: 0, humusAll: 0, nodes: new Set(opt.nodes || []), runs: 0, terreau: 0, enc: { pity: 0, seen: {}, coll: 0 }, exp: {} };
   const J = { milieux: {}, cycles: [], renc: 0, encAtt: 0, pest: 0, pestT: 0, bascul: 0, morts: 0, achats: 0, attentes: [], premier: {}, humus1: null, arbre: null, collec: null, sommet: null, noeuds: [], achatsMin: [], fin: null };
   let G, r, sale;
+  // Bilan écologique : mêmes compteurs que le jeu (G.agr), tenus à côté de la partie sans rien y changer (aucun tirage, aucun calcul partagé).
+  const AG = { m: {}, mem: {}, t0: 0 }; J.agr = { bilans: [], vif: () => agrNotes() };
+  const agrM = b => AG.m[b] || (AG.m[b] = { ouv: 0, eq: 0, pest: 0, basc: 0 });
+  const agrAchats = b => AGR_ESP[b].map(id => G.b[id] || 0);
+  const agrFaune = b => { const L = AN.filter(a => a.biome === b); return L.length ? L.filter(a => S.enc.seen[a.id]).length / L.length : 1; };
+  function agrPas(dt) {
+    const pb = G.pest ? BY[G.pest.id].biome : null;
+    for (const b of G.open) {
+      const m = agrM(b), c = AGR_ESP[b].map(id => own(id) * E.cover(id)), n = c.reduce((q, x) => q + x, 0);
+      m.ouv += dt; if (E.agrEquilibre(agrAchats(b), n ? Math.max(...c) / n : 0)) m.eq += dt; if (b === pb) m.pest += Math.min(dt, Math.max(0, G.pest.left));
+    }
+  }
+  function agrNotes() { const N = {}; for (const b of G.open) { const m = agrM(b); N[b] = E.agrNote({ achats: agrAchats(b), faune: agrFaune(b), ouv: m.ouv, eq: m.eq, pest: m.pest, basc: m.basc, deg: !!(G.deg && G.deg.b === b) }); } return N; }
+  function agrBilan() {
+    const N = agrNotes(), cyc = S.t - AG.t0, an = E.agrAn(S.t), notes = {};
+    for (const b in N) { notes[b] = N[b] ? N[b].note : null; AG.mem[b] = E.agrMemoire(AG.mem[b] || null, notes[b], cyc, an); }
+    J.agr.bilans.push({ t: S.t, duree: cyc, notes, detail: N, mem: JSON.parse(JSON.stringify(AG.mem)) }); AG.m = {}; AG.t0 = S.t;
+  }
   const has = id => S.nodes.has(id) && !SANS.has(id);
   const neuf = garde => { G = { seve: 0, rec: garde || 0, emerv: 0, total: 0, b: {}, off: {}, open: ['friche'], proj: null, t0: S.t, reel0: S.reel, buffs: [], sorties: 0, next: 150, pest: null, pestT: 0, rain: 0, tip: 0, obs: 0, gs: 0, gd: [], deg: null, dead: 0 }; sale = true; };
   neuf(0);
@@ -129,14 +155,14 @@ function partie(P, graine, opt) {
     // « tot » : quand le cycle en cours rapporte assez pour doubler l'élan ; « sommet » : une fois la montagne vue
     const go = P.renouveau === 'tot' ? g >= Math.max(3, S.humusAll * .6) && besoin : G.open.includes('montagne') && besoin && cyc > 600;
     if (!go) return;
-    S.humus += g; S.humusAll += g; if (J.humus1 == null) J.humus1 = S.t; J.cycles.push({ duree: cyc, jours: (S.reel - G.reel0) / 86400, humus: g, milieux: G.open.length, total: G.total }); S.life += G.total; S.runs++; savoirs(); terreau(); neuf(has('greniers') ? G.rec : 0); decision(); 
+    agrBilan(); S.humus += g; S.humusAll += g; if (J.humus1 == null) J.humus1 = S.t; J.cycles.push({ duree: cyc, jours: (S.reel - G.reel0) / 86400, humus: g, milieux: G.open.length, total: G.total }); S.life += G.total; S.runs++; savoirs(); terreau(); neuf(has('greniers') ? G.rec : 0); decision(); 
   }
   const fini = () => J.sommet && J.arbre && J.collec;
   let i = 0;
   while (S.t < (opt.max || MAX_ACTIF) && S.reel < MAX_JOURS * 86400) {
     const [min, abs] = P.seances[i++ % P.seances.length], fin = S.t + min * 60; let act = 0;
     while (S.t < fin) {
-      const dt = Math.min(10, P.tic, fin - S.t); produit(dt); S.t += dt; S.reel += dt; act += dt; if (G.buffs.length || E.seasonAt(S.t - G.t0) !== G.sai) { G.sai = E.seasonAt(S.t - G.t0); sale = true; }
+      const dt = Math.min(10, P.tic, fin - S.t); agrPas(dt); produit(dt); S.t += dt; S.reel += dt; act += dt; if (G.buffs.length || E.seasonAt(S.t - G.t0) !== G.sai) { G.sai = E.seasonAt(S.t - G.t0); sale = true; }
       if (G.proj) { const b = G.proj.b; G.proj.p += dt / (E.PROJ[b].dur * (has('succession') ? SK.succession : 1) * (E.seasonAt(S.t - G.t0).proj || 1)); if (G.proj.p >= 1) ouvre(b); }
       // rencontres (elles attendent le clic)
       if (!G.pend) { G.next -= dt; if (G.next <= 0) { G.next = (120 + R() * 120) * (has('floraison') ? SK.floraison : 1) * (E.seasonAt(S.t - G.t0).enc || 1); const e = tirage(); if (e) { G.pend = e; } } }
@@ -145,7 +171,7 @@ function partie(P, graine, opt) {
         const c = calc();
         if (G.pest) { J.pestT += dt; G.pest.left -= dt; if (M.death) { G.dead += dt; if (G.dead >= E.DEATH_EVERY && (G.b[G.pest.id] || 0) > 0) { G.dead = 0; G.b[G.pest.id]--; J.morts++; sale = true; } } if (G.pest.left <= 0 || c.sh[G.pest.id] < E.PEST.from - .05) { G.pest = null; sale = true; } }
         else { G.pestT += dt; if (G.pestT >= E.PEST.every) { G.pestT = 0; const f = E.PEST.from + (has('seuils') ? SK.seuils : 0); if (c.max > f && own(c.maxId) >= E.PEST.minN && R() < (c.max - f) * E.PEST.k * (1 - c.stab / 200) * (has('auxiliaires') ? SK.auxiliaires : 1)) { G.pest = { id: c.maxId, left: E.PEST.dur * (has('genie') ? SK.genie : 1) }; J.pest++; sale = true; } } }
-        if (c.max > E.TIP.share) { G.tip += dt; if (G.tip >= E.TIP.time) { G.tip = 0; J.bascul++; G.deg = { b: BY[c.maxId].biome, left: null }; sale = true; } } else G.tip = Math.max(0, G.tip - 2 * dt);
+        if (c.max > E.TIP.share) { G.tip += dt; if (G.tip >= E.TIP.time) { G.tip = 0; J.bascul++; G.deg = { b: BY[c.maxId].biome, left: null }; agrM(G.deg.b).basc++; sale = true; } } else G.tip = Math.max(0, G.tip - 2 * dt);
       }
       if (G.deg && G.deg.left != null) { G.deg.left -= dt; if (G.deg.left <= 0) { G.deg = null; sale = true; } }
       if (act >= P.tic) {
@@ -173,11 +199,28 @@ function partie(P, graine, opt) {
 }
 // débits (sève, récoltes, Émerveillement par minute) d'un état donné : sert à vérifier l'accord avec le jeu
 function debits(e) { let out; partie(PROFILS.regulier, 1, { etat: e, sortie: x => { out = x; } }); return out; }
-module.exports = { debits, partie, PROFILS, NODES, TREE_COST, BR, PV, E, D };
+module.exports = { debits, partie, PROFILS, PROFILS_BILAN, NODES, TREE_COST, BR, PV, E, D };
 
 if (require.main === module) {
   const med = a => { a = a.filter(x => x != null).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; }, hm = s => s == null ? '—' : s >= 3600 ? Math.floor(s / 3600) + ' h ' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') : Math.round(s / 60) + ' min', jr = d => d == null ? '—' : d < 1 ? Math.round(d * 24) + ' h' : d.toFixed(1).replace('.', ',') + ' j';
-  const res = {}; let n = 0; const un = arg('--profil');
+  const res = {}; let n = 0; const un = arg('--profil'), BILAN = process.argv.includes('--bilan');
+  if (BILAN) {
+    // Distribution de la note au premier Renouveau (ou en fin de partie pour qui ne renouvelle jamais). Mêmes graines que le tableau principal.
+    const TOUS = Object.assign({}, PROFILS, PROFILS_BILAN), f = x => x == null ? '—' : String(Math.round(x)), q = (a, p) => { a = a.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(p * (a.length - 1))] : null; };
+    const L = [['Profil', '1er Renouveau', ...ORDER, 'min', '1er quart', 'médiane', '3e quart', 'max', 'non notés', 'Mémoire fin']];
+    for (const k in TOUS) {
+      const A = []; for (let i = 0; i < NB; i++) { if (!un || un === k) A.push(partie(TOUS[k], 1000 + n * 7919)); n++; } if (!A.length) continue;
+      const jamais = A.every(j => !j.agr.bilans.length), N = A.map(j => j.agr.bilans.length ? j.agr.bilans[0].notes : Object.fromEntries(Object.entries(j.agr.vif()).map(([b, x]) => [b, x ? x.note : null])));
+      const tout = N.flatMap(x => Object.values(x).filter(v => v != null)), nn = N.reduce((s, x) => s + Object.values(x).filter(v => v == null).length, 0);
+      const mem = A.flatMap(j => j.agr.bilans.length ? Object.values(j.agr.bilans[j.agr.bilans.length - 1].mem).filter(x => !x.prov).map(x => x.m) : []);
+      L.push([TOUS[k].nom, jamais ? 'jamais (fin de partie)' : hm(med(A.map(j => j.agr.bilans.length ? j.agr.bilans[0].t : null))), ...ORDER.map(b => f(med(N.map(x => x[b])))), f(q(tout, 0)), f(q(tout, .25)), f(q(tout, .5)), f(q(tout, .75)), f(q(tout, 1)), String(nn), f(med(mem))]);
+    }
+    console.log(`\nBilan écologique : note de chaque milieu (0 à 100) au premier Renouveau, ${NB} parties par profil. Par milieu : médiane ; « — » : milieu non ouvert ou non noté.\nMémoire fin : médiane des mémoires réelles après le dernier Renouveau de la partie.\n`);
+    const w = L[0].map((_, i) => Math.max(...L.map(x => x[i].length)) + 2); L.forEach(x => console.log(x.map((c, i) => c.padEnd(w[i])).join('')));
+    const vide = faune => E.agrNote({ achats: [0, 0, 0, 0], faune, ouv: 3600, eq: 0, pest: 0, basc: 0, deg: false }).note;
+    console.log(`\nMilieu rouvert sans aucun achat, une heure : ${f(vide(1))} si tous ses animaux sont observés, ${f(vide(0))} si aucun ne l'est.`);
+    return;
+  }
   for (const k in PROFILS) { if (un && un !== k) continue; res[k] = []; for (let i = 0; i < NB; i++) { res[k].push(partie(PROFILS[k], 1000 + n * 7919)); n++; } }
   console.log(`\n${n} parties (${NB} par profil), arbre complet = ${TREE_COST} Humus. Valeurs médianes, temps de jeu actif.\n`);
   const L = [['Profil', 'Mare', 'Forêt', 'Montagne', '(calendrier)', '1er Humus', 'Collection', 'Arbre', 'Tout fini', '(calendrier)', 'Cycles', 'Attente max', 'Pull.', 'Basc.']];

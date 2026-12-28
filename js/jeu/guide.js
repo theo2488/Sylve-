@@ -43,6 +43,7 @@ $('tutoSkip').addEventListener('click', () => { tutoStep = TUTO.length; tutoSave
 addEventListener('resize', () => { tutoShown = -1; tutoTick(); inset(); });
 
 // ---------- gains hors ligne ----------
+// Le bilan écologique (G.agr) ne compte que le jeu actif : l'absence n'y ajoute rien, ni équilibre ni pullulation.
 function offline(sec) {
   if (sec < 60 || sec > 3.2e7) return;
   const [hMax, part] = has('dormance') ? SKILL.dormance : OFFLINE, s = Math.min(sec, hMax * 3600), r = rates();

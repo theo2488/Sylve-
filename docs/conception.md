@@ -255,6 +255,20 @@ Voir la feuille de route dans le [README](../README.md#feuille-de-route).
 - Chaque savoir doit changer quelque chose : `node tools/savoirs.js` mesure son effet sur le temps de jeu jusqu'à la montagne. Avant le 25 décembre 2026, 9 savoirs sur 20 n'en avaient aucun, dont toute la branche Régulation.
 - Un savoir se choisit au clic, jamais au survol : sinon la sélection change en route vers le bouton « Acquérir ».
 
+## Bilan écologique enregistré (déc. 2026)
+
+Une fondation invisible : le jeu mesure dès maintenant ce qui servira plus tard à noter chaque milieu au moment du Renouveau. **Rien n'est affiché, rien ne change dans l'équilibrage** : la note ne multiplie rien et aucun écran ne la montre. Enregistrer tôt permet aux parties en cours d'avoir déjà un passé le jour où le bilan deviendra visible.
+
+- Ce qui est enregistré, dans la sauvegarde existante (`G.agr`, aucune nouvelle clé de stockage) :
+  - par milieu ouvert, quatre compteurs du cycle (`G.agr.m`) : `ouv`, secondes de jeu actif depuis l'ouverture ; `eq`, secondes « en équilibre » (au moins la moitié des espèces du milieu ont leur premier palier et aucune ne dépasse la moitié du couvert) ; `pest`, secondes passées sous une pullulation ; `basc`, nombre de Basculements ;
+  - `cyc`, la durée du cycle en cours ; `dur`, celle du cycle clos ; `t`, le temps de jeu actif enregistré en tout, jamais remis à zéro (une année agricole = 60 min de ce temps) ;
+  - par milieu, une mémoire qui traverse les Renouveaux (`G.agr.mem`) : `m` la mémoire, `n` la dernière note réelle, `an` l'année de la dernière hausse, `prov` (0 note réelle, 1 jamais noté, 2 partie renouvelée avant l'enregistrement).
+- La note d'un milieu (0 à 100) = 30 × Plantations (paliers atteints) + 20 × Répartition (Simpson des pieds achetés) + 30 × Tenue dans le temps (1 − exp(−minutes en équilibre ÷ 40)) + 10 × Faune (animaux du milieu observés) + 10 × Épreuves (Basculement, pullulations). Les plantes présentes d'office ne rapportent rien. Un milieu ouvert depuis moins de 5 minutes n'est pas noté (35 provisoire).
+- Au Renouveau, `renew()` calcule la note de chaque milieu ouvert, met la mémoire à jour (hausse de 15 points au plus, une fois par année agricole ; baisse du quart de l'écart, 5 points au plus ; un cycle de moins de 10 minutes ne compte pas, entre 10 et 30 minutes il compte en proportion), puis remet les compteurs du cycle à zéro.
+- Le temps compté est le temps de jeu : le mode démonstration l'accélère comme tout le reste (ces parties sont déjà marquées `fast` et écartées du classement). Un onglet en arrière-plan compte ; un tic ne compte jamais plus de 120 s réelles (appareil en veille) ; l'absence ne compte rien.
+- Une sauvegarde d'avant l'enregistrement repart de compteurs à zéro. Si elle a déjà connu un Renouveau, chaque milieu reçoit une mémoire provisoire de 40 + 25 × part de ses animaux observés, que la première note réelle d'un cycle d'au moins 30 minutes remplace si elle est plus haute.
+- Les règles et les réglages sont dans `js/economy.js` (`AGR`, `agrNote`, `agrMemoire`) ; la mesure est dans `js/jeu/renouveau.js` (`agrTick`, `agrBilan`). `node tools/parties.js --bilan` donne la distribution de la note par profil : monoculture 23 à 33, joueur qui renouvelle tôt 52 à 74, joueur régulier 57 à 100 (médiane 95 à 100).
+
 ## Arbre des naturalistes (classement, 25 déc. 2026)
 
 - Même vue que l'arbre des savoirs, onglet « Classement ». Les joueurs sont posés sur cinq étages selon la sève récoltée en tout : Graine, Plantule (3 000, la haie), Arbrisseau (1,2 M, la rivière), Arbre (300 M, la montagne), Arbre remarquable (10 Md).

@@ -1,0 +1,507 @@
+// Filet de sécurité de la sauvegarde : aucun champ de l'état ne doit se perdre en silence.
+// La sauvegarde passe par deux listes blanches, migrate() (js/jeu/sauvegarde.js) et renew() (js/jeu/renouveau.js) :
+// un champ ajouté seulement dans fresh() (js/jeu/etat.js) est enregistré, puis perdu au chargement ou au Renouveau suivant.
+// Ce test ne connaît pas la liste des champs : il la lit dans le jeu, et échoue en nommant le chemin exact du champ perdu.
+// Usage : npm install --no-save playwright && npx playwright install chromium && node tests/sauvegarde.js [dossier du site]
+'use strict';
+const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
+const racine = path.resolve(process.argv[2] || path.join(__dirname, '..'));
+
+// =====================================================================================================
+// DÉCLARATIONS : à tenir à jour quand l'état du jeu change. Le test dit lui-même quand il le faut.
+// Un chemin est une suite de clés séparées par des points (« enc.seen »). L'étoile remplace une clé quelconque,
+// par exemple un milieu : « agr.*.memoire ». Un chemin déclaré vaut pour tout ce qu'il contient.
+// =====================================================================================================
+
+// Champs qui changent légitimement entre deux lectures : seuls la présence et le type sont vérifiés.
+// La liste est courte parce que le test coupe l'horloge du jeu et fige la date (voir installer()) :
+// la sève, le temps de jeu et les compteurs des aléas ne bougent donc pas pendant l'essai.
+const CHANGE = [
+  't' // horodatage de la sauvegarde, réécrit par snapshot() à chaque enregistrement
+];
+
+// Renouveau, 1 : champs qui DOIVENT survivre tels quels (lus dans renew()).
+const SURVIT = [
+  'terreau',   // Terreau (monnaie du Renouveau)
+  'nodes',     // savoirs acquis
+  'read',      // fiches lues
+  'uid',       // identifiant du compte
+  'fast',      // partie accélérée (hors classement)
+  'mode',      // mode de jeu
+  'enc.seen',  // collection d'animaux : nombre d'observations par espèce
+  'enc.coll',  // bonus permanent de la collection
+  'enc.pity',  // compteur de garantie des rencontres rares
+  'agr.t'      // bilan écologique : temps de jeu actif cumulé, tous cycles confondus
+];
+// Renouveau, 2 : champs qui survivent en étant recalculés. a : état avant, gain : Humus gagné (humusGain()).
+// Une fonction donne la valeur attendue d'un chemin exact. null : la règle appartient au jeu et le test ne la rejoue pas ;
+// il vérifie seulement que le champ existe encore et n'est pas revenu à sa valeur de départ.
+const RECALCULE = {
+  life: (a) => a.life + a.total,                           // cumul de sève des cycles précédents
+  humus: (a, gain) => a.humus + gain,                      // Humus à dépenser
+  humusAll: (a, gain) => a.humusAll + gain,                // Humus gagné en tout
+  runs: (a) => a.runs + 1,                                 // nombre de cycles
+  rec: (a) => a.nodes.includes('greniers') ? a.rec : 0,    // les récoltes ne passent qu'avec le savoir « greniers »
+  'agr.dur': (a) => a.agr.cyc,                             // bilan écologique : durée du cycle qui vient de se clore
+  'agr.mem': null                                          // bilan écologique : mémoire de chaque milieu, mise à jour par agrBilan()
+};
+// Renouveau, 3 : champs remis à leur valeur de départ PAR CONCEPTION.
+const REMIS_A_ZERO = [
+  'seve', 'emerv', 'total', 'time',            // ressources et temps du cycle
+  'bought', 'gifts', 'unl', 'seen', 'proj',    // plantations, milieux ouverts, chantier
+  'obj',                                       // objectifs du cycle
+  'pest', 'pestT', 'rainT',                    // ravageurs, pluie d'été
+  'tipT', 'tipA', 'deg',                       // basculement
+  'enc.next', 'enc.pending', 'enc.buffs', 'enc.outings', // rencontre en cours, effets temporaires, prix des sorties
+  'agr.cyc', 'agr.m'                           // bilan écologique : durée et compteurs par milieu du cycle en cours
+];
+// Tout champ qui n'est dans aucune de ces listes fait échouer le test : il faut décider de son sort au Renouveau.
+
+// Champs que le chargement réécrit toujours à la même valeur (numéro de version d'un sous-état) :
+// la sentinelle ne peut pas les faire varier, et le Renouveau doit les laisser tels quels.
+const FIXES = [
+  'agr.v' // version du bilan écologique
+];
+
+// Champs qui peuvent valoir null dans une partie en cours, en plus de ceux qui valent null dans une partie neuve.
+const NULS_ADMIS = [
+  'deg.*.left',   // milieu basculé dont la restauration n'est pas lancée
+  'agr.mem.*.n'   // milieu qui n'a encore jamais reçu de note réelle
+];
+
+// Valeurs d'essai supplémentaires pour le cas « sentinelle », quand un champ n'accepte que des valeurs d'un catalogue
+// que le test ne peut pas deviner. Exemple : { 'agr.*.outil': ['herse', 'faux'] }. Les identifiants de milieux, de plantes,
+// d'animaux, de savoirs, d'objectifs et de modes sont essayés d'office.
+const SENTINELLES = {};
+
+// Complément fusionné dans la partie avancée fabriquée par le test, pour donner un exemple plausible à un champ
+// qui vaut null ou {} au départ, ou qu'un autre champ borne (le test ne peut pas inventer la forme de son contenu).
+// ouverts : les milieux ouverts de la partie d'essai.
+const EXEMPLES = ouverts => ({
+  agr: {
+    t: 5000.5, cyc: 1800.25, dur: 900.5,
+    m: Object.fromEntries(ouverts.map((b, i) => [b, { ouv: 1800.25 - i, eq: 900.5 - i, pest: 60.25 + i, basc: 1 + i }])),       // eq et pest ne dépassent jamais ouv
+    mem: Object.fromEntries(ouverts.map((b, i) => [b, { m: 55.5 + i, an: 1, prov: 0, n: i ? 48.5 + i : null }]))                 // le premier milieu n'a jamais été noté
+  }
+});
+
+// Taille de la sauvegarde : le serveur refuse au-delà de 50 000 octets, le test garde une marge.
+const TAILLE_MAX = 25000, TAILLE_SERVEUR = 50000;
+
+// =====================================================================================================
+// Outils communs au test et à la page (cette fonction est aussi injectée dans le navigateur : elle ne dépend de rien).
+// =====================================================================================================
+function communs() {
+  const objet = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+  const lire = (o, ch) => { let x = o; for (const k of ch.split('.')) { if (x === null || typeof x !== 'object' || !(k in x)) return { la: false }; x = x[k]; } return { la: true, v: x }; };
+  const poser = (o, ch, v) => { const ks = ch.split('.'); let x = o; for (const k of ks.slice(0, -1)) { if (x[k] === null || typeof x[k] !== 'object') x[k] = {}; x = x[k]; } x[ks[ks.length - 1]] = v; };
+  // Feuilles d'un état : [chemin, valeur]. Un objet vide et un tableau sont des feuilles ;
+  // avec « dedans », les éléments des tableaux sont parcourus aussi (tous, ou seulement les objets).
+  const feuilles = (o, dedans, pre, out) => {
+    out = out || []; pre = pre || '';
+    for (const k of Object.keys(o)) {
+      const v = o[k], ch = pre + k;
+      if (objet(v) && Object.keys(v).length) feuilles(v, dedans, ch + '.', out);
+      else {
+        out.push([ch, v]);
+        if (Array.isArray(v) && dedans) v.forEach((e, i) => { if (objet(e) && Object.keys(e).length) feuilles(e, dedans, ch + '.' + i + '.', out); else if (dedans === 'tout') out.push([ch + '.' + i, e]); });
+      }
+    }
+    return out;
+  };
+  const egal = (a, b) => {
+    if (a === b) return true;
+    if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+    const ka = Object.keys(a), kb = Object.keys(b);
+    return ka.length === kb.length && ka.every(k => k in b && egal(a[k], b[k]));
+  };
+  const type = v => v === null ? 'nul' : Array.isArray(v) ? 'tableau' : typeof v === 'object' ? 'objet' : typeof v === 'number' ? 'nombre' : typeof v === 'boolean' ? 'booléen' : typeof v === 'string' ? (v[0] === '§' ? 'invalide' : 'chaîne') : typeof v;
+  // Copie transmissible d'un état : ce que JSON effacerait (NaN, Infinity, undefined) devient une marque visible, « §NaN ».
+  const marquer = x => {
+    if (typeof x === 'number') return Number.isFinite(x) ? x : '§' + x;
+    if (x === undefined || typeof x === 'function' || typeof x === 'symbol') return '§' + typeof x;
+    if (x === null || typeof x !== 'object') return x;
+    if (Array.isArray(x)) return Array.from(x, marquer);
+    const o = {}; for (const k of Object.keys(x)) o[k] = marquer(x[k]); return o;
+  };
+  // Un motif couvre un chemin s'il en est le début, l'étoile valant pour une clé quelconque.
+  const couvre = (motif, ch) => { const m = motif.split('.'), c = ch.split('.'); return m.length <= c.length && m.every((s, i) => s === '*' || s === c[i]); };
+  const copie = x => JSON.parse(JSON.stringify(x));
+  return { objet, lire, poser, feuilles, egal, type, marquer, couvre, copie };
+}
+const O = communs();
+const dire = v => { const s = JSON.stringify(v); return s === undefined ? String(v) : s.length > 90 ? s.slice(0, 87) + '…' : s; };
+const lu = (o, ch) => { const r = O.lire(o, ch); return r.la ? dire(r.v) : 'absent'; };
+
+// =====================================================================================================
+// Ce qui est installé dans la page avant les scripts du jeu.
+// =====================================================================================================
+function installer(opt, communs) {
+  const O = communs(), T = window.__sylveTest = { horloge: false };
+  // L'horloge du jeu, la sauvegarde périodique et l'envoi en ligne passent tous par setInterval :
+  // ils sont enregistrés normalement, mais ne s'exécutent que si le test rend la main (T.horloge).
+  const vrai = window.setInterval;
+  window.setInterval = (f, d, ...a) => vrai(() => { if (T.horloge) f(...a); }, d);
+  // Date figée : aucun gain d'absence au rechargement, horodatage identique d'un enregistrement à l'autre.
+  Date.now = () => opt.T0;
+  // Hasard reproductible (décor, rencontres) : même tirage à chaque lancement.
+  let g = 20261228;
+  Math.random = () => { g = g + 0x6D2B79F5 | 0; let t = Math.imul(g ^ g >>> 15, 1 | g); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  // Tutoriel passé ; la sauvegarde d'essai n'est posée qu'une fois, pas à chaque rechargement.
+  try {
+    localStorage.setItem('sylve-tuto', 'done');
+    if (!localStorage.getItem('sylve-test-pose')) { localStorage.setItem('sylve-test-pose', '1'); if (opt.partie != null) localStorage.setItem(opt.cle, opt.partie); }
+  } catch (e) { /* page sans stockage (about:blank) */ }
+
+  T.pret = () => { const l = document.getElementById('load'); return !!l && (l.classList.contains('off') || l.hidden); };
+  T.etat = () => O.marquer(G);
+  T.brut = () => localStorage.getItem(opt.cle);
+  T.octets = () => new TextEncoder().encode(localStorage.getItem(opt.cle) || '').length;
+  // Remplace la sauvegarde avant un rechargement, sans que la page l'écrase en se fermant.
+  T.remplacer = brut => { noSave = true; localStorage.setItem(opt.cle, brut); };
+  T.catalogue = () => ({
+    milieux: ORDER.slice(), plantes: D.plantes.map(p => ({ id: p.id, biome: p.biome })), animaux: D.animaux.map(a => ({ id: a.id, biome: a.biome })),
+    savoirs: Object.keys(NODE), objectifs: Object.keys(GOALS), modes: Object.keys(MODES), plafond: CAP, renouveau: RENEW_AT, version: SAVE_V
+  });
+  const ids = () => [...new Set([].concat(ORDER, D.plantes.map(p => p.id), D.animaux.map(a => a.id), Object.keys(NODE), Object.keys(GOALS), Object.keys(MODES)))];
+  // Valeurs d'essai d'un champ : reconnaissables, différentes de la valeur en place, de la plus anodine à la plus exotique.
+  const candidats = (ch, v, plus) => {
+    const decl = Object.keys(plus).filter(m => O.couvre(m, ch)).flatMap(m => plus[m]);
+    let c = [];
+    if (typeof v === 'number') c = [v + 1, v + .125, v - 1, v / 2, v + 1000].filter(x => x >= 0);
+    else if (typeof v === 'boolean') c = [!v];
+    else if (typeof v === 'string') c = ['sentinelle'].concat(ids());
+    else if (Array.isArray(v)) {
+      c = ['sentinelle'].concat(ids()).filter(x => !v.includes(x)).map(x => v.concat([x]));
+      if (v.length && typeof v[0] === 'object') c.unshift(v.concat([O.copie(v[0])]));
+      c.push(v.concat([7]));
+      return decl.filter(x => !v.includes(x)).map(x => v.concat([x])).concat(c);
+    }
+    return decl.concat(c).filter(x => !O.egal(x, v));
+  };
+  // Sentinelle, champ par champ et sans toucher à la partie : la valeur d'essai est placée dans une copie de la sauvegarde,
+  // qui passe par JSON puis par migrate(), exactement comme au chargement. « chemins » limite l'essai à certains champs.
+  T.sentinelles = (plus, fixes, chemins) => {
+    const base = O.copie(snapshot()), res = [];
+    const passe = s => { try { return migrate(O.copie(s)); } catch (e) { return { '§erreur': String(e && e.message || e) }; } };
+    for (const [ch, v] of O.feuilles(base, 'objets')) {
+      if (ch === 'v' || fixes.some(m => O.couvre(m, ch)) || (chemins && !chemins.includes(ch))) continue; // « v » : version écrite par snapshot(), hors de l'état
+      const t = O.type(v), r = { ch, type: t, ok: false };
+      res.push(r);
+      if (t === 'nul' || t === 'objet') continue; // rien à essayer : au test de dire si c'est admis
+      const c = candidats(ch, v, plus); r.essais = c.length;
+      // valeur par défaut du champ : celle que le chargement lui donne quand la sauvegarde ne le contient pas
+      const sans = O.copie(base), ks = ch.split('.'), parent = ks.length > 1 ? O.lire(sans, ks.slice(0, -1).join('.')).v : sans;
+      if (!Array.isArray(parent)) { delete parent[ks[ks.length - 1]]; const d = O.lire(passe(sans) || {}, ch); if (d.la) r.defaut = O.marquer(d.v); }
+      for (let i = 0; i < c.length && !r.ok; i++) {
+        const s = O.copie(base); O.poser(s, ch, c[i]);
+        const m = passe(s); if (m && m['§erreur']) r.erreur = m['§erreur'];
+        const lue = m ? O.lire(m, ch) : { la: false }, obtenu = lue.la ? O.marquer(lue.v) : '§absent';
+        if (lue.la && O.egal(obtenu, c[i])) { r.ok = true; r.envoye = c[i]; }
+        else if (i === 0) { r.envoye = c[i]; r.obtenu = obtenu; }
+      }
+    }
+    return res;
+  };
+  // Place des valeurs dans la partie en cours et rend l'état obtenu.
+  T.poser = paires => { for (const [ch, v] of paires) O.poser(G, ch, v); return O.marquer(G); };
+  // Partie complète, pour mesurer la plus grosse sauvegarde plausible, à partir de la partie en cours :
+  // toute table tenue par milieu, par plante ou par animal est étendue au catalogue entier, tous les milieux sont ouverts,
+  // tous les achats au plafond, tous les savoirs acquis, toutes les fiches lues, et chaque nombre à virgule prend sa forme la plus longue.
+  T.complete = () => {
+    const s = O.copie(snapshot()), pl = D.plantes.map(p => p.id), an = D.animaux.map(a => a.id), tous = (l, v) => Object.fromEntries(l.map(k => [k, typeof v === 'function' ? v(k) : v]));
+    const etendre = o => {
+      const ks = Object.keys(o);
+      for (const L of [ORDER, pl, an]) if (ks.length && ks.every(k => L.includes(k))) for (const k of L) if (!(k in o)) o[k] = O.copie(o[ks[ks.length - 1]]);
+      for (const k of Object.keys(o)) if (O.objet(o[k])) etendre(o[k]);
+    };
+    etendre(s);
+    for (const [ch, v] of O.feuilles(s)) if (typeof v === 'number' && v % 1) O.poser(s, ch, 98765432.12345678); // un entier reste tel quel : ce peut être un rang dans une liste
+    Object.assign(s, { unl: ORDER.slice(), seen: ORDER.slice(), proj: null, nodes: Object.keys(NODE), read: Object.keys(byId), uid: '01234567-89ab-cdef-0123-456789abcdef', bought: tous(pl, CAP), gifts: tous(pl, 60) });
+    s.obj = Object.assign(s.obj || {}, { done: Object.keys(GOALS) });
+    s.enc = Object.assign(s.enc || {}, { seen: tous(an, 9999), buffs: ORDER.concat(['pluie']).map(() => ({ b: ORDER.slice(), m: 2.5, until: 98765432.12345678 })) });
+    return { brut: JSON.stringify(s), milieux: ORDER.length, plantes: pl.length, animaux: an.length };
+  };
+  T.renouveau = () => ({ possible: canRenew(), gain: humusGain() });
+}
+
+// =====================================================================================================
+// Serveur du site (même méthode que tests/navigateur.js) et ouverture d'une page d'essai.
+// =====================================================================================================
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+const serveur = http.createServer((q, r) => {
+  const p = path.join(racine, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html'));
+  if (!p.startsWith(racine) || !fs.existsSync(p)) { r.writeHead(404); return r.end(); }
+  r.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(r);
+});
+const CLE = 'sylve-save-v1', T0 = 1798459200000; // date figée de tous les essais
+const SEULS = process.env.CAS ? new RegExp(process.env.CAS, 'i') : null; // pour ne jouer que certains cas : CAS=renouveau node tests/sauvegarde.js
+let nav = null, url = '';
+
+// Ouvre le jeu avec une sauvegarde donnée (objet, texte brut, ou null pour une partie neuve). plat : sans 3D.
+async function ouvrir(partie, plat) {
+  const ctx = await nav.newContext({ viewport: { width: 1000, height: 640 } }), pg = await ctx.newPage(), err = [];
+  pg.setDefaultTimeout(60000);
+  pg.on('pageerror', e => err.push(e.message + ((e.stack || '').match(/\n\s*at ([^\n]+)/) ? ' [' + (e.stack.match(/\n\s*at ([^\n]+)/)[1]).replace(url, '') + ']' : '')));
+  pg.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) err.push(m.text()); });
+  pg.on('response', r => { if (r.status() === 404) err.push('404 ' + r.url()); });
+  await pg.route(/supabase\.co/, r => r.abort()); // ni envoi ni récupération en ligne : le test ne touche jamais à la vraie base
+  if (plat) await pg.route(/three\.min\.js|OrbitControls/, r => r.abort());
+  const brut = partie == null ? null : typeof partie === 'string' ? partie : JSON.stringify(partie);
+  await pg.addInitScript('(' + installer + ')(' + JSON.stringify({ cle: CLE, T0, partie: brut }) + ',' + communs + ')');
+  const pret = async () => {
+    try { await pg.waitForFunction(() => window.__sylveTest && window.__sylveTest.pret()); }
+    catch (e) { throw new Error('le jeu ne finit pas de démarrer' + (err.length ? ' : ' + [...new Set(err)].join(' | ') : ' (' + e.message.split('\n')[0] + ')')); }
+    if (!await pg.evaluate(() => typeof G === 'object' && typeof migrate === 'function' && typeof snapshot === 'function' && typeof saveLocal === 'function')) throw new Error('le jeu n’expose plus G, migrate(), snapshot() ou saveLocal() : le test doit être adapté');
+  };
+  const j = {
+    pg, err, pret,
+    fermer: () => ctx.close(),
+    etat: () => pg.evaluate(() => window.__sylveTest.etat()),
+    recharger: async () => { await pg.reload(); await pret(); },
+    // Force l'écriture, vérifie qu'elle a eu lieu, recharge la page et rend le nouvel état.
+    allerRetour: async () => {
+      const ecrit = await pg.evaluate(() => { localStorage.removeItem('sylve-save-v1'); saveLocal(); return window.__sylveTest.brut(); });
+      if (!ecrit) throw new Error('saveLocal() n’a rien écrit dans localStorage');
+      await j.recharger(); return j.etat();
+    },
+    sansErreur: () => { if (err.length) throw new Error('erreur dans la console : ' + [...new Set(err)].join(' | ')); }
+  };
+  await pg.goto(url + '/?q=0'); await pret();
+  return j;
+}
+// Ouvre une page, déroule l'essai, ferme toujours la page.
+async function avec(partie, plat, f) { let j = null; try { j = await ouvrir(partie, plat); return await f(j); } finally { if (j) await j.fermer().catch(() => {}); } }
+
+// Un échec porte la liste de tous les champs en cause, pas seulement le premier.
+class Echec extends Error { constructor(titre, lignes) { super(titre); this.lignes = lignes || []; } }
+const conclure = (titre, lignes) => { if (lignes.length) throw new Echec(lignes.length + ' ' + titre, lignes); };
+
+// Compare deux états champ par champ. Rend les lignes d'écart. sens : ne signale pas les champs apparus après.
+function ecarts(avant, apres, sens) {
+  const l = [], vus = new Set();
+  for (const [ch, v] of O.feuilles(avant)) {
+    vus.add(ch);
+    const r = O.lire(apres, ch);
+    if (!r.la) l.push(`${ch} : présent avant (${dire(v)}), absent après`);
+    else if (CHANGE.some(m => O.couvre(m, ch))) { if (O.type(v) !== O.type(r.v)) l.push(`${ch} : type attendu ${O.type(v)}, obtenu ${O.type(r.v)} (${dire(r.v)})`); }
+    else if (!O.egal(v, r.v)) l.push(`${ch} : attendu ${dire(v)}, obtenu ${dire(r.v)}`);
+  }
+  if (!sens) for (const [ch, v] of O.feuilles(apres)) if (!vus.has(ch) && !O.lire(avant, ch).la) l.push(`${ch} : absent avant, apparu après (${dire(v)})`);
+  return l;
+}
+
+// Partie avancée fabriquée à partir des catalogues du jeu : tous les champs connus y ont une valeur qui n'est pas celle de départ.
+function partieAvancee(C, chantier) {
+  const iR = C.milieux.indexOf(C.renouveau), unl = C.milieux.slice(0, Math.max(3, iR + 1)), pl = C.plantes.filter(p => unl.includes(p.biome)), an = C.animaux.filter(a => unl.includes(a.biome));
+  const mode = C.modes.find(m => m !== NEUVE.mode) || C.modes[0];
+  const p = {
+    v: C.version, t: T0, seve: 9000000.5, rec: 3000000.25, emerv: 500.75, total: 400000000.5, time: 1234.5, life: 50000000.5, humus: 3, humusAll: 5, terreau: 2, runs: 2,
+    bought: Object.fromEntries(pl.map((x, i) => [x.id, 5 + i % 7])), gifts: Object.fromEntries(pl.slice(0, 2).map((x, i) => [x.id, i + 1])),
+    unl, seen: unl.slice(0, 2), proj: chantier && C.milieux[unl.length] ? { b: C.milieux[unl.length], p: .4 } : null,
+    enc: { next: 77.5, pending: { id: an[0].id, r: 1 }, pity: 4, seen: { [an[0].id]: 2, [an[1].id]: 6 }, buffs: [{ b: [unl[1]], m: 2, until: 99999.5 }], outings: 3, coll: .0425 },
+    obj: { s: 2, done: C.objectifs.slice(0, 1), obs: 5, sorties: 2 }, nodes: C.savoirs.slice(0, 3), read: [pl[0].id, an[0].id, unl[1]],
+    pest: { id: pl[1].id, left: 55.5, dead: 3.25 }, pestT: 12.5, rainT: 7.25, uid: 'essai-sauvegarde', fast: true, mode, tipT: 30.5, tipA: 1,
+    deg: { [unl[1]]: { left: null }, [unl[2]]: { left: 44.5 } }
+  };
+  const fusion = (a, b) => { for (const k of Object.keys(b)) { if (O.objet(b[k]) && O.objet(a[k])) fusion(a[k], b[k]); else a[k] = O.copie(b[k]); } return a; };
+  return fusion(p, EXEMPLES(unl));
+}
+
+// =====================================================================================================
+// Les cas.
+// =====================================================================================================
+let C = null, NEUVE = null; // catalogues du jeu et état d'une partie neuve (les valeurs par défaut), lus une fois
+
+// Cas 1 et 6 : ce qui est en mémoire avant l'enregistrement est en mémoire après le rechargement.
+// La partie d'essai elle-même doit d'abord se retrouver entière dans le jeu : un champ écarté à cette première lecture ne se verrait plus ensuite.
+const allerRetourSimple = plat => { const posee = partieAvancee(C, true); return avec(posee, plat, async j => {
+  if (await j.pg.evaluate(() => document.body.classList.contains('flat')) !== !!plat) throw new Error(plat ? 'la 3D a démarré alors qu’elle devait manquer' : 'la 3D n’a pas démarré');
+  const avant = await j.etat(), apres = await j.allerRetour();
+  delete posee.v; // version de la sauvegarde, écrite par snapshot() : elle ne fait pas partie de l'état
+  conclure('champ(s) différent(s) après un enregistrement et un rechargement', ecarts(posee, avant, true).map(x => 'à la lecture de la partie d’essai, ' + x).concat(ecarts(avant, apres)));
+  j.sansErreur();
+  return O.feuilles(avant).length + ' champs comparés';
+}); };
+
+// Cas 2 : chaque champ reçoit une valeur d'essai et doit la retrouver. C'est ce cas qui attrape un oubli dans migrate().
+const sentinelle = () => avec(partieAvancee(C, true), true, async j => {
+  const depart = await j.pg.evaluate(() => window.__sylveTest.brut());
+  const res = await j.pg.evaluate(([s, f]) => window.__sylveTest.sentinelles(s, f), [SENTINELLES, FIXES]), l = [];
+  for (const r of res) {
+    if (r.ok) continue;
+    if (r.type === 'nul') { if (!NULS_ADMIS.some(m => O.couvre(m, r.ch))) l.push(`${r.ch} : vaut null dans la partie d’essai, impossible à vérifier (donner un exemple dans EXEMPLES, ou l’admettre dans NULS_ADMIS)`); }
+    else if (r.type === 'objet') l.push(`${r.ch} : objet vide dans la partie d’essai, impossible à vérifier (donner un exemple dans EXEMPLES)`);
+    else if (r.type === 'invalide' || !r.essais) l.push(`${r.ch} : valeur de type ${r.type} dans la partie d’essai, aucune valeur d’essai possible`);
+    else {
+      const perdu = r.obtenu === '§absent' ? 'le champ disparaît' : 'defaut' in r && O.egal(r.defaut, r.obtenu) ? 'le champ retombe à sa valeur par défaut' : 'le champ revient modifié';
+      l.push(`${r.ch} : ${perdu} au chargement (envoyé ${dire(r.envoye)}, obtenu ${r.obtenu === '§absent' ? 'rien' : dire(r.obtenu)}, ${r.essais} valeur(s) essayée(s))${r.erreur ? ' ; migrate() a levé : ' + r.erreur : ''}. Est-il recopié par migrate() dans js/jeu/sauvegarde.js ? S’il l’est, une règle du chargement refuse ces valeurs : en proposer dans SENTINELLES, ou un point de départ plausible dans EXEMPLES`);
+    }
+  }
+  // Puis en vrai : toutes les valeurs retenues sont placées dans la partie, enregistrées, et relues après rechargement.
+  const bons = res.filter(r => r.ok && !CHANGE.some(m => O.couvre(m, r.ch)));
+  const essai = async liste => {
+    const attendu = await j.pg.evaluate(p => window.__sylveTest.poser(p), liste.map(r => [r.ch, r.envoye])), apres = await j.allerRetour();
+    return liste.filter(r => !O.egal(O.lire(attendu, r.ch).v, O.lire(apres, r.ch).v)).map(r => ({ r, attendu: lu(attendu, r.ch), obtenu: lu(apres, r.ch) }));
+  };
+  let rates = await essai(bons), seuls = 0;
+  // Deux valeurs d'essai peuvent se gêner (un chantier vers un milieu que l'autre valeur vient d'ouvrir) : un champ en cause est repris seul.
+  if (rates.length <= 12) {
+    const repris = [];
+    for (const x of rates) {
+      await j.pg.evaluate(b => window.__sylveTest.remplacer(b), depart); await j.recharger();
+      repris.push(...await essai([x.r])); seuls++;
+    }
+    rates = repris;
+  }
+  for (const x of rates) l.push(`${x.r.ch} : perdu après un vrai rechargement (attendu ${x.attendu}, obtenu ${x.obtenu})`);
+  conclure('champ(s) perdu(s) au chargement', l);
+  j.sansErreur();
+  return `${res.filter(r => r.ok).length} champs éprouvés un par un, ${bons.length} ensemble par un vrai rechargement` + (seuls ? `, ${seuls} repris seul(s)` : '');
+});
+
+// Cas 3 : à travers un Renouveau. Chaque champ est classé ; ce qui doit survivre survit, le reste revient à sa valeur de départ.
+const renouveau = () => avec(partieAvancee(C, false), true, async j => {
+  const l = [], listes = { SURVIT, RECALCULE: Object.keys(RECALCULE), REMIS_A_ZERO, FIXES, CHANGE };
+  // Un champ qui doit survivre mais vaut encore sa valeur de départ ne prouverait rien : il reçoit d'abord une valeur d'essai.
+  let avant = await j.etat();
+  const ternes = O.feuilles(avant).filter(([ch, v]) => SURVIT.some(m => O.couvre(m, ch)) && O.lire(NEUVE, ch).la && O.egal(O.lire(NEUVE, ch).v, v)).map(x => x[0]);
+  if (ternes.length) {
+    const s = await j.pg.evaluate(([p, f, c]) => window.__sylveTest.sentinelles(p, f, c), [SENTINELLES, FIXES, ternes]);
+    for (const r of s.filter(r => !r.ok)) l.push(`${r.ch} : déclaré dans SURVIT, mais aucune valeur d’essai ne passe le chargement (voir le cas « sentinelle »)`);
+    avant = await j.pg.evaluate(p => window.__sylveTest.poser(p), s.filter(r => r.ok).map(r => [r.ch, r.envoye]));
+  }
+  const r = await j.pg.evaluate(() => window.__sylveTest.renouveau());
+  if (!r.possible || !(r.gain >= 1)) throw new Error(`le Renouveau est impossible avec la partie d’essai (canRenew() = ${r.possible}, gain = ${r.gain}) : adapter partieAvancee()`);
+  // Deux appels : le premier arme le bouton, le second confirme. La scène se passe d'un clic, puis la page se recharge seule.
+  await j.pg.evaluate(() => { renew(); renew(); });
+  await j.pg.waitForFunction(() => !document.getElementById('renouv').hidden && typeof document.getElementById('renouvPasse').onclick === 'function');
+  await Promise.all([j.pg.waitForEvent('framenavigated'), j.pg.evaluate(() => document.getElementById('renouvPasse').click())]);
+  await j.pg.waitForLoadState('load'); await j.pret();
+  const apres = await j.etat();
+
+  // 1. chaque champ, avant comme après, est classé une fois et une seule
+  const tous = new Map();
+  for (const e of [NEUVE, avant, apres]) for (const [ch] of O.feuilles(e)) tous.set(ch, 1);
+  const nonClasses = new Set();
+  for (const ch of tous.keys()) {
+    const ou = Object.keys(listes).filter(n => listes[n].some(m => O.couvre(m, ch)));
+    if (!ou.length) nonClasses.add(ch);
+    else if (ou.length > 1) l.push(`${ch} : classé à la fois dans ${ou.join(' et ')}`);
+  }
+  for (const ch of nonClasses) l.push(`${ch} : champ non classé. Survit-il au Renouveau ? L’ajouter à SURVIT (ou RECALCULE) ou à REMIS_A_ZERO, en tête de tests/sauvegarde.js, et le traiter dans renew() (js/jeu/renouveau.js) s’il doit survivre`);
+  // 2. une déclaration qui ne désigne plus rien est signalée
+  for (const n of Object.keys(listes)) for (const m of listes[n]) if (![...tous.keys()].some(ch => O.couvre(m, ch))) l.push(`${m} : déclaré dans ${n}, mais ce champ n’existe plus dans l’état`);
+  // 3. chaque champ a le sort déclaré
+  for (const ch of tous.keys()) {
+    const a = O.lire(avant, ch), b = O.lire(apres, ch), n = O.lire(NEUVE, ch);
+    if (SURVIT.some(m => O.couvre(m, ch))) {
+      if (!a.la && b.la && !(n.la && O.egal(n.v, b.v))) l.push(`${ch} : doit survivre au Renouveau, absent avant, apparu après (${dire(b.v)})`);
+      else if (a.la && !b.la) l.push(`${ch} : doit survivre au Renouveau, attendu ${dire(a.v)}, obtenu rien : est-il recopié par renew() ?`);
+      else if (a.la && !O.egal(a.v, b.v)) l.push(`${ch} : doit survivre au Renouveau, attendu ${dire(a.v)}, obtenu ${dire(b.v)}${n.la && O.egal(n.v, b.v) ? ' (sa valeur par défaut)' : ''} : est-il recopié par renew() dans js/jeu/renouveau.js ?`);
+    } else if (FIXES.some(m => O.couvre(m, ch))) {
+      if (a.la && (!b.la || !O.egal(a.v, b.v))) l.push(`${ch} : champ fixe, attendu ${dire(a.v)}, obtenu ${b.la ? dire(b.v) : 'rien'}`);
+    } else if (REMIS_A_ZERO.some(m => O.couvre(m, ch))) {
+      if (!n.la && b.la) l.push(`${ch} : doit être remis à zéro au Renouveau, obtenu ${dire(b.v)} alors qu’une partie neuve ne l’a pas`);
+      else if (n.la && !b.la) l.push(`${ch} : doit revenir à sa valeur de départ ${dire(n.v)} au Renouveau, obtenu rien`);
+      else if (n.la && !O.egal(n.v, b.v)) l.push(`${ch} : doit revenir à sa valeur de départ au Renouveau, attendu ${dire(n.v)}, obtenu ${dire(b.v)}`);
+    } else if (CHANGE.some(m => O.couvre(m, ch)) && a.la && (!b.la || O.type(a.v) !== O.type(b.v))) l.push(`${ch} : type attendu ${O.type(a.v)}, obtenu ${b.la ? O.type(b.v) : 'rien'}`);
+  }
+  // 4. les champs recalculés : valeur attendue quand le test connaît la règle, sinon présence et valeur autre que celle de départ
+  for (const m of Object.keys(RECALCULE)) {
+    const f = RECALCULE[m], b = O.lire(apres, m);
+    if (f) {
+      const v = f(avant, r.gain), proche = typeof v === 'number' && typeof b.v === 'number' ? Math.abs(b.v - v) <= 1e-9 * Math.max(1, Math.abs(v)) : O.egal(v, b.v);
+      if (!b.la || !proche) l.push(`${m} : recalculé au Renouveau, attendu ${dire(v)}, obtenu ${b.la ? dire(b.v) : 'rien'}`);
+    } else {
+      const f2 = O.feuilles(apres).filter(([ch]) => O.couvre(m, ch));
+      if (!f2.length) l.push(`${m} : recalculé au Renouveau, attendu un contenu, obtenu rien`);
+      else if (f2.every(([ch, v]) => O.lire(NEUVE, ch).la && O.egal(O.lire(NEUVE, ch).v, v))) l.push(`${m} : recalculé au Renouveau, attendu un contenu tiré de ${lu(avant, m)}, obtenu la valeur de départ ${lu(apres, m)} : est-il traité par renew() dans js/jeu/renouveau.js ?`);
+    }
+  }
+  conclure('champ(s) en défaut à travers le Renouveau', l);
+  j.sansErreur();
+  const n = m => [...tous.keys()].filter(ch => m.some(x => O.couvre(x, ch))).length;
+  return `${n(SURVIT)} champs conservés, ${Object.keys(RECALCULE).length} recalculés, ${n(REMIS_A_ZERO)} remis à zéro, gain de ${r.gain} Humus`;
+});
+
+// Cas 4 : une sauvegarde ancienne, incomplète ou illisible donne une partie saine.
+// Rend les lignes de défaut d'un état : clé de fresh() manquante, NaN, undefined, null inattendu, nombre négatif.
+function defauts(e) {
+  const l = [];
+  for (const [ch, v] of O.feuilles(NEUVE)) {
+    const r = O.lire(e, ch);
+    if (!r.la) l.push(`${ch} : clé d’une partie neuve absente de l’état`);
+    else if (v !== null && r.v !== null && O.type(v) !== O.type(r.v)) l.push(`${ch} : type attendu ${O.type(v)}, obtenu ${O.type(r.v)} (${dire(r.v)})`);
+  }
+  for (const [ch, v] of O.feuilles(e, 'tout')) {
+    if (O.type(v) === 'invalide') l.push(`${ch} : valeur invalide ${v.slice(1)}`);
+    else if (typeof v === 'number' && v < 0) l.push(`${ch} : nombre négatif ${v}`);
+    else if (v === null && O.lire(NEUVE, ch).v !== null && !NULS_ADMIS.some(m => O.couvre(m, ch))) l.push(`${ch} : null inattendu`);
+  }
+  return l;
+}
+const ancienne = (brut, plat, corrompue) => avec(brut, plat, async j => {
+  const l = defauts(await j.etat()).map(x => 'au chargement, ' + x);
+  // L'horloge tourne quelques pas : un NaN né d'un champ manquant se propage dès le premier calcul de production.
+  const t0 = await j.pg.evaluate(() => { window.__sylveTest.horloge = true; return G.time; });
+  await j.pg.waitForFunction(t => !(G.time <= t + .5), t0);
+  await j.pg.waitForFunction(() => document.getElementById('load').hidden);
+  await j.pg.evaluate(() => { window.__sylveTest.horloge = false; });
+  l.push(...defauts(await j.etat()).map(x => 'après quelques pas d’horloge, ' + x));
+  const mise = await j.pg.evaluate(() => localStorage.getItem('sylve-save-corrupt'));
+  if (corrompue && mise !== brut) l.push('la sauvegarde illisible n’a pas été mise de côté sous « sylve-save-corrupt »');
+  if (!corrompue && mise !== null) l.push('la sauvegarde a été jugée illisible et mise de côté');
+  l.push(...defauts(await j.allerRetour()).map(x => 'après un enregistrement et un rechargement, ' + x));
+  conclure('défaut(s) dans l’état', l);
+  j.sansErreur();
+  return 'état sain au chargement, après quelques pas d’horloge et après un rechargement';
+});
+
+// Cas 5 : la plus grosse sauvegarde plausible tient sous la limite du serveur. Sans 3D : la taille n'en dépend pas, et la page n'a pas à planter des milliers de pieds.
+const taille = () => avec(partieAvancee(C, false), true, async j => {
+  const c = await j.pg.evaluate(() => window.__sylveTest.complete());
+  await j.pg.evaluate(b => window.__sylveTest.remplacer(b), c.brut); await j.recharger();
+  const e = await j.allerRetour(), n = await j.pg.evaluate(() => window.__sylveTest.octets());
+  // la partie relue doit être aussi complète que celle fabriquée, sinon la mesure ne vaut rien
+  const l = [], compte = (ch, attendu) => { const v = O.lire(e, ch).v, k = Array.isArray(v) ? v.length : Object.keys(v || {}).length; if (k !== attendu) l.push(`${ch} : ${attendu} entrées attendues dans la partie complète, ${k} relues`); };
+  compte('unl', c.milieux); compte('bought', c.plantes); compte('gifts', c.plantes); compte('enc.seen', c.animaux); compte('nodes', C.savoirs.length); compte('read', c.milieux + c.plantes + c.animaux);
+  if (n > TAILLE_MAX) l.push(`sauvegarde de ${n} octets : au-dessus de la marge de ${TAILLE_MAX} octets (le serveur refuse au-delà de ${TAILLE_SERVEUR})`);
+  conclure('défaut(s) sur la taille', l);
+  j.sansErreur();
+  return `${n} octets, pour une marge fixée à ${TAILLE_MAX} et une limite du serveur à ${TAILLE_SERVEUR}`;
+});
+
+(async () => {
+  let rate = 0;
+  const cas = async (nom, f) => {
+    if (SEULS && NEUVE && !SEULS.test(nom)) return;
+    const d = Date.now();
+    try { const r = await f(); console.log(`réussi : ${nom} (${r}, ${((Date.now() - d) / 1000).toFixed(1)} s)`); }
+    catch (e) { rate++; console.error(`ÉCHEC  : ${nom} : ${e.message}` + (e.lignes ? e.lignes.slice(0, 40).map(x => '\n    ' + x).join('') + (e.lignes.length > 40 ? `\n    … et ${e.lignes.length - 40} autre(s)` : '') : '')); }
+  };
+  try {
+    await new Promise(f => serveur.listen(0, f));
+    url = 'http://localhost:' + serveur.address().port;
+    nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+    // Partie neuve : donne les catalogues et les valeurs par défaut. Sans elle, aucun autre cas n'a de sens.
+    await cas('partie neuve, lecture des valeurs par défaut', () => avec(null, true, async j => { C = await j.pg.evaluate(() => window.__sylveTest.catalogue()); NEUVE = await j.etat(); const l = defauts(NEUVE); conclure('défaut(s) dans une partie neuve', l); j.sansErreur(); return O.feuilles(NEUVE).length + ' champs'; }));
+    if (!NEUVE) throw new Error('le jeu ne démarre pas : les autres cas ne peuvent pas être joués');
+    const t = T0 - 7200000; // anciennes sauvegardes : deux heures d'absence, pour passer aussi par les gains hors ligne
+    await cas('aller-retour simple', () => allerRetourSimple(false));
+    await cas('sentinelle sur chaque champ', sentinelle);
+    await cas('aller-retour par le Renouveau', renouveau);
+    await cas('ancienne sauvegarde à champs manquants', () => ancienne(JSON.stringify({ v: 1, t, seve: 1500, total: 2500, bought: { [C.plantes[0].id]: 4 } }), true));
+    await cas('ancienne sauvegarde, forme de tests/navigateur.js', () => ancienne(JSON.stringify({ v: 3, t, seve: 9e6, rec: 3e6, emerv: 500, total: 4e8, time: 100, bought: { trefle: 20, sauge: 15, roseau: 9 }, unl: ['friche', 'prairie', 'mare'], seen: [], humus: 3, humusAll: 3, runs: 1, nodes: [], mode: 'paisible' }), true));
+    await cas('sauvegarde vide', () => ancienne('{}', true));
+    await cas('sauvegarde corrompue', () => ancienne('{"v":3,"seve":12,"bought":{"tref', true, true));
+    await cas('taille de la sauvegarde d’une partie complète', taille);
+    await cas('aller-retour simple, sans 3D', () => allerRetourSimple(true));
+  } catch (e) { rate++; console.error('ÉCHEC  : ' + e.message); }
+  finally {
+    // navigateur et serveur fermés dans tous les cas
+    if (nav) await nav.close().catch(() => {});
+    await new Promise(f => serveur.close(f));
+  }
+  process.exit(rate ? 1 : 0);
+})();

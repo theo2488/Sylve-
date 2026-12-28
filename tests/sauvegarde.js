@@ -425,6 +425,23 @@ const renouveau = () => avec(partieAvancee(C, false), true, async j => {
   return `${n(SURVIT)} champs conservés, ${Object.keys(RECALCULE).length} recalculés, ${n(REMIS_A_ZERO)} remis à zéro, gain de ${r.gain} Humus`;
 });
 
+// Cas 4 bis : des valeurs aberrantes (nombre de cycles non entier, rencontre en attente mal formée, collection illisible,
+// effets périmés) ne bloquent pas le démarrage, ne faussent pas la sève, et la partie est bien reprise (pas remplacée par une partie neuve).
+const aberrante = () => avec(JSON.stringify({ v: 3, t: T0, seve: 9e6, rec: 3e6, emerv: 500, total: 4e8, time: 5000, bought: { trefle: 20, sauge: 15 }, unl: ['friche', 'prairie', 'mare', 'bocage'], humus: 3, humusAll: 3, runs: 1.5,
+  deg: { prairie: { left: -5 } }, enc: { next: null, pending: { id: 'machaon', r: 99 }, pity: -3, seen: null, coll: 'x', outings: 'a', buffs: [{ b: ['prairie'], m: 2 }, { b: ['prairie'], m: 2, until: 10 }, { b: ['prairie', 'inconnu'], m: 2, until: 9000 }] } }), true, async j => {
+  const l = defauts(await j.etat()).map(x => 'au chargement, ' + x);
+  const e = await j.pg.evaluate(() => ({ seve: G.seve, runs: G.runs, pend: G.enc.pending, buffs: G.enc.buffs, coll: G.enc.coll }));
+  if (!(e.seve >= 9e6)) l.push('la partie n’a pas été reprise (sève ' + e.seve + ', attendu au moins 9e6)');
+  if (e.runs !== 1) l.push('runs : attendu 1 (arrondi), obtenu ' + e.runs);
+  if (e.pend !== null) l.push('enc.pending : une rencontre de rareté inconnue devait être écartée');
+  if (e.coll !== 0) l.push('enc.coll : attendu 0, obtenu ' + e.coll);
+  if (e.buffs.length !== 1 || e.buffs[0].b.length !== 1) l.push('enc.buffs : seul l’effet encore en cours devait rester, sans milieu inconnu (obtenu ' + JSON.stringify(e.buffs) + ')');
+  l.push(...defauts(await j.allerRetour()).map(x => 'après un enregistrement et un rechargement, ' + x));
+  conclure('défaut(s) avec des valeurs aberrantes', l);
+  j.sansErreur();
+  return 'partie reprise, valeurs remises en forme, effets périmés effacés';
+});
+
 // Cas 4 : une sauvegarde ancienne, incomplète ou illisible donne une partie saine.
 // Rend les lignes de défaut d'un état : clé de fresh() manquante, NaN, undefined, null inattendu, nombre négatif.
 function defauts(e) {
@@ -495,6 +512,7 @@ const taille = () => avec(partieAvancee(C, false), true, async j => {
     await cas('ancienne sauvegarde, forme de tests/navigateur.js', () => ancienne(JSON.stringify({ v: 3, t, seve: 9e6, rec: 3e6, emerv: 500, total: 4e8, time: 100, bought: { trefle: 20, sauge: 15, roseau: 9 }, unl: ['friche', 'prairie', 'mare'], seen: [], humus: 3, humusAll: 3, runs: 1, nodes: [], mode: 'paisible' }), true));
     await cas('sauvegarde vide', () => ancienne('{}', true));
     await cas('sauvegarde corrompue', () => ancienne('{"v":3,"seve":12,"bought":{"tref', true, true));
+    await cas('sauvegarde aux valeurs aberrantes', aberrante);
     await cas('taille de la sauvegarde d’une partie complète', taille);
     await cas('aller-retour simple, sans 3D', () => allerRetourSimple(true));
   } catch (e) { rate++; console.error('ÉCHEC  : ' + e.message); }

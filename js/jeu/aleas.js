@@ -8,7 +8,7 @@ function rainTick(dt) {
   G.rainT += dt;
   if (G.rainT < SKILL.pluie[0]) return;
   G.rainT = 0;
-  G.enc.buffs.push({ b: ORDER.slice(), m: SKILL.pluie[2], until: G.time + SKILL.pluie[1] });
+  G.enc.buffs = G.enc.buffs.filter(x => x.until > G.time).concat([{ b: ORDER.slice(), m: SKILL.pluie[2], until: G.time + SKILL.pluie[1] }]); // les pluies passées s'effacent
   scene3('pluie', SKILL.pluie[1]);
   toast("Pluie d'été", `Toute la parcelle produit ×${SKILL.pluie[2]} pendant ${SKILL.pluie[1]} s.`, 'Compris', null);
 }

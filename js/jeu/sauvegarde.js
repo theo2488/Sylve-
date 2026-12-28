@@ -12,7 +12,7 @@ function migrate(s) {
   const n = fresh(), fin = (x, d) => Number.isFinite(+x) && +x >= 0 ? +x : d;
   for (const k of ['seve', 'rec', 'emerv', 'total', 'time', 'life', 'humus', 'humusAll', 'terreau', 'runs', 'pestT', 'rainT']) n[k] = fin(s[k], 0);
   for (const id in s.bought || {}) if (byId[id] && byId[id].kind === 'plante') n.bought[id] = Math.min(CAP, Math.floor(fin(s.bought[id], 0)));
-  n.terreau = Math.min(200, Math.floor(n.terreau));
+  n.terreau = Math.min(200, Math.floor(n.terreau)); n.runs = Math.floor(n.runs);
   if (s.obj && typeof s.obj === 'object') n.obj = { s: Math.min(30, Math.floor(fin(s.obj.s, 0))), done: (Array.isArray(s.obj.done) ? s.obj.done : []).filter(k => GOALS[k]), obs: fin(s.obj.obs, 0), sorties: fin(s.obj.sorties, 0) };
   for (const id in s.gifts || {}) if (byId[id] && byId[id].kind === 'plante') n.gifts[id] = Math.min(60, Math.floor(fin(s.gifts[id], 0)));
   n.unl = ['friche'].concat((Array.isArray(s.unl) ? s.unl : []).filter(b => ORDER.includes(b) && b !== 'friche'));
@@ -21,13 +21,19 @@ function migrate(s) {
   n.read = (Array.isArray(s.read) ? s.read : []).filter(id => byId[id]);
   if (s.proj && ORDER.includes(s.proj.b) && !n.unl.includes(s.proj.b)) n.proj = { b: s.proj.b, p: Math.min(1, fin(s.proj.p, 0)) };
   if (s.pest && byId[s.pest.id]) n.pest = { id: s.pest.id, left: fin(s.pest.left, 0), dead: fin(s.pest.dead, 0) };
-  n.enc = Object.assign(newEnc(), s.enc && typeof s.enc === 'object' ? s.enc : {});
-  n.enc.buffs = Array.isArray(n.enc.buffs) ? n.enc.buffs.filter(x => x && Array.isArray(x.b) && Number.isFinite(x.m)) : [];
-  if (n.enc.pending && !byId[n.enc.pending.id]) n.enc.pending = null;
+  // Rencontres : chaque champ est contrôlé un par un (une valeur abîmée ne doit ni bloquer le démarrage ni fausser la sève).
+  const e = s.enc && typeof s.enc === 'object' ? s.enc : {};
+  n.enc = newEnc();
+  n.enc.next = fin(e.next, n.enc.next); n.enc.pity = Math.floor(fin(e.pity, 0)); n.enc.outings = Math.floor(fin(e.outings, 0)); n.enc.coll = fin(e.coll, 0);
+  if (e.seen && typeof e.seen === 'object' && !Array.isArray(e.seen)) for (const id in e.seen) { const k = Math.floor(fin(e.seen[id], 0)); if (byId[id] && byId[id].kind === 'animal' && k > 0) n.enc.seen[id] = k; }
+  // effets temporaires : on ne garde que ceux qui courent encore (les périmés faisaient grossir la sauvegarde sans fin)
+  n.enc.buffs = (Array.isArray(e.buffs) ? e.buffs : []).filter(x => x && Array.isArray(x.b) && Number.isFinite(x.m) && x.m > 0 && Number.isFinite(x.until) && x.until > n.time).map(x => ({ b: x.b.filter(b => ORDER.includes(b)), m: x.m, until: x.until })).slice(-40);
+  const q = e.pending;
+  if (q && typeof q === 'object' && byId[q.id] && byId[q.id].kind === 'animal' && Number.isInteger(q.r) && q.r >= 0 && q.r < RAR.length) n.enc.pending = { id: q.id, r: q.r };
   n.uid = typeof s.uid === 'string' ? s.uid : null; n.fast = !!s.fast;
   n.mode = MODES[s.mode] ? s.mode : 'equilibre';
   n.tipT = Math.min(TIP.time, fin(s.tipT, 0)); n.tipA = Math.min(3, Math.floor(fin(s.tipA, 0)));
-  for (const b in s.deg || {}) if (ORDER.includes(b)) n.deg[b] = { left: s.deg[b] && Number.isFinite(s.deg[b].left) ? s.deg[b].left : null };
+  for (const b in s.deg || {}) if (ORDER.includes(b)) n.deg[b] = { left: s.deg[b] && Number.isFinite(s.deg[b].left) && s.deg[b].left >= 0 ? s.deg[b].left : null };
   n.agr = agrMigre(s.agr, n);
   n.t = fin(s.t, 0);
   return n;

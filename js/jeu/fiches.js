@@ -29,13 +29,13 @@ function projFiche(b) {
   const P = PROJ[b], st = projState(b);
   let act = '';
   if (st === 'run') act = `<div class="bar" style="margin-top:.75rem"><i style="transform:scaleX(${G.proj.p.toFixed(3)});background:linear-gradient(90deg,#8fd05a,#c6e06a)"></i></div><p class="note">Travaux en cours : ${fr(G.proj.p * 100)} %</p>`;
-  else if (st === 'hidden') act = `<p class="note">Ce chantier se débloque à ${big(P.reveal)} sève récoltée (${big(G.total)} pour l'instant).</p>`;
+  else if (st === 'hidden') act = `<p class="note">Ce chantier se lance à ${big(projSeuil(b))} sève récoltée depuis le début de la partie (${big(G.total)} pour l'instant). Il ne coûte rien.</p>`;
   else if (st === 'ready') act = `<button class="go" type="button" data-start="${b}" ${canStart(b) ? '' : 'disabled style="opacity:.5;cursor:not-allowed"'}>${P.cine ? 'Remonter le temps' : 'Lancer les travaux'}</button>`;
   else if (st === 'wait') act = `<p class="note">Termine d'abord le chantier précédent.</p>`;
   return `<h2 id="fN">${esc(P.t)}</h2><p class="latin">Pour révéler : ${esc(bName(b))}</p>
     <div class="sec"><h3>${P.cine ? 'Ce qui se passe' : 'Ce que tu fais'}</h3><p>${esc(P.what)}</p></div>
     <div class="sec"><h3>Pourquoi</h3><p>${esc(P.why)}</p></div>
-    ${P.cine ? '' : `<div class="sec"><h3>Coût</h3><div class="gain"><div>Sève<b style="color:${SV.S}">${big(projCost(b)[0])}</b></div><div>Récoltes<b style="color:${SV.A}">${big(projCost(b)[1])}</b></div></div><p class="note">Durée des travaux : ${fr(projDur(b))} s.</p></div>`}
+    ${P.cine ? '' : `<div class="sec"><h3>Pour le lancer</h3><div class="gain"><div>Sève récoltée<b style="color:${SV.S}">${big(projSeuil(b))}</b></div><div>Coût<b>Aucun</b></div></div><p class="note">Durée des travaux : ${fr(projDur(b))} s.</p></div>`}
     ${act}`;
 }
 function openProject(b) {

@@ -17,7 +17,7 @@ const SAVOIRS = {
   humus_vivant: ['Humus vivant', 'La friche, la prairie et la mare produisent deux fois plus de sève. Idéal pour repartir vite après un Renouveau.'],
   mycorhize: ['Réseau mycorhizien', 'Chaque espèce de plante présente augmente toute la sève de 1 %.'],
   dormance: ['Dormance', 'Hors ligne, la parcelle produit à 50 % pendant 12 h, au lieu de 25 % pendant 8 h.'],
-  succession: ['Succession rapide', 'Les chantiers coûtent 30 % de moins et durent deux fois moins longtemps.'],
+  succession: ['Succession rapide', 'Les chantiers demandent 30 % de sève récoltée en moins et durent deux fois moins longtemps.'],
   recolte: ['Récolte raisonnée', 'Les récoltes augmentent de 50 %.'],
   pepiniere: ['Pépinière', 'Les plantes coûtent 20 % de sève en moins.'],
   pluie: ['Pluie d’été', 'Toutes les 20 min de jeu, une averse multiplie la sève par 5 pendant 1 min.'],

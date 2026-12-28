@@ -5,15 +5,17 @@
   // Sève par minute et par point de Soutien : petites valeurs au début, croissance par biome.
   const TIER = { friche: .1, prairie: .3, mare: 1, bocage: 3, foret: 8, ripisylve: 20, tourbiere: 50, marais: 100, montagne: 200 };
   // Chantiers : chaque milieu se gagne par une intervention humaine (sauf la montagne).
+  // Chantiers. reveal : sève totale récoltée depuis le début de la partie à partir de laquelle le chantier se lance.
+  // Un chantier ne coûte rien : acheter des plantes ne retarde donc jamais le suivant (déc. 2026 ; avant, il prélevait de la sève et des récoltes).
   const PROJ = {
-    prairie: { t: 'Semer une prairie fleurie', reveal: 20, cost: [30, 0], dur: 20, what: "Semer un mélange de graines de fleurs sauvages d'origine locale sur une partie de la friche.", why: "Les fleurs nourrissent les pollinisateurs, et les graminées protègent le sol de l'érosion." },
-    mare: { t: 'Creuser la mare', reveal: 250, cost: [200, 60], dur: 30, what: "Creuser une dépression aux berges en pente douce, puis la laisser se remplir avec l'eau de pluie.", why: "Des berges douces laissent entrer et sortir les amphibiens, et les plantes de berge s'y installent." },
-    bocage: { t: 'Planter une haie', reveal: 3000, cost: [1800, 600], dur: 40, what: "Planter une haie de plusieurs essences locales : aubépine, noisetier, sureau et prunellier.", why: "Une haie diversifiée coupe le vent, freine le ruissellement et abrite les auxiliaires des cultures." },
-    foret: { t: 'Planter une forêt', reveal: 50000, cost: [24000, 10000], dur: 45, what: "Planter de jeunes chênes et hêtres, protégés par des manchons contre la dent du gibier.", why: "Les arbres stockent du carbone pendant des siècles et rafraîchissent le sol sous leur couvert." },
-    ripisylve: { t: 'Renaturer la rivière', reveal: 1.2e6, cost: [500000, 180000], dur: 50, what: "Rouvrir le lit de la rivière, lui rendre ses courbes et replanter ses berges.", why: "Une rivière vivante ralentit les crues, filtre l'eau et relie les milieux entre eux." },
-    tourbiere: { t: 'Réhumidifier la tourbière', reveal: 2.5e7, cost: [8e6, 2.8e6], dur: 55, what: "Boucher les fossés de drainage avec de petits barrages de bois pour que l'eau remonte.", why: "Gorgée d'eau, la sphaigne revient et la tourbe recommence à stocker du carbone." },
-    marais: { t: 'Rouvrir le marais à la mer', reveal: 1.1e8, cost: [3.2e7, 1.1e7], dur: 60, what: "Ouvrir une brèche dans la digue et dégager les chenaux, pour que la marée et ses sédiments reviennent dans l'ancien polder.", why: "Les plantes du sel recolonisent la vase et y enfouissent du carbone. Le marais amortit aussi les tempêtes et abrite les jeunes poissons." },
-    montagne: { t: 'Le temps long', reveal: 6e8, cost: [0, 0], dur: 0, cine: true, what: "Aucun chantier humain ne fabrique une montagne. Observe le temps géologique faire son œuvre.", why: "Les montagnes naissent de la collision des plaques tectoniques, sur des dizaines de millions d'années." }
+    prairie: { t: 'Semer une prairie fleurie', reveal: 55, dur: 20, what: "Semer un mélange de graines de fleurs sauvages d'origine locale sur une partie de la friche.", why: "Les fleurs nourrissent les pollinisateurs, et les graminées protègent le sol de l'érosion." },
+    mare: { t: 'Creuser la mare', reveal: 1800, dur: 30, what: "Creuser une dépression aux berges en pente douce, puis la laisser se remplir avec l'eau de pluie.", why: "Des berges douces laissent entrer et sortir les amphibiens, et les plantes de berge s'y installent." },
+    bocage: { t: 'Planter une haie', reveal: 60000, dur: 40, what: "Planter une haie de plusieurs essences locales : aubépine, noisetier, sureau et prunellier.", why: "Une haie diversifiée coupe le vent, freine le ruissellement et abrite les auxiliaires des cultures." },
+    foret: { t: 'Planter une forêt', reveal: 420000, dur: 45, what: "Planter de jeunes chênes et hêtres, protégés par des manchons contre la dent du gibier.", why: "Les arbres stockent du carbone pendant des siècles et rafraîchissent le sol sous leur couvert." },
+    ripisylve: { t: 'Renaturer la rivière', reveal: 3.6e6, dur: 50, what: "Rouvrir le lit de la rivière, lui rendre ses courbes et replanter ses berges.", why: "Une rivière vivante ralentit les crues, filtre l'eau et relie les milieux entre eux." },
+    tourbiere: { t: 'Réhumidifier la tourbière', reveal: 5.2e7, dur: 55, what: "Boucher les fossés de drainage avec de petits barrages de bois pour que l'eau remonte.", why: "Gorgée d'eau, la sphaigne revient et la tourbe recommence à stocker du carbone." },
+    marais: { t: 'Rouvrir le marais à la mer', reveal: 3.3e8, dur: 60, what: "Ouvrir une brèche dans la digue et dégager les chenaux, pour que la marée et ses sédiments reviennent dans l'ancien polder.", why: "Les plantes du sel recolonisent la vase et y enfouissent du carbone. Le marais amortit aussi les tempêtes et abrite les jeunes poissons." },
+    montagne: { t: 'Le temps long', reveal: 5.2e8, dur: 0, cine: true, what: "Aucun chantier humain ne fabrique une montagne. Observe le temps géologique faire son œuvre.", why: "Les montagnes naissent de la collision des plaques tectoniques, sur des dizaines de millions d'années." }
   };
   const yieldS = o => Math.max(o.S, .5) * TIER[o.biome] / 60;      // sève par seconde et par objet
   const PRICE_K = 12, GROWTH = 1.15;
@@ -29,7 +31,7 @@
   // Nombre « effectif » d'une espèce : owned = pieds présents, b = pieds achetés.
   // w et ms : rendement des pieds sauvages et force des paliers, que deux savoirs améliorent.
   const effCount = (owned, b, w, ms) => (Math.max(0, owned - b) * (w || WILD) + b) * Math.pow(ms || MS, level(b));
-  // Récoltes : part de l'Approvisionnement convertie en récoltes (contrainte des chantiers).
+  // Récoltes : part de l'Approvisionnement convertie en récoltes (elles paient les soins et les restaurations).
   const AF = .15;
   // Limite de place par espèce et par achat (voir cap dans js/moteur/scene3.js).
   const CAP = 80;
@@ -69,7 +71,7 @@
     mycorhize: .01,         // par espèce de plante présente
     dormance: [12, .5],     // gains hors ligne : heures, part
     succession: .5,         // durée des chantiers
-    chantiers: .7,          // coût des chantiers (Succession rapide)
+    chantiers: .7,          // seuil de sève des chantiers (Succession rapide)
     recolte: 1.5,           // récoltes
     pepiniere: .8,          // prix des plantes
     pluie: [1200, 60, 5],   // toutes les 20 min de jeu, 60 s, ×5
@@ -100,7 +102,7 @@
     { id: 'printemps', nom: 'Printemps', d: 'rencontres 25 % plus rapprochées', enc: .75 },
     { id: 'ete', nom: 'Été', d: 'récoltes +30 %', rec: 1.3 },
     { id: 'automne', nom: 'Automne', d: 'Émerveillement +50 %', emerv: 1.5 },
-    { id: 'hiver', nom: 'Hiver', d: 'chantiers 15 % moins chers', proj: .85 }
+    { id: 'hiver', nom: 'Hiver', d: 'chantiers 15 % plus rapides', proj: .85 }
   ];
   const seasonAt = t => SEASONS[Math.floor(Math.max(0, t) / SEASON_T) % 4];
   // Rencontres : nom, probabilité, symbole, secondes de production offertes, bonus permanent à la première observation.

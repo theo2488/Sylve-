@@ -11,7 +11,7 @@ Le moteur du jeu, ce sont les **services écosystémiques**, dans la classificat
 | Famille | Ressource en jeu | Rôle |
 |---|---|---|
 | Soutien | **Sève** | Monnaie principale, produite en continu par chaque plante et chaque animal |
-| Approvisionnement | **Récoltes** | Deuxième monnaie, nécessaire pour financer les chantiers |
+| Approvisionnement | **Récoltes** | Deuxième monnaie : elle paie les soins et les restaurations (plus les chantiers, voir § 2) |
 | Régulation | **Équilibre** (%) | Jauge de stabilité du milieu |
 | Culturel | **Émerveillement** | Fréquence et rareté des rencontres (butin), à développer |
 
@@ -30,8 +30,8 @@ Le jeu est **anthropocentré** : chaque nouveau milieu se gagne par une interven
 9. **Montagne** : *Le temps long*. C'est une cinématique, pas un chantier.
 
 Le cycle d'un chantier :
-1. Le chantier est **révélé** quand le total de sève récoltée atteint un seuil.
-2. Il se **lance** contre un coût en sève et en récoltes.
+1. Une barre suit la **sève récoltée depuis le début de la partie** (`G.total`). Elle ne recule jamais : acheter une plante ne la fait pas baisser.
+2. Quand la barre est pleine, le chantier se **lance** d'un clic. Il ne coûte rien (décembre 2026 : avant, il prélevait de la sève et des récoltes, et la barre retombait à chaque achat à la pépinière). Les seuils ont été relevés pour garder la même durée jusqu'à la première montagne. Le savoir « Succession rapide » abaisse le seuil de 30 %.
 3. Il dure de 20 à 60 secondes de **travaux**. Pendant ce temps, les engins se voient au travail ; la mare se creuse et la digue s'ouvre dans le relief lui-même.
 4. À la fin, une vague de lumière part du chantier, la **terre se restaure** de proche en proche et la transition propre au milieu se joue (l'eau qui monte, la rivière qui coule, les plantes qui poussent).
 
@@ -142,14 +142,16 @@ Les valeurs sont dans [`js/economy.js`](../js/economy.js) :
 - paliers : friche 0,1 · prairie 0,3 · mare 1 · bocage 3 · forêt 8 · ripisylve 20 · tourbière 50 · marais 100 · montagne 200 ;
 - prix du premier achat = rendement × 25 ; chaque achat suivant coûte 15 % de plus.
 
-Durée de vie mesurée par `node tools/parties.js` (120 parties, dix profils de joueurs, rencontres et absences comprises), 25 décembre 2026 :
+Durée de vie mesurée par `node tools/parties.js` (120 parties, dix profils de joueurs, rencontres et absences comprises), 28 décembre 2026 :
 
 | Profil | Montagne | Montagne, arbre et 23 animaux | En jours |
 |---|---|---|---|
-| Petites pauses | 1 h 28 | 3 h 16 | 6 |
-| Marathonien | 3 h 01 | 4 h 56 | 1 |
-| Régulier | 2 h 30 | 5 h 00 | 5 |
-| Week-end | 4 h 05 | 7 h 38 | 21 |
+| Petites pauses | 1 h 28 | 3 h 27 | 6 |
+| Marathonien | 1 h 31 | 2 h 43 | 0,3 |
+| Régulier | 3 h 00 | 7 h 45 | 7 |
+| Week-end | 4 h 00 | 5 h 25 | 15 |
+
+Depuis que les chantiers ne coûtent plus rien, les cycles qui suivent un Renouveau rouvrent les milieux plus vite (les récoltes ne les freinent plus).
 
 ## 7. La direction artistique : « heure dorée »
 
@@ -279,7 +281,7 @@ Hors ligne, la parcelle produit à 25 % pendant 8 h au plus (50 % pendant 12 h a
 
 ## Saisons (25 déc. 2026)
 
-Une saison dure 15 min de jeu. Chacune apporte un avantage, aucune ne pénalise : printemps (rencontres 25 % plus rapprochées), été (récoltes +30 %), automne (Émerveillement +50 %), hiver (chantiers 15 % moins chers). Les teintes (ocre des feuillus, conifères verts, neige sur ce qui regarde le ciel) sont calculées dans la composition finale : aucun triangle en plus. En qualité basse, seul l'avantage reste.
+Une saison dure 15 min de jeu. Chacune apporte un avantage, aucune ne pénalise : printemps (rencontres 25 % plus rapprochées), été (récoltes +30 %), automne (Émerveillement +50 %), hiver (chantiers 15 % plus rapides). Les teintes (ocre des feuillus, conifères verts, neige sur ce qui regarde le ciel) sont calculées dans la composition finale : aucun triangle en plus. En qualité basse, seul l'avantage reste.
 
 ## Objectifs du cycle
 

@@ -7,17 +7,17 @@ A = Approvisionnement, R = Régulation, S = Soutien, C = Culturel. VE = A + R + 
 
 ## Biomes (ordre de progression)
 
-| # | Biome | A | R | S | C | Service signature | Perturbation amortie | Chantier pour le révéler | Révélé à (sève récoltée) | Coût (sève · récoltes) |
+| # | Biome | A | R | S | C | Service signature | Perturbation amortie | Chantier pour le révéler | Lancé à (sève récoltée, sans coût) | Durée des travaux |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Friche | 1 | 2 | 3 | 1 | Formation du sol | Aucune (milieu de départ) | Départ | 0 | — |
-| 2 | Prairie fleurie | 4 | 3 | 3 | 2 | Fourrage et pollinisation | Érosion | Semer une prairie fleurie | 20 | 30 · 0 |
-| 3 | Mare | 1 | 5 | 3 | 4 | Épuration de l'eau | Sécheresse | Creuser la mare | 250 | 200 · 60 |
-| 4 | Bocage et haies | 3 | 4 | 4 | 3 | Multiservice, brise-vent | Ravageurs, grâce aux auxiliaires | Planter une haie | 3 000 | 1 800 · 600 |
-| 5 | Forêt tempérée | 3 | 5 | 5 | 4 | Stock de carbone, habitat | Canicule (ombre et fraîcheur) | Planter une forêt | 50 000 | 24 000 · 10 000 |
-| 6 | Ripisylve | 3 | 5 | 4 | 3 | Tenue des berges | Crue | Renaturer la rivière | 1 200 000 | 500 000 · 180 000 |
-| 7 | Tourbière | 1 | 5 | 5 | 3 | Stock de carbone millénaire | Toutes : elle amortit les chocs | Réhumidifier la tourbière | 25 000 000 | 8 000 000 · 2 800 000 |
-| 8 | Marais saumâtre | 2 | 5 | 5 | 4 | Carbone bleu, nourricerie | Tempête et submersion marine | Rouvrir le marais à la mer | 110 000 000 | 32 000 000 · 11 000 000 |
-| 9 | Montagne | 3 | 4 | 3 | 4 | Protection contre les chutes de pierres | Avalanche, glissement de terrain | Le temps long | 600 000 000 | aucun (cinématique) |
+| 2 | Prairie fleurie | 4 | 3 | 3 | 2 | Fourrage et pollinisation | Érosion | Semer une prairie fleurie | 55 | 20 s |
+| 3 | Mare | 1 | 5 | 3 | 4 | Épuration de l'eau | Sécheresse | Creuser la mare | 1 800 | 30 s |
+| 4 | Bocage et haies | 3 | 4 | 4 | 3 | Multiservice, brise-vent | Ravageurs, grâce aux auxiliaires | Planter une haie | 60 000 | 40 s |
+| 5 | Forêt tempérée | 3 | 5 | 5 | 4 | Stock de carbone, habitat | Canicule (ombre et fraîcheur) | Planter une forêt | 420 000 | 45 s |
+| 6 | Ripisylve | 3 | 5 | 4 | 3 | Tenue des berges | Crue | Renaturer la rivière | 3 600 000 | 50 s |
+| 7 | Tourbière | 1 | 5 | 5 | 3 | Stock de carbone millénaire | Toutes : elle amortit les chocs | Réhumidifier la tourbière | 52 000 000 | 55 s |
+| 8 | Marais saumâtre | 2 | 5 | 5 | 4 | Carbone bleu, nourricerie | Tempête et submersion marine | Rouvrir le marais à la mer | 330 000 000 | 60 s |
+| 9 | Montagne | 3 | 4 | 3 | 4 | Protection contre les chutes de pierres | Avalanche, glissement de terrain | Le temps long | 520 000 000 | cinématique |
 
 ## Plantes
 

@@ -33,7 +33,7 @@ Le ton est pédagogique et juste sur le plan écologique, sans jamais faire la m
 | Fichier | Rôle |
 |---|---|
 | `js/data.js` | `window.SYLVE` : 9 biomes (ordre : friche, prairie, mare, bocage, forêt, ripisylve, tourbière, marais saumâtre, montagne), 37 plantes, 23 animaux, avec nom, nom latin, biome, A/R/S/C, texte écologique, rôle en jeu et ravageur éventuel |
-| `js/economy.js` | `window.SYLVE_ECO` : paliers de rendement par biome, chantiers (seuil de révélation, coût en sève et récoltes, durée, textes), `yieldS`, `baseCost`, `costOf` (×1,15 par achat), `penalty` (dominance) |
+| `js/economy.js` | `window.SYLVE_ECO` : paliers de rendement par biome, chantiers (seuil de sève totale récoltée qui les lance, sans coût ; durée, textes), `yieldS`, `baseCost`, `costOf` (×1,15 par achat), `penalty` (dominance) |
 | `js/moteur/` | `window.SylveScene` (façade dans `scene3.js`) : mondes 3D, terres abîmées, survol et clic, chantiers animés, eau, relief, cinématique de la montagne, caméra adaptative. Détail dans `docs/moteur.md` |
 | `js/cloud.js` | `window.SylveCloud` : connexion (lien e-mail, GitHub), sauvegarde, score, classement, effacement des données |
 | `js/jeu/` | Boucle de jeu (4 fois par seconde), HUD, pépinière, fiches, herbier, arbres, chantiers, aléas, Renouveau, sauvegarde locale, un fichier par sujet |

@@ -18,12 +18,12 @@ A = Approvisionnement, R = Régulation, S = Soutien, C = Culturel. VE = A + R + 
 
 ## Biomes (ordre de progression)
 
-| # | Biome | A | R | S | C | Service signature | Perturbation amortie | Chantier pour le révéler | Révélé à (sève récoltée) | Coût (sève · récoltes) |
+| # | Biome | A | R | S | C | Service signature | Perturbation amortie | Chantier pour le révéler | Lancé à (sève récoltée, sans coût) | Durée des travaux |
 |---|---|---|---|---|---|---|---|---|---|---|
 `;
 D.biomes.forEach((b, i) => {
   const P = E.PROJ[b.id];
-  md += `| ${i + 1} | ${b.nom} | ${b.A} | ${b.R} | ${b.S} | ${b.C} | ${b.signe} | ${b.contre} | ${P ? P.t : 'Départ'} | ${P ? nb(P.reveal) : '0'} | ${P ? (P.cine ? 'aucun (cinématique)' : nb(P.cost[0]) + ' · ' + nb(P.cost[1])) : '—'} |\n`;
+  md += `| ${i + 1} | ${b.nom} | ${b.A} | ${b.R} | ${b.S} | ${b.C} | ${b.signe} | ${b.contre} | ${P ? P.t : 'Départ'} | ${P ? nb(P.reveal) : '0'} | ${P ? (P.cine ? 'cinématique' : P.dur + ' s') : '—'} |\n`;
 });
 md += `\n## Plantes\n\nRendement en sève par minute et par pied ; prix du premier achat (chaque achat suivant coûte 15 % de plus).\n`;
 D.biomes.forEach(b => {

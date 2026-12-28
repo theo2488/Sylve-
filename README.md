@@ -106,7 +106,7 @@ node tools/simulate.js     # durée simulée jusqu'à chaque milieu
 node tools/tables.js       # met à jour docs/matrices.md
 ```
 
-Durées actuelles (`node tools/simulate.js`, un joueur prudent, sans rencontres ni savoirs) : prairie ≈ 3 min 30, mare ≈ 9 min, haie ≈ 26 min, forêt ≈ 1 h 17, ripisylve ≈ 3 h 16, tourbière ≈ 10 h 36. Les parties complètes, plus proches d'un vrai joueur, sont dans `docs/conception.md`, § 6.
+Durées actuelles (`node tools/simulate.js`, un joueur prudent, sans rencontres ni savoirs) : prairie ≈ 3 min 40, mare ≈ 17 min, haie ≈ 1 h 12, forêt ≈ 2 h 28, ripisylve ≈ 5 h 09, tourbière ≈ 14 h 44 (ce joueur-là n'a ni rencontres ni savoirs : un vrai joueur va bien plus vite). Les parties complètes, plus proches d'un vrai joueur, sont dans `docs/conception.md`, § 6.
 
 ## Feuille de route
 

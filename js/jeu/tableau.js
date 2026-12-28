@@ -85,15 +85,14 @@ function draw() {
     if (L) { $('nxL').textContent = 'Objectif : ' + L.t; jauge($('nxB'), L.v / L.n); $('nxT').textContent = fr(L.v) + ' / ' + fr(L.n); }
     return; }
   notifier('next', 'carte');
-  const P = PROJ[nx], pc = projCost(nx), st = projState(nx);
+  const P = PROJ[nx], seuil = projSeuil(nx), st = projState(nx);
   gb.hidden = st === 'hidden';
   if (st === 'run') { $('nxL').textContent = 'Travaux : ' + P.t; jauge($('nxB'), G.proj.p); $('nxT').textContent = fr(G.proj.p * 100) + ' %'; gb.textContent = 'Voir'; gb.disabled = false; }
-  else if (st === 'hidden') { $('nxL').textContent = 'Prochain : ' + bName(nx); jauge($('nxB'), G.total / P.reveal); $('nxT').textContent = big(G.total) + ' / ' + big(P.reveal) + ' sève'; }
+  else if (st === 'hidden') { $('nxL').textContent = 'Prochain : ' + bName(nx); jauge($('nxB'), G.total / seuil); $('nxT').textContent = big(Math.min(G.total, seuil)) + ' / ' + big(seuil) + ' sève récoltée'; } // sève totale de la partie : un achat ne fait jamais reculer la barre
   else {
     $('nxL').textContent = P.t;
-    const k = P.cine ? 1 : Math.min(G.seve / Math.max(1, pc[0]), pc[1] ? G.rec / pc[1] : 1);
-    jauge($('nxB'), k);
-    $('nxT').textContent = P.cine ? 'Prêt' : big(pc[0]) + ' sève' + (pc[1] ? ' · ' + big(pc[1]) + ' récoltes' : '');
+    jauge($('nxB'), 1);
+    $('nxT').textContent = P.cine ? 'Prêt' : 'Prêt · ' + big(seuil) + ' sève récoltée';
     gb.textContent = P.cine ? 'Remonter le temps' : 'Lancer'; gb.disabled = !canStart(nx);
   }
   const ok = st === 'ready' && canStart(nx), nouveau = ok && cleNotif.ready !== nx;
@@ -109,10 +108,10 @@ function projState(b) {
   if (isOpen(b)) return 'done';
   if (G.proj && G.proj.b === b) return 'run';
   if (ORDER.find(x => !isOpen(x)) !== b) return 'wait';
-  return G.total >= PROJ[b].reveal ? 'ready' : 'hidden';
+  return G.total >= projSeuil(b) ? 'ready' : 'hidden';
 }
-const projDur = b => PROJ[b].dur * (has('succession') ? SKILL.succession : 1);
-const canStart = b => projState(b) === 'ready' && G.seve >= projCost(b)[0] && G.rec >= projCost(b)[1];
+const projDur = b => PROJ[b].dur * (has('succession') ? SKILL.succession : 1) * (saison().proj || 1);
+const canStart = b => projState(b) === 'ready'; // un chantier ne coûte rien : il suffit d'avoir récolté assez de sève depuis le début
 // le message reste tant qu'on le survole ou qu'il a le focus (WCAG 2.2.1)
 function toastHide() { clearTimeout(toast.t); toast.t = setTimeout(() => { const t = $('toast'); if (t.matches(':hover,:focus-within')) toastHide(); else t.classList.remove('on'); }, 12000); }
 // Si un message est déjà là, son texte s'efface le temps d'un appui (classe .change) avant que le nouveau n'apparaisse : fondu croisé, le panneau reste.
@@ -140,7 +139,7 @@ function startProject(b) {
   if (!canStart(b)) return;
   const P = PROJ[b];
   if (P.cine) { startCine(); return; }
-  const pc = projCost(b); G.seve -= pc[0]; G.rec -= pc[1]; G.proj = { b, p: 0 };
+  G.proj = { b, p: 0 };
   SylveScene.startWorks(b);
   closeFiche();
   if (SylveScene.current() !== 'ile') visit('ile'); else { setView('parcelle'); SylveScene.flyToBiome(b); }
@@ -155,7 +154,7 @@ function stepProject(dt) {
     if (G.proj.p >= 1) { G.proj = null; SylveScene.finishWorks(nx); reveal(nx); }
   } else if (projState(nx) === 'ready' && !G.seen.includes(nx)) {
     G.seen.push(nx);
-    toast('Nouveau chantier : ' + PROJ[nx].t, PROJ[nx].cine ? 'Un événement hors de portée humaine.' : 'Réunis les ressources pour le lancer.', 'Voir', () => openProject(nx));
+    toast('Nouveau chantier : ' + PROJ[nx].t, PROJ[nx].cine ? 'Un événement hors de portée humaine.' : 'Tu as récolté assez de sève : il est prêt, et il ne coûte rien.', 'Voir', () => openProject(nx));
   }
 }
 $('goBtn').addEventListener('click', () => {

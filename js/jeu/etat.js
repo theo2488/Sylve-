@@ -33,7 +33,8 @@ const penalty = q => window.SYLVE_ECO.penalty(q - (has('seuils') ? SKILL.seuils 
 // force d'un palier et rendement des pieds présents au départ, que deux savoirs améliorent
 const msNow = () => has('resilience') ? SKILL.palier : window.SYLVE_ECO.MS;
 const effCount = (owned, b) => window.SYLVE_ECO.effCount(owned, b, has('seuils') ? SKILL.sauvages : 0, msNow());
-const projCost = b => PROJ[b].cost.map(c => Math.round(c * (has('succession') ? SKILL.chantiers : 1) * (saison().proj || 1)));
+// sève totale à atteindre pour lancer un chantier
+const projSeuil = b => Math.round(PROJ[b].reveal * (has('succession') ? SKILL.chantiers : 1));
 const saison = () => seasonAt(G.time);
 const HV = new Set(['friche', 'prairie', 'mare']), LIS = new Set(['bocage', 'foret', 'ripisylve']);
 const WOODY = new Set(window.SYLVE_ECO.WOODY);

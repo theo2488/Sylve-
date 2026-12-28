@@ -48,6 +48,9 @@ function agrMigre(a, n) {
     return r;
   }
   r.t = fin(a.t, 0); r.cyc = fin(a.cyc, 0); r.dur = fin(a.dur, 0);
+  // Note du pays et horloge du domaine : absentes d'une sauvegarde plus ancienne, elles gardent leur valeur de départ (pas de note, hameau non accueilli, horloge à l'arrêt).
+  r.pays = a.pays == null || !Number.isFinite(+a.pays) || +a.pays < 0 ? null : note(a.pays);
+  r.accueil = a.accueil === 1 ? 1 : 0; r.h = fin(a.h, 0); r.h0 = Math.min(fin(a.h0, 0), r.h);
   const M = a.m && typeof a.m === 'object' ? a.m : {}, H = a.mem && typeof a.mem === 'object' ? a.mem : {};
   for (const b of n.unl) {
     const m = M[b] && typeof M[b] === 'object' ? M[b] : {}, ouv = fin(m.ouv, 0);

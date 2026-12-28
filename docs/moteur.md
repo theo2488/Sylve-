@@ -29,7 +29,7 @@ Style « naturaliste réaliste », lumière cinématographique claire et dorée.
 | `signes.js` | Pluie, essaim, halo |
 | `scene3.js` | Placement, caméra, sélection, boucle, et la façade `SylveScene` utilisée par le jeu |
 
-Pages d'essai : `essais/flore.html` (présentoir des plantes) et `essais/effets.html` (animaux, chantiers, orogenèse). Elles ne sont pas mises en ligne.
+Pages d'essai : `essais/flore.html` (présentoir des plantes), `essais/effets.html` (animaux, chantiers, orogenèse) et `essais/etats.html` (états des milieux : un curseur par milieu et par composante, les trois qualités, « moins d'animations », la visite d'un milieu, les mesures). Elles ne sont pas mises en ligne.
 
 **Vocabulaire** : dans le code, le monde principal garde l'identifiant interne `'ile'`. Il désigne la parcelle dans son paysage. `terrain.rive(x, z)` donne l'avancée vers l'étang : 0 au centre, 6 à l'entrée du marais, 11 en eau libre.
 
@@ -114,3 +114,35 @@ Principe : **les milieux fermés n'affichent aucune plante, les modèles restent
 - **Animations (26 décembre 2026)** : ouverture d'un milieu étalée depuis le chantier (`ouvre(v, rang)` dans `scene3.js`, rang donné par `avant.rang`), pousse en hauteur puis en largeur, plants qui meurent en s'affaissant (`s.mourants`), vent à rafales (`uVent` modulé dans la boucle, bandes dans `flore.js`), vols de caméra en orbite que le joueur peut interrompre, crépuscule de trois secondes. Chantier : `api.dureeFin` donne la durée du retrait. Orogenèse : `secousse(force, dx, dz)`, rappel `temps` à chaque image, étapes dans `SylveGfx.effets.etapesOrogenese`.
 - **Mesurer** : `SylveGfx.debug.mesurer()` dans la console donne triangles et appels par passe.
 - **Signes** (`js/moteur/signes.js`) : pluie, essaim, halo ; invisibles, donc gratuits, hors de leur moment. Façade : `SylveScene.saison(i, net)`, `vague(id, force)`, `pluie(s)`, `ravage(id | null)`, `halo(id, rareté)`. Uniformes ajoutés : `uSaison`, `uOnde`, `uOndeC`, `uPluie`.
+
+## États des milieux : `SylveScene.usure` (28 décembre 2026)
+
+Principe : **l'état d'un milieu (bon, moyen, médiocre, mauvais) se lit dans la couleur et la matière de ce qui existe déjà. Aucun triangle, aucun appel de dessin, aucune texture ne s'ajoute.**
+
+```js
+SylveScene.usure(milieu, etat)   // -> true si le milieu existe, false sinon
+// milieu : 'friche', 'prairie', 'mare', 'bocage', 'foret', 'ripisylve', 'tourbiere', 'marais', 'montagne'
+// etat   : { sol, vegetation, eau, net }, tout est facultatif
+//   sol, vegetation : de 0 (bon) à 1 (mauvais)
+//   eau : un nombre de 0 à 1, ou { vert, trouble } de 0 à 1 chacun (verdissement, terre en suspension)
+//   net : true = sans transition
+```
+
+- **Valeurs** : repères 0 = bon, 1/3 = moyen, 2/3 = médiocre, 1 = mauvais. Une valeur absente, négative ou illisible vaut 0 ; au-delà de 1, elle vaut 1. Chaque appel remplace tout l'état du milieu : `usure('mare')` ou `usure('mare', {})` le remet à neuf. Avec un seul nombre pour l'eau, elle verdit d'abord (`vert` = 1,5 × eau, plafonné à 1 : verte et opaque aux deux tiers), puis se trouble (`trouble` monte de 0 à 1 entre 2/3 et 1).
+- **Mémoire** : le moteur garde la cible de chaque milieu (`USURE` dans `scene3.js`). Elle vaut pour la parcelle et pour le monde du milieu visité, qu'il existe déjà ou qu'il soit reconstruit plus tard : un milieu visité arrive directement dans son état. Le moteur ne lit pas la partie et n'écrit rien dans la sauvegarde : après un rechargement de page, **c'est le jeu qui rappelle l'état** (le Basculement le fait à chaque pas de son horloge, voir plus bas).
+- **Transition** : 1,5 s, à vitesse constante, dans le monde affiché ; puis `majUsure` rend faux et le moteur retombe à sa cadence d'ambiance. Changement immédiat avec `net: true`, en « moins d'animations » (`G.RM`), et dans un monde qui n'est pas affiché.
+- **Sans 3D** : la scène plate n'a pas de méthode `usure`. Le jeu passe par `scene3('usure', milieu, etat)`, qui tolère l'absence : rien ne se passe, sans erreur.
+- **Qualités 0, 1, 2 et WebGL 1** : même aspect partout. Rien ne dépend d'une extension ni d'une cible de rendu : ce sont des couleurs par sommet, des couleurs d'instance et deux uniformes.
+
+| Composante | Ce qui change | Où | Cadence de mise à jour |
+|---|---|---|---|
+| `sol` | Le sol pâlit par plages, la terre nue gagne, puis une croûte claire et fendillée (pavage calculé dans le pixel, effacé au loin). La roche, la neige et le fond de l'eau changent peu ; l'effet s'efface au bord de la parcelle. L'herbe s'éclaircit aussi : sa densité suit le plus fort de `vegetation` et de 0,8 × `sol`. | `terrain.usure(b, v)` : attributs `color`, `aSol`, `aLab` (négatif = croûte) des seuls sommets du milieu | paliers de 1/16 ; ni relief ni normales recalculés |
+| `vegetation` | Herbe : teinte ramenée à la moyenne du milieu et ternie (moyen), plus rase (médiocre), jaunie puis clairsemée (mauvais : environ 58 % des touffes s'effacent, en rétrécissant). Plantes : ternies, brunies, un peu affaissées (24 % au plus ; 6 % pour les ligneux). **Aucune plante n'est retirée ni déplacée** : `counts()` ne change pas, le clic non plus. | `majHerbe`, `majEspece` (`scene3.js`) : matrices et couleurs d'instance | paliers de 1/24 |
+| `eau.vert` | Vert opaque, film d'algues immobile, fond invisible, reflet et éclat du soleil qui s'éteignent | uniforme `uUsure.x` : mare, rivière, gouilles de la tourbière (`eau.usure(quoi, vert, trouble)`), étang devant le marais (`decor.usure`, dans un rayon de 13 unités) | en continu pendant la transition |
+| `eau.trouble` | Brun laiteux, sans reflet ; dans la mare et la tourbière, la vase affleure au bord | uniforme `uUsure.y`, mêmes matériaux | idem |
+
+- **Plages** : le sol, l'herbe et les plantes lisent le même bruit (`G.terrain.plage`, `G.terrain.usLocale`) : l'usure moyenne suit la valeur demandée, chaque lieu s'en écarte d'un quart au plus, et les plages du sol et de l'herbe se superposent.
+- **Coût** : 0 triangle et 0 appel de plus, à tout niveau d'usure (l'herbe clairsemée en dessine même moins). À zéro, les tableaux de l'usure ne sont pas créés (première usure d'un monde : trois copies des attributs du sol et un nombre par touffe d'herbe du milieu). Au repos : un test par image (`r.usSale`). Pendant une transition : au plus 16 réécritures des couleurs du sol et 24 des instances du milieu concerné, sans allocation. Le pixel du sol paie en permanence un pavage (deux `fract`, quatre `sin`) ; celui de l'eau, un `fbm3` de plus.
+- **Ce qui n'est pas fait** : l'ambiance (insectes, pollen) et le vent ne changent pas avec l'état ; les bancs de vase de la planche (quelques dizaines de triangles) ne sont pas posés ; les animaux restent.
+- **Basculement** (`js/jeu/aleas.js`, `tipScene`) : à chaque pas de l'horloge, le jeu compare `G.deg` à ce qu'il a déjà transmis et n'appelle `usure` que si l'état d'un milieu a changé. Milieu basculé : `{ vegetation: 1, sol: 2/3, eau: 2/3 }`. Pendant la restauration, ces valeurs sont multipliées par la part de temps restante, par vingtièmes. Restauré : tout à 0. Le premier appel après le chargement porte `net: true` : un milieu déjà basculé dans la sauvegarde apparaît tel quel, sous l'écran de chargement.
+- **Essais** : `SylveGfx.debug.usure()` rend les cibles, les valeurs du monde affiché et `transition` ; `SylveGfx.debug.cadence()` dit si le moteur est à pleine cadence.

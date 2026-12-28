@@ -19,22 +19,21 @@ const log = [], mgaps = [], launch = {}, limit = {};
 const own = id => (E.START[id] || 0) + (bought[id] || 0);
 const eff = (id, extra = 0) => E.effCount(own(id) + extra, (bought[id] || 0) + extra);
 
-function rates() {
-  const ps = D.plantes.filter(p => open.has(p.biome));
-  let n = 0, d = 0; const share = {};
-  const nb = {};
-  ps.forEach(p => { const c = own(p.id) * E.cover(p.id); n += c; nb[p.biome] = (nb[p.biome] || 0) + c; });
-  ps.forEach(p => { const c = own(p.id) * E.cover(p.id), g = c / (n || 1); share[p.id] = c / nb[p.biome]; d += g * g; });
-  const mult = 1 + Math.min(d ? 1 / d : 0, 30) / 60;
-  let s = 0, a = 0;
-  all.filter(o => open.has(o.biome)).forEach(o => {
-    const pen = o.kind === 'plante' ? E.penalty(share[o.id] || 0) : 1, k = o.kind === 'plante' ? eff(o.id) : own(o.id);
-    s += k * E.yieldS(o) * pen; a += k * o.A * E.TIER[o.biome] / 60 * E.AF * pen;
-  });
-  return { S: s * mult, A: a * mult, share, mult, n };
+// Production : le calcul est celui du jeu (production() dans js/economy.js).
+// SIMPLIFICATIONS VOLONTAIRES de ce joueur prudent, nommées ici et listées dans docs/conception.md, § 6 :
+// ni savoirs, ni rencontres (effets temporaires, collection), ni ravageur, ni milieu basculé, ni saison, ni Renouveau (Humus, Terreau).
+const CAT = E.prodCatalogue(D.plantes, D.animaux);
+const SIMPLIFICATIONS = { savoirs: [], ravageur: null, degrades: {}, effets: {}, saison: null, humus: 0, terreau: 0, collection: 0, animauxVus: 0 };
+// achetes : { plante: pieds achetés } ; ouverts : milieux ouverts (ensemble). Les pieds présents sont les valeurs nominales.
+function debits(achetes, ouverts) {
+  const p = E.production(CAT, Object.assign({ milieux: [...ouverts], presents: E.prodPresents(achetes), achetes }, SIMPLIFICATIONS));
+  return { S: p.S, A: p.A, share: p.h.share, mult: p.h.mult, n: p.h.couvert };
 }
+const rates = () => debits(bought, open);
+module.exports = { debits, SIMPLIFICATIONS };
 const fmt = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = Math.floor(s % 60); return (h ? h + ' h ' : '') + (h || m ? m + ' min ' : '') + sec + ' s'; };
 
+if (require.main === module) {
 while (t < maxH * 3600 && open.size < ORDER.length) {
   const r = rates();
   seve += r.S; total += r.S; rec += r.A; t++;
@@ -73,3 +72,4 @@ const g30 = mgaps.filter(g => g[1] < 1800).map(g => g[0]).sort((a, b) => a - b);
 console.log(`\nDécisions significatives (palier, +2 % de production, chantier) dans les 30 premières min : ${g30.length}, écart médian ${g30.length ? g30[g30.length >> 1] : '—'} s`);
 console.log(`Plus longue attente sans décision : ${fmt(Math.max(0, ...mgaps.map(g => g[0])))}`);
 console.log(`Production finale : ${Math.round(rates().S * 60).toLocaleString('fr-FR')} sève/min\n`);
+}

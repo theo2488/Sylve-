@@ -12,14 +12,12 @@ const D = window.SYLVE, E = window.SYLVE_ECO, SK = E.SKILL, fs = require('fs');
 const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
 const NB = +process.argv[2] || 12, ORDER = D.biomes.map(b => b.id);
 const PL = D.plantes, AN = D.animaux, BY = {}; PL.concat(AN).forEach(o => { BY[o.id] = o; });
-const WOODY = new Set(E.WOODY);
 const RAR = E.RAR, ENC = E.ENC, RI = Object.fromEntries(RAR.map((x, i) => [x[0], i]));
 // structure de l'arbre : [savoir, coût, prérequis]
 const BR = E.TREE_IDS, PV = E.PIVOT_IDS;
 const NODES = {};
 for (const k in BR) BR[k].forEach((id, j) => { NODES[id] = { c: E.NODE_COST[j], need: j ? [BR[k][j - 1]] : [] }; });
 for (const id in PV) NODES[id] = { c: E.PIVOT_COST, need: PV[id].flatMap(k => BR[k].slice(0, 2)) };
-const LIS = new Set(['bocage', 'foret', 'ripisylve']), HV = new Set(['friche', 'prairie', 'mare']);
 const TREE_COST = Object.values(NODES).reduce((s, n) => s + n.c, 0);
 const SANS = new Set((arg('--sans') || '').split(',').filter(Boolean)); // savoirs achetés mais sans effet (mesure de leur utilité)
 
@@ -44,6 +42,24 @@ const PROFILS_BILAN = {
 };
 const AGR_ESP = {}; ORDER.forEach(b => { AGR_ESP[b] = PL.filter(p => p.biome === b).map(p => p.id); });
 const MAX_ACTIF = 60 * 3600, MAX_JOURS = 120;
+
+// ---------- production : une seule écriture, production() dans js/economy.js ----------
+const CAT = E.prodCatalogue(PL, AN);
+// ÉCART VOLONTAIRE avec le jeu, reproduit tel quel en attendant une décision (voir docs/conception.md, § 6) :
+// ici les animaux ignorent les savoirs de milieu (« humus_vivant », « haies ») et le milieu basculé ; le jeu les leur applique.
+const ECARTS = { animauxHorsMilieu: true };
+// Description neutre d'une partie simulée, telle que production() l'attend. G : le cycle en cours ; S : ce qui traverse les Renouveaux.
+// Les pieds présents sont les valeurs nominales (d'office + achetés + offerts) ; un seul milieu basculé à la fois (G.deg).
+function decrire(G, S) {
+  const effets = {}; G.buffs.forEach(x => { if (x.u > S.t) x.b.forEach(b => { effets[b] = (effets[b] || 1) * x.m; }); });
+  return { milieux: G.open, presents: E.prodPresents(G.b, G.off), achetes: G.b, savoirs: [...S.nodes].filter(id => !SANS.has(id)), ravageur: G.pest ? G.pest.id : null,
+    degrades: G.deg ? { [G.deg.b]: true } : {}, effets, saison: E.seasonAt(S.t - G.t0).id, humus: S.humusAll, terreau: S.terreau, collection: S.enc.coll, animauxVus: Object.keys(S.enc.seen).length };
+}
+// Débits d'une partie simulée, sous les noms que ce fichier emploie (stab : Équilibre ; sh : parts ; n : couvert total ; div : bonus de diversité).
+function debitsPartie(G, S) {
+  const p = E.production(CAT, decrire(G, S), null, ECARTS), h = p.h;
+  return { S: p.S, A: p.A, C: p.C, stab: p.R, sh: h.share, max: h.max, maxId: h.maxId, n: h.couvert, div: h.mult, perm: p.perm, eff: h.eff };
+}
 
 function rng(s) { let a = s >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
@@ -81,22 +97,11 @@ function partie(P, graine, opt) {
   const eff = (raw, b) => E.effCount(raw, b, has('seuils') ? SK.sauvages : 0, has('resilience') ? SK.palier : 0);
   const seuil = b => Math.round(E.PROJ[b].reveal * (has('succession') ? SK.chantiers : 1)); // sève totale à atteindre : un chantier ne coûte rien
   const pen = q => E.penalty(q - (has('seuils') ? SK.seuils : 0));
+  // Production : le calcul est celui du jeu (production() dans js/economy.js) ; ici, seulement le cache et l'oubli des effets finis.
   function calc() {
     if (!sale) return r; sale = false;
-    let n = 0, d = 0, max = 0, maxId = null, kinds = 0; const sh = {}, nb = {}, sai = E.seasonAt(S.t - G.t0);
-    for (const p of PL) if (G.open.includes(p.biome)) { const c = own(p.id) * E.cover(p.id); n += c; nb[p.biome] = (nb[p.biome] || 0) + c; }
-    for (const p of PL) if (G.open.includes(p.biome)) { const c = own(p.id) * E.cover(p.id), g = c / n, q = c / nb[p.biome]; sh[p.id] = q; d += g * g; if (q > max) { max = q; maxId = p.id; } if (q > 0) kinds++; }
-    const bm = {}; G.buffs = G.buffs.filter(x => x.u > S.t); G.buffs.forEach(x => x.b.forEach(b => { bm[b] = (bm[b] || 1) * x.m; }));
-    let s = 0, a = 0, c = 0, rr = 0, nn = 0; const div = 1 + Math.min(1 / d, 30) / 60 * (has('genie') ? SK.diversite : 1);
-    for (const o of PL) if (G.open.includes(o.biome)) {
-      const raw = own(o.id), k = eff(raw, G.b[o.id] || 0), T = E.TIER[o.biome], pe = pen(sh[o.id]), ps = G.pest && G.pest.id === o.id ? 1 - E.PEST.hit * (has('resilience') ? SK.resilience : 1) : 1, dg = G.deg && G.deg.b === o.biome ? E.TIP.hit : 1;
-      const hv = (has('humus_vivant') && HV.has(o.biome) ? SK.humus_vivant : 1) * (has('haies') && LIS.has(o.biome) ? SK.lisieres : 1);
-      s += k * E.yieldS(o) * pe * ps * dg * hv * (bm[o.biome] || 1); a += k * o.A * T / 60 * E.AF * pe * ps * dg * (has('agroforesterie') && WOODY.has(o.id) ? SK.agroforesterie : 1); c += k * o.C * T / 60 * .3; rr += raw * o.R; nn += raw;
-    }
-    for (const o of AN) if (G.open.includes(o.biome)) { const k = E.START[o.id], T = E.TIER[o.biome]; s += k * E.yieldS(o) * (bm[o.biome] || 1); a += k * o.A * T / 60 * E.AF; c += k * o.C * T / 60 * .3; rr += k * o.R; nn += k; }
-    const stab = Math.min(100, rr / nn * 20 * (1 - Math.max(0, max - E.DOM[0])));
-    const perm = (1 + S.enc.coll * (has('grand_herbier') ? SK.grand_herbier : 1) + (has('sciences') ? SK.sciences * Object.keys(S.enc.seen).length : 0) + (has('mycorhize') ? SK.mycorhize * kinds : 0) + (has('auxiliaires') ? SK.stabilite * stab : 0) + S.terreau * E.TERREAU) * (1 + S.humusAll * E.HUMUS_BONUS);
-    return (r = { S: s * div * perm, A: a * div * (has('recolte') ? SK.recolte : 1) * (sai.rec || 1), C: c * div * (sai.emerv || 1) * (has('carnet') ? SK.emerveillement : 1), stab, sh, max, maxId, n, div, perm, eff: 1 / d });
+    G.buffs = G.buffs.filter(x => x.u > S.t);
+    return (r = debitsPartie(G, S));
   }
   if (opt.sortie) { const c = calc(); opt.sortie({ S: Math.round(c.S * 600) / 10, A: Math.round(c.A * 600) / 10, C: Math.round(c.C * 600) / 10 }); return J; }
   const nx = () => ORDER.find(b => !G.open.includes(b));
@@ -199,7 +204,7 @@ function partie(P, graine, opt) {
 }
 // débits (sève, récoltes, Émerveillement par minute) d'un état donné : sert à vérifier l'accord avec le jeu
 function debits(e) { let out; partie(PROFILS.regulier, 1, { etat: e, sortie: x => { out = x; } }); return out; }
-module.exports = { debits, partie, PROFILS, PROFILS_BILAN, NODES, TREE_COST, BR, PV, E, D };
+module.exports = { debits, debitsPartie, decrire, ECARTS, partie, PROFILS, PROFILS_BILAN, NODES, TREE_COST, BR, PV, E, D };
 
 if (require.main === module) {
   const med = a => { a = a.filter(x => x != null).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; }, hm = s => s == null ? '—' : s >= 3600 ? Math.floor(s / 3600) + ' h ' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') : Math.round(s / 60) + ' min', jr = d => d == null ? '—' : d < 1 ? Math.round(d * 24) + ' h' : d.toFixed(1).replace('.', ',') + ' j';
@@ -208,17 +213,23 @@ if (require.main === module) {
     // Distribution de la note au premier Renouveau (ou en fin de partie pour qui ne renouvelle jamais). Mêmes graines que le tableau principal.
     const TOUS = Object.assign({}, PROFILS, PROFILS_BILAN), f = x => x == null ? '—' : String(Math.round(x)), q = (a, p) => { a = a.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(p * (a.length - 1))] : null; };
     const L = [['Profil', '1er Renouveau', ...ORDER, 'min', '1er quart', 'médiane', '3e quart', 'max', 'non notés', 'Mémoire fin']];
+    const LP = [['Profil', 'min', '1er quart', 'médiane', '3e quart', 'max']], PAYS = []; // note du pays (agrPays), au même moment
     for (const k in TOUS) {
       const A = []; for (let i = 0; i < NB; i++) { if (!un || un === k) A.push(partie(TOUS[k], 1000 + n * 7919)); n++; } if (!A.length) continue;
       const jamais = A.every(j => !j.agr.bilans.length), N = A.map(j => j.agr.bilans.length ? j.agr.bilans[0].notes : Object.fromEntries(Object.entries(j.agr.vif()).map(([b, x]) => [b, x ? x.note : null])));
       const tout = N.flatMap(x => Object.values(x).filter(v => v != null)), nn = N.reduce((s, x) => s + Object.values(x).filter(v => v == null).length, 0);
       const mem = A.flatMap(j => j.agr.bilans.length ? Object.values(j.agr.bilans[j.agr.bilans.length - 1].mem).filter(x => !x.prov).map(x => x.m) : []);
       L.push([TOUS[k].nom, jamais ? 'jamais (fin de partie)' : hm(med(A.map(j => j.agr.bilans.length ? j.agr.bilans[0].t : null))), ...ORDER.map(b => f(med(N.map(x => x[b])))), f(q(tout, 0)), f(q(tout, .25)), f(q(tout, .5)), f(q(tout, .75)), f(q(tout, 1)), String(nn), f(med(mem))]);
+      const pays = N.map(x => E.agrPays(x)); PAYS.push(...pays); LP.push([TOUS[k].nom, f(q(pays, 0)), f(q(pays, .25)), f(q(pays, .5)), f(q(pays, .75)), f(q(pays, 1))]);
     }
     console.log(`\nBilan écologique : note de chaque milieu (0 à 100) au premier Renouveau, ${NB} parties par profil. Par milieu : médiane ; « — » : milieu non ouvert ou non noté.\nMémoire fin : médiane des mémoires réelles après le dernier Renouveau de la partie.\n`);
     const w = L[0].map((_, i) => Math.max(...L.map(x => x[i].length)) + 2); L.forEach(x => console.log(x.map((c, i) => c.padEnd(w[i])).join('')));
     const vide = faune => E.agrNote({ achats: [0, 0, 0, 0], faune, ouv: 3600, eq: 0, pest: 0, basc: 0, deg: false }).note;
     console.log(`\nMilieu rouvert sans aucun achat, une heure : ${f(vide(1))} si tous ses animaux sont observés, ${f(vide(0))} si aucun ne l'est.`);
+    // Note du pays : lignes ajoutées à la suite, sans rien changer à ce qui précède.
+    console.log(`\nNote du pays (0 à 100) au même moment : moyenne des notes des neuf milieux pondérée par leurs arpents (CARTE, js/economy.js) ; un milieu fermé ou non noté compte zéro.\n`);
+    const wp = LP[0].map((_, i) => Math.max(...LP.map(x => x[i].length)) + 2); LP.forEach(x => console.log(x.map((c, i) => c.padEnd(wp[i])).join('')));
+    console.log(`\nToutes parties confondues (${PAYS.length}) : min ${f(q(PAYS, 0))}, 1er quart ${f(q(PAYS, .25))}, médiane ${f(q(PAYS, .5))}, 3e quart ${f(q(PAYS, .75))}, max ${f(q(PAYS, 1))} ; ${PAYS.filter(x => x < 25).length} sous 25, ${PAYS.filter(x => x >= 25 && x < 50).length} de 25 à 50, ${PAYS.filter(x => x >= 50 && x < 75).length} de 50 à 75, ${PAYS.filter(x => x >= 75).length} à 75 ou plus.`);
     return;
   }
   for (const k in PROFILS) { if (un && un !== k) continue; res[k] = []; for (let i = 0; i < NB; i++) { res[k].push(partie(PROFILS[k], 1000 + n * 7919)); n++; } }

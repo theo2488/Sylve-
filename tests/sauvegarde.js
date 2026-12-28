@@ -31,7 +31,10 @@ const SURVIT = [
   'enc.seen',  // collection d'animaux : nombre d'observations par espèce
   'enc.coll',  // bonus permanent de la collection
   'enc.pity',  // compteur de garantie des rencontres rares
-  'agr.t'      // bilan écologique : temps de jeu actif cumulé, tous cycles confondus
+  'agr.t',     // bilan écologique : temps de jeu actif cumulé, tous cycles confondus
+  'agr.accueil', // horloge du domaine : hameau accueilli (0 ou 1) ; à 1, la saison du jeu est celle du domaine
+  'agr.h',     // horloge du domaine : temps du domaine, jamais remis à zéro
+  'agr.h0'     // horloge du domaine : sa valeur à l'accueil (première année agricole incomplète si elle dépasse 0)
 ];
 // Renouveau, 2 : champs qui survivent en étant recalculés. a : état avant, gain : Humus gagné (humusGain()).
 // Une fonction donne la valeur attendue d'un chemin exact. null : la règle appartient au jeu et le test ne la rejoue pas ;
@@ -43,7 +46,8 @@ const RECALCULE = {
   runs: (a) => a.runs + 1,                                 // nombre de cycles
   rec: (a) => a.nodes.includes('greniers') ? a.rec : 0,    // les récoltes ne passent qu'avec le savoir « greniers »
   'agr.dur': (a) => a.agr.cyc,                             // bilan écologique : durée du cycle qui vient de se clore
-  'agr.mem': null                                          // bilan écologique : mémoire de chaque milieu, mise à jour par agrBilan()
+  'agr.mem': null,                                         // bilan écologique : mémoire de chaque milieu, mise à jour par agrBilan()
+  'agr.pays': null                                         // note du pays au Renouveau (agrPays), calculée par agrBilan()
 };
 // Renouveau, 3 : champs remis à leur valeur de départ PAR CONCEPTION.
 const REMIS_A_ZERO = [
@@ -80,6 +84,7 @@ const SENTINELLES = {};
 const EXEMPLES = ouverts => ({
   agr: {
     t: 5000.5, cyc: 1800.25, dur: 900.5,
+    pays: 61.5, accueil: 1, h: 4321.5, h0: 1350.25,                                                                              // hameau accueilli : l'horloge du domaine tourne (h0 ne dépasse jamais h)
     m: Object.fromEntries(ouverts.map((b, i) => [b, { ouv: 1800.25 - i, eq: 900.5 - i, pest: 60.25 + i, basc: 1 + i }])),       // eq et pest ne dépassent jamais ouv
     mem: Object.fromEntries(ouverts.map((b, i) => [b, { m: 55.5 + i, an: 1, prov: 0, n: i ? 48.5 + i : null }]))                 // le premier milieu n'a jamais été noté
   }

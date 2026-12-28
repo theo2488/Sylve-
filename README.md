@@ -39,7 +39,7 @@ Sans configuration, la partie est enregistrée sur l'appareil (localStorage) tou
 ## Activer les comptes (Supabase, facultatif)
 
 1. Crée un projet gratuit sur [supabase.com](https://supabase.com).
-2. Dans **SQL Editor**, exécute dans l'ordre les trois fichiers de `supabase/migrations/`. Ils créent les profils, les sauvegardes, les scores, les règles d'accès, le contrôle des scores et le classement.
+2. Dans **SQL Editor**, exécute dans l'ordre les cinq fichiers de `supabase/migrations/` (`001` à `005`), un par un. Ils créent les profils, les sauvegardes, les scores, les règles d'accès, le contrôle des scores et le classement.
 3. Dans **Authentication › URL Configuration**, mets l'adresse de ton site GitHub Pages en *Site URL* et dans les *Redirect URLs*.
 4. (Facultatif) Dans **Authentication › Providers**, active GitHub en suivant les instructions de Supabase.
 5. Dans **Project Settings › API**, copie l'**URL du projet** et la clé **anon public** dans `js/config.js`.
@@ -47,6 +47,34 @@ Sans configuration, la partie est enregistrée sur l'appareil (localStorage) tou
 La clé `anon` est faite pour être publique : chaque joueur ne peut lire et écrire que ses propres données, grâce aux règles RLS. Ne mets **jamais** la clé `service_role` dans le dépôt.
 
 À savoir : sur l'offre gratuite, Supabase met en pause un projet resté inactif une semaine. Il suffit alors de le relancer depuis le tableau de bord.
+
+### Mettre à jour une base existante
+
+Une base déjà en service ne reçoit que les fichiers qu'elle n'a pas encore. Chaque migration dit en tête ce qu'elle change et quand l'appliquer par rapport à la mise en ligne du site.
+
+| Migration | Ce qu'elle change | Par rapport au site |
+|---|---|---|
+| `004_neuf_milieux.sql` | le classement accepte 9 milieux | avant la mise en ligne |
+| `005_classement_au_long_cours.sql` | le plafond du classement passe de 5 milliards à 10 000 milliards de sève par minute ; un refus dit ce qui aurait été accepté | avant ou après, au choix |
+
+**Appliquer la 005.** Elle ne touche qu'à la fonction `submit_score` : aucune table, aucune ligne de score, aucun droit ne change.
+
+1. Dans **SQL Editor**, garde une copie de la fonction en place (c'est aussi le moyen de vérifier où en est la base) :
+   ```sql
+   select pg_get_functiondef('public.submit_score(double precision, integer, integer)'::regprocedure);
+   ```
+   Le texte doit contenir `p_biomes > 9` (004 appliquée) et `double precision := 5000000000;`. S'il contient `p_biomes > 8`, la 004 manque : la 005 la rattrape, rien d'autre à faire.
+2. Colle le contenu de `supabase/migrations/005_classement_au_long_cours.sql` dans une nouvelle requête, puis **Run**. Réponse attendue : `Success. No rows returned`.
+3. Vérifie, avec la requête de l'étape 1 : le texte contient maintenant `double precision := 10000000000000;`. Puis :
+   ```sql
+   select count(*), max(total) from public.scores;   -- mêmes valeurs qu'avant
+   select has_function_privilege('anon', 'public.submit_score(double precision, integer, integer)', 'execute');   -- false
+   ```
+4. Rien à relancer : le jeu en ligne, ancien ou nouveau, utilise la nouvelle fonction dès son prochain envoi (une minute au plus).
+
+La 005 peut être rejouée sans dommage. **Retour en arrière** : rejouer `002`, `003` puis `004`, dans cet ordre ; la fonction redevient exactement celle d'avant, les scores ne bougent pas. Les scores acceptés entre-temps au-dessus de l'ancien plafond restent classés ; leurs joueurs retrouvent simplement l'ancien rythme.
+
+**L'ordre avec le site.** Les deux ordres fonctionnent. Le plus simple : pousser le site, puis appliquer la 005. Tant qu'elle n'est pas appliquée, le nouveau jeu plafonne lui-même ses envois à 5 milliards par minute au lieu d'être refusé. Une ancienne version du jeu restée ouverte dans un onglet fonctionne avec la nouvelle fonction.
 
 ## Structure
 
@@ -80,7 +108,7 @@ js/
     demarrage.js          lance tout, en dernier
   moteur/               moteur 3D (détail dans docs/moteur.md)
 vendor/  fonts/         three.js, supabase-js, polices (copies locales)
-supabase/migrations/    schéma de la base, règles d'accès, classement
+supabase/migrations/    schéma de la base, règles d'accès, classement (001 à 005, à appliquer dans l'ordre)
 tools/                  verifier.js, simulate.js, parties.js, savoirs.js, tables.js
 tests/navigateur.js     joue au jeu dans un navigateur : ordinateur, téléphone, sans 3D
 essais/                 pages d'essai de la flore et des effets (non mises en ligne)

@@ -52,6 +52,8 @@ function offline(sec) {
   if (G.proj) G.proj.p = Math.min(1, G.proj.p + s / projDur(G.proj.b));
   if (G.pest) G.pest.left = Math.max(0, G.pest.left - s);
   for (const b in G.deg) if (G.deg[b].left != null) G.deg[b].left = Math.max(.1, G.deg[b].left - s);
+  // Horloge du domaine (à l'arrêt tant que le hameau n'est pas accueilli) : elle vit un temps équivalent, 8 h au plus à 25 %, soit deux années agricoles au plus.
+  if (G.agr.accueil) agrAvance(agrAbsence(sec), true);
   if (gs < 1) return;
   const dur = s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}` : `${Math.round(s / 60)} min`;
   setTimeout(() => toast('Pendant ton absence', `${dur} de pousse${sec > s ? ' (plafond atteint)' : ''} : +${big(gs)} sève, +${big(ga)} récoltes.`, 'Merci', null), 1400);

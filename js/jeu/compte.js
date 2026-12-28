@@ -20,7 +20,7 @@ async function renderAcct() {
     h += `<p>Connecté${p ? ' : <b>' + esc(p.pseudo) + '</b>' : ''}<br><small>${esc(u.email || '')}</small></p>
       <form id="pseudoForm" class="pseudo"><label for="pseudoIn">Pseudo au classement</label><div><input id="pseudoIn" maxlength="24" minlength="3" required pattern="[\\p{L}\\p{N} _.\\-]{3,24}" value="${p ? esc(p.pseudo) : ''}" autocomplete="nickname"><button class="go alt" type="submit">Changer</button></div></form>
       <button class="go" type="button" data-act="sync">Synchroniser maintenant</button><button class="go alt" type="button" data-act="out">Se déconnecter</button>
-      <h3>Classement</h3><ol class="lb" id="lb"><li>Chargement…</li></ol>`;
+      <h3>Classement</h3><ol class="lb" id="lb"><li>Chargement…</li></ol>${frein ? `<p class="note">Ton score rejoint le classement petit à petit : ${big(frein.max)} inscrits pour l’instant, sur ${big(score(G))}. Rien n’est perdu.</p>` : ''}`;
   }
   if (acctMsg) h += `<p class="note" role="status">${esc(acctMsg)}</p>`;
   h += `<fieldset class="modes"><legend>Mode de jeu</legend>${Object.entries(MODES).map(([k, m]) => `<label><input type="radio" name="mode" value="${k}" ${G.mode === k ? 'checked' : ''}> <b>${m.nom}</b><small>${esc(m.d)}</small></label>`).join('')}</fieldset>`;
@@ -66,11 +66,39 @@ acct.addEventListener('click', async e => {
   }
 });
 const score = s => (s.life || 0) + (s.total || 0);
+// ---------- envoi du score au classement ----------
+// Le serveur borne ce qu'un compte peut déclarer par minute (supabase/migrations/005). Quand il refuse, le jeu n'insiste pas :
+// il envoie ce que le serveur accepte, et le score classé rejoint le score réel au fil des minutes. La partie, elle, est
+// enregistrée à part : rien n'est perdu. Tout ceci vit en mémoire, rien dans la sauvegarde.
+// frein : { max, t, rythme } tant que le classement est en retard (max accepté à l'instant t, rythme autorisé par minute).
+// scoreRepos : après un échec, pas de nouvel envoi avant cet instant ; l'attente double à chaque échec, de 1 à 32 minutes.
+// scoreEnCours : un seul envoi à la fois (la minuterie, l'onglet Classement et le bouton « Synchroniser » peuvent se croiser).
+let frein = null, scoreRepos = 0, scorePause = 0, scoreEnCours = false;
+async function sendScore(s) {
+  if (scoreEnCours || performance.now() < scoreRepos) return;
+  scoreEnCours = true;
+  try { await sendScoreUn(s); } finally { scoreEnCours = false; }
+}
+async function sendScoreUn(s) {
+  const vrai = score(s), dit = async v => await Cloud.submitScore(v, s.unl.length, discovered()) || { ok: true }; // « || » : un js/cloud.js d'avant, encore en cache, ne rend rien
+  const borne = () => Math.min(vrai, Math.floor(frein.max + frein.rythme * (performance.now() - frein.t) / 60000));
+  let v = frein ? borne() : vrai, r = await dit(v);
+  if (!r.ok && r.plafond) {
+    // refus pour progression trop rapide : on demande ce qui passerait, puis un seul nouvel envoi, plafonné
+    const lim = r.max != null ? r : await Cloud.scoreLimit().catch(() => null);
+    frein = lim && lim.max != null ? { max: lim.max, t: performance.now(), rythme: lim.rythme } : null;
+    if (frein) { v = borne(); r = await dit(v); }
+  }
+  if (r.ok) { frein = v < vrai ? { max: v, t: performance.now(), rythme: frein.rythme } : null; scorePause = 0; return; }
+  // échec (réseau, serveur, refus inattendu) : la partie continue, on réessaiera plus tard, de moins en moins souvent
+  if (!scorePause) console.warn('Sylve : classement injoignable pour le moment, le score sera envoyé plus tard.');
+  frein = null; scorePause = Math.min(32, scorePause * 2 || 1); scoreRepos = performance.now() + scorePause * 60000 - 5000;
+}
 let cloudHold = false; // tant que le joueur n'a pas choisi entre deux parties, rien n'est envoyé
 async function pushCloud(state) {
   if (!cloudOn || !Cloud.user() || cloudHold) return;
   const s = state || snapshot(); s.uid = G.uid = Cloud.user().id;
-  try { await Cloud.save(s); if (!s.fast) await Cloud.submitScore(score(s), s.unl.length, discovered()); } catch (e) { console.warn(e); }
+  try { await Cloud.save(s); if (!s.fast) await sendScore(s); } catch (e) { console.warn(e); }
 }
 async function pullCloud() {
   const u = Cloud.user(); if (!u) return;
@@ -85,7 +113,7 @@ async function pullCloud() {
 }
 // Deux parties existent : le joueur choisit, rien ne se recharge sans lui.
 function askChoice(cs, foreign) {
-  const d = $('choice'), sum = s => `${big(score(s))} sève récoltée en tout, ${s.unl.length} milieu${s.unl.length > 1 ? 'x' : ''} sur 8`;
+  const d = $('choice'), sum = s => `${big(score(s))} sève récoltée en tout, ${s.unl.length} milieu${s.unl.length > 1 ? 'x' : ''} sur ${ORDER.length}`;
   $('chTxt').textContent = foreign ? 'Cette partie a été jouée avec un autre compte.' : 'Ton compte contient une autre partie que celle de cet appareil.';
   $('chDev').textContent = 'Sur cet appareil : ' + sum(G);
   $('chCloud').textContent = cs ? 'Sur ton compte : ' + sum(cs) : 'Sur ton compte : aucune partie';

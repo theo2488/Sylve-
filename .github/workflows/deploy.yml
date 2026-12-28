@@ -24,6 +24,10 @@ jobs:
           node-version: 20
       - name: Contrôle du dépôt
         run: node tools/verifier.js
+      - name: Parité de la production, horloge et carte
+        run: |
+          node tools/parite.js
+          node tools/carte.js
       - name: Simulation d'équilibrage
         run: node tools/simulate.js 12
       - name: Essai du jeu dans un vrai navigateur

@@ -9,7 +9,8 @@
   if (!T || !D || !G || !G.creerRendu) return;
   const { RNG, clamp, lisse, lerp, fbm2, easeIO, easeOut, easeBack } = G.outils, u = G.u;
   const WATER_Y = G.WATER_Y, CENTERS = G.CENTERS;
-  const BIO = {};
+  const BIO = {}, BIOMES = {};
+  D.biomes.forEach(b => { BIOMES[b.id] = 1; });
   D.plantes.concat(D.animaux).forEach(o => { BIO[o.id] = o.biome; });
 
   // ---------- état ----------
@@ -91,6 +92,57 @@
   // achats groupés : les pieds lèvent l'un après l'autre
   const birth = (r, d) => r.building ? 1.1 + d * .045 : (r.dernNaiss = Math.max(r.introT, Math.min((r.dernNaiss || 0) + .07, r.introT + .9)));
 
+  // ---------- usure des milieux : l'état d'un milieu (bon, moyen, médiocre, mauvais) montré sans un triangle de plus ----------
+  // USURE[milieu] : la cible demandée par le jeu, gardée par le moteur pour tous les mondes (un milieu visité est reconstruit à chaque visite).
+  // r.us[milieu] : les valeurs du moment dans un monde ; elles rejoignent la cible en 1,5 s, puis plus rien ne bouge.
+  // Le sol est repeint par paliers de 1/16 (terrain.usure), l'herbe et les plantes par paliers de 1/24 ; l'eau suit en continu (deux uniformes).
+  const USURE = {}, US_CLES = ['sol', 'veg', 'vert', 'trouble'], US_DUREE = 1.5, US_EAU = { mare: 'mare', ripisylve: 'riviere', tourbiere: 'tourbe' };
+  const plageUs = (x, z) => G.terrain.plage(x, z);
+  // usure locale : les plages gagnent de proche en proche, comme sur le sol
+  const usLocale = G.terrain.usLocale;
+  function poseUsure(r, b) {
+    const U = r.us[b]; if (!U) return;
+    if (r.terrain.usure(b, U.sol)) demande();
+    const vq = Math.round(U.veg * 24) / 24, sq = Math.round(U.sol * 24) / 24;
+    if (vq !== U.vq || sq !== U.sq) {
+      const plantes = vq !== U.vq; U.vq = vq; U.sq = sq; if (r.herbes[b]) r.herbes[b].sale = true;
+      if (plantes) for (let i = 0; i < r.liste.length; i++) { const s = r.liste[i]; if (s.kind === 'plante' && s.bio === b) s.sale = true; }
+    }
+    if (US_EAU[b]) r.eau.usure(US_EAU[b], U.vert, U.trouble);
+    if (b === 'marais' && r.decor && r.decor.usure) r.decor.usure(U.vert, U.trouble);
+  }
+  // à la création d'un monde : chaque milieu prend tout de suite l'état mémorisé
+  function semerUsure(r) {
+    r.us = {}; r.usSale = false;
+    for (const b in r.bvis) if (r.geo.ile || b === r.mode) { const c = USURE[b], U = r.us[b] = { sol: 0, veg: 0, vert: 0, trouble: 0, vq: 0, sq: 0 }; if (c) { for (const k of US_CLES) U[k] = c[k]; poseUsure(r, b); } }
+  }
+  // transition : vrai UNIQUEMENT tant qu'une valeur n'a pas rejoint sa cible
+  function majUsure(r, dt) {
+    if (!r.usSale) return false;
+    let bouge = false; const pas = G.RM ? 9 : dt / US_DUREE;
+    for (const b in r.us) {
+      const U = r.us[b], c = USURE[b]; let ici = false;
+      for (let i = 0; i < 4; i++) { const k = US_CLES[i], cible = c ? c[k] : 0, d = cible - U[k]; if (d !== 0) { U[k] = Math.abs(d) <= pas ? cible : U[k] + Math.sign(d) * pas; ici = true; } }
+      if (ici) { poseUsure(r, b); bouge = true; }
+    }
+    if (!bouge) r.usSale = false;
+    return bouge;
+  }
+  function definirUsure(b, etat) {
+    if (!BIOMES[b]) return false;
+    const e = etat || {}, n01 = v => { v = +v; return v > 0 ? Math.min(1, v) : 0; }, c = USURE[b] || (USURE[b] = { sol: 0, veg: 0, vert: 0, trouble: 0 });
+    let vert = 0, trouble = 0;
+    if (e.eau != null && typeof e.eau === 'object') { vert = n01(e.eau.vert); trouble = n01(e.eau.trouble); }
+    else { const x = n01(e.eau); vert = Math.min(1, x * 1.5); trouble = clamp(x * 3 - 2, 0, 1); } // un seul nombre : l'eau verdit d'abord (verte et opaque aux deux tiers), puis se trouble
+    c.sol = n01(e.sol); c.veg = n01(e.vegetation); c.vert = vert; c.trouble = trouble;
+    for (const k in worlds) {
+      const r = worlds[k], U = r.us && r.us[b]; if (!U) continue;
+      if (e.net || G.RM || r !== R) { for (const q of US_CLES) U[q] = c[q]; poseUsure(r, b); } // sans transition : demandé, « moins d'animations », ou monde qu'on ne voit pas
+      else r.usSale = true;
+    }
+    demande(6); return true;
+  }
+
   // ---------- placement (règles de buildPlants et spot de l'ancien moteur) ----------
   function spot(r, biome, test, minD, essais) {
     const tk = r.taken;
@@ -116,7 +168,7 @@
     const sc = (ligneux ? lerp(.85, 1.15, rnd()) : .8 + rnd() * .45) * (r.geo.ile ? 1.25 : 1), incl = ty === 'arbre' ? .03 : ty === 'arbuste' ? .05 : ty === 'flottante' || s.id === 'lierre' ? 0 : .11;
     _e.set((rnd() - .5) * 2 * incl, p.yaw != null ? p.yaw : rnd() * 6.283, (rnd() - .5) * 2 * incl, 'YXZ'); _m4.makeRotationFromEuler(_e);
     const e = _m4.elements, k = .88 + rnd() * .24, d = Math.hypot(p.x, p.z), bt = birth(r, d);
-    const it = { x: p.x, y: p.y, z: p.z, sc, rg: r.terrain.avant ? r.terrain.avant.rang(p.x, p.z, s.bio) : 0, m: [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10]], tint: [k, k, k * (.94 + rnd() * .12)], d, bt };
+    const it = { x: p.x, y: p.y, z: p.z, sc, rg: r.terrain.avant ? r.terrain.avant.rang(p.x, p.z, s.bio) : 0, m: [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10]], tint: [k, k, k * (.94 + rnd() * .12)], d, bt, pl: -1 };
     if (r.geo.ile) { it.dm = r.geo.mtDelta(p.x, p.z); if (it.dm > .004) { it.yH = p.y; it.y = p.y - it.dm * (1 - r.terrain.mtK); } }
     if (ligneux) { // chaque arbre a son port et sa nuance, tirés de sa position (le hasard du placement n'est pas touché)
       const h = q => { const v = Math.sin(p.x * 127.1 + p.z * 311.7 + q * 74.7) * 43758.5453; return v - Math.floor(v); }, l = .84 + h(1) * .34, ht = .86 + h(2) * .32, m = it.m, chaud = h(3);
@@ -264,7 +316,8 @@
       const av = isle && b !== 'friche' && r.terrain.avant, hv = av && av.herbe[b], garde = new Uint8Array(m), dy = new Float32Array(m), dm = new Float32Array(m), rg = new Float32Array(m);
       if (isle) for (let i = 0; i < m; i++) { const o = i * 11, x = A[o], z = A[o + 2]; dm[i] = g.mtDelta(x, z); if (hv) { garde[i] = A[o + 6] < 0 ? 2 : (i * .754877) % 1 < hv[0] ? 1 : 0; dy[i] = av.dh(x, z, b); rg[i] = av.rang(x, z, b); } }
       const mk = (l, cap) => { const im = new T.InstancedMesh(hb.g[l], hb.mat[l], Math.max(1, cap)); im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(Math.max(1, cap) * 3), 3); im.instanceMatrix.setUsage(T.DynamicDrawUsage); im.count = 0; im.visible = false; im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; r.grp.add(im); return im; };
-      r.herbes[b] = { garde, dy, dm, rg, sec: hv ? hv[1] : 0, n: m, carres, M0, col, im: [mk(0, m), mk(1, m)], sale: true, montre: [false, false] };
+      const moy = [0, 0, 0]; for (let i = 0; i < m * 3; i++) moy[i % 3] += col[i] / Math.max(1, m); // teinte moyenne du milieu : l'herbe usée s'y ramène
+      r.herbes[b] = { moy, pl: null, garde, dy, dm, rg, sec: hv ? hv[1] : 0, n: m, carres, M0, col, im: [mk(0, m), mk(1, m)], sale: true, montre: [false, false] };
     }
   }
   // ---------- champ de la caméra, avec une marge : les listes ne sont refaites que lorsqu'elle a assez bougé ----------
@@ -292,6 +345,9 @@
       H.sale = false;
       const vr = !v ? 1 : G.RM ? (v.t ? 1 : 0) : v.v, a0 = H.im[0], a1 = H.im[1], av = r.avant[b];
       const ferme = r.geo.ile && H.sec > 0, tk = r.terrain.mtK, fh = ferme && av ? av.h : 1, fc = ferme && av ? av.c : 1;
+      // usure : la couleur suit la végétation ; la densité suit la végétation ou le sol (un sol nu porte moins d'herbe)
+      const US = r.us[b], uv = US ? US.vq : 0, ud = US ? Math.max(US.vq, US.sq * .8) : 0, moy = H.moy;
+      if (ud > 0 && !H.pl) { const pl = H.pl = new Float32Array(H.n); for (let i = 0; i < H.n; i++) pl[i] = plageUs(H.M0[i * 16 + 12], H.M0[i * 16 + 14]); }
       if (vr <= 0 && !ferme) { a0.count = a1.count = 0; H.montre[0] = H.montre[1] = false; continue; }
       const e0 = a0.instanceMatrix.array, e1 = a1.instanceMatrix.array, c0 = a0.instanceColor.array, c1 = a1.instanceColor.array, M0 = H.M0, col = H.col;
       let n0 = 0, n1 = 0;
@@ -304,11 +360,20 @@
           const sec = fc < 1 ? H.sec * (1 - r.terrain.front(fc, H.rg[i])) : 0; // la touffe verdit quand le sol sous elle se restaure
           const vk = g1 === 2 ? 1 - v1 : g1 && vb < 1 ? Math.max(.72, vb) : vb, o = i * 16, dx = M0[o + 12] - cam.x, dy = M0[o + 13] - cam.y, dz = M0[o + 14] - cam.z, pres = reste > 0 && dx * dx + dy * dy + dz * dz < dn2;
           if (!pres && (i * .618034) % 1 > part) continue;
-          const e = pres ? e0 : e1, c = pres ? c0 : c1, w = (pres ? n0 : n1), p = w * 16, k = pres ? vk : vk * gr, ky = pres ? vk : vk * Math.sqrt(gr);
+          let kl = 1, kh = 1, ul = 0;
+          if (ud > 0) { // touffes qui disparaissent une à une (elles rétrécissent d'abord), herbe de plus en plus rase
+            const dl = usLocale(ud, H.pl[i]); kl = clamp(((i * .381966) % 1 - lisse(.62, 1, dl) * .58 + .07) / .07, 0, 1); if (kl <= .01) continue;
+            kh = 1 - .42 * lisse(0, .6, dl); ul = uv > 0 ? usLocale(uv, H.pl[i]) : 0;
+          }
+          const e = pres ? e0 : e1, c = pres ? c0 : c1, w = (pres ? n0 : n1), p = w * 16, k = (pres ? vk : vk * gr) * kl, ky = (pres ? vk : vk * Math.sqrt(gr)) * kl * kh;
           for (let j = 0; j < 12; j++) e[p + j] = M0[o + j] * (j > 3 && j < 8 ? ky : k);
           e[p + 3] = e[p + 7] = e[p + 11] = 0; e[p + 12] = M0[o + 12]; e[p + 13] = M0[o + 13] + (fh < 1 ? H.dy[i] * (1 - r.terrain.front(fh, H.rg[i])) : 0) - H.dm[i] * (1 - tk); e[p + 14] = M0[o + 14]; e[p + 15] = 1;
           c[w * 3] = col[i * 3]; c[w * 3 + 1] = col[i * 3 + 1]; c[w * 3 + 2] = col[i * 3 + 2];
           if (sec > 0) { c[w * 3] *= 1 + sec * .75; c[w * 3 + 1] *= 1 + sec * .12; c[w * 3 + 2] *= 1 - sec * .35; }
+          if (ul > 0) { // d'abord uniforme et terne, puis jaunie
+            const un = Math.min(1, ul * 3) * .9, j = lisse(.5, 1, ul), q = w * 3, gris = (moy[0] * .3 + moy[1] * .6 + moy[2] * .1) * un * .5, k1 = 1 - un * .5;
+            c[q] = ((c[q] + (moy[0] - c[q]) * un) * k1 + gris * .92) * (1 + j * 1.7); c[q + 1] = ((c[q + 1] + (moy[1] - c[q + 1]) * un) * k1 + gris * .96) * (1 + j * .5); c[q + 2] = ((c[q + 2] + (moy[2] - c[q + 2]) * un) * k1 + gris * .62) * (1 - j * .4);
+          }
           if (pres) { n0++; reste--; } else n1++;
         }
       }
@@ -324,16 +389,22 @@
     const ty = s.def.type, dl = D_PLANTE[ty] ? D_PLANTE[ty][quality] : 0, d2 = dl * dl, max0 = MAX0[ty] || 40;
     const e0 = a0.instanceMatrix.array, e1 = a1.instanceMatrix.array, c0 = a0.instanceColor.array, c1 = a1.instanceColor.array;
     const ep = px && px.instanceMatrix.array, cp = px && px.instanceColor.array, H = s.def.hauteur, ray = Math.max(H * .6, s.def.emprise || .3);
-    let n0 = 0, n1 = 0, np = 0;
+    let n0 = 0, n1 = 0, np = 0, tr = 1, tg = 1, tb = 1; // tr, tg, tb : teinte de l'usure, multipliée à celle du pied
+    const US = r.us[s.bio], uv = US ? US.vq : 0, lig = ty === 'arbre' || ty === 'arbuste';
     const ecrit = (e, c, w, it, k, ky) => { // k : largeur, ky : hauteur
       const q = w * 16, m = it.m;
       e[q] = m[0] * k; e[q + 1] = m[1] * k; e[q + 2] = m[2] * k; e[q + 3] = 0; e[q + 4] = m[3] * ky; e[q + 5] = m[4] * ky; e[q + 6] = m[5] * ky; e[q + 7] = 0;
       e[q + 8] = m[6] * k; e[q + 9] = m[7] * k; e[q + 10] = m[8] * k; e[q + 11] = 0; e[q + 12] = it.x; e[q + 13] = it.y; e[q + 14] = it.z; e[q + 15] = 1;
-      c[w * 3] = it.tint[0]; c[w * 3 + 1] = it.tint[1]; c[w * 3 + 2] = it.tint[2];
+      c[w * 3] = it.tint[0] * tr; c[w * 3 + 1] = it.tint[1] * tg; c[w * 3 + 2] = it.tint[2] * tb;
     };
     for (let i = 0; i < s.inst.length; i++) {
-      const it = s.inst[i], xn = G.RM ? 1 : (r.introT - it.bt) / .9, xo = vr >= 1 ? 1 : ouvre(v, it.rg), ky = it.sc * pousseY(xn) * pousseY(xo), k = it.sc * pousseL(xn) * pousseL(xo); it.k = ky;
+      const it = s.inst[i], xn = G.RM ? 1 : (r.introT - it.bt) / .9, xo = vr >= 1 ? 1 : ouvre(v, it.rg); let ky = it.sc * pousseY(xn) * pousseY(xo); const k = it.sc * pousseL(xn) * pousseL(xo); it.k = ky;
       if (ky <= .002) continue;
+      if (uv > 0) { // plante usée : ternie, brunie, un peu affaissée ; aucun pied n'est retiré ni déplacé
+        if (it.pl < 0) it.pl = plageUs(it.x, it.z);
+        const ul = usLocale(uv, it.pl) * (lig ? .7 : 1), j = lisse(.25, 1, ul);
+        tr = (1 - ul * .3) * (1 + j * .55); tg = (1 - ul * .3) * (1 - j * .14); tb = (1 - ul * .3) * (1 - j * .6); ky *= 1 - ul * (lig ? .06 : .24);
+      } else tr = tg = tb = 1;
       if (px) ecrit(ep, cp, np++, it, k, ky);
       const dx = it.x - cam.x, dy = it.y - cam.y, dz = it.z - cam.z, dd = dx * dx + dy * dy + dz * dz;
       if (!dansLeChamp(it.x, it.y + H * k * .5, it.z, ray * k * 1.3, dd)) continue;
@@ -341,7 +412,7 @@
     }
     // pieds qui meurent : ils brunissent, s'affaissent, puis disparaissent
     if (s.mourants) for (let i = s.mourants.length - 1; i >= 0; i--) {
-      const it = s.mourants[i], x = (r.introT - it.mort) / 1.1;
+      const it = s.mourants[i], x = (r.introT - it.mort) / 1.1; tr = tg = tb = 1;
       if (x >= 1 || n1 >= s.cap) { s.mourants.splice(i, 1); continue; }
       const f = easeIO(x), w = n1++; ecrit(e1, c1, w, it, it.sc * (1 - f * .35), it.sc * (1 - f) * (1 - f * .5));
       c1[w * 3] = it.tint[0] * (1 + f * .25); c1[w * 3 + 1] = it.tint[1] * (1 - f * .3); c1[w * 3 + 2] = it.tint[2] * (1 - f * .6);
@@ -466,6 +537,7 @@
     const dedans = (x, z) => g.sdBox(x, z) < -.4;
     r.ambiance = fx('ambiance', { emprise: { x0: -g.W, x1: g.W, z0: -g.DP, z1: g.DP, y0: .3, y1: 4.8 }, hauteurSol: sol, dedans, geo: g }); r.grp.add(r.ambiance.objet);
     r.signes = G.signes ? G.signes(g) : null; if (r.signes) r.grp.add(r.signes.objet);
+    semerUsure(r);
     r.building = false; r.eau.pondT = r.eau.pondK = 1; r.eau.streamT = r.eau.streamK = 1; r.eau.peatT = r.eau.peatK = 1;
     return r;
   }
@@ -849,6 +921,7 @@
       v.v = RM ? v.t : v.t ? Math.min(1, v.v + dt / 5.5) : Math.max(0, v.v - dt * 2.5);
     }
     if (majAvant(r, dt)) actif = true;
+    if (majUsure(r, dt)) actif = true;
     if (dev) actif = true;
     // niveaux de détail : réévalués quand la caméra a bougé
     let lod = false;
@@ -983,6 +1056,9 @@
         qualite(q) { qFixe = true; rendu.echelle(1); appliquerQualite(q); }, lots: () => ({ flore: Flore !== floreS, faune: Faune !== fauneS, effets: Effets !== effetsS, secours: { flore: !!floreS, faune: !!fauneS, effets: !!effetsS } }),
         vue(px, py, pz, tx, ty, tz) { flight = null; camera.position.set(px, py, pz); controls.target.set(tx, ty, tz); controls.update(); demande(6); },
         mesures: () => JSON.parse(JSON.stringify(rendu.mesures)),
+        // usure des milieux : cibles demandées, valeurs du monde affiché, et transition en cours ou non
+        usure: () => ({ cible: JSON.parse(JSON.stringify(USURE)), monde: JSON.parse(JSON.stringify(R.us)), transition: !!R.usSale }),
+        cadence: () => ({ pleine, vif: clock.elapsedTime < vifT, besoin }),
         // position à l'écran d'un pied ou d'un animal (essais de survol et de clic)
         ecran(id, i) {
           const s = R.species[id]; if (!s || !s.inst.length) return null; const it = s.inst[i || 0];
@@ -1057,6 +1133,11 @@
       if (m !== 'ile' && worlds[m]) { removeIn(worlds[m], id); const e = extra[m]; if (e && e[id]) e[id]--; }
       return ok;
     },
+    // ---- état des milieux ----
+    // usure(milieu, etat) : montre l'état d'un milieu par la couleur et la matière, sans géométrie nouvelle. Contrat complet dans docs/moteur.md.
+    // etat = { sol, vegetation, eau, net } ; chaque valeur va de 0 (bon) à 1 (mauvais), une valeur absente vaut 0 ; eau = nombre, ou { vert, trouble }.
+    // Le moteur garde l'état : il vaut pour la parcelle et pour le milieu visité, maintenant ou plus tard. net : sans transition.
+    usure(milieu, etat) { return definirUsure(milieu, etat); },
     // ---- signes du jeu ----
     saison(i, net) { saisonC = i; if (net) u.uSaison.value.set(+(i === 0), +(i === 1), +(i === 2), +(i === 3)); demande(6); },
     pluie(sec) { for (const k in worlds) if (worlds[k].signes) worlds[k].signes.pleuvoir(sec); demande(6); },

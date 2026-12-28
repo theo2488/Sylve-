@@ -61,10 +61,32 @@
       return data;
     },
     // Le score passe par une fonction côté serveur qui vérifie que la progression est plausible.
+    // Rend { ok: true } si l'envoi est passé. Sinon { ok: false, plafond, max, rythme } : plafond dit que le serveur juge la
+    // progression trop rapide ; max est le plus grand score qu'il accepterait maintenant et rythme ce qu'il autorise de plus
+    // par minute (migration 005 ; null si le serveur ne le dit pas). Ne lève jamais d'erreur : un refus n'est pas une panne.
     async submitScore(total, biomes, species) {
-      if (!user) return;
-      const { error } = await sb.rpc('submit_score', { p_total: total, p_biomes: biomes, p_species: species });
-      if (error) console.warn('Sylve : score refusé', error.message);
+      if (!user) return { ok: true };
+      const r = { ok: false, plafond: false, max: null, rythme: null };
+      try {
+        const { error } = await sb.rpc('submit_score', { p_total: total, p_biomes: biomes, p_species: species });
+        if (!error) return { ok: true };
+        r.plafond = /invraisemblable/.test(error.message || '');
+        const d = JSON.parse(error.details);
+        if (d && Number.isFinite(d.max) && d.max >= 0 && d.par_minute > 0) { r.max = d.max; r.rythme = d.par_minute; }
+      } catch (e) { /* pas de détail (serveur d'avant la migration 005) ou réseau coupé */ }
+      return r;
+    },
+    // Serveur d'avant la migration 005 : il refuse sans dire ce qu'il accepterait. On refait son calcul avec ses règles
+    // (5 milliards de sève par minute depuis la création du compte et depuis le dernier envoi accepté), en retirant
+    // deux minutes au temps écoulé, au cas où l'horloge de l'appareil avance. Rend { max, rythme }, ou null.
+    async scoreLimit() {
+      if (!user) return null;
+      const PAR_MIN = 5e9, MARGE = 2, min = d => Math.max(0, (Date.now() - Date.parse(d)) / 60000 - MARGE);
+      const [p, s] = await Promise.all([sb.from('profiles').select('created_at').eq('id', user.id).maybeSingle(), sb.from('scores').select('total, updated_at').eq('user_id', user.id).maybeSingle()]);
+      if (p.error || s.error || !p.data) return null;
+      let max = PAR_MIN * Math.max(min(p.data.created_at), 1);
+      if (s.data) max = Math.min(max, s.data.total + PAR_MIN * min(s.data.updated_at));
+      return Number.isFinite(max) ? { max, rythme: PAR_MIN } : null;
     },
     async leaderboard(n) {
       const { data, error } = await sb.from('leaderboard').select('pseudo, total, biomes, species').limit(n || 10);

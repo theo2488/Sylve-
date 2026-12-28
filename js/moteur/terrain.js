@@ -177,7 +177,13 @@
         sh.fragmentShader = 'varying float vLab;\n' + sh.fragmentShader.replace('diffuseColor.rgb *= alb;', `
         float raie = dot( vUv, vec2( .34, .94 ) ) * 38. + sin( dot( vUv, vec2( .94, -.34 ) ) * 1.6 ) * .7 + ( tB.r - .12 ) * 5.;
         float fort = vLab * ( 1. - smoothstep( 26., 60., length( vViewPosition ) ) * .75 );
-        alb *= 1. + fort * ( sin( raie ) * .34 + sin( raie + 1.6 ) * .16 - .06 );
+        alb *= 1. + max( fort, 0. ) * ( sin( raie ) * .34 + sin( raie + 1.6 ) * .16 - .06 );
+        // sol usé (aLab négatif) : croûte lisse et pâle, fendillée en plaques (pavage déformé calculé dans le pixel, effacé au loin)
+        float crou = max( -vLab, 0. );
+        vec2 pc = vUv * 6.4 + vec2( sin( vUv.y * 5.3 ) * .34 + sin( vUv.y * 13.1 + 2. ) * .13, sin( vUv.x * 4.7 + 1. ) * .34 + sin( vUv.x * 11.9 ) * .13 );
+        pc.x += floor( pc.y ) * .37; pc = abs( fract( pc ) - .5 );
+        float fente = smoothstep( .452, .494, max( pc.x, pc.y ) + ( tB.r - .12 ) * .12 ) * ( 1. - smoothstep( 16., 44., length( vViewPosition ) ) );
+        alb = mix( alb, vec3( dot( alb, vec3( .4, .45, .15 ) ) ) * vec3( 1.12, 1.04, .86 ), crou * .6 ) * ( 1. - crou * fente * .42 );
         diffuseColor.rgb *= alb;`);
       };
     }
@@ -200,9 +206,13 @@
     return g;
   }
   let gRocher = null, mSol = null, mRoche = null;
+  // bruit des plages d'usure : le sol, l'herbe et les plantes lisent le même, les plages se superposent
+  const plage = (x, z) => clamp((fbm2(x * .55 + 31, z * .55 + 7, 3) - .25) * 2, 0, 1);
+  // usure locale d'un point : v = usure du milieu, pl = bruit du lieu ; la moyenne suit v, les plages s'en écartent d'un quart
+  const usLocale = (v, pl) => v <= 0 ? 0 : v >= 1 ? 1 : clamp(v * 1.5 - pl * .5, 0, 1);
 
   G.terrain = {
-    materiauSol,
+    materiauSol, plage, usLocale,
     // o : { qualite, rnd } ; rnd est le générateur du monde (les rochers consomment des tirages, comme avant)
     creer(geo, o) {
       const q = o.qualite, TX = G.textures(q), ile = geo.ile, { W, DP } = geo, height = geo.height, sdBox = geo.sdBox;
@@ -215,6 +225,7 @@
       // multiples de 3 : dans le reflet, on ne garde qu'une maille sur trois
       const NX = (q === 0 ? 38 : ile ? 52 : 36) * 3, NZ = (q === 0 ? 28 : ile ? 38 : 36) * 3, sx = 2 * W / NX, sz = 2 * DP / NZ;
       const nv = (NX + 1) * (NZ + 1), P = new Float32Array(nv * 3), Co = new Float32Array(nv * 3), U = new Float32Array(nv * 2), S = new Float32Array(nv * 3), dedans = new Uint8Array(nv);
+      const Bi = new Uint8Array(nv), Bf = new Float32Array(nv), BL = []; // usure : milieu de chaque sommet (rang dans BL) et fondu vers le bord de la parcelle
  // deux relèvements se combinent : la montagne qui se soulève et la restauration des terres abîmées
       const av = ile && G.avant ? G.avant(geo) : null, MTN = [], AV = [], La = new Float32Array(nv), etat = {};
       for (let i = 0; i <= NX; i++) for (let j = 0; j <= NZ; j++) {
@@ -223,6 +234,7 @@
         const h = height(x, z), d = sd > 0 || !ile ? 0 : h - height(x, z, true), m = geo.matiere(x, z, h);
         P[k * 3] = x; P[k * 3 + 1] = h; P[k * 3 + 2] = z; U[k * 2] = x * .42; U[k * 2 + 1] = z * .42;
         Co.set(m.c, k * 3); S[k * 3] = m.sol; S[k * 3 + 1] = m.roche; S[k * 3 + 2] = m.neige; dedans[k] = sd < 0 ? 1 : 0;
+        { let bi = BL.indexOf(m.biome); if (bi < 0) bi = BL.push(m.biome) - 1; Bi[k] = bi; Bf[k] = lisse(.3, 2.6, -sd); }
         if (Math.abs(d) > 1e-4) { const m0 = geo.matiere(x, z, h - d); m0.roche = 0; m0.neige = 0; MTN.push({ k, d, c1: m.c, c0: m0.c, s1: [m.sol, m.roche, m.neige], s0: [m0.sol, 0, 0] }); }
         if (av && sd < 0) { const b = geo.biomeAt(x, z), dh = av.dh(x, z, b), a = av.matiere(x, z, b); if (dh || a) AV.push({ k, b, dh, r: av.rang(x, z, b), c: a ? a.c : m.c, sol: a ? a.sol : m.sol, lab: a ? a.lab * a.w : 0, w: a ? a.w : 0 }); }
       }
@@ -282,7 +294,27 @@
       // part restaurée d'un point : le front part du chantier et gagne le bord du milieu
       const front = (f, r) => lisse(r * .72, r * .72 + .28, f);
       const ecart = (x, z) => { const b = geo.biomeAt(x, z), e = etat[b]; if (!e || e.h >= 1) return 0; const d = av.dh(x, z, b); return d ? d * (1 - front(e.h, av.rang(x, z, b))) : 0; };
+      // ----- usure du sol (0 = bon, 1 = mauvais) : couleurs et matière repeintes par paliers, sans toucher au relief -----
+      // CoB, SB, LaB : le sol sans usure (créés à la première usure) ; VB : sommets de chaque milieu ; Pl : bruit des plages
+      const us = {}, VB = {}; let CoB = null, SB = null, LaB = null, Pl = null;
+      const PALE = [2.0, 1.76, 1.34], CROUTE = [2.9, 2.62, 2.06];
+      function peindre(b) {
+        const v = us[b] || 0, bi = BL.indexOf(b); if (bi < 0) return;
+        let L = VB[b];
+        if (!L) { let n = 0; for (let k = 0; k < nv; k++) if (Bi[k] === bi && Bf[k] > 0) n++; L = VB[b] = new Int32Array(n); n = 0; for (let k = 0; k < nv; k++) if (Bi[k] === bi && Bf[k] > 0) { L[n++] = k; Pl[k] = plage(P[k * 3], P[k * 3 + 2]); } }
+        for (let i = 0; i < L.length; i++) {
+          const k = L[i], j = k * 3;
+          // les plages claires gagnent de proche en proche ; la roche, la neige et le fond de l'eau changent peu
+          let w = usLocale(v, Pl[k]) * Bf[k] * (1 - SB[j + 1]) * (1 - SB[j + 2]); if (Y1[k] < WATER_Y) w *= .3;
+          const cr = lisse(.6, 1, w);
+          const wc = Math.min(1, w * 2.3) * .94; // la teinte pâlit tôt, la croûte ne vient qu'à la fin
+          for (let a = 0; a < 3; a++) Co[j + a] = CoB[j + a] + (PALE[a] + (CROUTE[a] - PALE[a]) * cr - CoB[j + a]) * wc;
+          S[j] = SB[j] + (1 - SB[j]) * Math.min(1, w * 1.5); S[j + 1] = SB[j + 1]; S[j + 2] = SB[j + 2];
+          La[k] = LaB[k] > 0 ? LaB[k] : -lisse(.45, .95, w);
+        }
+      }
       function relever() {
+        if (CoB) { Co.set(CoB); S.set(SB); La.set(LaB); } // on repart du sol sans usure
         const kc = clamp((mtK - .35) / .65, 0, 1);
         for (const m of MTN) {
           const j = m.k * 3; P[j + 1] = Y1[m.k] - m.d * (1 - mtK);
@@ -295,6 +327,7 @@
           const w = v.w * (1 - front(e.c, v.r)); La[v.k] = v.lab * (1 - front(e.c, v.r));
           if (w > 0) { for (let a = 0; a < 3; a++) Co[j + a] += (v.c[a] - Co[j + a]) * w; S[j] += (v.sol - S[j]) * w; }
         }
+        if (CoB) { CoB.set(Co); SB.set(S); LaB.set(La); for (const b in us) if (us[b] > 0) peindre(b); }
         for (const n of ['position', 'color', 'aSol', 'aLab']) gT.attributes[n].needsUpdate = true;
         gT.computeVertexNormals(); poseRoches(mtK);
       }
@@ -312,6 +345,15 @@
           if (e.c === c && e.h === h) return false; e.c = c; e.h = h; if (!net) relever(); return true;
         },
         relever, front,
+        // Usure du sol d'un milieu, de 0 (bon) à 1 (mauvais), par paliers de 1/16. Renvoie vrai si le sol a été repeint.
+        // Aucun relief ni normale recalculés : seuls les attributs de couleur et de matière sont renvoyés à la carte graphique.
+        usure(b, v) {
+          v = Math.round(clamp(v || 0, 0, 1) * 16) / 16; if ((us[b] || 0) === v) return false;
+          if (!CoB) { CoB = Co.slice(); SB = S.slice(); LaB = La.slice(); Pl = new Float32Array(nv); }
+          us[b] = v; peindre(b);
+          for (const n of ['color', 'aSol', 'aLab']) gT.attributes[n].needsUpdate = true;
+          return true;
+        },
         // relief de la montagne : 0 = plaine, 1 = montagne
         definirMontagne(k) { if (!ile || !MTN.length) return; Tn.mtK = mtK = k; relever(); },
         liberer() { gT.dispose(); texH.dispose(); rochers.dispose(); }

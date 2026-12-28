@@ -1,4 +1,4 @@
-// Sylve : économie du jeu, partagée par le jeu (js/jeu/) et la simulation (tools/simulate.js).
+// Sylve : économie du jeu, partagée par le jeu (js/jeu/) et les outils (tools/simulate.js, tools/parties.js, tools/parite.js).
 // Toutes les valeurs sont des valeurs de prototype, à régler avec tools/simulate.js.
 (function (root) {
   'use strict';
@@ -26,7 +26,7 @@
   const WILD = .5;
   // Paliers d'espèce : à 5, 15, 30 et 50 achats, toute l'espèce produit ×1,5 de plus.
   const MILES = [5, 15, 30, 50], MS = 1.5;
-  const level = b => MILES.filter(m => b >= m).length;
+  const level = b => { let n = 0; for (let i = 0; i < MILES.length; i++) if (b >= MILES[i]) n++; return n; }; // nombre de paliers atteints
   const nextMile = b => MILES.find(m => m > b) || null;
   // Nombre « effectif » d'une espèce : owned = pieds présents, b = pieds achetés.
   // w et ms : rendement des pieds sauvages et force des paliers, que deux savoirs améliorent.
@@ -177,7 +177,8 @@
     cycleMin: 600,     // un cycle de moins de 10 minutes ne change pas la mémoire
     cyclePlein: 1800,  // entre 10 et 30 minutes, le mouvement est proportionnel à la durée
     an: 4 * SEASON_T,  // une année agricole : quatre saisons de jeu actif
-    gel: 120           // secondes réelles comptées au plus par tic d'horloge : au-delà, l'appareil dormait, ce n'est pas du jeu actif
+    gel: 120,          // secondes réelles comptées au plus par tic d'horloge : au-delà, l'appareil dormait, ce n'est pas du jeu actif
+    pas: SEASON_T / 2  // horloge du domaine : un sous-pas de calcul ne dépasse jamais une demi-saison
   };
   const agrDixieme = x => Math.round(x * 10) / 10;
   // achats : pieds achetés de chaque espèce du milieu (les pieds présents d'office ne comptent pas).
@@ -212,7 +213,271 @@
     else m -= Math.min(AGR.baisse, (m - note) * AGR.part) * w;
     return { m: agrDixieme(m), an: a, prov, n };
   };
+  // ---------- Horloge du domaine (déc. 2026) ----------
+  // Le domaine a son propre temps (h, en secondes), qui traverse les Renouveaux : c'est lui qui portera l'année agricole et ses quatre saisons.
+  // Il est à l'arrêt tant que le hameau n'est pas accueilli, et rien ne permet encore de l'accueillir : la saison du jeu reste celle du cycle
+  // (seasonAt(G.time)). Voir docs/conception.md, « Horloge du domaine et carte des territoires ». Ces fonctions sont pures.
+  // agrHorloge(h) : an (année agricole, à partir de 1 ; elle commence au printemps), saison (l'objet de SEASONS), rang (0 à 3),
+  // part (avancement dans la saison, de 0 à 1) et reste (secondes avant la saison suivante).
+  const agrHorloge = h => { const t = Math.max(0, h || 0), dans = t % SEASON_T; return { an: agrAn(t), saison: seasonAt(t), rang: Math.floor(t / SEASON_T) % 4, part: dans / SEASON_T, reste: SEASON_T - dans }; };
+  // Le temps livré d'un coup (mode démonstration ×20, onglet en arrière-plan, absence) se calcule par sous-pas : une demi-saison au plus,
+  // coupés aux changements de saison. Rend la liste des sous-pas { h (début), d (durée), an, rang (saison) } : leurs durées font d.
+  const agrSousPas = (h, d) => {
+    const P = []; let t = Math.max(0, h || 0), r = Number.isFinite(d) ? d : 0;
+    while (r > 0) { const borne = (Math.floor(t / AGR.pas) + 1) * AGR.pas, p = Math.min(r, borne - t); P.push({ h: t, d: p, an: agrAn(t), rang: Math.floor(t / SEASON_T) % 4 }); r -= p; t = p < borne - t ? t + p : borne; }
+    return P;
+  };
+  // Absence : le domaine vit un temps équivalent, celui de la règle OFFLINE (8 h au plus, à 25 %), soit deux années agricoles au plus.
+  // Le savoir « dormance » n'allonge pas ce temps : il ne concerne que la sève récoltée pendant l'absence.
+  const agrAbsence = sec => Math.min(Math.max(0, Number.isFinite(sec) ? sec : 0), OFFLINE[0] * 3600) * OFFLINE[1];
+  // Un tic de l'horloge du jeu : dt secondes de jeu, à la vitesse donnée (1, ou 20 en mode démonstration).
+  // actif : ce qui compte comme du jeu actif (AGR.gel secondes réelles au plus) ; absence : le reste, où l'appareil dormait,
+  // converti en temps du domaine par la règle de l'absence.
+  const agrTic = (dt, vitesse) => { const v = vitesse > 0 ? vitesse : 1, actif = Math.max(0, Math.min(dt, AGR.gel * v)) || 0; return { actif, absence: agrAbsence((dt - actif) / v) }; };
+  // Année agricole en cours d'une partie (a : G.agr). Avant l'accueil, c'est celle du temps de jeu enregistré, comme depuis le début ;
+  // après, celle de l'horloge du domaine.
+  const agrAnnee = a => agrAn(a && a.accueil ? a.h : a ? a.t : 0);
+  // Accueil du hameau (a : G.agr, tCycle : temps du cycle en cours, G.time). L'horloge du domaine démarre calée sur la saison en cours,
+  // au même point de la saison : ni la saison affichée ni l'heure du prochain changement ne sautent. La première année peut donc
+  // être incomplète (h0 > 0 : elle a commencé en cours de route). La mémoire des milieux est recalée : son champ an comptait les
+  // années du temps de jeu enregistré, il compte désormais celles du domaine. Une hausse de l'année en cours reste une hausse de cette année.
+  const agrAccueil = (a, tCycle) => {
+    const h = Math.floor(Math.max(0, tCycle || 0) % AGR.an * 1000) / 1000, decale = agrAn(a.t) - agrAn(h), mem = {}; // au millième, comme le reste de G.agr, sans jamais franchir une saison
+    for (const b in a.mem) { const x = a.mem[b]; mem[b] = { m: x.m, an: Math.max(0, x.an - decale), prov: x.prov, n: x.n }; }
+    return { accueil: 1, h, h0: h, mem };
+  };
+
+  // ---------- Carte des territoires (déc. 2026) ----------
+  // Surfaces, voisinages et sens d'écoulement des neuf milieux. Ces valeurs sont MESURÉES sur la carte du moteur (js/moteur/terrain.js,
+  // G.geo('ile')) par tools/carte.js, qui échoue si elles s'en écartent : après une retouche de la carte, lance « node tools/carte.js --mesure »
+  // et recopie ici ce qu'il affiche. Rien ne s'en sert encore dans le jeu, sauf la note du pays (agrPays), qui n'est ni affichée ni utilisée.
+  const CARTE = {
+    unite: 10, // unités carrées de carte dans un arpent
+    // surface de chaque milieu, en arpents (le marais compte son eau libre jusqu'au bord de la parcelle)
+    arpents: { friche: 14.0, prairie: 25.9, mare: 10.5, bocage: 5.9, foret: 8.9, ripisylve: 7.0, tourbiere: 7.1, marais: 34.8, montagne: 13.0 },
+    contact: 1, // longueur en dessous de laquelle deux milieux ne font que se toucher (forêt et prairie : 0,5) : pas une frontière
+    // frontières : [milieu, milieu, longueur en unités de carte]
+    frontieres: [
+      ['bocage', 'prairie', 37.3], ['mare', 'prairie', 26.6], ['prairie', 'tourbiere', 21.5], ['foret', 'montagne', 19.7], ['marais', 'prairie', 16.7],
+      ['prairie', 'ripisylve', 15.6], ['montagne', 'prairie', 15.1], ['bocage', 'friche', 14.8], ['foret', 'ripisylve', 12.7], ['friche', 'mare', 10.1],
+      ['marais', 'tourbiere', 8.4], ['montagne', 'ripisylve', 5.8], ['friche', 'prairie', 5.0], ['foret', 'marais', 5.0], ['marais', 'ripisylve', 5.0]
+    ],
+    // Écoulement de surface : l'eau descend de « de » vers « vers ». Chaque frontière a un sens et un seul ; le graphe est sans boucle.
+    //   sur : ce qui fonde le sens, que tools/carte.js revérifie sur la carte.
+    //         'relief' : l'altitude moyenne de l'amont dépasse celle de l'aval ;
+    //         'eau'    : sur le plateau, où le relief ne tranche pas, l'aval est plus avancé vers l'étang (geo.rive) ;
+    //         'regle'  : arête sans frontière, posée par la conception.
+    //   La part du flux sortant est au prorata des longueurs de frontière vers l'aval, sauf :
+    //   part    : part fixée par la conception ; report : l'arête du même amont qui reçoit la différence ;
+    //   saisons : l'arête ne coule que pendant ces saisons.
+    ecoulement: [
+      { de: 'montagne', vers: 'foret', sur: 'relief' }, { de: 'montagne', vers: 'prairie', sur: 'relief' }, { de: 'montagne', vers: 'ripisylve', sur: 'relief' },
+      { de: 'foret', vers: 'ripisylve', sur: 'relief' }, { de: 'foret', vers: 'marais', sur: 'relief' },
+      { de: 'friche', vers: 'bocage', sur: 'eau' }, { de: 'friche', vers: 'mare', sur: 'relief' }, { de: 'friche', vers: 'prairie', sur: 'eau' },
+      { de: 'bocage', vers: 'prairie', sur: 'eau' },
+      { de: 'prairie', vers: 'ripisylve', sur: 'relief' }, { de: 'prairie', vers: 'mare', sur: 'relief' }, { de: 'prairie', vers: 'marais', sur: 'relief' },
+      // une tourbière reçoit peu d'eau des champs (elle subit surtout ce qui lui vient par l'air) : part réduite, le reste suit la rivière
+      { de: 'prairie', vers: 'tourbiere', sur: 'relief', part: .1, report: 'ripisylve' },
+      // le trop-plein de la mare : en automne et en hiver seulement ; le reste s'infiltre, et l'été la mare ne déborde pas
+      { de: 'mare', vers: 'ripisylve', sur: 'regle', part: .7, saisons: ['automne', 'hiver'] },
+      { de: 'tourbiere', vers: 'marais', sur: 'relief' },
+      { de: 'ripisylve', vers: 'marais', sur: 'relief' },
+      { de: 'marais', vers: 'cote', sur: 'regle', part: 1 } // l'exutoire : la côte reçoit, elle n'est pas un milieu
+    ],
+    cote: 'cote'
+  };
+  const carteLongueur = (a, b) => { const f = CARTE.frontieres.find(x => (x[0] === a && x[1] === b) || (x[0] === b && x[1] === a)); return f ? f[2] : 0; };
+  // Voisins d'un milieu : [{ milieu, longueur, part }], part = longueur ÷ tour du milieu partagé avec d'autres milieux.
+  const carteVoisins = b => {
+    const L = CARTE.frontieres.filter(x => x[0] === b || x[1] === b).map(x => ({ milieu: x[0] === b ? x[1] : x[0], longueur: x[2] })), tour = L.reduce((q, x) => q + x.longueur, 0);
+    return L.map(x => ({ milieu: x.milieu, longueur: x.longueur, part: tour ? x.longueur / tour : 0 }));
+  };
+  // Voisins d'aval d'un milieu : [{ vers, part }]. saison : identifiant de la saison ; sans saison, toutes les arêtes sont rendues
+  // (c'est le graphe complet, celui qui sert à l'ordre de calcul). La somme des parts ne dépasse jamais 1 : ce qui manque ne ruisselle pas.
+  const carteAval = (b, saison) => {
+    const A = CARTE.ecoulement.filter(e => e.de === b), tour = A.reduce((q, e) => q + carteLongueur(e.de, e.vers), 0), P = {};
+    for (const e of A) P[e.vers] = carteLongueur(e.de, e.vers) ? carteLongueur(e.de, e.vers) / tour : e.part || 0;
+    for (const e of A) if (e.part != null && carteLongueur(e.de, e.vers)) { if (e.report) P[e.report] += P[e.vers] - e.part; P[e.vers] = e.part; }
+    return A.filter(e => !e.saisons || saison == null || e.saisons.indexOf(saison) >= 0).map(e => ({ vers: e.vers, part: P[e.vers] }));
+  };
+  const carteAmont = (b, saison) => Object.keys(CARTE.arpents).flatMap(a => carteAval(a, saison).filter(x => x.vers === b).map(x => ({ de: a, part: x.part })));
+  // Les neuf milieux de l'amont vers l'aval : un milieu vient toujours après tous ceux qui coulent vers lui. Lève une erreur s'il y a une boucle.
+  const carteOrdre = () => {
+    const M = Object.keys(CARTE.arpents), reste = {}, O = [];
+    for (const b of M) reste[b] = carteAmont(b).length;
+    for (;;) {
+      const b = M.find(x => reste[x] === 0); if (!b) break;
+      O.push(b); reste[b] = -1; for (const x of carteAval(b)) if (x.vers in reste) reste[x.vers]--;
+    }
+    if (O.length < M.length) throw new Error('Carte des territoires : boucle dans le graphe d’écoulement (' + M.filter(b => reste[b] > 0).join(', ') + ')');
+    return O;
+  };
+  // Voie aérienne (ammoniac) : ce qui part d'un milieu par l'air retombe sur ses voisins directs, au prorata des frontières, et pas au-delà.
+  // C'est la seule voie qui remonte la carte : elle se calcule avec une saison de retard, hors du passage de l'amont vers l'aval.
+  const carteAir = b => carteVoisins(b).map(x => ({ vers: x.milieu, part: x.part }));
+  // Cohérence des données de la carte : rend la liste des défauts (vide si tout va bien). milieux : les neuf identifiants attendus.
+  const carteControle = milieux => {
+    const K = [], M = Object.keys(CARTE.arpents), est = b => M.indexOf(b) >= 0, vus = {};
+    for (const b of milieux || Object.keys(TIER)) if (!est(b)) K.push('surface absente : ' + b);
+    for (const b of M) { if ((milieux || Object.keys(TIER)).indexOf(b) < 0) K.push('milieu inconnu : ' + b); if (!(CARTE.arpents[b] > 0)) K.push('surface invalide : ' + b); }
+    for (const f of CARTE.frontieres) {
+      const c = [f[0], f[1]].sort().join('|');
+      if (!est(f[0]) || !est(f[1]) || f[0] === f[1]) K.push('frontière entre milieux inconnus : ' + c); if (c in vus) K.push('frontière en double : ' + c); vus[c] = 0;
+      if (!(f[2] >= CARTE.contact)) K.push('frontière trop courte pour en être une : ' + c);
+    }
+    for (const e of CARTE.ecoulement) {
+      const c = [e.de, e.vers].sort().join('|'), nom = e.de + ' → ' + e.vers;
+      if (!est(e.de) || !(est(e.vers) || e.vers === CARTE.cote)) K.push('arête entre milieux inconnus : ' + nom);
+      if (c in vus) { vus[c]++; if (e.sur === 'regle') K.push('arête « regle » sur une frontière mesurée : ' + nom); }
+      else if (e.sur !== 'regle' || e.part == null) K.push('arête sans frontière, à déclarer « regle » avec sa part : ' + nom);
+      if (e.part != null && !(e.part >= 0 && e.part <= 1)) K.push('part hors de 0 à 1 : ' + nom);
+      if (e.report && !CARTE.ecoulement.some(x => x.de === e.de && x.vers === e.report && x.part == null && carteLongueur(x.de, x.vers))) K.push('report vers une arête absente : ' + nom);
+    }
+    for (const c in vus) if (vus[c] !== 1) K.push((vus[c] ? 'frontière orientée plusieurs fois : ' : 'frontière sans sens d’écoulement : ') + c);
+    for (const b of M) for (const s of [null].concat(SEASONS.map(x => x.id))) {
+      const P = carteAval(b, s), somme = P.reduce((q, x) => q + x.part, 0);
+      if (P.some(x => !(x.part >= 0)) || somme > 1 + 1e-9) K.push(`parts sortantes de ${b}${s ? ' en ' + s : ''} : ${somme}`);
+    }
+    try { carteOrdre(); } catch (e) { K.push(e.message); }
+    return K;
+  };
+  // Note du pays, de 0 à 100 : moyenne des notes des neuf milieux pondérée par leurs arpents. notes : { milieu: note, ou null }.
+  // Un milieu non ouvert compte zéro, un milieu ouvert mais pas encore noté aussi.
+  const agrPays = notes => {
+    let s = 0, n = 0;
+    for (const b in CARTE.arpents) { const x = notes ? notes[b] : null; n += CARTE.arpents[b]; if (x != null && x > 0) s += CARTE.arpents[b] * Math.min(100, x); }
+    return agrDixieme(s / n);
+  };
+  // ---------- Production : la seule écriture du calcul (déc. 2026) ----------
+  // Le jeu (rates() et health() dans js/jeu/etat.js), tools/parties.js et tools/simulate.js passent tous par ces fonctions :
+  // chacun décrit sa partie sous une forme neutre, et le calcul n'est écrit qu'ici. tools/parite.js vérifie qu'ils s'accordent.
+  // Ces fonctions sont pures : ni partie en cours, ni page, ni horloge, ni hasard. Tout passe par les arguments.
+  //
+  // Description neutre d'une partie (e) :
+  //   milieux    : identifiants des milieux ouverts (tableau) ;
+  //   presents   : { espèce: pieds présents }, plantes et animaux, tout compris (d'office + offerts + achetés).
+  //                Le jeu les lit dans la scène (le placement réel peut en perdre) ; les outils les déduisent avec prodPresents() ;
+  //   achetes    : { plante: pieds achetés } ;
+  //   savoirs    : identifiants des savoirs acquis (tableau) ;
+  //   ravageur   : espèce touchée par une pullulation, ou null ;
+  //   degrades   : { milieu: vrai } pour chaque milieu basculé (restauration en cours comprise) ;
+  //   effets     : { milieu: multiplicateur } des effets temporaires en cours (animaux observés, pluie d'été), déjà multipliés entre eux ;
+  //   saison     : identifiant de la saison ('printemps', 'ete', 'automne', 'hiver'), ou null pour l'ignorer ;
+  //   humus      : Humus gagné en tout ; terreau : niveaux de Terreau ;
+  //   collection : bonus permanent de la collection d'animaux ; animauxVus : nombre d'espèces animales observées.
+  // Tout champ absent vaut « rien » (aucun savoir, aucun effet, 0). Le mode de jeu n'entre pas dans le calcul :
+  // il décide seulement, en amont, s'il peut y avoir un ravageur ou un milieu basculé.
+  const EMERV_K = .3;                                                  // part du Culturel convertie en Émerveillement
+  const HV_MILIEUX = ['friche', 'prairie', 'mare'];                    // milieux du savoir « humus_vivant »
+  const LISIERES = ['bocage', 'foret', 'ripisylve'];                   // milieux du pivot « haies » (Haies productives)
+  // Pieds présents d'après les valeurs nominales : d'office (START) + achetés + offerts. Pour les outils, qui n'ont pas de scène.
+  const prodPresents = (achetes, offerts, office) => {
+    const o = office || START, a = achetes || {}, g = offerts || {}, r = {};
+    for (const id in o) r[id] = o[id] + (a[id] || 0) + (g[id] || 0);
+    return r;
+  };
+  // Catalogue préparé une fois par programme à partir de js/data.js : les plantes puis les animaux, dans l'ordre des données
+  // (l'ordre des additions fait partie du résultat, au dernier chiffre près).
+  const prodCatalogue = (plantes, animaux) => {
+    const milieux = Object.keys(TIER), rang = {}; milieux.forEach((b, i) => { rang[b] = i; });
+    const un = (o, plante) => ({ id: o.id, biome: o.biome, bi: rang[o.biome], plante, y: yieldS(o), A: o.A, C: o.C, R: o.R, t: TIER[o.biome], cover: plante ? cover(o.id) : 0, ligneux: WOODY.includes(o.id) });
+    const P = plantes.map(o => un(o, true));
+    return { milieux, rang, plantes: P, tous: P.concat(animaux.map(o => un(o, false))), hv: milieux.map(b => HV_MILIEUX.includes(b)), lis: milieux.map(b => LISIERES.includes(b)) };
+  };
+  const SAISON_ID = {}; SEASONS.forEach(s => { SAISON_ID[s.id] = s; });
+  const prodOuverts = (cat, e) => { const o = cat.milieux.map(() => false); for (const b of e.milieux) if (cat.rang[b] != null) o[cat.rang[b]] = true; return o; };
+  const prodSait = (e, id) => !!e.savoirs && e.savoirs.indexOf(id) >= 0;
+  function prodDiversite(cat, e, ouv) {
+    const P = cat.plantes, pr = e.presents, nb = cat.milieux.map(() => 0), share = {};
+    let n = 0, d = 0, max = 0, maxId = null;
+    // part de chaque espèce dans le couvert de son milieu (share) ; la diversité, elle, se mesure sur toute la parcelle
+    for (let i = 0; i < P.length; i++) { const p = P[i]; if (!ouv[p.bi]) continue; const c = (pr[p.id] || 0) * p.cover; n += c; nb[p.bi] += c; }
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i]; if (!ouv[p.bi]) continue;
+      const c = (pr[p.id] || 0) * p.cover, g = c / (n || 1), q = c / (nb[p.bi] || 1);
+      share[p.id] = q; d += g * g; if (q > max) { max = q; maxId = p.id; }
+    }
+    const eff = d ? 1 / d : 0;
+    return { eff, max, maxId, share, mult: 1 + Math.min(eff, 30) / 60 * (prodSait(e, 'genie') ? SKILL.diversite : 1), couvert: n };
+  }
+  // Diversité de la parcelle : eff (nombre effectif d'espèces, inverse de l'indice de Simpson), max et maxId (plus forte part d'une espèce
+  // dans le couvert de son milieu), share (part de chaque plante), mult (bonus de diversité), couvert (couvert total).
+  const prodSante = (cat, e) => prodDiversite(cat, e, prodOuverts(cat, e));
+  // Facteurs par milieu : LE POINT D'ACCROCHE de la phase agraire (état écologique d'un milieu, méthodes agricoles).
+  //   facteurs = { seve: { milieu: f }, recoltes: { milieu: f }, emerveillement: { milieu: f }, regulation: { milieu: f } }
+  // Chaque facteur multiplie, pour toutes les espèces du milieu (plantes et animaux), à côté du facteur de milieu basculé (TIP.hit) :
+  // la sève, les récoltes, l'Émerveillement, ou le poids du milieu dans l'Équilibre (Régulation).
+  // Tout ce qui manque vaut 1 : sans l'argument, le résultat est celui du jeu d'avant, au dernier chiffre près.
+  // Rien ne passe encore autre chose que 1 (voir docs/conception.md § 6).
+  const prodFacteurs = (cat, F, k) => { const f = F && F[k]; return f ? cat.milieux.map(b => f[b] == null ? 1 : f[b]) : null; };
+  // production(cat, e, facteurs, options) : ce que la partie décrite par e produit.
+  //   S, A, C     : sève, récoltes et Émerveillement par seconde ;
+  //   R           : Équilibre (stabilité), de 0 à 100 ; perm : produit des bonus permanents de sève ;
+  //   h           : la diversité (prodSante) ;
+  //   brut        : { S, A, C } avant le bonus de diversité, les bonus permanents, la saison et les savoirs globaux ;
+  //   global      : { S, A, C }, le multiplicateur qui fait passer de brut au résultat ;
+  //   parMilieu   : { milieu: { S, A, C (par seconde, multiplicateurs globaux compris), R (somme pondérée de Régulation), pieds } } ;
+  //   pieds, especes (plantes présentes d'au moins un pied) ;
+  //   parEspece   : seulement avec options.detail : { espèce: { presents, effectif, part, penalite, S, A, C } }.
+  // Options :
+  //   detail : ajoute parEspece (plus lent : à ne pas demander à chaque tic) ;
+  //   animauxHorsMilieu : ÉCART HISTORIQUE de tools/parties.js, reproduit tel quel. Les animaux y ignorent les savoirs de milieu
+  //     (« humus_vivant », « haies ») et le milieu basculé, alors que le jeu les leur applique. Le jeu ne passe jamais cette option.
+  function production(cat, e, facteurs, options) {
+    const O = options || {}, ouv = prodOuverts(cat, e), h = prodDiversite(cat, e, ouv), T = cat.tous, nB = cat.milieux.length;
+    const pr = e.presents, ac = e.achetes || {}, deg = e.degrades || {}, ef = e.effets || {}, rav = e.ravageur || null;
+    const seuils = prodSait(e, 'seuils'), resil = prodSait(e, 'resilience'), agrof = prodSait(e, 'agroforesterie');
+    // rendement des pieds présents d'office et force des paliers (voir effCount), recul des seuils de concentration
+    const w = seuils ? SKILL.sauvages : 0, ms = resil ? SKILL.palier : 0, recul = seuils ? SKILL.seuils : 0;
+    const coup = 1 - PEST.hit * (resil ? SKILL.resilience : 1);
+    const hvK = prodSait(e, 'humus_vivant') ? SKILL.humus_vivant : 1, lisK = prodSait(e, 'haies') ? SKILL.lisieres : 1;
+    const fS = prodFacteurs(cat, facteurs, 'seve'), fA = prodFacteurs(cat, facteurs, 'recoltes'), fC = prodFacteurs(cat, facteurs, 'emerveillement'), fR = prodFacteurs(cat, facteurs, 'regulation');
+    // par milieu : savoirs de milieu, milieu basculé, effet temporaire
+    const HV = [], DG = [], BM = [], mS = [], mA = [], mC = [], mR = [], mN = [];
+    for (let b = 0; b < nB; b++) {
+      const id = cat.milieux[b];
+      HV[b] = (cat.hv[b] ? hvK : 1) * (cat.lis[b] ? lisK : 1); DG[b] = deg[id] ? TIP.hit : 1; BM[b] = ef[id] || 1;
+      mS[b] = 0; mA[b] = 0; mC[b] = 0; mR[b] = 0; mN[b] = 0;
+    }
+    const D0 = O.detail ? {} : null, hors = !!O.animauxHorsMilieu;
+    let s = 0, a = 0, c = 0, r = 0, n = 0, kinds = 0;
+    for (let i = 0; i < T.length; i++) {
+      const o = T[i], b = o.bi; if (!ouv[b]) continue;
+      const raw = pr[o.id] || 0;
+      let k = raw, pen = 1;
+      if (o.plante) {
+        k = effCount(raw, ac[o.id] || 0, w, ms);
+        pen = penalty((h.share[o.id] || 0) - recul);
+        if (raw > 0) kinds++;
+      }
+      const pest = rav === o.id ? coup : 1, libre = hors && !o.plante, hv = libre ? 1 : HV[b], dg = libre ? 1 : DG[b];
+      const agro = agrof && o.ligneux ? SKILL.agroforesterie : 1;
+      const xs = k * o.y * pen * pest * hv * dg * (fS ? fS[b] : 1) * BM[b];
+      const xa = k * o.A * o.t / 60 * AF * pen * pest * agro * dg * (fA ? fA[b] : 1);
+      const xc = k * o.C * o.t / 60 * EMERV_K * (fC ? fC[b] : 1);
+      const xr = raw * o.R * (fR ? fR[b] : 1);
+      s += xs; a += xa; c += xc; r += xr; n += raw;
+      mS[b] += xs; mA[b] += xa; mC[b] += xc; mR[b] += xr; mN[b] += raw;
+      if (D0) D0[o.id] = { presents: raw, effectif: k, part: o.plante ? h.share[o.id] || 0 : 0, penalite: pen, S: xs, A: xa, C: xc };
+    }
+    const coll = (e.collection || 0) * (prodSait(e, 'grand_herbier') ? SKILL.grand_herbier : 1);
+    const sci = prodSait(e, 'sciences') ? SKILL.sciences * (e.animauxVus || 0) : 0;
+    const myco = prodSait(e, 'mycorhize') ? SKILL.mycorhize * kinds : 0;
+    const R = n ? Math.min(100, r / n * 20 * (1 - Math.max(0, h.max - DOM[0]))) : 0;
+    const stab = prodSait(e, 'auxiliaires') ? SKILL.stabilite * R : 0;
+    const perm = (1 + coll + sci + myco + stab + (e.terreau || 0) * TERREAU) * (1 + (e.humus || 0) * HUMUS_BONUS);
+    const sai = e.saison ? SAISON_ID[e.saison] || {} : {};
+    const kA = (prodSait(e, 'recolte') ? SKILL.recolte : 1), kC = (prodSait(e, 'carnet') ? SKILL.emerveillement : 1);
+    const res = { S: s * h.mult * perm, A: a * h.mult * kA * (sai.rec || 1), C: c * h.mult * (sai.emerv || 1) * kC, R, perm, h,
+      brut: { S: s, A: a, C: c }, global: { S: h.mult * perm, A: h.mult * kA * (sai.rec || 1), C: h.mult * (sai.emerv || 1) * kC }, parMilieu: {}, pieds: n, especes: kinds };
+    for (let b = 0; b < nB; b++) if (ouv[b]) res.parMilieu[cat.milieux[b]] = { S: mS[b] * h.mult * perm, A: mA[b] * h.mult * kA * (sai.rec || 1), C: mC[b] * h.mult * (sai.emerv || 1) * kC, R: mR[b], pieds: mN[b] };
+    if (D0) { for (const id in D0) { const x = D0[id]; x.S = x.S * h.mult * perm; x.A = x.A * h.mult * kA * (sai.rec || 1); x.C = x.C * h.mult * (sai.emerv || 1) * kC; } res.parEspece = D0; }
+    return res;
+  }
   root.SYLVE_ECO = { TIER, PROJ, START, yieldS, baseCost, costOf, penalty, WILD, MILES, MS, level, nextMile, effCount, AF, CAP,
     HUMUS_K, HUMUS_BONUS, RENEW_AT, humusFor, WOODY, cover, DOM, SEASON_T, SEASONS, seasonAt, RAR, ENC, GOALS, goalSet, goalHumus, TREE_IDS, PIVOT_IDS, terreauCost, TERREAU, NODE_COST, PIVOT_COST, SKILL, OFFLINE, PEST, MODES, TIP, DEATH_EVERY,
-    AGR, agrPlantations, agrRepartition, agrEquilibre, agrNote, agrPoids, agrAn, agrProvisoire, agrMemoire };
+    AGR, agrPlantations, agrRepartition, agrEquilibre, agrNote, agrPoids, agrAn, agrProvisoire, agrMemoire,
+    agrHorloge, agrSousPas, agrAbsence, agrTic, agrAnnee, agrAccueil, agrPays,
+    CARTE, carteLongueur, carteVoisins, carteAval, carteAmont, carteOrdre, carteAir, carteControle,
+    EMERV_K, HV_MILIEUX, LISIERES, prodPresents, prodCatalogue, prodSante, production };
 })(typeof window !== 'undefined' ? window : globalThis);

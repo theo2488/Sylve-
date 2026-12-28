@@ -140,7 +140,7 @@ Raretés : Commune 70 % ●, Peu commune 22 % ◆, Rare 6,5 % ★, Épique 1,3 %
 Les valeurs sont dans [`js/economy.js`](../js/economy.js) :
 - rendement d'un objet = max(S, 0,5) × palier du biome, en sève par minute ;
 - paliers : friche 0,1 · prairie 0,3 · mare 1 · bocage 3 · forêt 8 · ripisylve 20 · tourbière 50 · marais 100 · montagne 200 ;
-- prix du premier achat = rendement × 25 ; chaque achat suivant coûte 15 % de plus.
+- prix du premier achat = rendement × 12 ; chaque achat suivant coûte 15 % de plus.
 
 Durée de vie mesurée par `node tools/parties.js` (120 parties, dix profils de joueurs, rencontres et absences comprises), 28 décembre 2026 :
 
@@ -152,6 +152,35 @@ Durée de vie mesurée par `node tools/parties.js` (120 parties, dix profils de 
 | Week-end | 4 h 00 | 5 h 25 | 15 |
 
 Depuis que les chantiers ne coûtent plus rien, les cycles qui suivent un Renouveau rouvrent les milieux plus vite (les récoltes ne les freinent plus).
+
+### Une seule écriture de la production (28 déc. 2026)
+
+La production (sève, récoltes, Émerveillement, Équilibre) était écrite trois fois : dans le jeu, dans `tools/parties.js` et dans `tools/simulate.js`. Elle ne l'est plus qu'une fois, dans `js/economy.js` :
+
+- `prodCatalogue(plantes, animaux)` prépare le catalogue, une fois par programme ;
+- `prodSante(catalogue, partie)` rend la diversité (nombre effectif d'espèces, plus forte part, part de chaque plante, bonus) ;
+- `production(catalogue, partie, facteurs, options)` rend S, A, C par seconde, R, les bonus permanents, la diversité, et le détail par milieu (par espèce avec l'option `detail`).
+
+Ces fonctions sont pures : elles ne lisent ni la partie en cours, ni la page, ni l'horloge, ni le hasard. Chaque programme décrit sa partie sous une forme neutre (milieux ouverts, pieds présents et achetés, savoirs, ravageur, milieux basculés, effets temporaires, saison, Humus, Terreau, collection ; le détail est en tête du code) et appelle le calcul. `rates()` et `health()` (`js/jeu/etat.js`), `calc()` (`tools/parties.js`) et `rates()` (`tools/simulate.js`) ne sont plus que ces descriptions. Le mode de jeu n'entre pas dans le calcul : il décide seulement s'il peut y avoir un ravageur ou un milieu basculé.
+
+**Facteurs par milieu (point d'accroche de la phase agraire).** Le troisième argument de `production()` est facultatif :
+
+```js
+{ seve: { marais: 1.35 }, recoltes: { prairie: .9 }, emerveillement: {}, regulation: {} }
+```
+
+Chaque facteur multiplie, pour toutes les espèces du milieu, la sève, les récoltes, l'Émerveillement ou le poids du milieu dans l'Équilibre, à côté du facteur de milieu basculé. Tout ce qui manque vaut 1. **Rien ne passe encore autre chose que 1** : sans cet argument, le résultat est celui d'avant, au dernier chiffre près. L'état écologique des milieux et les méthodes agricoles se brancheront ici, dans `rates()`, et les simulateurs les recevront par le même chemin.
+
+**Écarts volontaires des simulateurs, reproduits tels quels et nommés dans le code** (à trancher, aucun n'a été corrigé) :
+
+| Outil | Écart avec le jeu | Où il est nommé |
+|---|---|---|
+| `tools/parties.js` | Les animaux ignorent les savoirs de milieu (« humus_vivant », « haies ») et le milieu basculé ; le jeu les leur applique. Environ 3 % de sève d'écart au plus sur les parties tirées par le contrôle. | option `animauxHorsMilieu` de `production()`, constante `ECARTS` |
+| `tools/parties.js` | Pieds présents aux valeurs nominales (le jeu lit la scène, où le placement peut en perdre) ; un seul milieu basculé à la fois (le jeu en garde plusieurs). | `decrire()` |
+| `tools/parties.js` | La pluie d'été donne la sève d'un coup (60 s × 4) au lieu d'un effet ×5 pendant 60 s : elle ne se multiplie pas avec les effets des animaux en cours. | hors du calcul de production (boucle de la partie) |
+| `tools/simulate.js` | Ni savoirs, ni rencontres, ni ravageur, ni milieu basculé, ni saison (les récoltes d'été ne sont pas majorées), ni Renouveau ; ni Émerveillement ni Équilibre. | constante `SIMPLIFICATIONS` |
+
+**Contrôle de parité.** `node tools/parite.js` tire 600 parties d'une graine fixe et vérifie, bit pour bit, que les trois adaptateurs rendent ce que rend le calcul appelé directement, que `parties.js` et `simulate.js` rendent ce que rend le jeu dès que leurs écarts nommés ne jouent pas, que le calcul rend toujours ce que rendait la règle d'avant l'unification (recopiée dans l'outil : à retoucher seulement quand la règle change exprès), et que les facteurs par milieu valent 1 par défaut. Il sort en erreur au premier écart, en nommant la partie et la grandeur. Il tourne en une seconde, sans navigateur.
 
 ## 7. La direction artistique : « heure dorée »
 
@@ -269,11 +298,69 @@ Une fondation invisible : le jeu mesure dès maintenant ce qui servira plus tard
 - Une sauvegarde d'avant l'enregistrement repart de compteurs à zéro. Si elle a déjà connu un Renouveau, chaque milieu reçoit une mémoire provisoire de 40 + 25 × part de ses animaux observés, que la première note réelle d'un cycle d'au moins 30 minutes remplace si elle est plus haute.
 - Les règles et les réglages sont dans `js/economy.js` (`AGR`, `agrNote`, `agrMemoire`) ; la mesure est dans `js/jeu/renouveau.js` (`agrTick`, `agrBilan`). `node tools/parties.js --bilan` donne la distribution de la note par profil : monoculture 23 à 33, joueur qui renouvelle tôt 52 à 74, joueur régulier 57 à 100 (médiane 95 à 100).
 
+## Horloge du domaine et carte des territoires (déc. 2026)
+
+Trois autres fondations invisibles de la phase agraire. **Rien n'est affiché et rien ne change pour le joueur** : la saison, son texte et ses effets sont calculés comme avant.
+
+**L'horloge du domaine.** Le domaine aura son propre temps, qui traverse les Renouveaux et porte l'année agricole (quatre saisons de 15 minutes, à partir du printemps).
+
+- État, dans `G.agr` : `accueil` (0, puis 1 quand le hameau sera accueilli), `h` (temps du domaine en secondes, jamais remis à zéro), `h0` (valeur de `h` à l'accueil : au-dessus de 0, la première année a commencé en cours de route et ne comptera pas dans les compteurs d'années). Un champ distinct de `G.agr.t` est nécessaire : `t` compte le jeu actif depuis le début de l'enregistrement et ignore l'absence, alors que l'horloge démarre à l'accueil, vit pendant l'absence et s'arrêtera pendant la mise en sommeil.
+- L'interrupteur est `G.agr.accueil`, lu par `saison()` (`js/jeu/etat.js`). À 0, la saison du jeu est celle du cycle (`seasonAt(G.time)`), et l'horloge du domaine reste à 0. À 1, la saison du jeu est celle du domaine, partout : pastille, avantages, décor. **Rien ne met encore l'interrupteur à 1** : `agrAccueillir()` (`js/jeu/renouveau.js`) n'est appelée par personne, elle sert aux essais.
+- À l'accueil (`agrAccueil`), l'horloge est calée sur le temps du cycle, au même point de la même saison : aucune saute. Le champ `an` de la mémoire des milieux est recalé : il comptait les années du temps enregistré, il compte ensuite celles du domaine (`agrAnnee`). Une hausse faite dans l'année en cours reste une hausse de cette année.
+- Le temps livré d'un coup se calcule par sous-pas d'une demi-saison au plus, coupés aux changements de saison (`agrSousPas`, `agrAvance`). Un tic compte comme du jeu actif jusqu'à 120 s réelles (onglet en arrière-plan, mode démonstration ×20 compris : une saison y dure 45 s) ; au-delà, l'appareil dormait et le reste suit la règle de l'absence.
+- Absence : le domaine vit 25 % de la durée, plafonnée à 8 h, soit deux années agricoles au plus (`agrAbsence`, la règle `OFFLINE`). Le savoir « Dormance » n'allonge pas ce temps. Les garde-fous (rien ne franchit un seuil vers le bas, aucun milieu ne bascule) se brancheront dans `agrAvance`, qui reçoit pour cela le drapeau « absent ».
+- Au Renouveau, les trois champs sont conservés tels quels.
+
+**La carte des territoires.** `CARTE`, dans `js/economy.js`, donne pour les neuf milieux la surface en arpents (1 arpent = 10 unités carrées de carte), les quinze frontières avec leur longueur, et le graphe d'écoulement de surface, orienté et sans boucle.
+
+- Ces valeurs sont mesurées sur la carte du moteur par `node tools/carte.js`, qui charge `js/moteur/noyau.js` et `terrain.js` sans navigateur et **sort en erreur** si une surface s'écarte de plus de 0,15 arpent ou une frontière de plus de 0,6 unité. Après une retouche voulue de la carte : `node tools/carte.js --mesure`, puis recopier.
+- La longueur d'une frontière est sa longueur vraie (comptage dans quatre directions, formule de Cauchy-Crofton, à 5 % près). L'audit de départ comptait les côtés des cellules d'une grille, ce qui allonge de 13 à 33 % selon l'orientation : les parts qui en découlent bougent de 5 points au plus.
+- La part du flux qui sort d'un milieu se répartit au prorata des frontières vers l'aval (`carteAval`). Deux exceptions : la prairie n'envoie que 10 % à la tourbière, le reste suit la rivière (une tourbière reçoit peu d'eau des champs, elle n'est pas un filtre ; elle subit surtout ce qui lui vient par l'air) ; la mare n'a pas d'aval par une frontière, son trop-plein (70 %) rejoint la ripisylve en automne et en hiver seulement.
+- Chaque sens d'écoulement déclare son fondement, que l'outil revérifie : « relief » (l'amont est plus haut en moyenne) ou « eau » (sur le plateau, où le relief ne tranche pas, l'aval est plus avancé vers l'étang). Trois arêtes sont fondées sur l'eau, contre un relief local de 0,02 à 0,15 unité : friche → bocage, friche → prairie, bocage → prairie. **La première est à confirmer par le propriétaire** : sur la carte, la haie est sur une légère butte.
+- La voie aérienne (`carteAir`) retombe sur les voisins directs de l'émetteur, au prorata des frontières, et pas au-delà.
+- `carteOrdre()` rend les milieux de l'amont vers l'aval ; `carteControle()` liste les incohérences (boucle, frontière sans sens, part au-dessus de 1).
+
+**La note du pays.** `agrPays` : moyenne des notes des neuf milieux pondérée par leurs arpents ; un milieu fermé ou pas encore noté compte zéro. Elle est calculée au Renouveau et rangée dans `G.agr.pays` (null avant le premier bilan), sans affichage ni effet. `node tools/parties.js --bilan` en donne la distribution : 18 à 31 pour qui renouvelle au bout d'un quart d'heure, 25 à 27 en monoculture, 74 à 87 pour un joueur régulier.
+
+`node tools/parite.js` couvre ces fonctions sans navigateur, les deux positions de l'interrupteur comprises.
+
 ## Arbre des naturalistes (classement, 25 déc. 2026)
 
 - Même vue que l'arbre des savoirs, onglet « Classement ». Les joueurs sont posés sur cinq étages selon la sève récoltée en tout : Graine, Plantule (3 000, la haie), Arbrisseau (1,2 M, la rivière), Arbre (300 M, la montagne), Arbre remarquable (10 Md).
 - On voit au plus 8 joueurs par étage, sa propre place, l'écart avec le suivant et les dix premiers. Hors connexion, on voit sa hauteur sans être classé.
 - Aucun joueur fictif : une branche sans joueur affiche « Branche libre ».
+
+### Le contrôle des scores (28 déc. 2026, migration 005)
+
+Le score envoyé est la sève récoltée en tout, tous cycles compris (`life + total`). Le serveur ne sait rien de la partie : il ne connaît que l'âge du compte et le dernier envoi accepté. `submit_score` applique donc deux contrôles de vitesse, avec le même plafond :
+
+- depuis la création du compte : score ≤ plafond × minutes écoulées (une minute au moins) ;
+- depuis le dernier envoi accepté : hausse ≤ plafond × minutes écoulées + 5 000.
+
+Un envoi fait moins de 30 s après le précédent, ou un score qui recule, est ignoré sans erreur. Une valeur invalide (négative, infinie, absente, plus de 9 milieux ou de 60 espèces) est refusée.
+
+**Le plafond passe de 5 milliards à 10 000 milliards (10¹³) de sève par minute.** L'Humus multiplie la sève cycle après cycle, et un joueur qui continue à renouveler dépassait l'ancien plafond. Mesure du 28 décembre 2026 (120 parties simulées de 30 et 60 h de jeu actif, huit rythmes de jeu, quatre façons de renouveler ; les dix profils de `tools/parties.js` ne le montrent pas, ils cessent de renouveler une fois l'Arbre complet) :
+
+| | 10 h de jeu | 30 h | 60 h |
+|---|---|---|---|
+| Sève par minute, joueur qui renouvelle souvent (médiane) | 2 à 13 × 10⁹ | 15 à 53 × 10⁹ | 30 à 73 × 10⁹ |
+| Pointe de sève par minute | | 3,5 × 10¹¹ | 6,1 × 10¹¹ |
+| Plus forte hausse entre deux envois, ramenée à la minute (une rencontre légendaire offre 20 min de production d'un coup) | | 2,2 × 10¹² | 6,8 × 10¹² |
+| Sève récoltée en tout | 10¹² à 4 × 10¹³ | 10¹³ à 1,3 × 10¹⁵ | jusqu'à 1,8 × 10¹⁵ |
+
+Avec l'ancien plafond, les premiers refus tombaient entre 3 et 6 h de jeu pour qui renouvelle souvent (une rencontre suffit), et dès 4 à 9 h le score classé ne suivait plus pendant les séances : 65 % des envois refusés sur 30 h, 83 % sur 60 h. Avec 10¹³, aucun des 242 000 envois de ces parties n'est refusé. La marge couvre la phase agraire à venir, qui multipliera la sève par 10 à 25 selon les réglages : au pire, 2 % des envois arrivent en retard à 60 h, et le jeu les rattrape seul (voir plus bas).
+
+**Ce que ce contrôle ne fait pas.** Il n'arrête pas un tricheur patient : il borne ce qu'un compte peut afficher (10¹³ par minute depuis sa création, soit 1,4 × 10¹⁶ par jour) et refuse les valeurs absurdes. Un meilleur contrôle demanderait de rejouer la partie côté serveur.
+
+**Côté jeu : un envoi plafonné** (`sendScore`, `js/jeu/compte.js`).
+
+- Quand le serveur refuse un score pour progression trop rapide, son refus dit ce qu'il aurait accepté (champ `details` de l'erreur : `{"max": …, "par_minute": …}`). Le jeu renvoie aussitôt ce maximum, une seule fois. Ensuite, tant que le score réel est au-dessus, il envoie chaque minute ce qui est permis : le score classé rejoint le score réel sans nouveau refus.
+- Rien n'est perdu : la partie est enregistrée à part (sur l'appareil et dans `saves`), et le score réel finit toujours par être classé. Le panneau Compte l'écrit en une phrase tant que le rattrapage dure. Aucune fenêtre, aucune alerte.
+- Après tout autre échec (réseau coupé, serveur en panne, valeur refusée), le jeu n'insiste pas : l'attente double à chaque échec, de 1 à 32 minutes, avec un seul avertissement dans la console.
+- Tout cela vit en mémoire (`frein`, `scoreRepos`, `scorePause`, `scoreEnCours`) : aucun champ dans la sauvegarde.
+- Face à un serveur d'avant la migration 005, qui refuse sans rien dire, le jeu refait le calcul lui-même (`Cloud.scoreLimit`, 5 milliards par minute, deux minutes de marge pour une horloge décalée). Les deux ordres de mise en ligne fonctionnent donc : le site d'abord, ou la migration d'abord. Une ancienne version du jeu restée ouverte dans un onglet fonctionne aussi avec la nouvelle fonction : elle envoie son score tel quel, et il passe.
+
+**Reste connu.** `big()` et `court()` n'ont pas d'unité au-delà du milliard : 1,3 × 10¹⁵ s'écrit « 1 300 000,00 Md ». L'onglet Classement calcule la place du joueur avec son score réel, pas avec le score déjà classé : pendant un rattrapage, la place affichée est en avance. Si l'économie change (Humus, phase agraire), refaire la mesure avec un profil qui continue à renouveler avant de toucher au plafond.
 
 ## Hors ligne
 
@@ -283,7 +370,7 @@ Hors ligne, la parcelle produit à 25 % pendant 8 h au plus (50 % pendant 12 h a
 
 - La sauvegarde locale est validée au chargement : valeurs non numériques, espèces inconnues et achats au-delà de la limite sont écartés. Une sauvegarde illisible est mise de côté (`sylve-save-corrupt`), jamais écrasée.
 - Connecté, si le compte et l'appareil ont deux parties différentes, le joueur choisit laquelle garder ; rien ne se recharge sans lui.
-- Le serveur refuse un score dont la progression dépasse 5 milliards de sève par minute (migration 003) depuis la création du compte ou depuis le dernier envoi, et ignore les envois espacés de moins de 30 s.
+- Le serveur refuse un score dont la progression dépasse 10 000 milliards de sève par minute (migration 005 ; 5 milliards avant) depuis la création du compte ou depuis le dernier envoi accepté, et ignore les envois espacés de moins de 30 s. Le jeu envoie alors un score plafonné, qui rejoint le score réel au fil des minutes : voir « Le contrôle des scores ».
 
 ## Fiches naturalistes (déc. 2026)
 

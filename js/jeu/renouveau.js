@@ -55,6 +55,23 @@ function agrTick(dt, h) {
     if (agrEquilibre(agrAchats(b), max)) m.eq = agrArr(m.eq + d);
     if (b === pb) m.pest = agrArr(m.pest + dp);
   }
+  // Horloge du domaine : à l'arrêt tant que le hameau n'est pas accueilli. Ensuite, elle reçoit le même temps que le bilan (mode démonstration
+  // compris) ; ce qui dépasse AGR.gel secondes réelles dans un seul tic (appareil en veille) compte comme une absence.
+  if (A.accueil) { agrAvance(d, false); agrAvance(agrTic(dt, speed).absence, true); }
+}
+// Fait avancer l'horloge du domaine de d secondes, par sous-pas d'une demi-saison au plus, coupés aux changements de saison (agrSousPas).
+// absent : le joueur n'était pas là (page fermée ou appareil en veille). LE POINT D'ACCROCHE des règles du domaine : production, besoins,
+// émissions et bilans de fin d'année se calculeront ici, un sous-pas après l'autre, avec les garde-fous de l'absence (rien ne franchit un seuil
+// vers le bas, aucune situation n'avance, aucun milieu ne bascule). Pour l'instant, seul le temps passe.
+function agrAvance(d, absent) {
+  const A = G.agr; if (!(d > 0)) return;
+  for (const p of agrSousPas(A.h, d)) A.h = agrArr(p.h + p.d);
+}
+// Accueil du hameau : l'horloge du domaine démarre, calée sur la saison en cours, et devient la saison du jeu (voir saison(), js/jeu/etat.js).
+// RIEN N'APPELLE ENCORE CETTE FONCTION : l'accueil viendra avec la phase agraire. Elle existe pour que les deux positions soient essayées dès maintenant.
+function agrAccueillir() {
+  if (G.agr.accueil) return;
+  Object.assign(G.agr, agrAccueil(G.agr, G.time));
 }
 // Note de chaque milieu ouvert, d'après l'état présent : null si le milieu n'est pas encore noté.
 function agrNotes() {
@@ -63,13 +80,16 @@ function agrNotes() {
   return N;
 }
 // Au Renouveau : la mémoire de chaque milieu ouvert reçoit la note du cycle, puis les compteurs repartent de zéro.
+// L'année agricole est celle du temps de jeu enregistré (A.t) avant l'accueil du hameau, celle de l'horloge du domaine ensuite (agrAnnee).
 function agrBilan() {
-  const A = G.agr, N = agrNotes(), an = agrAn(A.t), n = agrNeuf();
+  const A = G.agr, N = agrNotes(), an = agrAnnee(A), n = agrNeuf(), notes = {};
   for (const b of ORDER) {
-    if (b in N) n.mem[b] = agrMemoire(A.mem[b] || null, N[b] && N[b].note, A.cyc, an);
+    if (b in N) { notes[b] = N[b] ? N[b].note : null; n.mem[b] = agrMemoire(A.mem[b] || null, notes[b], A.cyc, an); }
     else if (A.mem[b]) n.mem[b] = A.mem[b];
   }
   n.t = A.t; n.dur = A.cyc;
+  n.pays = agrPays(notes); // note du pays : rangée, ni affichée ni utilisée
+  n.accueil = A.accueil; n.h = A.h; n.h0 = A.h0; // l'horloge du domaine traverse le Renouveau
   return n;
 }
 

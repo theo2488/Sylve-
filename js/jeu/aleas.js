@@ -68,8 +68,22 @@ function drawPest() {
 }
 
 // ---------- Basculement ----------
+// Aspect 3D d'un milieu basculé : végétation « mauvaise », sol et eau « médiocres » ; pendant la restauration, il revient peu à peu.
+// Le moteur ne lit pas la partie : à chaque pas de l'horloge on lui rappelle l'état de chaque milieu, seulement quand il a changé
+// (au premier pas, sans transition : un milieu déjà basculé dans la sauvegarde apparaît tel quel). Rien n'est ajouté à la partie.
+const tipDur = () => TIP.dur * (has('genie') ? SKILL.genie : 1);
+let tipVu = null;
+function tipScene() {
+  const debut = !tipVu; if (debut) tipVu = {};
+  for (const b of ORDER) {
+    const d = G.deg[b], k = !d ? 0 : d.left == null ? 1 : Math.min(1, Math.ceil(Math.max(0, d.left) / tipDur() * 20) / 20);
+    if ((tipVu[b] || 0) === k) continue;
+    tipVu[b] = k; scene3('usure', b, { vegetation: k, sol: k * 2 / 3, eau: k * 2 / 3, net: debut });
+  }
+}
 function tipTick(dt) {
   for (const b in G.deg) if (G.deg[b].left != null) { G.deg[b].left -= dt; if (G.deg[b].left <= 0) { delete G.deg[b]; toast(bName(b) + ' restauré', 'Le milieu produit de nouveau normalement.', 'Compris', null); } }
+  tipScene();
   if (!mode().tip || document.hidden) return;
   const h = health();
   if (h.max > TIP.share && h.maxId) {
@@ -95,7 +109,7 @@ const degNow = () => Object.keys(G.deg).find(b => G.deg[b].left == null) || Obje
 function restore() {
   const b = degNow(), c = restoreCost();
   if (!b || G.deg[b].left != null || G.rec < c) return;
-  G.rec -= c; G.deg[b].left = TIP.dur * (has('genie') ? SKILL.genie : 1);
+  G.rec -= c; G.deg[b].left = tipDur();
   announce(`Restauration de ${bName(b)} lancée.`); drawTip(); draw();
 }
 function drawTip() {

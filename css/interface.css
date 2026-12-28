@@ -446,3 +446,10 @@ button:active:not(:disabled):not([aria-disabled=true]){scale:none;opacity:.8}
 .anneau,.lisere{animation:passe var(--t-5) linear both!important}
 .lisere rect{stroke-dashoffset:0}
 }
+
+/* Menus au doigt : une petite poignée rappelle qu'on peut les glisser vers le bas pour revenir à la parcelle (gestes.js).
+   Le rebond du navigateur est coupé dans ces zones : tirer vers le bas ne recharge pas la page. */
+.fiche,.shop,.list,.view,.bpop,.fbody,.sbody{overscroll-behavior:contain}
+@media(pointer:coarse){
+.fiche::before,.shop::before,.list::before,.view::before,.bpop::before{content:'';position:absolute;top:.3125rem;left:50%;width:2.25rem;height:.25rem;margin-left:-1.125rem;border-radius:1rem;background:rgba(246,236,214,.34);pointer-events:none}
+}

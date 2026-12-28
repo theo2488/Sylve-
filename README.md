@@ -75,6 +75,7 @@ js/
     sauvegarde.js         sauvegarde sur l'appareil
     compte.js             compte et partie en ligne
     scene-plate.js        remplaçant quand la 3D est indisponible
+    gestes.js             glisser un menu vers le bas pour le fermer
     guide.js              premiers pas, gains hors ligne
     demarrage.js          lance tout, en dernier
   moteur/               moteur 3D (détail dans docs/moteur.md)

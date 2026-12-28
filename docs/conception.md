@@ -204,6 +204,8 @@ Seuls les filets de moins de 4 px restent en px. Les seuils `@media` sont en px 
 
 **Les notifications.** Au doigt, chaque notification (message, rencontre, ravageur, basculement, chantier prêt, carte du prochain milieu) se glisse à gauche, à droite ou vers le haut pour dégager la vue. Un message disparaît ; les autres sont rangées derrière un bouton en forme de cloche qui affiche leur nombre, bordé d'orange si une alerte s'y trouve. Une notification rangée revient quand elle annonce autre chose ; la carte du prochain milieu, elle, reste rangée d'une partie à l'autre. Le bouton range ou ramène tout sans geste, pour le clavier et les aides techniques.
 
+**Les menus.** Au doigt, la fiche, la pépinière, les listes, le compte, le choix du milieu, l'herbier et l'arbre des savoirs se glissent vers le bas pour revenir à la parcelle (`js/jeu/gestes.js`). Le geste ne part que si le contenu est déjà tout en haut : sinon, c'est un défilement ordinaire. Un tiers de la hauteur, ou un geste vif, suffit ; en deçà, le menu revient en place. Une petite poignée le signale sur les écrans tactiles. Sans le geste : le bouton de fermeture, Échap ou l'onglet « Parcelle ».
+
 ## 8 ter. Le mouvement de l'interface (déc. 2026)
 
 **Les jetons de mouvement.** Toute animation de l'interface (hors 3D) puise dans une seule échelle, déclarée dans `:root` (`css/interface.css`) et reprise en millisecondes par l'objet `MOUV` (`js/jeu/etat.js`), que les minuteries utilisent au lieu de recopier des durées.

@@ -80,7 +80,7 @@
     creer(scene, rendu) {
       const renderer = rendu.renderer;
       const dome = domeCiel(1, rendu.qualite === 0); scene.add(dome);
-      scene.fog = new T.FogExp2(JOUR.brume.clone(), .0040);
+      scene.fog = new T.FogExp2(JOUR.brume.clone(), .0056 / (G.ECH || 1.4)); // même voile à même place dans l’image, quelle que soit la taille de la parcelle
       const soleil = new T.DirectionalLight(JOUR.sol.clone(), JOUR.iSol);
       soleil.position.copy(DIR0).multiplyScalar(45); scene.add(soleil, soleil.target);
       soleil.castShadow = true;

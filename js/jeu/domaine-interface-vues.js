@@ -84,14 +84,17 @@ const domUiApercuSi = x => !domUiLarge() && domUi.essai && domUi.essai.type === 
 function domUiVueAccueil() {
   const X = DOMX, n = X.gardes[1], notes = domNotes().filter(x => x.ouvert), prov = notes.some(x => G.agr.mem[x.id] && G.agr.mem[x.id].prov === 2), bas = X.etats[2], perte = domUiPart(1 - X.seve[0][1]);
   return `<div class="dcarte"><h3>Des gens voudraient s’installer</h3>
-    <p>Ils demandent à vivre dans le pays que tu as restauré. C’est à toi de voir : le jeu continue exactement comme avant tant que tu ne les accueilles pas, et rien ne presse.</p>
-    <h4>Si tu les accueilles</h4><ul class="dpuces">
-    <li>Tu conduis un petit domaine : la friche, la prairie et la mare peuvent se cultiver, et le hameau s’en nourrit.</li>
+    <p>Ils demandent à vivre dans le pays que tu as restauré. Tant que tu ne les accueilles pas, le jeu continue comme avant.</p>
+    <ul class="dpuces">
+    <li>Tu cultives la friche, la prairie et la mare pour nourrir le hameau.</li>
+    <li>${n} milieux restent ouverts d’un Renouveau à l’autre.</li>
+    <li>${G.mode === 'paisible' ? 'En mode Paisible, aucun milieu ne produit moins qu’avant.' : `Un milieu en mauvais état produit moins de sève, ${perte} de moins au plus. Le jeu te prévient avant.`}</li></ul>
+    ${domUiPli('accueil-tout', 'Tout ce qui change', `<ul class="dpuces">
     <li>La saison ne repart plus du printemps à chaque Renouveau : le domaine a son propre temps. Une année dure ${fr(AGR.an / 60)} min de jeu.</li>
-    <li>${n} milieux restent ouverts d’un Renouveau à l’autre, dans l’ordre où ils s’ouvrent, s’ils l’étaient.</li>
-    <li>L’état du pays compte dans l’Humus de chaque Renouveau (jamais moins qu’aujourd’hui) et dans la sève de chaque milieu.</li>
-    <li>${G.mode === 'paisible' ? 'En mode Paisible, aucun milieu ne produit moins qu’avant.' : `Un milieu qui tombe à l’état « mauvais » (sous ${bas} sur 100) produit moins de sève, ${perte} de moins au plus. Le jeu te prévient avant.`}</li></ul>
-    <h4>Ce qui ne change pas</h4><p>Tes plantes, les rencontres, l’arbre des savoirs, les objectifs. L’accueil ne modifie ni la sève ni l’Humus dans l’instant, et tu peux mettre le domaine en sommeil quand tu veux.</p>
+    <li>Les milieux gardés sont les premiers à s’ouvrir, s’ils étaient ouverts avant le Renouveau.</li>
+    <li>L’état du pays compte dans l’Humus de chaque Renouveau, jamais moins qu’aujourd’hui, et dans la sève de chaque milieu. Un milieu est en mauvais état sous ${bas} sur 100.</li>
+    <li>Tes plantes, les rencontres, l’arbre des savoirs et les objectifs ne changent pas. L’accueil ne modifie ni la sève ni l’Humus dans l’instant.</li>
+    <li>Tu peux mettre le domaine en sommeil quand tu veux.</li></ul>`)}
     ${prov ? '<p class="note">Ton bilan est provisoire : le jeu n’avait pas gardé trace de tes plantations. Il sera refait à ton prochain Renouveau d’au moins 30 minutes, et retenu s’il est meilleur.</p>' : ''}
     ${domUiPli('heritage', 'L’état dans lequel ils trouveront le pays', `<p class="note">La mémoire de chaque milieu, de 0 à 100 : ce que tes Renouveaux y ont laissé.</p><ul class="dlignes">${notes.map(x => `<li><span>${esc(x.nom)}</span><b>${x.memoire == null ? 'pas encore noté' : fr(x.memoire) + (x.provisoire ? ', provisoire' : '')}</b></li>`).join('')}</ul>`)}
     ${domUiLarge() ? '' : '<p class="note">Sur cet écran, tu suivras le domaine en mode simple. La gestion complète reste accessible ici ; elle est plus confortable sur un écran large. Un compte gratuit permet de retrouver ta partie sur un autre appareil.</p>'}
@@ -233,7 +236,7 @@ function domUiVueAmenagements(m) {
 // ---------- savoirs ----------
 function domUiVueSavoirs() {
   return `<p class="note">Un savoir ouvre une méthode agroécologique. L’acquérir ne change rien tant que tu ne choisis pas la méthode : son aperçu t’attend dans le territoire. Les savoirs restent acquis d’un Renouveau à l’autre.</p><p>Tu as <b class="dn">${fr(G.humus)}</b> Humus. L’arbre des savoirs puise dans la même réserve.</p><div class="dcols">${domSavoirs().map(s => { const b = DOMX.methodes[s.methode].b, M = DOMT.methodes[s.methode];
-    return `<div class="dcarte"><h3>${esc(s.nom)}</h3><p>${esc(s.d)}</p><p class="note">${esc(M.d)}</p><p>Coût : <b class="dn">${fr(s.cout)}</b> Humus. Demande un hameau de niveau ${s.niveau}.</p><div class="dbts">${s.acquis ? `<span class="dtag">acquis</span>${domUiBtn('terre', 'sav-va:' + s.id, 'Voir le territoire', { plus: `data-v="${b}"` })}` : domUiBtn('savoir', 'savoir:' + s.id, `Acquérir pour ${fr(s.cout)} Humus`, { cls: s.possible ? 'dbt fort' : 'dbt', non: !s.possible, plus: `data-v="${s.id}"` })}</div>${s.refus && !s.acquis ? `<p class="note">${esc(s.refus)}</p>` : ''}${domUiFaits('sav-' + s.id, M.faits, M.sansSource)}</div>`; }).join('')}</div>`;
+    return `<div class="dcarte"><h3>${esc(s.nom)}</h3><p>${esc(s.d)}</p><p class="note">${esc(M.d)}</p><p>Coût : <b class="dn">${fr(s.cout)}</b> Humus. Demande un hameau de niveau ${s.niveau}.</p><div class="dbts">${s.acquis ? `<span class="dtag">acquis</span>${domUiBtn('terre', 'sav-va:' + s.id, 'Voir le territoire', { plus: `data-v="${b}"` })}` : domUiBtn('savoir', 'savoir:' + s.id, domUi.savoir === s.id ? `Confirmer : dépenser ${fr(s.cout)} Humus` : `Acquérir pour ${fr(s.cout)} Humus`, { cls: s.possible ? 'dbt fort' : 'dbt', non: !s.possible, plus: `data-v="${s.id}"` }) + (domUi.savoir === s.id ? domUiBtn('savoir-non', 'savoir-non', 'Annuler') : '')}</div>${s.refus && !s.acquis ? `<p class="note">${esc(s.refus)}</p>` : ''}${domUiFaits('sav-' + s.id, M.faits, M.sansSource)}</div>`; }).join('')}</div>`;
 }
 
 // ---------- bilans ----------

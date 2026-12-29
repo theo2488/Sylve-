@@ -87,7 +87,7 @@ function fautes() {
       if (!await pg.evaluate(() => domConditions().pret)) { await pg.evaluate(() => { domRegler('prairie', { crans: 2 }); }); await annees(2); }
       await clic('dec:monter'); await ecran('niveau_apercu'); verifie(await pg.evaluate(() => G.agr.dom.niv) === 1, 'le niveau monte avant la confirmation'); await clic('appliquer'); verifie(await pg.evaluate(() => G.agr.dom.niv) === 2, 'le niveau ne monte pas'); dit('nouveaux foyers accueillis : niveau 2');
       // --- savoir, puis méthode agroécologique
-      await clic('tab:savoirs'); await ecran('savoirs'); const h0 = await pg.evaluate(() => G.humus); await clic('savoir:rotation'); verifie(await pg.evaluate(() => G.humus) === h0 - 40, 'le savoir ne se paie pas');
+      await clic('tab:savoirs'); await ecran('savoirs'); const h0 = await pg.evaluate(() => G.humus); await clic('savoir:rotation'); verifie(await pg.evaluate(() => G.humus) === h0, 'le savoir se paie sans confirmation'); await clic('savoir:rotation'); verifie(await pg.evaluate(() => G.humus) === h0 - 40, 'le savoir ne se paie pas');
       await choisir('friche', 'friche-agro', 0); await clic('appliquer'); verifie((await terre('friche')).met === 'friche-agro', 'la méthode agroécologique ne s’applique pas');
       // --- aménagement
       await annees(1); await pg.evaluate(() => { if (G.agr.dom.viv < 14) { G.agr.dom.viv = 14; domUi.html = ''; domUiDessine(); } }); if (tel) await clic('pli:amen'); await clic('batir:friche:bande'); await ecran('amenagement'); await clic('appliquer'); verifie((await terre('friche')).ban === 1, 'la bande enherbée n’est pas posée'); dit('savoir acquis, méthode changée, bande enherbée posée');

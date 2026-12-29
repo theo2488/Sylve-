@@ -112,6 +112,7 @@ function domUiAppliquer() {
 // ---------- les gestes du joueur ----------
 function domUiFaire(a, d) {
   const v = d.v, E = domUi.essai;
+  if (a !== 'savoir' && a !== 'savoir-non') domUi.savoir = null; // toute autre action annule la demande de confirmation
   if (a === 'tab') { domUi.focus = 'tab:' + v; domUiTab(v); }
   else if (a === 'terre') { domUi.b = v; domUi.tab = 'terres'; domUi.essai = null; domUi.structure = null; domUi.causes.clear(); domUi.haut = true; domUi.focus = domUiLarge() ? 'terre:' + v : 'liste'; domUiDessine(); if (view === 'parcelle' && SylveScene.current() === 'ile' && innerWidth > 900) SylveScene.flyToBiome(v); }
   else if (a === 'liste') { const b = domUi.b; domUi.b = null; domUi.essai = null; domUi.structure = null; domUi.focus = 'terre:' + b; domUiDessine(); }
@@ -132,7 +133,9 @@ function domUiFaire(a, d) {
   }
   else if (a === 'appliquer') domUiAppliquer();
   else if (a === 'annuler') { domUi.essai = null; domUi.lu = null; domUi.focus = !E ? null : E.type === 'regler' ? (E.methode && (domUiComplet() || domUi.structure === E.b) ? 'methode:' + E.methode : 'crans:plus') : E.type === 'batir' ? `batir:${E.b}:${E.quoi}` : E.type === 'action' ? 'dec:' + E.x : `rep:${E.id}:${E.ap}${E.prop ? ':' + E.i : ''}`; domUiDessine(); announce('Aperçu fermé, rien n’a changé.'); }
-  else if (a === 'savoir') { const r = domAcheter(v); announce(r.ok ? `Savoir acquis : ${DOMT.savoirs[v].nom}.` : r.texte); if (r.ok) { domUi.focus = 'sav-va:' + v; drawHumusTab(); } domUiDessine(); }
+  else if (a === 'savoir' && domUi.savoir !== v && domSavoirs().some(s => s.id === v && s.possible)) { domUi.savoir = v; domUi.focus = 'savoir:' + v; domUiDessine(); announce('Confirme la dépense, ou annule.'); }
+  else if (a === 'savoir-non') { domUi.focus = 'savoir:' + domUi.savoir; domUi.savoir = null; domUiDessine(); }
+  else if (a === 'savoir') { domUi.savoir = null; const r = domAcheter(v); announce(r.ok ? `Savoir acquis : ${DOMT.savoirs[v].nom}.` : r.texte); if (r.ok) { domUi.focus = 'sav-va:' + v; drawHumusTab(); } domUiDessine(); }
   else if (a === 'accueillir') { const r = domAccueillir(); if (!r.ok) { announce(r.texte); return; } domUi.tab = 'suivi'; domUi.haut = true; domUi.focus = DOMUI_GUIDE[domUi.guide] ? 'guide-va' : 'tab:suivi'; domUiEcrire(DOMUI_INVITE, '1'); domUiControle(); domUiDessine(); announce('Le hameau est accueilli.'); }
   else if (a === 'plustard') { domUiEcrire(DOMUI_INVITE, '1'); domUiFermer(); announce('Le bouton « Hameau » reste en haut de l’écran si tu changes d’avis.'); }
   else if (a === 'guide' || a === 'guide-passer') { domUi.guide = a === 'guide' ? domUi.guide + 1 : DOMUI_GUIDE.length; const fin = domUi.guide >= DOMUI_GUIDE.length; domUiEcrire(DOMUI_PAS, fin ? 'fini' : domUi.guide); domUi.focus = fin ? 'tab:' + domUi.tab : 'guide-suite'; domUiDessine(); announce(fin ? 'Premiers pas terminés.' : DOMUI_GUIDE[domUi.guide].t); }

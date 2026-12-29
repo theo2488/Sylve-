@@ -166,7 +166,7 @@ function drawRenew() {
   $('humusInfo').textContent = `Humus gagné en tout : ${fr(G.humusAll)}, soit +${fr(G.humusAll * HUMUS_BONUS * 100)} % de sève pour toujours. Cycles terminés : ${G.runs}.`;
   // ce qui est perdu et gardé, toujours sous les yeux (les récoltes ne passent qu'avec le savoir « Greniers »)
   const garde = has('greniers'), gardes = domMilieuxGardes(), perdu = `Tu perds : la sève, l’Émerveillement,${garde ? '' : ' les récoltes,'} toutes tes plantations, les milieux ouverts${gardes.length ? ' que le hameau ne garde pas' : ''} et les objectifs en cours.`;
-  const gardeTxt = `Tu gardes : l’Humus, les savoirs, le terreau,${garde ? ' les récoltes,' : ''} les animaux observés, les fiches lues, le mode de jeu et le score du classement.${G.agr.accueil ? ` Le domaine continue.${gardes.length ? ` Restent ouverts : ${gardes.map(bName).join(', ')}.` : ''}` : ''}`;
+  const gardeTxt = `Tu gardes : l’Humus, les savoirs, le terreau,${garde ? ' les récoltes,' : ''} les animaux observés, les fiches lues, le mode de jeu et le score du classement.${G.agr.accueil ? ` Le domaine continue.${gardes.length ? ` Restent ouverts : ${gardes.map(bName).join(', ')}.` : ''}` : !G.runs ? ' Ensuite, des gens pourront demander à s’installer dans le pays que tu as restauré.' : ''}`;
   if ($('renewPerd').textContent !== perdu) $('renewPerd').textContent = perdu;
   if ($('renewGarde').textContent !== gardeTxt) $('renewGarde').textContent = gardeTxt;
   domUiRenouveau();

@@ -30,9 +30,11 @@ function visit(mode, focusId) {
   $('trans').classList.add('on');
   setTimeout(() => {
     SylveScene.enter(mode);
+    usureEnvoi(true, true); // entrée ou retour de visite : le jeu rappelle au moteur l'état des neuf milieux, sous le rideau
     const inB = mode !== 'ile';
     $('where').classList.toggle('on', inB); $('whereN').textContent = inB ? bName(mode) : '';
-    buildShop(); buildChips();
+    placerAlertes(); // le bandeau « ← Parcelle » prend sa place sous les alertes
+    buildShop(); buildChips(); $('shopList').scrollTop = 0; // la pépinière montre le milieu visité, placé en tête
     setTimeout(() => { $('trans').classList.remove('on'); busy = false; if (focusId) setTimeout(() => SylveScene.focus(focusId), 600); }, RMq.matches ? 50 : MOUV.t3);
   }, RMq.matches ? 30 : MOUV.t4); // le rideau (.trans) se ferme en --t-4
 }

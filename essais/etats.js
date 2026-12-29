@@ -2,6 +2,7 @@
 // Le vrai moteur, tous milieux ouverts, et un curseur par composante de SylveScene.usure(milieu, etat).
 // Paramètres d'adresse : ?q=0|1|2 (qualité)  ?rm=1 (« moins d'animations » forcé)  ?nu=1 (sans panneaux)
 //   ?monde=mare (milieu visité)  ?etat=0..1 (même état partout, sans transition)
+//   ?saison=0..3 (printemps, été, automne, hiver : l'état doit se lire en chaque saison)
 (function () {
   'use strict';
   const D = window.SYLVE, G = window.SylveGfx, PR = new URLSearchParams(location.search), $ = id => document.getElementById(id);
@@ -60,6 +61,12 @@
     const m = G.debug.mesurer(), u = G.debug.usure();
     dire('Qualité ' + m.qualite + ' · monde « ' + window.SylveScene.current() + ' »\n' + ['principal', 'ombres', 'reflet', 'tout'].map(k => k + ' : ' + m[k].triangles + ' triangles, ' + m[k].appels + ' appels').join('\n') + '\ntransition en cours : ' + (u.transition ? 'oui' : 'non'));
   });
+
+  // ---------- saison : l'ocre de l'automne et la neige ne doivent pas masquer l'état ----------
+  const sai = $('saison');
+  ['Printemps', 'Été', 'Automne', 'Hiver'].forEach((t, i) => { const o = document.createElement('option'); o.value = i; o.textContent = t; sai.appendChild(o); });
+  sai.addEventListener('change', () => window.SylveScene.saison(+sai.value, net || G.RM));
+  if (PR.has('saison') && +PR.get('saison') >= 0 && +PR.get('saison') <= 3) { sai.value = String(Math.floor(+PR.get('saison'))); window.SylveScene.saison(+sai.value, true); }
 
   if (PR.has('monde') && MILIEUX.includes(PR.get('monde'))) { sel.value = PR.get('monde'); window.SylveScene.enter(sel.value); }
   if (PR.has('etat') && !isNaN(parseFloat(PR.get('etat')))) { net = true; partout(Math.max(0, Math.min(1, parseFloat(PR.get('etat'))))); net = false; }

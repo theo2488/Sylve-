@@ -453,3 +453,51 @@ button:active:not(:disabled):not([aria-disabled=true]){scale:none;opacity:.8}
 @media(pointer:coarse){
 .fiche::before,.shop::before,.list::before,.view::before,.bpop::before{content:'';position:absolute;top:.3125rem;left:50%;width:2.25rem;height:.25rem;margin-left:-1.125rem;border-radius:1rem;background:rgba(246,236,214,.34);pointer-events:none}
 }
+
+/* compte et classement.
+   Les boutons principaux du panneau Compte (« Synchroniser maintenant », « Recevoir un lien de connexion ») perdaient leur fond vert :
+   la règle « .list button » le rendait transparent, d'où un texte sombre sur un panneau sombre, au repos comme au survol.
+   Pendant un envoi, « Synchroniser maintenant » reste atteignable au clavier (aria-disabled au lieu de disabled) et prend l'aspect des boutons inactifs. */
+.acct .go:not(.alt):not(.danger){background:var(--S);color:var(--dark)}
+.acct .go:not(.alt):not(.danger)[aria-disabled=true]{background:rgba(246,236,214,.14);color:var(--ink2);cursor:progress}
+
+/* alertes, fiche du milieu basculé, Renouveau */
+/* Alertes (js/jeu/notifications.js, placerAlertes) : hors repli, la zone n'a pas de boîte et les pastilles se rangent avec la saison, comme
+   toujours. Quand la hauteur manque (zoom à 200 %, téléphone couché, trois alertes), elle devient une zone qui défile, au-dessus de la barre
+   de navigation : la marge intérieure laisse voir le contour du focus, la cloche s'affiche sur tous les écrans, et au doigt la zone défile
+   verticalement (les pastilles se rangent alors en les glissant de côté). */
+.alertes{display:contents}
+.alertes.defile{display:flex;flex-wrap:wrap;align-content:flex-start;gap:.375rem;position:relative;width:calc(100% + .75rem);margin:-.375rem;padding:.375rem;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--ink2) transparent;border-radius:.875rem}
+.alertes.defile:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.alertes.defile .encb{touch-action:pan-y;box-shadow:none}
+/* un fondu en bas de la zone signale qu'elle continue */
+.alertes.defile::after{content:"";position:sticky;bottom:-.375rem;flex:0 0 100%;height:.75rem;margin-top:-1.125rem;background:linear-gradient(transparent,rgba(31,51,38,.85));pointer-events:none}
+.pills.serre .rangeb{display:inline-flex}
+/* Fiche d'un milieu basculé (js/jeu/fiches.js, ficheBascule) : ce qui s'est passé, ce que cela change, comment restaurer. */
+.basc{border:2px solid #ff9a7a;border-radius:.875rem;padding:.75rem .875rem;margin:.25rem 0 .875rem;background:var(--panel2)}
+.basc h3{color:#ffb39e;font-size:1rem}
+.basc p{margin:.375rem 0 0}
+.basc .go{margin-top:.75rem}
+.basc .bar{margin-top:.625rem;height:.5rem}
+.basc .bar i{background:var(--S)}
+.go[aria-disabled=true]{background:rgba(246,236,214,.14);color:var(--ink2);cursor:not-allowed}
+/* Renouveau : ce qui est perdu et gardé, l'attente avant la confirmation, le bouton « Annuler ». */
+.renew #renewPerd,.renew #renewGarde{margin-top:.375rem}
+.renew #renewDit{color:var(--ink);margin-top:.5rem}
+.renew #renewDit:empty{display:none}
+.renew .go.alt{margin-top:.5rem;background:transparent;color:var(--ink);border:1px solid rgba(246,236,214,.45)}
+/* Autres corrections du contrôle de la version 0, dans les mêmes fichiers du jeu. */
+/* Pépinière : l'étiquette « Trop présente » prend sa place dans la tuile au lieu de recouvrir le compteur « ×n ». */
+.it .over{position:static;margin-top:1.25rem}
+/* Fiche : le nom d'un service (« Approvisionnement ») s'écrit en entier, la note passe à droite de la jauge. */
+.row{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.row span:first-child{grid-column:1/-1;overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
+.row .b{grid-column:1}
+.row span:nth-child(2){grid-column:2;grid-row:2;min-width:2rem}
+/* Guide : bulle posée à côté de la pépinière, flèche sur le côté (js/jeu/guide.js). */
+.tuto.cote::before{top:calc(var(--ay,50%) - .5rem);left:auto;right:-.5rem;border:.5rem solid transparent;border-right:0;border-left-color:#f6ecd6}
+/* Écran peu haut : le message ne recouvre plus la colonne des alertes ni la cloche (il reste à droite, sur la largeur qui reste). */
+@media(max-height:480px) and (orientation:landscape){.toast{max-width:min(21.5rem,calc(100% - 21.75rem))}}
+/* Petit écran, fiche ou pépinière ouverte en tiroir, herbier ou arbre affiché : le message se pose en haut de l'écran
+   (classe posée par toast(), js/jeu/tableau.js). */
+.toast.haut{top:.625rem}

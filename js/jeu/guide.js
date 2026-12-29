@@ -33,10 +33,21 @@ function tutoTick() {
   if (tg.closest('#next[hidden]')) toutMontrer(); // le guide a besoin de la carte qu'il montre
   // la bulle se pose sous toute la barre de ressources (sur deux lignes au téléphone), la flèche reste sur l'élément visé
   const r = tg.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, bas = (tg.closest('.bar1') || tg).getBoundingClientRect().bottom;
-  let x = r.left + r.width / 2 - w / 2, y = bas + 12, up = false;
+  let x = r.left + r.width / 2 - w / 2, y = bas + 12, up = false, cote = false;
   if (y + h > innerHeight - 80) { y = r.top - h - 12; up = true; }
-  el.style.left = Math.max(10, Math.min(innerWidth - w - 10, x)) + 'px'; el.style.top = Math.max(10, y) + 'px';
-  el.classList.toggle('up', up); el.style.setProperty('--ax', (r.left + r.width / 2 - Math.max(10, Math.min(innerWidth - w - 10, x))) + 'px');
+  // Élément visé dans la pépinière : la bulle ne doit pas couvrir les plantes qu'elle invite à acheter. Elle se pose à gauche du panneau,
+  // à la hauteur du bouton (flèche sur le côté) ; s'il n'y a pas la place (panneau en tiroir sur téléphone), au-dessus du panneau.
+  const pan = tg.closest('.shop.on');
+  if (pan) {
+    const p = pan.getBoundingClientRect();
+    if (p.left - w - 22 >= 0) { cote = true; up = false; x = p.left - w - 12; y = Math.min(innerHeight - h - 10, Math.max(10, r.top + r.height / 2 - h / 2)); }
+    else { up = true; y = p.top - h - 12; }
+  }
+  y = Math.max(10, y);
+  el.style.left = Math.max(10, Math.min(innerWidth - w - 10, x)) + 'px'; el.style.top = y + 'px';
+  el.classList.toggle('up', up && !cote); el.classList.toggle('cote', cote);
+  el.style.setProperty('--ax', (r.left + r.width / 2 - Math.max(10, Math.min(innerWidth - w - 10, x))) + 'px');
+  el.style.setProperty('--ay', Math.max(16, Math.min(h - 16, r.top + r.height / 2 - y)) + 'px');
 }
 $('tutoOk').addEventListener('click', tutoNext);
 $('tutoSkip').addEventListener('click', () => { tutoStep = TUTO.length; tutoSave(); montrer($('tuto'), false); announce('Guide fermé.'); });

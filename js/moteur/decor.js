@@ -146,10 +146,18 @@
 
     // ----- étang et mer : dans la parcelle, la profondeur vient de la carte fine du terrain, qui dessine les chenaux du marais -----
     if (P === LAGUNE) {
+      const bo = o.terrain.boite, cm = geo.ile ? geo.CENTERS.marais : [0, 0];
       const w = new T.Mesh(new T.CircleGeometry(R0 + 100, 64).rotateX(-Math.PI / 2), new T.ShaderMaterial({
-        transparent: true, depthWrite: true, defines: { CIEL_SIMPLE: 1 }, uniforms: { uSoleilDir: G.u.uSoleilDir, uTemps: G.u.uTemps, uNuit: G.u.uNuit, tH: { value: carte }, tF: { value: o.terrain.texH }, uB: { value: new T.Vector4(o.terrain.boite.x0, o.terrain.boite.z0, o.terrain.boite.w, o.terrain.boite.d) }, uR: { value: R0 }, uEau: { value: EAU }, uFog: { value: .0036 }, uUsure: { value: new T.Vector2() }, uUsC: { value: geo.ile ? new T.Vector3(geo.CENTERS.marais[0], geo.CENTERS.marais[1], 13) : new T.Vector3(0, 0, 13) } },
+        transparent: true, depthWrite: true, defines: { CIEL_SIMPLE: 1 },
+        uniforms: {
+          uSoleilDir: G.u.uSoleilDir, uTemps: G.u.uTemps, uNuit: G.u.uNuit, tH: { value: carte }, tF: { value: o.terrain.texH },
+          uB: { value: new T.Vector4(bo.x0, bo.z0, bo.w, bo.d) }, uR: { value: R0 }, uEau: { value: EAU }, uFog: { value: .0036 },
+          // usure de l'étang : uUsure = (verdissement, trouble) ; uUsC = centre (x, z) et rayon de la zone touchée, devant le marais
+          uUsure: { value: new T.Vector2() }, uUsC: { value: new T.Vector3(cm[0], cm[1], 13) }
+        },
         vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4( position, 1. ); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-        fragmentShader: 'varying vec3 vW; uniform sampler2D tH; uniform sampler2D tF; uniform vec4 uB; uniform float uR; uniform float uEau; uniform float uFog; uniform vec2 uUsure; uniform vec3 uUsC;' + G.GLSL.CIEL + `
+        fragmentShader: 'varying vec3 vW; uniform sampler2D tH; uniform sampler2D tF; uniform vec4 uB; uniform float uR; uniform float uEau; uniform float uFog;'
+          + '\n#ifdef USURE\n uniform vec2 uUsure; uniform vec3 uUsC;\n#endif\n' + G.GLSL.CIEL + `
           void main(){ vec3 V = cameraPosition - vW; float D = length( V ); V /= D; vec2 uw = ( vW.xz + uR ) / ( 2. * uR ), uf = ( vW.xz - uB.xy ) / uB.zw; float h = uw.x > .004 && uw.y > .004 && uw.x < .996 && uw.y < .996 ? texture2D( tH, uw ).a * 6. - 4. : -4.;
             if( uf.x > .03 && uf.y > .03 && uf.x < .97 && uf.y < .97 ){ vec4 m = texture2D( tF, uf ); h = m.b > .5 ? ( m.r < .01 ? min( h, -1.45 ) : m.r * 1.75 - 1.5 ) : 9.; }
             // houle lente : deux trains d'ondes longues ; l'eau se retire un peu de la rive puis revient (aucun sommet ne bouge)
@@ -160,13 +168,23 @@
             vec2 gh = ( vec2( .17, .11 ) * cos( h1 ) + .6 * vec2( -.08, .21 ) * cos( h2 ) ) * .22 / ( 1. + D * .01 );
             vec3 N = normalize( vec3( ( a - ax ) / e * f - gh.x, 1., ( a - az ) / e * f - gh.y ) ), R = reflect( -V, N ); R.y = abs( R.y ) + .02; float F = .03 + .97 * pow( 1. - max( dot( N, V ), 0. ), 5. );
             vec3 corps = mix( vec3( .13, .16, .10 ), vec3( .018, .085, .105 ), smoothstep( 0., 1.6, prof ) ) * ( 1. - uNuit * .8 );
-            // usure du marais : l'eau verdit ou se trouble dans la parcelle seulement ; au large, l'étang garde sa couleur
-            vec2 us = uUsure * ( 1. - smoothstep( uUsC.z * .5, uUsC.z, distance( vW.xz, uUsC.xy ) ) );
-            corps = mix( mix( corps, vec3( .13, .25, .045 ) * ( 1. - uNuit * .8 ), us.x * .92 ), vec3( .33, .245, .135 ) * ( 1. - uNuit * .8 ), us.y * .94 ); F *= 1. - max( us.x * .8, us.y * .93 );
+            // usure du marais : l'eau verdit ou se trouble dans la parcelle seulement ; au large, l'étang garde sa couleur.
+            // Variante « USURE » du shader, posée par usure() tant que l'étang est usé : sinon le shader est celui d'avant, mot pour mot.
+            #ifdef USURE
+              vec2 us = uUsure * ( 1. - smoothstep( uUsC.z * .5, uUsC.z, distance( vW.xz, uUsC.xy ) ) );
+              corps = mix( corps, vec3( .13, .25, .045 ) * ( 1. - uNuit * .8 ), us.x * .92 );
+              corps = mix( corps, vec3( .33, .245, .135 ) * ( 1. - uNuit * .8 ), us.y * .94 );
+              F *= 1. - max( us.x * .8, us.y * .93 );
+            #endif
             vec3 c = mix( corps, ciel( normalize( R ), 0. ), F ) + mix( vec3( 1., .86, .62 ), vec3( .6, .7, 1. ), uNuit ) * pow( max( dot( R, uSoleilDir ), 0. ), 260. ) * mix( 9., 3., uNuit );
             c = mix( c, vec3( .95, .93, .88 ) * ( 1. - uNuit * .8 ), ( 1. - smoothstep( .02, .13, prof + ( a - .7 ) * .1 ) ) * ( .3 + .12 * houle ) );
             c = mix( cielBase( normalize( vec3( -V.x, .015, -V.z ) ) ), c, exp( -uFog * uFog * D * D * .8 ) );
-            gl_FragColor = vec4( c, mix( mix( smoothstep( 0., .5, prof ) * .9 + .06, 1., min( 1., max( us.x, us.y ) * 1.5 ) * smoothstep( 0., .03, prof ) ), 1., F ) );
+            #ifdef USURE
+              float opa = mix( smoothstep( 0., .5, prof ) * .9 + .06, 1., min( 1., max( us.x, us.y ) * 1.5 ) * smoothstep( 0., .03, prof ) );
+              gl_FragColor = vec4( c, mix( opa, 1., F ) );
+            #else
+              gl_FragColor = vec4( c, mix( smoothstep( 0., .5, prof ) * .9 + .06, 1., F ) );
+            #endif
             #include <tonemapping_fragment>
             #include <encodings_fragment>
           }`
@@ -176,7 +194,14 @@
     return {
       objet: grp, arbres: arbres.length, definirMontagne(k) { uMassif.value = k; },
       // usure de l'étang, devant le marais : verdissement et trouble (deux uniformes)
-      usure(vert, trouble) { const e = grp.getObjectByName('etang'); if (e) e.material.uniforms.uUsure.value.set(clamp(vert || 0, 0, 1), clamp(trouble || 0, 0, 1)); },
+      usure(vert, trouble) {
+        const e = grp.getObjectByName('etang'); // absent hors de la parcelle et de la visite du marais : rien à faire
+        if (!e) return;
+        vert = clamp(vert || 0, 0, 1); trouble = clamp(trouble || 0, 0, 1);
+        e.material.uniforms.uUsure.value.set(vert, trouble); this.variante();
+      },
+      // choisit la variante du shader ; amorce = vrai : la pose déjà, avant que l'usure ne commence (l'image ne change pas)
+      variante(amorce) { const e = grp.getObjectByName('etang'), v = e && e.material.uniforms.uUsure.value; if (e) G.outils.variante(e.material, 'USURE', amorce || v.x > 0 || v.y > 0); },
       liberer() { grp.traverse(m => { if (m.isInstancedMesh) m.dispose(); else if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } }); carte.dispose(); }
     };
   }

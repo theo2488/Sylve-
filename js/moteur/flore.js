@@ -1167,9 +1167,21 @@
   }
   function texture(c, srgb) { const t = new T.CanvasTexture(c); t.encoding = srgb ? T.sRGBEncoding : T.LinearEncoding; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; TEXS.push(t); return t; }
   const uniformes = () => window.SylveGfx.u;
+  // Usure d'un ligneux (0 = bon, 1 = mauvais) : le moteur la range dans la partie entière du bleu de la teinte d'instance
+  // (bleu envoyé = bleu + 4 × palier, US_PALIERS paliers), le sommet la relit. Elle ne touche que le feuillage : il vire au
+  // gris-brun, une part des cartes de feuilles s'efface (sommets rejetés hors de l'écran : aucun pixel payé), le bois reste tel quel.
+  // Tout ce code est derrière « #ifdef USURE » : scene3.js ne pose ce define sur les matériaux des ligneux que tant qu'un milieu porte une
+  // végétation usée. Sans lui, le shader est mot pour mot celui d'avant : rien n'est payé, et l'image est identique au pixel près.
+  const US_PALIERS = 24, U_US = { value: 0 }; // U_US : usure de la copie surlignée, qui n'est pas instanciée
+  // réglages : part des cartes effacées au pire état, ton du feuillage usé (multiplie sa clarté), part du limbe rongée
+  // sapin : ses rameaux ne s'effacent pas, ils roussissent (ton plus sombre : la neige posée dessus reste grise), se rongent et se resserrent contre le tronc
+  const US_TROUEE = '.62', US_TON = 'vec3( 1.5, 1.1, .72 )', US_TON_SAPIN = 'vec3( 1.22, .7, .4 )', US_RONGE = '.3', US_SERRE = '.36';
+  // rameaux du sapin (aFlore.y entre 0,7 et 1,9) resserrés autour du tronc, avant la matrice d'instance
+  const GLSL_US_SERRE = '#ifdef USURE\n  if ( vFloreUs > 0. && aFlore.y > .7 && aFlore.y < 1.9 ) mvPosition.xz *= 1. - vFloreUs * ' + US_SERRE + ';\n#endif';
   // Vent : rafales le long de uVent (direction et force, 1 = brise nominale), frémissement fin ; le poids aFlore.x est une amplitude en unités de monde.
   const GLSL_VENT = [
     'attribute vec2 aFlore; uniform float uTemps; uniform vec2 uVent; varying float vFloreTr; varying vec3 vFlorePos;',
+    '#ifdef USURE', 'uniform float uFloreUs; varying float vFloreUs;', '#endif',
     'vec3 floreVent( vec3 p, float w ) {',
     '  float f = length( uVent ); if ( f < 1e-4 || w <= 0. ) return vec3( 0. );',
     '  vec2 d = uVent / f; float ph = dot( p.xz, d );',
@@ -1181,8 +1193,20 @@
     '  float k = ( g * ( .55 + raf * .75 ) + .4 * raf ) * w * f;',
     '  return vec3( d.x * k + fr * w * f, - abs( k ) * .28, d.y * k + fr * w * f * .7 );',
     '}'].join('\n');
+  // Lecture de l'usure dans la teinte d'instance (remplace le calcul de vColor de three.js, à l'identique quand le palier vaut 0).
+  const GLSL_US_LIRE = 'vFloreUs = uFloreUs;\n#ifdef USE_INSTANCING_COLOR\n  vec3 floreTeinte = instanceColor.xyz; { float fq = floor( floreTeinte.b * .25 ); floreTeinte.b -= fq * 4.; vFloreUs = fq / ' + US_PALIERS + '.; }\n#endif';
+  // Feuillage clairsemé : chaque carte de feuilles d'un arbre porte la même normale sur ses quatre sommets ; un tirage fait
+  // de cette normale décide donc de la carte entière. Les aiguilles du sapin (aFlore.y < 1,9) ne sont pas rejetées : elles roussissent par plaques.
+  const GLSL_US_SOMMET = [
+    '#ifdef USURE',
+    'if ( vFloreUs > 0. ) {',
+    '  float fh = fract( sin( dot( normal, vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 );',
+    '  if ( aFlore.y > 1.9 && fh < vFloreUs * US_TROUEE ) gl_Position = vec4( 2., 2., 2., 1. );',
+    '  vFloreUs *= .72 + .56 * fh;',
+    '}',
+    '#endif'].join('\n').replace('US_TROUEE', US_TROUEE);
   const GLSL_PROJ = [
-    'vec4 mvPosition = vec4( transformed, 1.0 );',
+    'vec4 mvPosition = vec4( transformed, 1.0 );', GLSL_US_SERRE,
     'float floreEch = 1.0;',
     '#ifdef USE_INSTANCING',
     '  mvPosition = instanceMatrix * mvPosition; floreEch = length( instanceMatrix[ 1 ].xyz );',
@@ -1191,10 +1215,10 @@
     'mvPosition.xyz += floreVent( mvPosition.xyz, aFlore.x * floreEch );',
     'vFloreTr = aFlore.y;',
     'mvPosition = viewMatrix * mvPosition; vFlorePos = mvPosition.xyz;',
-    'gl_Position = projectionMatrix * mvPosition;'].join('\n');
+    'gl_Position = projectionMatrix * mvPosition;', GLSL_US_SOMMET].join('\n');
   // variante pour le matériau de profondeur : three.js n'y renseigne pas viewMatrix, le déplacement est donc ramené dans le repère de l'objet
   const GLSL_PROJ_OMBRE = [
-    'vec4 mvPosition = vec4( transformed, 1.0 );',
+    'vec4 mvPosition = vec4( transformed, 1.0 );', GLSL_US_SERRE,
     'float floreEch = 1.0;',
     '#ifdef USE_INSTANCING',
     '  mvPosition = instanceMatrix * mvPosition; floreEch = length( instanceMatrix[ 1 ].xyz );',
@@ -1204,13 +1228,34 @@
     'mvPosition.xyz += ( floreD * floreM ) / dot( floreM[ 0 ], floreM[ 0 ] );',
     'vFloreTr = aFlore.y;',
     'mvPosition = modelViewMatrix * mvPosition; vFlorePos = mvPosition.xyz;',
-    'gl_Position = projectionMatrix * mvPosition;'].join('\n');
+    'gl_Position = projectionMatrix * mvPosition;', GLSL_US_SOMMET].join('\n');
+  // feuillage usé : gris-brun terne (ni le vert du printemps, ni l'ocre de l'automne), limbe rongé ; le bois (vFloreTr < 0,7) ne change pas
+  const GLSL_US_PIXEL = [
+    '#ifdef USURE',
+    'if ( vFloreUs > 0. ) {',
+    '  float fk = vFloreUs * step( .7, vFloreTr ), fl = dot( diffuseColor.rgb, vec3( .3, .59, .11 ) );',
+    '  diffuseColor.rgb = mix( diffuseColor.rgb, fl * mix( US_TON_SAPIN, US_TON, step( 1.9, vFloreTr ) ), min( 1., fk * 1.2 ) );',
+    '  diffuseColor.a *= 1. - fk * US_RONGE;',
+    '}',
+    '#endif'].join('\n').replace('US_TON_SAPIN', US_TON_SAPIN).replace('US_TON', US_TON).replace('US_RONGE', US_RONGE);
   // les cartes de feuillage des arbres (aFlore.y >= 2) s'effacent quand on les voit par la tranche : plus de « coups de pinceau »
   const GLSL_TRANCHE = [
+    GLSL_US_PIXEL,
     '{ vec3 ffn = normalize( cross( dFdx( vFlorePos ), dFdy( vFlorePos ) ) );',
     '  diffuseColor.a *= mix( 1., smoothstep( .1, .4, abs( dot( ffn, normalize( vFlorePos ) ) ) ), step( 1.9, vFloreTr ) ); }',
     '#include <alphatest_fragment>'].join('\n');
-  function greffeVent(sh, u, ombre) { sh.uniforms.uTemps = u.uTemps; sh.uniforms.uVent = u.uVent; sh.vertexShader = GLSL_VENT + '\n' + sh.vertexShader.replace('#include <project_vertex>', ombre ? GLSL_PROJ_OMBRE : GLSL_PROJ); }
+  const US_VAR = '#ifdef USURE\nvarying float vFloreUs;\n#endif\n';
+  const CHUNK_TEINTE = 'vColor.xyz *= instanceColor.xyz;';
+  // vrai si le calcul de teinte de three.js est bien celui qu'on sait remplacer (r128) ; sinon l'usure reste une simple teinte, posée par scene3.js
+  const usLisible = () => !!(T.ShaderChunk && T.ShaderChunk.color_vertex && T.ShaderChunk.color_vertex.indexOf(CHUNK_TEINTE) >= 0);
+  function greffeVent(sh, u, ombre) {
+    sh.uniforms.uTemps = u.uTemps; sh.uniforms.uVent = u.uVent; sh.uniforms.uFloreUs = U_US;
+    let vs = sh.vertexShader.replace('#include <project_vertex>', ombre ? GLSL_PROJ_OMBRE : GLSL_PROJ);
+    // three.js déclare instanceColor dès que le maillage en porte une : le matériau de profondeur la lit donc aussi (ombres clairsemées comme l'image)
+    if (ombre) vs = vs.replace('#include <begin_vertex>', '#ifdef USURE\n' + GLSL_US_LIRE + '\n#endif\n#include <begin_vertex>');
+    else if (usLisible()) vs = vs.replace('#include <color_vertex>', '#ifdef USURE\n' + GLSL_US_LIRE + '\n' + T.ShaderChunk.color_vertex.replace(CHUNK_TEINTE, 'vColor.xyz *= floreTeinte;') + '\n#else\n#include <color_vertex>\n#endif');
+    sh.vertexShader = GLSL_VENT + '\n' + vs;
+  }
   function creerMateriau(a, q) {
     const tex = TOILES[a], trans = a === 'h' ? .55 : .75; let m;
     if (q === 0) {
@@ -1228,7 +1273,7 @@
           '    vLightBack += ftl;',
           '  #endif',
           '}'].join('\n'));
-        sh.fragmentShader = 'varying float vFloreTr; varying vec3 vFlorePos;\n' + sh.fragmentShader.replace('#include <alphatest_fragment>', GLSL_TRANCHE);
+        sh.fragmentShader = 'varying float vFloreTr; varying vec3 vFlorePos;\n' + US_VAR + sh.fragmentShader.replace('#include <alphatest_fragment>', GLSL_TRANCHE);
       };
       m.customProgramCacheKey = () => 'sylve-flore-0-' + a;
     } else {
@@ -1236,7 +1281,7 @@
       m.onBeforeCompile = sh => {
         const u = uniformes(); greffeVent(sh, u); sh.uniforms.uSoleilDir = u.uSoleilDir; sh.uniforms.uSoleilCouleur = u.uSoleilCouleur; sh.uniforms.uNuit = u.uNuit;
         // normales non retournées sur les faces arrière (éclairage cohérent des cartes), translucidité à contre-jour
-        sh.fragmentShader = 'uniform vec3 uSoleilDir; uniform vec3 uSoleilCouleur; uniform float uNuit; varying float vFloreTr; varying vec3 vFlorePos;\n' + sh.fragmentShader
+        sh.fragmentShader = 'uniform vec3 uSoleilDir; uniform vec3 uSoleilCouleur; uniform float uNuit; varying float vFloreTr; varying vec3 vFlorePos;\n' + US_VAR + sh.fragmentShader
           .replace('#include <alphatest_fragment>', GLSL_TRANCHE)
           .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0;\nvec3 normal = normalize( vNormal );\nvec3 geometryNormal = normal;')
           .replace('#include <lights_fragment_end>', [
@@ -1254,11 +1299,16 @@
       m.customProgramCacheKey = () => 'sylve-flore-1-' + a;
     }
     m.extensions = { derivatives: true }; m.name = 'flore-' + (a === 'h' ? 'herbacees' : 'ligneux');
+    if (a === 'l' && usLisible()) m.userData.usure = US_PALIERS; // ce matériau sait lire l'usure dans la teinte d'instance (voir GLSL_US_LIRE), dans sa variante « USURE »
     return m;
   }
   function creerOmbre(a) {
     const m = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: TOILES[a].map, alphaTest: .4, side: T.DoubleSide });
-    m.onBeforeCompile = sh => { greffeVent(sh, uniformes(), true); sh.fragmentShader = 'varying float vFloreTr; varying vec3 vFlorePos;\n' + sh.fragmentShader; };
+    m.onBeforeCompile = sh => {
+      greffeVent(sh, uniformes(), true);
+      const ronge = '#ifdef USURE\n  diffuseColor.a *= 1. - vFloreUs * step( .7, vFloreTr ) * ' + US_RONGE + ';\n#endif\n#include <alphatest_fragment>';
+      sh.fragmentShader = 'varying float vFloreTr; varying vec3 vFlorePos;\n' + US_VAR + sh.fragmentShader.replace('#include <alphatest_fragment>', ronge);
+    };
     m.customProgramCacheKey = () => 'sylve-flore-ombre'; return m;
   }
 
@@ -1291,6 +1341,7 @@
     herbe(lod) { return { geometrie: this.geometrie('_herbe', lod), materiau: MAT.h }; },
     solTeinte(biome) { const c = C(TEINTES[biome] || TEINTES.prairie); return new T.Color(c[0], c[1], c[2]); },
     triangles(id, lod) { return this.geometrie(id, lod).index.count / 3; },
+    usureSurvol: U_US, // usure (0 à 1) de la copie surlignée d'un ligneux, réglée par scene3.js au survol
     atlas(nom) { return TOILES[nom === 'ligneux' || nom === 'l' ? 'l' : 'h']; }
   };
 })();

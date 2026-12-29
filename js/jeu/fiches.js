@@ -38,6 +38,32 @@ function projFiche(b) {
     ${P.cine ? '' : `<div class="sec"><h3>Pour le lancer</h3><div class="gain"><div>Sève récoltée<b style="color:${SV.S}">${big(projSeuil(b))}</b></div><div>Coût<b>Aucun</b></div></div><p class="note">Durée des travaux : ${fr(projDur(b))} s.</p></div>`}
     ${act}`;
 }
+// ---------- fiche d'un milieu basculé ----------
+// Ce que le milieu a subi, ce que cela change, comment le restaurer, et le bouton pour le faire ; pendant la restauration, où elle en est.
+// Le bloc (#fBasc) est mis à jour sur place à chaque rafraîchissement des alertes (drawTip) : il apparaît si le milieu bascule fiche ouverte,
+// suit le prix et le compte à rebours, et disparaît à la fin. Le texte n'est réécrit que s'il change : le bouton garde le focus.
+function ficheBascule() {
+  const el = $('fBasc'); if (!el) return;
+  const b = el.dataset.b, d = G.deg[b];
+  let h = '';
+  if (d && d.left != null) {
+    const k = Math.max(0, Math.min(1, 1 - d.left / tipDur()));
+    h = `<h3>Restauration en cours</h3><p>Encore ${Math.ceil(Math.max(0, d.left))}&nbsp;s de travaux. L’aspect du milieu revient peu à peu ; sa production reste divisée par deux jusqu’à la fin.</p>
+      <div class="bar"><i style="transform:scaleX(${k.toFixed(2)})"></i></div>`;
+  } else if (d) {
+    const c = restoreCost(), ok = G.rec >= c, sh = health().share, dom = AGR_ESP[b].reduce((m, id) => (sh[id] || 0) > (sh[m] || 0) ? id : m, AGR_ESP[b][0]);
+    h = `<h3>Ce milieu a basculé</h3>
+      <p>Une espèce a occupé plus de ${fr(TIP.share * 100)}&nbsp;% de son couvert pendant ${fr(TIP.time / 60)}&nbsp;min de jeu${(sh[dom] || 0) > DOM[0] ? ` (aujourd’hui, ${esc(byId[dom].nom)}&nbsp;: ${fr(sh[dom] * 100)}&nbsp;%)` : ''}. Depuis, sa production de sève et de récoltes est divisée par deux, et son aspect est dégradé.</p>
+      <button class="go" type="button" data-restore="${b}" aria-disabled="${!ok}">Restaurer : ${big(c)} récoltes</button>
+      ${ok ? '' : `<p class="note warn">Récoltes insuffisantes : tu en as ${big(G.rec)}.</p>`}
+      <p class="note">Prix : ${fr(TIP.cure / 60)}&nbsp;min de récoltes au rythme du moment (il suit la saison et les ravageurs). Travaux : ${fr(tipDur())}&nbsp;s. Varier ses plantes évite qu’il bascule de nouveau.</p>`;
+  }
+  if (el.dataset.h === h) return;
+  // le bouton est remplacé quand son prix change : le focus qu'il portait lui est rendu
+  const focus = el.contains(document.activeElement) && document.activeElement.matches('[data-restore]');
+  el.dataset.h = h; el.innerHTML = h; el.hidden = !h;
+  if (focus) { const nb = el.querySelector('[data-restore]') || $('fX'); nb.focus(); }
+}
 function openProject(b) {
   $('fK').textContent = 'Chantier'; fB.innerHTML = projFiche(b); fB.scrollTop = 0; ficheId = 'proj:' + b;
   fiche.classList.add('on'); inset(); onOpenFiche();
@@ -60,14 +86,20 @@ function openFiche(id, opts) {
     $('fK').textContent = o.kind === 'biome' ? 'Biome' : o.kind === 'plante' ? 'Plante · ' + bName(o.biome) : 'Animal · ' + bName(o.biome) + ' · ' + o.rarete;
     const rows = ['S', 'A', 'R', 'C'].map(q => `<div class="row"><span>${SN[q]}</span><span>${o[q]}/5</span><div class="b"><i style="--v:${o[q] / 5};background:${SV[q]}"></i></div></div>`).join('');
     let body = `<h2 id="fN">${esc(o.nom)}</h2>${o.latin ? `<p class="latin">${esc(o.latin)}</p>` : '<p class="latin">Milieu</p>'}
+      ${o.kind === 'biome' ? `<div class="sec basc" id="fBasc" data-b="${id}" role="group" aria-label="État du milieu" hidden></div>` : ''}
       <div class="prof">${radar(o, 150)}<div class="rows">${rows}</div></div>`;
     if (o.kind !== 'biome') {
-      const h = health(), pen = o.kind === 'plante' ? penalty(h.share[id] || 0) : 1, y = yieldS(o) * 60;
+      // « Dans ta parcelle » : le chiffre de production() pour cette espèce, tout compris (paliers, concentration, ravageur, milieu basculé,
+      // savoirs, effets temporaires, diversité, bonus permanents). Aucune formule ici : la fiche dit ce que la sève reçoit vraiment.
+      const x = prodDetail()[id] || { S: 0, penalite: 1 }, pen = o.kind === 'plante' ? x.penalite : 1, y = yieldS(o) * 60;
       body += `<div class="sec"><h3>Ce qu'${o.kind === 'plante' ? 'elle' : 'il'} rapporte</h3><div class="gain">
-        <div>Par ${o.kind === 'plante' ? 'pied' : 'individu'}<b style="color:${SV.S}">+${num(y)} sève/min</b></div>
-        <div>Dans ta parcelle (${n})<b style="color:${SV.S}">+${num(y * (o.kind === 'plante' ? effCount(n, G.bought[id] || 0) : n) * pen * h.mult)} /min</b></div></div>
+        <div>Par ${o.kind === 'plante' ? 'pied' : 'individu'}, de base<b style="color:${SV.S}">+${num(y)} sève/min</b></div>
+        <div>Dans ta parcelle (${n})<b style="color:${SV.S}">+${num(x.S * 60)} /min</b></div></div>
+        <p class="note">Le second chiffre est ce que l’espèce apporte en ce moment, tous bonus et toutes pénalités compris.</p>
         ${o.kind === 'plante' ? `<p class="note">${esc(mileTxt(id))} Les pieds présents au départ produisent moitié moins que ceux que tu plantes.</p>` : ''}
         ${pen < 1 ? `<p class="note warn">Cette espèce domine son milieu : son rendement est réduit (×${fr(pen, 2)}).</p>` : ''}
+        ${G.pest && G.pest.id === id ? `<p class="note warn">${esc(pestName(id))} : sa production est réduite tant que dure la pullulation.</p>` : ''}
+        ${G.deg[o.biome] ? `<p class="note warn">${esc(bName(o.biome))} ${verbe(o.biome, 'a', 'ont')} basculé : la production de ses espèces est divisée par deux.</p>` : ''}
         ${o.kind === 'animal' ? `<p class="note">Quand tu l’observes : ${esc(ENC[id].txt)}.</p>` : ''}</div>`;
     } else {
       const pl = D.plantes.filter(p => p.biome === id), an = D.animaux.filter(a => a.biome === id);
@@ -90,7 +122,7 @@ function openFiche(id, opts) {
       <p class="srcs">Sources : <a href="https://inpn.mnhn.fr/espece/cd_nom/${rf[0]}" target="_blank" rel="noopener">INPN, fiche ${rf[0]}</a> · <a href="https://www.gbif.org/species/${rf[1]}" target="_blank" rel="noopener">GBIF</a> · nomenclature TAXREF (MNHN et OFB).</p></details>`;
     if (o.kind === 'biome') body += inScene === id ? `<button class="go" type="button" data-back="1">Revenir à la parcelle</button>` : `<button class="go" type="button" data-visit="${id}">Visiter ce milieu</button>`;
     else body += `<button class="go" type="button" data-go="${id}">${inScene === 'ile' ? 'Voir dans la parcelle' : 'Voir de près'}</button>`;
-    fB.innerHTML = body; fB.scrollTop = 0; fB.classList.remove('swap');
+    fB.innerHTML = body; fB.scrollTop = 0; fB.classList.remove('swap'); ficheBascule();
   };
   if (already && ficheId !== id) { fB.classList.add('swap'); setTimeout(render, mouv('t2')); } else render();
   fiche.classList.add('on'); inset();
@@ -100,6 +132,8 @@ function closeFiche() { fiche.classList.remove('on'); ficheId = null; SylveScene
 $('fX').addEventListener('click', closeFiche);
 fB.addEventListener('click', e => {
   const a = e.target.closest('[data-open]'), g = e.target.closest('[data-go]'), v = e.target.closest('[data-visit]'), bk = e.target.closest('[data-back]'), pj = e.target.closest('[data-proj]'), stt = e.target.closest('[data-start]');
+  const rs = e.target.closest('[data-restore]');
+  if (rs) { restore(rs.dataset.restore); ficheBascule(); return; }
   if (pj) { openProject(pj.dataset.proj); return; }
   if (stt && !stt.disabled) { startProject(stt.dataset.start); return; }
   if (a) { openFiche(a.dataset.open); if (view === 'parcelle') SylveScene.focus(a.dataset.open); }
@@ -114,6 +148,6 @@ function onHover(h, x, y) {
   if (!h) { tip.classList.remove('on'); return; }
   const o = byId[h.id];
   if (h.locked) { $('tipN').textContent = AVANT[h.id][0]; $('tipK').textContent = h.id === 'montagne' ? 'Pour l’instant' : 'À restaurer · ' + o.nom; }
-  else { $('tipN').textContent = o.nom; $('tipK').textContent = o.kind === 'biome' ? 'Milieu · voir la fiche' : (o.kind === 'plante' ? '+' + num(yieldS(o) * 60) + ' sève/min' : 'Animal · ' + o.rarete) + ' · ' + bName(o.biome); }
+  else { $('tipN').textContent = o.nom; $('tipK').textContent = o.kind === 'biome' ? (G.deg[o.id] ? (G.deg[o.id].left != null ? 'Milieu en restauration' : 'Milieu basculé') + ' · voir la fiche' : 'Milieu · voir la fiche') : (o.kind === 'plante' ? '+' + num(yieldS(o) * 60) + ' sève/min' : 'Animal · ' + o.rarete) + ' · ' + bName(o.biome); }
   tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.classList.add('on');
 }

@@ -68,12 +68,13 @@ function drawShop() {
     const dom = el.querySelector('[data-k=dom]'); dom.hidden = q <= DOM[0];
     dom.title = q > DOM[0] ? `Cette espèce domine son milieu (${fr(q * 100)} %) : son rendement baisse.` : '';
   });
-  // « Meilleur choix » : le plus de sève gagnée par sève dépensée pour le prochain plant, pénalité de concentration comprise
-  let best = null, bv = 0;
+  // « Meilleur choix » : le plus de sève gagnée par sève dépensée pour le prochain plant. Le rendement d'un pied est celui de production()
+  // (Su : concentration, ravageur, milieu basculé, savoirs de milieu, effets temporaires et bonus permanents compris), pas une formule d'ici.
+  let best = null, bv = 0; const det = prodDetail();
   $('shopList').querySelectorAll('.it').forEach(el => {
-    const o = byId[el.dataset.id], b0 = G.bought[o.id] || 0, raw = counts[o.id] || 0;
-    if (!isOpen(o.biome) || b0 >= CAP) return;
-    const v = yieldS(o) * penalty(h.share[o.id] || 0) * (effCount(raw + 1, b0 + 1) - effCount(raw, b0)) / costN(o, 1);
+    const o = byId[el.dataset.id], b0 = G.bought[o.id] || 0, raw = counts[o.id] || 0, x = det[o.id];
+    if (!x || !isOpen(o.biome) || b0 >= CAP) return;
+    const v = x.Su * (effCount(raw + 1, b0 + 1) - effCount(raw, b0)) / costN(o, 1);
     if (v > bv) { bv = v; best = el; }
   });
   $('shopList').querySelectorAll('.it.best').forEach(el => { if (el !== best) el.classList.remove('best'); });

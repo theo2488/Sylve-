@@ -49,8 +49,16 @@
   const toile = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   // canvas -> texture ; srgb = false pour des données (relief)
   const peinte = (c, srgb) => { const t = new T.CanvasTexture(c); if (srgb !== false) t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t; };
+  // Variante de shader : pose ou retire un « #define » sur un matériau, qui n'est recompilé que si la valeur change.
+  // Sert à l'usure des milieux : sans le define, le shader est mot pour mot celui d'un milieu en bon état (rien n'est payé, image identique).
+  function variante(m, nom, oui) {
+    if (!m) return; const d = m.defines || (m.defines = {});
+    if ((nom in d) === !!oui) return;
+    if (oui) d[nom] = 1; else delete d[nom];
+    m.needsUpdate = true;
+  }
   G.outils = {
-    RNG, clamp, lisse, lerp, h2, h3, bruit, fbm2, n2, C, mixC, mulC, toile, peinte,
+    variante, RNG, clamp, lisse, lerp, h2, h3, bruit, fbm2, n2, C, mixC, mulC, toile, peinte,
     lin: h => new T.Color(h).convertSRGBToLinear(),
     easeIO: t => t < .5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2,
     easeOut: t => 1 - (1 - t) ** 3,

@@ -34,7 +34,8 @@ const SURVIT = [
   'agr.t',     // bilan écologique : temps de jeu actif cumulé, tous cycles confondus
   'agr.accueil', // horloge du domaine : hameau accueilli (0 ou 1) ; à 1, la saison du jeu est celle du domaine
   'agr.h',     // horloge du domaine : temps du domaine, jamais remis à zéro
-  'agr.h0'     // horloge du domaine : sa valeur à l'accueil (première année agricole incomplète si elle dépasse 0)
+  'agr.h0',    // horloge du domaine : sa valeur à l'accueil (première année agricole incomplète si elle dépasse 0)
+  'plus'       // bagage d'une sauvegarde écrite par une version plus récente du jeu : champs inconnus, gardés tels quels (migrate())
 ];
 // Renouveau, 2 : champs qui survivent en étant recalculés. a : état avant, gain : Humus gagné (humusGain()).
 // Une fonction donne la valeur attendue d'un chemin exact. null : la règle appartient au jeu et le test ne la rejoue pas ;
@@ -82,6 +83,7 @@ const SENTINELLES = {};
 // qui vaut null ou {} au départ, ou qu'un autre champ borne (le test ne peut pas inventer la forme de son contenu).
 // ouverts : les milieux ouverts de la partie d'essai.
 const EXEMPLES = ouverts => ({
+  plus: { v: (C ? C.version : 3) + 2, haut: { futur: 12.5, hameau: { habitants: 7 } }, agr: { eau: 3.25, etat: 'essai' } },    // sauvegarde venue d'un code plus récent
   agr: {
     t: 5000.5, cyc: 1800.25, dur: 900.5,
     pays: 61.5, accueil: 1, h: 4321.5, h0: 1350.25,                                                                              // hameau accueilli : l'horloge du domaine tourne (h0 ne dépasse jamais h)
@@ -378,8 +380,12 @@ const renouveau = () => avec(partieAvancee(C, false), true, async j => {
   }
   const r = await j.pg.evaluate(() => window.__sylveTest.renouveau());
   if (!r.possible || !(r.gain >= 1)) throw new Error(`le Renouveau est impossible avec la partie d’essai (canRenew() = ${r.possible}, gain = ${r.gain}) : adapter partieAvancee()`);
-  // Deux appels : le premier arme le bouton, le second confirme. La scène se passe d'un clic, puis la page se recharge seule.
-  await j.pg.evaluate(() => { renew(); renew(); });
+  // Deux gestes séparés : le premier arme le bouton, qui reste inerte un instant ; le second, plus tard, confirme.
+  // Deux appels coup sur coup (un double-clic) ne doivent donc rien lancer. La scène se passe d'un clic, puis la page se recharge seule.
+  const dbl = await j.pg.evaluate(() => { renew(); renew(); return { scene: !document.getElementById('renouv').hidden, etat: renewEtat(), actif: document.getElementById('renewBtn').getAttribute('aria-disabled') }; });
+  if (dbl.scene || dbl.etat !== 'attente' || dbl.actif !== 'true') l.push(`deux appels de renew() coup sur coup ne doivent qu’armer le bouton, inerte pendant l’attente (scène lancée : ${dbl.scene}, état : ${dbl.etat}, aria-disabled : ${dbl.actif})`);
+  await j.pg.waitForFunction(() => renewEtat() === 'pret');
+  await j.pg.evaluate(() => renew());
   await j.pg.waitForFunction(() => !document.getElementById('renouv').hidden && typeof document.getElementById('renouvPasse').onclick === 'function');
   await Promise.all([j.pg.waitForEvent('framenavigated'), j.pg.evaluate(() => document.getElementById('renouvPasse').click())]);
   await j.pg.waitForLoadState('load'); await j.pret();
@@ -480,6 +486,62 @@ const ancienne = (brut, plat, corrompue) => avec(brut, plat, async j => {
   return 'état sain au chargement, après quelques pas d’horloge et après un rechargement';
 });
 
+// Cas 4 ter : un temps du domaine énorme (sauvegarde abîmée ou retouchée) figeait la page à chaque ouverture, dès que le hameau était accueilli.
+// La partie doit s'ouvrir, l'horloge du jeu tourner, et le temps du domaine revenir sous son plafond.
+const domaineEnorme = h => avec(JSON.stringify({ v: 3, t: T0 - 7200000, seve: 1500, total: 2500, time: 400, bought: { [C.plantes[0].id]: 4 }, agr: { t: 900, cyc: 400, accueil: 1, h, h0: 0 } }), true, async j => {
+  const l = defauts(await j.etat()).map(x => 'au chargement, ' + x);
+  const a = await j.pg.evaluate(() => ({ h: G.agr.h, accueil: G.agr.accueil, max: AGR.hMax, seve: G.seve, pas: agrSousPas(G.agr.h, 7200).length }));
+  if (a.accueil !== 1) l.push('agr.accueil : le hameau accueilli devait le rester, obtenu ' + a.accueil);
+  if (!(a.h >= 0 && a.h <= a.max)) l.push(`agr.h : attendu un temps du domaine de 0 à ${a.max}, obtenu ${a.h}`);
+  if (!(a.seve >= 1500)) l.push('la partie n’a pas été reprise (sève ' + a.seve + ')');
+  if (!(a.pas > 0 && a.pas <= 17)) l.push('agrSousPas : 16 ou 17 sous-pas attendus pour deux heures de domaine, obtenu ' + a.pas);
+  const t0 = await j.pg.evaluate(() => { window.__sylveTest.horloge = true; return G.time; });
+  await j.pg.waitForFunction(t => !(G.time <= t + .5), t0);
+  await j.pg.evaluate(() => { window.__sylveTest.horloge = false; });
+  const b = await j.pg.evaluate(() => ({ h: G.agr.h, max: AGR.hMax, mise: localStorage.getItem('sylve-save-corrupt') }));
+  if (!(b.h >= a.h && b.h <= b.max)) l.push(`agr.h après quelques pas d’horloge : attendu de ${a.h} à ${b.max}, obtenu ${b.h}`);
+  if (b.mise !== null) l.push('la sauvegarde a été jugée illisible et mise de côté');
+  l.push(...defauts(await j.allerRetour()).map(x => 'après un enregistrement et un rechargement, ' + x));
+  conclure('défaut(s) avec un temps du domaine énorme', l);
+  j.sansErreur();
+  return `partie ouverte, horloge en marche, temps du domaine ramené à ${a.h}`;
+});
+
+// Cas 4 quater : une sauvegarde écrite par une version plus récente du jeu (retour à un ancien code, onglet resté ouvert pendant une mise à jour).
+// Elle est chargée, pas mise de côté ; ses champs inconnus du premier niveau et de agr sont gardés tels quels dans G.plus, réécrits à
+// l'enregistrement et relus au chargement suivant ; un code qui connaît la version du bagage le remet à sa place.
+const versionRecente = () => {
+  const futur = { hameau: { habitants: 12, maisons: [1, 2, 3] }, autre: 'x' }, futurAgr = { eau: { mare: .25 }, lot: 4 };
+  const brut = JSON.stringify(Object.assign({ v: C.version + 4, t: T0, seve: 1500, total: 2500, time: 400, bought: { [C.plantes[0].id]: 4 }, agr: Object.assign({ t: 900, cyc: 400, accueil: 1, h: 5000.5, h0: 0 }, futurAgr) }, futur));
+  return avec(brut, true, async j => {
+    const l = defauts(await j.etat()).map(x => 'au chargement, ' + x), attendu = { v: C.version + 4, haut: futur, agr: futurAgr };
+    const voir = async quand => {
+      const e = await j.pg.evaluate(() => ({ plus: G.plus, seve: G.seve, h: G.agr.h, accueil: G.agr.accueil, mise: localStorage.getItem('sylve-save-corrupt') }));
+      if (!O.egal(e.plus, attendu)) l.push(`${quand}, plus : attendu ${JSON.stringify(attendu)}, obtenu ${JSON.stringify(e.plus)}`);
+      if (!(e.seve >= 1500) || e.h !== 5000.5 || e.accueil !== 1) l.push(`${quand}, les champs connus n’ont pas été repris (sève ${e.seve}, agr.h ${e.h}, agr.accueil ${e.accueil})`);
+      if (e.mise !== null) l.push(quand + ', la sauvegarde a été jugée illisible et mise de côté');
+    };
+    await voir('au chargement');
+    await j.allerRetour(); await voir('après un enregistrement et un rechargement');
+    const ecrit = JSON.parse(await j.pg.evaluate(() => window.__sylveTest.brut()));
+    if (ecrit.v !== C.version || !O.egal(ecrit.plus, attendu)) l.push(`sauvegarde réécrite : attendu v = ${C.version} et le bagage dans « plus », obtenu v = ${ecrit.v}, plus = ${JSON.stringify(ecrit.plus)}`);
+    // le code qui connaît la version du bagage remet les champs à leur place, sans remplacer un champ présent
+    const d = await j.pg.evaluate(v => ({
+      remis: saveDeballe({ v, seve: 7, agr: { t: 1 }, plus: { v, haut: { seve: 5, zz: 1 }, agr: { t: 9, yy: 2 } } }),
+      garde: saveDeballe({ v, seve: 7, plus: { v: v + 1, haut: { zz: 1 }, agr: {} } }),
+      trop: migrate({ v: v + 1, seve: 9, gros: 'x'.repeat(SAVE_PLUS_MAX + 10) }),
+      abime: [migrate({ v, plus: 'texte' }).plus, migrate({ v, plus: { v: 'a' } }).plus, migrate({ v: v + 1, plus: { v: v + 2, haut: [1], agr: 3 }, neuf: 1 }).plus]
+    }), C.version);
+    if (!O.egal(d.remis, { v: C.version, seve: 7, zz: 1, agr: { t: 1, yy: 2 } })) l.push('saveDeballe : bagage d’une version connue mal remis en place : ' + JSON.stringify(d.remis));
+    if (!d.garde.plus || d.garde.zz !== undefined) l.push('saveDeballe : un bagage d’une version encore inconnue ne doit pas être déballé');
+    if (!d.trop || d.trop.seve !== 9 || d.trop.plus !== null) l.push('un bagage trop lourd doit être abandonné sans empêcher le chargement : ' + JSON.stringify(d.trop && d.trop.plus).slice(0, 80));
+    if (d.abime[0] !== null || d.abime[1] !== null || !O.egal(d.abime[2], { v: C.version + 2, haut: { neuf: 1 }, agr: {} })) l.push('bagage abîmé mal traité : ' + JSON.stringify(d.abime));
+    conclure('défaut(s) avec une sauvegarde d’une version plus récente', l);
+    j.sansErreur();
+    return 'partie reprise, champs inconnus gardés tels quels (premier niveau et agr), réécrits et relus';
+  });
+};
+
 // Cas 5 : la plus grosse sauvegarde plausible tient sous la limite du serveur. Sans 3D : la taille n'en dépend pas, et la page n'a pas à planter des milliers de pieds.
 const taille = () => avec(partieAvancee(C, false), true, async j => {
   const c = await j.pg.evaluate(() => window.__sylveTest.complete());
@@ -518,6 +580,9 @@ const taille = () => avec(partieAvancee(C, false), true, async j => {
     await cas('sauvegarde vide', () => ancienne('{}', true));
     await cas('sauvegarde corrompue', () => ancienne('{"v":3,"seve":12,"bought":{"tref', true, true));
     await cas('sauvegarde aux valeurs aberrantes', aberrante);
+    await cas('temps du domaine énorme (1e300), hameau accueilli', () => domaineEnorme(1e300));
+    await cas('temps du domaine énorme (5e18), hameau accueilli', () => domaineEnorme(5e18));
+    await cas('sauvegarde d’une version plus récente', versionRecente);
     await cas('taille de la sauvegarde d’une partie complète', taille);
     await cas('aller-retour simple, sans 3D', () => allerRetourSimple(true));
   } catch (e) { rate++; console.error('ÉCHEC  : ' + e.message); }

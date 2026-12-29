@@ -5,22 +5,27 @@
 // ---------- compte (Supabase, facultatif) ----------
 const Cloud = window.SylveCloud || { enabled: false, init: async () => false };
 const acct = $('acct');
-let cloudOn = false, eraseArm = false, acctMsg = '';
+let cloudOn = false, cloudVu = false, eraseArm = false, acctMsg = '';
 const discovered = () => D.plantes.concat(D.animaux).filter(o => isOpen(o.biome)).length;
 function acctOpen(on) { on = on == null ? !acct.classList.contains('on') : on; acct.classList.toggle('on', on); $('acctBtn').setAttribute('aria-expanded', on); if (on) { renderAcct(); toggleList(false); bioPop(false); shopOpen(false); closeFiche(); } }
 $('acctBtn').addEventListener('click', () => acctOpen());
-async function renderAcct() {
-  const u = cloudOn && Cloud.user();
+// Le panneau s'affiche tout de suite, sans attendre le serveur : le pseudo et le classement le complètent quand ils arrivent.
+// acctProfil : dernier pseudo lu { id, pseudo } ; acctTour : numéro de l'affichage en cours (une réponse arrivée pour un
+// affichage précédent est ignorée) ; syncEnCours : le bouton « Synchroniser maintenant » attend sa réponse.
+let acctProfil = null, acctTour = 0, syncEnCours = false;
+const pseudoForm = v => `<form id="pseudoForm" class="pseudo"><label for="pseudoIn">Pseudo au classement</label><div><input id="pseudoIn" maxlength="24" minlength="3" required pattern="[\\p{L}\\p{N} _.\\-]{3,24}" value="${esc(v)}" autocomplete="nickname"><button class="go alt" type="submit">Changer</button></div></form>`;
+function renderAcct() {
+  const u = cloudOn && Cloud.user(), tour = ++acctTour;
   let h = '<h3>Compte</h3>';
-  if (!cloudOn) h += `<p class="note">${Cloud.enabled ? 'Connexion indisponible pour le moment.' : 'Les comptes ne sont pas disponibles sur cette version.'} Ta partie est gardée sur cet appareil.</p>`;
+  if (!cloudOn) h += `<p class="note">${!Cloud.enabled ? 'Les comptes ne sont pas disponibles sur cette version.' : cloudVu ? 'Connexion indisponible pour le moment.' : 'Connexion au compte en cours…'} Ta partie est gardée sur cet appareil.</p>`;
   else if (!u) h += `<form id="acctForm"><label for="acctEmail">Ton adresse e-mail</label><input id="acctEmail" type="email" autocomplete="email" required placeholder="toi@exemple.fr"><button class="go" type="submit">Recevoir un lien de connexion</button></form>
     <button class="go alt" type="button" data-prov="github">Continuer avec GitHub</button>`;
   else {
-    const p = await Cloud.profile().catch(() => null);
-    h += `<p>Connecté${p ? ' : <b>' + esc(p.pseudo) + '</b>' : ''}<br><small>${esc(u.email || '')}</small></p>
-      <form id="pseudoForm" class="pseudo"><label for="pseudoIn">Pseudo au classement</label><div><input id="pseudoIn" maxlength="24" minlength="3" required pattern="[\\p{L}\\p{N} _.\\-]{3,24}" value="${p ? esc(p.pseudo) : ''}" autocomplete="nickname"><button class="go alt" type="submit">Changer</button></div></form>
-      <button class="go" type="button" data-act="sync">Synchroniser maintenant</button><button class="go alt" type="button" data-act="out">Se déconnecter</button>
-      <h3>Classement</h3><ol class="lb" id="lb"><li>Chargement…</li></ol>${frein ? `<p class="note">Ton score rejoint le classement petit à petit : ${big(frein.max)} inscrits pour l’instant, sur ${big(score(G))}. Rien n’est perdu.</p>` : ''}`;
+    const p = acctProfil && acctProfil.id === u.id ? acctProfil : null, n = scoreNote(null);
+    h += `<p>Connecté<span id="acctQui">${p ? ' : <b>' + esc(p.pseudo) + '</b>' : ''}</span><br><small>${esc(u.email || '')}</small></p>
+      <div id="acctPseudo">${p ? pseudoForm(p.pseudo) : '<p class="note">Chargement de ton pseudo…</p>'}</div>
+      <button class="go" type="button" data-act="sync"${syncEnCours ? ' aria-disabled="true"' : ''}>${syncEnCours ? 'Synchronisation en cours…' : 'Synchroniser maintenant'}</button><button class="go alt" type="button" data-act="out">Se déconnecter</button>
+      <h3>Classement</h3><p class="note" id="acctScore"${n ? '' : ' hidden'}>${esc(n)}</p><ol class="lb" id="lb" aria-busy="true"><li>Chargement du classement…</li></ol>`;
   }
   if (acctMsg) h += `<p class="note" role="status">${esc(acctMsg)}</p>`;
   h += `<fieldset class="modes"><legend>Mode de jeu</legend>${Object.entries(MODES).map(([k, m]) => `<label><input type="radio" name="mode" value="${k}" ${G.mode === k ? 'checked' : ''}> <b>${m.nom}</b><small>${esc(m.d)}</small></label>`).join('')}</fieldset>`;
@@ -28,7 +33,32 @@ async function renderAcct() {
     <button class="go danger" type="button" data-act="erase">${eraseArm ? 'Confirmer : tout effacer' : 'Effacer ma partie'}</button>
     <p class="note"><a href="confidentialite.html">Données et confidentialité</a></p>`;
   acct.innerHTML = h;
-  if (u) Cloud.leaderboard(10).then(rows => { const el = $('lb'); if (el) el.innerHTML = rows.length ? rows.map(r => `<li><span>${esc(r.pseudo)}</span><b>${big(r.total)}</b></li>`).join('') : '<li>Aucun score pour l’instant.</li>'; }).catch(() => { const el = $('lb'); if (el) el.textContent = 'Classement indisponible.'; });
+  if (u) acctCharge(u, tour);
+}
+// Ce que le serveur doit dire : le pseudo, les dix premiers et, pendant un rattrapage, le score réellement classé.
+// Chaque réponse complète le panneau à sa place, sans le redessiner (un pseudo en cours de saisie n'est pas touché).
+// Si l'attente dépasse une seconde et demie, elle est annoncée aux lecteurs d'écran, puis sa fin aussi.
+function acctCharge(u, tour) {
+  const ici = () => tour === acctTour && acct.classList.contains('on');
+  let reste = 2, dite = false;
+  const lent = setTimeout(() => { if (ici()) { dite = true; announce('Chargement du compte en cours.'); } }, 1500);
+  const fini = () => { if (--reste) return; clearTimeout(lent); if (dite && ici()) announce('Compte affiché.'); };
+  Cloud.profile().catch(() => null).then(p => {
+    if (p && p.pseudo) acctProfil = { id: u.id, pseudo: p.pseudo };
+    if (ici()) {
+      const inp = $('pseudoIn');
+      if (p && p.pseudo) $('acctQui').innerHTML = ' : <b>' + esc(p.pseudo) + '</b>';
+      if (!inp) $('acctPseudo').innerHTML = pseudoForm(p && p.pseudo ? p.pseudo : '');
+      else if (p && p.pseudo && document.activeElement !== inp && inp.value === inp.defaultValue) inp.value = inp.defaultValue = p.pseudo;
+    }
+    fini();
+  });
+  Cloud.leaderboard(10).then(rows => rows.length ? rows.map(r => `<li><span>${esc(r.pseudo)}</span><b>${big(r.total)}</b></li>`).join('') : '<li>Aucun score pour l’instant.</li>', () => '<li>Classement indisponible pour le moment.</li>').then(t => {
+    if (ici()) { $('lb').innerHTML = t; $('lb').removeAttribute('aria-busy'); }
+    fini();
+  });
+  // le montant « inscrit » est relu dans le classement : le serveur peut avoir ignoré un envoi sans le dire
+  if (frein && Cloud.rankedScore) Cloud.rankedScore().catch(() => null).then(c => { if (ici() && c != null && frein) $('acctScore').textContent = scoreNote(c); });
 }
 acct.addEventListener('change', e => {
   if (e.target.name !== 'mode' || !MODES[e.target.value]) return;
@@ -39,10 +69,10 @@ acct.addEventListener('change', e => {
 acct.addEventListener('submit', async e => {
   e.preventDefault();
   if (e.target.id === 'pseudoForm') {
-    const v = $('pseudoIn').value.trim();
-    try { await Cloud.setPseudo(v); acctMsg = 'Pseudo enregistré.'; }
+    const v = $('pseudoIn').value.trim(), u = Cloud.user();
+    try { await Cloud.setPseudo(v); acctMsg = 'Pseudo enregistré.'; if (u) acctProfil = { id: u.id, pseudo: v }; rankAt = 0; }
     catch (err) { acctMsg = /duplicate|unique|23505/i.test(err.message || '') ? 'Ce pseudo est déjà pris.' : 'Pseudo refusé : 3 à 24 caractères.'; }
-    renderAcct(); return;
+    announce(acctMsg); renderAcct(); return;
   }
   const email = $('acctEmail').value.trim(); if (!email) return;
   try { await Cloud.loginEmail(email); acctMsg = 'Lien envoyé : ouvre ton e-mail pour te connecter.'; } catch (err) { acctMsg = 'Envoi impossible : ' + err.message; }
@@ -52,11 +82,19 @@ acct.addEventListener('click', async e => {
   const p = e.target.closest('[data-prov]'), b = e.target.closest('[data-act]');
   if (p) { try { await Cloud.loginProvider(p.dataset.prov); } catch (err) { acctMsg = err.message; renderAcct(); } return; }
   if (!b) return;
-  const act = b.dataset.act;
-  if (act === 'sync') { if (cloudHold) { await pullCloud(); return; } await pushCloud(); acctMsg = 'Partie synchronisée.'; renderAcct(); }
-  if (act === 'out') { await Cloud.logout(); G.uid = null; acctMsg = ''; renderAcct(); }
+  const act = b.dataset.act, repose = () => { const x = acct.querySelector(`[data-act="${act}"]`); if (x && acct.classList.contains('on')) x.focus({ preventScroll: true }); }; // le panneau est redessiné : le bouton retrouve le focus
+  if (act === 'sync') {
+    if (syncEnCours) return;
+    if (cloudHold) { await pullCloud(); return; }
+    // le message ne dit « synchronisée » que si la sauvegarde est vraiment arrivée sur le compte
+    syncEnCours = true; acctMsg = ''; renderAcct(); repose(); announce('Synchronisation en cours.');
+    const ok = await pushCloud();
+    syncEnCours = false; acctMsg = ok ? 'Partie synchronisée.' : insec('La synchronisation n’a pas abouti : le compte ne répond pas. Ta partie reste enregistrée sur cet appareil.');
+    announce(acctMsg); renderAcct(); repose();
+  }
+  if (act === 'out') { await Cloud.logout(); G.uid = null; acctMsg = ''; scoreOubli(); renderAcct(); }
   if (act === 'erase') {
-    if (!eraseArm) { eraseArm = true; renderAcct(); setTimeout(() => { eraseArm = false; if (acct.classList.contains('on')) renderAcct(); }, 5000); return; }
+    if (!eraseArm) { eraseArm = true; renderAcct(); repose(); setTimeout(() => { eraseArm = false; if (acct.classList.contains('on')) renderAcct(); }, 5000); return; }
     // la partie en ligne d'abord : si l'effacement échoue, on le dit et on ne touche à rien d'autre
     if (cloudOn && Cloud.user()) {
       try { await Cloud.eraseMyData(); } catch (err) { eraseArm = false; acctMsg = 'Effacement impossible pour le moment : ' + err.message + '. Rien n’a été supprimé sur cet appareil.'; renderAcct(); return; }
@@ -67,38 +105,67 @@ acct.addEventListener('click', async e => {
 });
 const score = s => (s.life || 0) + (s.total || 0);
 // ---------- envoi du score au classement ----------
-// Le serveur borne ce qu'un compte peut déclarer par minute (supabase/migrations/005). Quand il refuse, le jeu n'insiste pas :
-// il envoie ce que le serveur accepte, et le score classé rejoint le score réel au fil des minutes. La partie, elle, est
-// enregistrée à part : rien n'est perdu. Tout ceci vit en mémoire, rien dans la sauvegarde.
+// Le serveur borne ce qu'un compte peut déclarer : tant par minute depuis sa création, tant par minute depuis son dernier
+// envoi (supabase/migrations/005). Quand il refuse, le jeu n'insiste pas : il envoie ce que le serveur accepte, et le score
+// classé rejoint le score réel au fil des minutes. La partie, elle, est enregistrée à part : rien n'est perdu.
+// Tout ceci vit en mémoire, rien dans la sauvegarde, et tout est oublié à la déconnexion ou au changement de compte.
 // frein : { max, t, rythme } tant que le classement est en retard (max accepté à l'instant t, rythme autorisé par minute).
 // scoreRepos : après un échec, pas de nouvel envoi avant cet instant ; l'attente double à chaque échec, de 1 à 32 minutes.
 // scoreEnCours : un seul envoi à la fois (la minuterie, l'onglet Classement et le bouton « Synchroniser » peuvent se croiser).
-let frein = null, scoreRepos = 0, scorePause = 0, scoreEnCours = false;
+// scoreEchec : '' si le dernier envoi est passé, 'refus' si le serveur n'en a pas voulu, 'panne' s'il n'a pas répondu.
+// scoreDit : le dernier avertissement écrit dans la console (chacun n'y est écrit qu'une fois par série d'échecs).
+// scoreDoute : face à un serveur d'avant la 005, le jeu calcule lui-même ce qui passerait, avec l'horloge de l'appareil ;
+//   si ce calcul est refusé, l'horloge est fausse : la part de la hausse calculée que le jeu ose déclarer est divisée par deux.
+// scoreTour : change quand le compte change ; un envoi parti pour le compte précédent ne touche plus à rien à son retour.
+let frein = null, scoreRepos = 0, scorePause = 0, scoreEnCours = false, scoreEchec = '', scoreDit = '', scoreDoute = 1, scoreTour = 0;
+function scoreOubli() { frein = null; scoreRepos = 0; scorePause = 0; scoreEchec = ''; scoreDit = ''; scoreDoute = 1; scoreTour++; acctProfil = null; rankData = null; rankAt = 0; }
+// La phrase qui dit où en est le score classé, pour le panneau Compte et l'onglet Classement ; vide quand tout va bien.
+// classe : le score lu dans le classement (null si on ne le connaît pas : la phrase se passe alors de chiffre).
+const insec = t => t.replace(/ ([:;])/g, '\u00a0$1'); // pas de retour à la ligne avant un deux-points ou un point-virgule
+function scoreNote(classe) {
+  if (frein) return insec(`Ton score rejoint le classement petit à petit${classe != null && classe < score(G) ? ` : ${big(classe)} inscrits pour l’instant, sur ${big(score(G))}` : ''}. Rien n’est perdu : ta partie est enregistrée à part.`);
+  if (scoreEchec === 'refus') return insec('Le classement n’a pas pris ton score pour l’instant. Le jeu le proposera de nouveau tout seul ; ta partie, elle, est bien enregistrée.');
+  if (scoreEchec === 'panne') return insec('Le classement ne répond pas pour le moment : ton score sera envoyé plus tard. Ta partie, elle, est bien enregistrée.');
+  return '';
+}
 async function sendScore(s) {
   if (scoreEnCours || performance.now() < scoreRepos) return;
   scoreEnCours = true;
   try { await sendScoreUn(s); } finally { scoreEnCours = false; }
 }
 async function sendScoreUn(s) {
-  const vrai = score(s), dit = async v => await Cloud.submitScore(v, s.unl.length, discovered()) || { ok: true }; // « || » : un js/cloud.js d'avant, encore en cache, ne rend rien
+  const tour = scoreTour, vrai = score(s), dit = async v => await Cloud.submitScore(v, s.unl.length, discovered()) || { ok: true }; // « || » : un js/cloud.js d'avant, encore en cache, ne rend rien
   const borne = () => Math.min(vrai, Math.floor(frein.max + frein.rythme * (performance.now() - frein.t) / 60000));
   let v = frein ? borne() : vrai, r = await dit(v);
-  if (!r.ok && r.plafond) {
-    // refus pour progression trop rapide : on demande ce qui passerait, puis un seul nouvel envoi, plafonné
-    const lim = r.max != null ? r : await Cloud.scoreLimit().catch(() => null);
-    frein = lim && lim.max != null ? { max: lim.max, t: performance.now(), rythme: lim.rythme } : null;
-    if (frein) { v = borne(); r = await dit(v); }
+  // refus pour progression trop rapide : on envoie ce qui passerait. Deux envois plafonnés au plus par tour.
+  for (let k = 0; k < 2 && !r.ok && r.plafond && tour === scoreTour; k++) {
+    let lim = r.max != null ? { max: r.max, rythme: r.rythme } : null, calcule = false;
+    if (!lim) { // serveur d'avant la migration 005 : il ne dit rien, le jeu refait le calcul
+      const c = Cloud.scoreLimit ? await Cloud.scoreLimit().catch(() => null) : null;
+      if (c && c.max != null) { const base = c.base || 0; lim = { max: Math.min(c.max, base + Math.max(0, c.max - base) * scoreDoute), rythme: c.rythme }; calcule = true; }
+    }
+    if (!lim || tour !== scoreTour) break;
+    frein = { max: lim.max, t: performance.now(), rythme: lim.rythme };
+    v = borne(); r = await dit(v);
+    if (calcule && !r.ok && r.plafond) scoreDoute = Math.max(scoreDoute / 2, 1 / 1024);
   }
-  if (r.ok) { frein = v < vrai ? { max: v, t: performance.now(), rythme: frein.rythme } : null; scorePause = 0; return; }
-  // échec (réseau, serveur, refus inattendu) : la partie continue, on réessaiera plus tard, de moins en moins souvent
-  if (!scorePause) console.warn('Sylve : classement injoignable pour le moment, le score sera envoyé plus tard.');
+  if (tour !== scoreTour) return; // le compte a changé pendant l'envoi
+  if (r.ok) { frein = frein && v < vrai ? { max: v, t: performance.now(), rythme: frein.rythme } : null; scorePause = 0; scoreEchec = ''; scoreDit = ''; return; }
+  // échec : la partie continue, on réessaiera plus tard, de moins en moins souvent. Le message du serveur va dans la console, une fois.
+  scoreEchec = r.refus ? 'refus' : 'panne';
+  const mot = (r.refus ? 'Sylve : le classement n’a pas pris le score (réponse du serveur : « ' : 'Sylve : classement injoignable pour le moment (« ') + (r.message || 'pas de réponse') + ' »). Le score sera proposé de nouveau plus tard ; la partie est enregistrée à part.';
+  if (mot !== scoreDit) { console.warn(mot); scoreDit = mot; }
   frein = null; scorePause = Math.min(32, scorePause * 2 || 1); scoreRepos = performance.now() + scorePause * 60000 - 5000;
 }
 let cloudHold = false; // tant que le joueur n'a pas choisi entre deux parties, rien n'est envoyé
+let saveDit = false; // une sauvegarde en ligne qui échoue n'est écrite qu'une fois dans la console, jusqu'à la prochaine réussite
+// Rend true si la sauvegarde est arrivée sur le compte (le score, lui, suit ses propres règles : voir sendScore).
 async function pushCloud(state) {
-  if (!cloudOn || !Cloud.user() || cloudHold) return;
+  if (!cloudOn || !Cloud.user() || cloudHold) return false;
   const s = state || snapshot(); s.uid = G.uid = Cloud.user().id;
-  try { await Cloud.save(s); if (!s.fast) await sendScore(s); } catch (e) { console.warn(e); }
+  try { await Cloud.save(s); saveDit = false; } catch (e) { if (!saveDit) { console.warn('Sylve : la sauvegarde en ligne n’a pas abouti, elle sera retentée.', e); saveDit = true; } return false; }
+  try { if (!s.fast) await sendScore(s); } catch (e) { console.warn(e); }
+  return true;
 }
 async function pullCloud() {
   const u = Cloud.user(); if (!u) return;
@@ -126,11 +193,20 @@ function askChoice(cs, foreign) {
   };
   if (d.showModal) d.showModal(); else d.setAttribute('open', '');
 }
+// compteVu : le compte pour lequel les variables d'envoi du score ont été remplies.
+let compteVu = null;
 async function cloudInit() {
-  cloudOn = await Cloud.init();
+  cloudOn = await Cloud.init(); cloudVu = true;
+  if (acct.classList.contains('on')) renderAcct();
   if (!cloudOn) return;
+  compteVu = Cloud.user() ? Cloud.user().id : null;
   // Seule une vraie connexion déclenche la comparaison (pas le rafraîchissement du jeton toutes les heures).
-  Cloud.onChange((u, ev) => { if (acct.classList.contains('on')) renderAcct(); if (u && ev === 'SIGNED_IN') pullCloud(); });
+  Cloud.onChange((u, ev) => {
+    const id = u ? u.id : null;
+    if (id !== compteVu) { compteVu = id; scoreOubli(); } // déconnexion, ou autre compte : on repart de zéro pour le classement
+    if (acct.classList.contains('on')) renderAcct();
+    if (u && ev === 'SIGNED_IN') pullCloud();
+  });
   if (Cloud.user()) pullCloud();
   setInterval(() => pushCloud(), 60000);
 }

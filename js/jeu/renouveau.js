@@ -5,15 +5,33 @@
 // ---------- Renouveau (prestige) ----------
 const humusGain = () => humusFor(G.total);
 const canRenew = () => isOpen(RENEW_AT) && humusGain() >= 1 && !G.proj && !document.body.classList.contains('cine');
-let renewArm = false;
+// Le Renouveau se confirme en deux gestes séparés. Le premier arme le bouton ; pendant RENEW_GARDE millisecondes il reste inerte (un
+// double-clic, ou deux appuis rapprochés sur Entrée, ne lancent donc rien), puis il attend la confirmation. Sans réponse au bout de
+// RENEW_OUBLI millisecondes, ou sur « Annuler », tout revient à l'état de départ. Le délai est le même en « moins d'animations » : rien ne bouge.
+const RENEW_GARDE = 1200, RENEW_OUBLI = 12000;
+let renewArm = 0, renewFin = 0; // renewArm : instant du premier geste (0 : rien d'armé) ; renewFin : minuterie de l'oubli
+const renewEtat = () => !renewArm ? 'repos' : performance.now() - renewArm < RENEW_GARDE ? 'attente' : 'pret';
+function renewAnnule(dit) {
+  if (!renewArm) return;
+  renewArm = 0; clearTimeout(renewFin); drawRenew();
+  if (dit) announce('Renouveau annulé.');
+}
+$('renewNon').addEventListener('click', () => { $('renewBtn').focus(); renewAnnule(true); }); // le focus ne se perd pas avec le bouton qui disparaît
 function renew() {
-  if (!canRenew()) return;
-  if (!renewArm) { renewArm = true; drawRenew(); setTimeout(() => { renewArm = false; drawRenew(); }, 6000); return; }
+  if (!canRenew()) { renewAnnule(); return; }
+  if (!renewArm) {
+    renewArm = performance.now(); drawRenew();
+    setTimeout(() => { if (renewArm) drawRenew(); }, RENEW_GARDE + 30);
+    clearTimeout(renewFin); renewFin = setTimeout(() => renewAnnule(true), RENEW_OUBLI);
+    return;
+  }
+  if (renewEtat() !== 'pret') return; // second geste trop rapproché : ignoré
+  clearTimeout(renewFin);
   const gain = humusGain(), n = fresh();
   Object.assign(n, {
     life: G.life + G.total, humus: G.humus + gain, humusAll: G.humusAll + gain, terreau: G.terreau, nodes: G.nodes, runs: G.runs + 1,
     enc: Object.assign(newEnc(), { seen: G.enc.seen, coll: G.enc.coll, pity: G.enc.pity }), read: G.read, uid: G.uid, fast: G.fast,
-    rec: has('greniers') ? G.rec : 0, emerv: 0, mode: G.mode, agr: agrBilan()
+    rec: has('greniers') ? G.rec : 0, emerv: 0, mode: G.mode, agr: agrBilan(), plus: G.plus
   });
   noSave = true;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(Object.assign(n, { v: SAVE_V, t: Date.now() }))); } catch (e) { /* rien */ }
@@ -65,7 +83,7 @@ function agrTick(dt, h) {
 // vers le bas, aucune situation n'avance, aucun milieu ne bascule). Pour l'instant, seul le temps passe.
 function agrAvance(d, absent) {
   const A = G.agr; if (!(d > 0)) return;
-  for (const p of agrSousPas(A.h, d)) A.h = agrArr(p.h + p.d);
+  for (const p of agrSousPas(A.h, d)) A.h = agrBorne(agrArr(p.h + p.d)); // jamais au-delà de AGR.hMax
 }
 // Accueil du hameau : l'horloge du domaine démarre, calée sur la saison en cours, et devient la saison du jeu (voir saison(), js/jeu/etat.js).
 // RIEN N'APPELLE ENCORE CETTE FONCTION : l'accueil viendra avec la phase agraire. Elle existe pour que les deux positions soient essayées dès maintenant.
@@ -137,10 +155,24 @@ function drawRenew() {
   const g = humusGain(), b = $('renewBtn');
   $('humusN').textContent = fr(G.humus);
   $('humusInfo').textContent = `Humus gagné en tout : ${fr(G.humusAll)}, soit +${fr(G.humusAll * HUMUS_BONUS * 100)} % de sève pour toujours. Cycles terminés : ${G.runs}.`;
-  if (!isOpen(RENEW_AT)) { b.disabled = true; b.textContent = `Renouveau possible après « ${PROJ[RENEW_AT].t} »`; return; }
+  // ce qui est perdu et gardé, toujours sous les yeux (les récoltes ne passent qu'avec le savoir « Greniers »)
+  const garde = has('greniers'), perdu = `Tu perds : la sève, l’Émerveillement,${garde ? '' : ' les récoltes,'} toutes tes plantations, les milieux ouverts et les objectifs en cours.`;
+  const gardeTxt = `Tu gardes : l’Humus, les savoirs, le terreau,${garde ? ' les récoltes,' : ''} les animaux observés, les fiches lues, le mode de jeu et le score du classement.`;
+  if ($('renewPerd').textContent !== perdu) $('renewPerd').textContent = perdu;
+  if ($('renewGarde').textContent !== gardeTxt) $('renewGarde').textContent = gardeTxt;
+  if (renewArm && !canRenew()) renewAnnule();
+  const etat = renewEtat(), non = $('renewNon'), dit = $('renewDit');
+  // pas « disabled » pendant l'attente : le bouton garde le focus du clavier
+  if (!isOpen(RENEW_AT)) { b.disabled = true; b.textContent = `Renouveau possible après « ${PROJ[RENEW_AT].t} »`; b.dataset.etat = 'repos'; non.hidden = true; dit.textContent = ''; return; }
   b.disabled = !canRenew();
-  b.classList.toggle('arm', renewArm);
-  b.textContent = renewArm ? `Confirmer : repartir de la friche (+${g} Humus)` : g >= 1 ? `Faire un Renouveau : +${g} Humus` : `Renouveau : encore ${big(window.SYLVE_ECO.HUMUS_K - G.total)} sève à récolter dans ce cycle`;
+  b.dataset.etat = etat; b.classList.toggle('arm', etat === 'pret'); b.setAttribute('aria-disabled', etat === 'attente');
+  const t = etat === 'attente' ? 'Renouveau : confirmation possible dans un instant' : etat === 'pret' ? `Confirmer le Renouveau : repartir de la friche (+${g} Humus)`
+    : g >= 1 ? `Faire un Renouveau : +${g} Humus` : `Renouveau : encore ${big(window.SYLVE_ECO.HUMUS_K - G.total)} sève à récolter dans ce cycle`;
+  if (b.textContent !== t) b.textContent = t;
+  non.hidden = etat === 'repos';
+  const d = etat === 'attente' ? 'Rien n’est encore lancé. Lis ce que tu perds et ce que tu gardes : tu pourras confirmer dans une seconde.'
+    : etat === 'pret' ? `Confirme pour repartir de la friche, ou annule. Sans réponse, la demande s’annule d’elle-même au bout de ${fr(RENEW_OUBLI / 1000)} s.` : '';
+  if (dit.textContent !== d) dit.textContent = d;
   drawGoals();
 }
 // L'horloge du jeu, lancée par start() quand tous les scripts sont chargés.

@@ -23,9 +23,16 @@ D.biomes.forEach(b => byId[b.id] = { ...b, kind: 'biome' });
 D.plantes.forEach(p => byId[p.id] = { ...p, kind: 'plante' });
 D.animaux.forEach(a => byId[a.id] = { ...a, kind: 'animal' });
 const bName = id => byId[id] ? byId[id].nom : id;
+// Accords des noms de milieux dans les phrases du jeu : féminin (f), masculin (m), masculin pluriel (mp, « Bocage et haies »).
+const MILIEU_GENRE = { friche: 'f', prairie: 'f', mare: 'f', bocage: 'mp', foret: 'f', ripisylve: 'f', tourbiere: 'f', marais: 'm', montagne: 'f' };
+const milieuPluriel = b => MILIEU_GENRE[b] === 'mp';
+// accorde(b, 'restauré') : « restaurée » pour la ripisylve, « restaurés » pour le bocage et ses haies
+const accorde = (b, mot) => mot + (MILIEU_GENRE[b] === 'f' ? 'e' : '') + (milieuPluriel(b) ? 's' : '');
+// verbe(b, 'a', 'ont') : la forme du verbe selon le nombre du nom du milieu
+const verbe = (b, singulier, pluriel) => milieuPluriel(b) ? pluriel : singulier;
 
 // ---------- économie (voir js/economy.js) ----------
-const { TIER, PROJ, yieldS, level, nextMile, MILES, AF, CAP, HUMUS_BONUS, RENEW_AT, humusFor, cover, DOM, SEASONS, SEASON_T, seasonAt, GOALS, goalSet, goalHumus, TREE_IDS, PIVOT_IDS, terreauCost, TERREAU, NODE_COST, PIVOT_COST, SKILL, OFFLINE, PEST, MODES, TIP, DEATH_EVERY, AGR, agrEquilibre, agrNote, agrAn, agrProvisoire, agrMemoire, agrHorloge, agrSousPas, agrAbsence, agrTic, agrAnnee, agrAccueil, agrPays } = window.SYLVE_ECO;
+const { TIER, PROJ, yieldS, level, nextMile, MILES, AF, CAP, HUMUS_BONUS, RENEW_AT, humusFor, cover, DOM, SEASONS, SEASON_T, seasonAt, GOALS, goalSet, goalHumus, TREE_IDS, PIVOT_IDS, terreauCost, TERREAU, NODE_COST, PIVOT_COST, SKILL, OFFLINE, PEST, MODES, TIP, DEATH_EVERY, AGR, agrEquilibre, agrNote, agrAn, agrProvisoire, agrMemoire, agrHorloge, agrBorne, agrSousPas, agrAbsence, agrTic, agrAnnee, agrAccueil, agrPays } = window.SYLVE_ECO;
 const has = id => G.nodes.includes(id);
 // prix et pénalité, une fois appliqués les savoirs acquis
 const costOf = (o, k) => Math.ceil(window.SYLVE_ECO.costOf(o, k) * (has('pepiniere') ? SKILL.pepiniere : 1));
@@ -49,13 +56,15 @@ const costN = (o, n) => { let c = 0; for (let i = 0; i < n; i++) c += costOf(o, 
 // cyc : durée du cycle en cours ; dur : durée du cycle clos ; pays : note du pays au dernier Renouveau (null avant le premier bilan).
 // Horloge du domaine : accueil (0 tant que le hameau n'est pas accueilli, 1 ensuite), h (temps du domaine en secondes, à l'arrêt avant l'accueil,
 // jamais remis à zéro ensuite), h0 (valeur de h à l'accueil : au-dessus de 0, la première année agricole a commencé en cours de route).
+// plus : null, ou le « bagage » d'une sauvegarde écrite par une version plus récente du jeu, { v, haut, agr } : les champs que ce code
+// ne connaît pas, gardés tels quels et réécrits à chaque enregistrement (voir migrate(), js/jeu/sauvegarde.js).
 const AGR_ESP = {}; D.biomes.forEach(b => { AGR_ESP[b.id] = D.plantes.filter(p => p.biome === b.id).map(p => p.id); });
 const agrVide = () => ({ ouv: 0, eq: 0, pest: 0, basc: 0 });
 const agrNeuf = () => ({ v: 1, t: 0, cyc: 0, dur: 0, m: { friche: agrVide() }, mem: {}, pays: null, accueil: 0, h: 0, h0: 0 });
 // total : sève récoltée pendant ce cycle ; life : pendant les cycles précédents (le classement additionne les deux).
 const fresh = () => ({ seve: 0, rec: 0, emerv: 0, total: 0, bought: {}, unl: ['friche'], proj: null, seen: [], time: 0, enc: null,
   life: 0, humus: 0, humusAll: 0, terreau: 0, gifts: {}, obj: { s: 0, done: [], obs: 0, sorties: 0 }, nodes: [], runs: 0, pest: null, pestT: 0, rainT: 0, read: [], uid: null, fast: false,
-  mode: 'equilibre', tipT: 0, tipA: 0, deg: {}, agr: agrNeuf() });
+  mode: 'equilibre', tipT: 0, tipA: 0, deg: {}, agr: agrNeuf(), plus: null });
 const mode = () => MODES[G.mode] || MODES.equilibre;
 let G = fresh();
 const newEnc = () => ({ next: 150, pending: null, pity: 0, seen: {}, buffs: [], outings: 0, coll: 0 });
@@ -80,6 +89,10 @@ function rates() {
   const p = window.SYLVE_ECO.production(PROD_CAT, prodEtat());
   return { S: p.S, A: p.A, C: p.C, R: p.R, h: prodStade(p.h), perm: p.perm };
 }
+
+// Le détail par espèce de la production en cours (option « detail » de production()) : ce que lisent la fiche d'une espèce et le
+// « Meilleur choix » de la pépinière. Plus lent que rates() : à ne pas appeler à chaque pas de l'horloge.
+function prodDetail() { return window.SYLVE_ECO.production(PROD_CAT, prodEtat(), null, { detail: true }).parEspece; }
 
 function radar(o, size) {
   const c = size / 2, r = c - (size > 100 ? 24 : 8), k = ['S', 'A', 'R', 'C'], ang = [-90, 0, 90, 180].map(a => a * Math.PI / 180);

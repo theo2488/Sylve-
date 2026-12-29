@@ -94,6 +94,8 @@ function drawHumusTab() {
 
 // ---------- arbre de classement ----------
 // Les joueurs sont posés sur un arbre : plus la sève récoltée en tout est grande, plus la branche est haute.
+// Le classement montre les scores inscrits sur le serveur. Quand celui du joueur est en retard sur sa partie (rattrapage,
+// refus, serveur muet : voir sendScore dans compte.js), la place est celle du score inscrit, et une phrase le dit sous son total.
 const PALIERS = [['Graine', 0], ['Plantule', 3000], ['Arbrisseau', 1.2e6], ['Arbre', 3e8], ['Arbre remarquable', 1e10]];
 const court = x => x >= 1e9 ? fr0(x / 1e9) + ' Md' : x >= 1e6 ? fr0(x / 1e6) + ' M' : x >= 1e4 ? fr0(x / 1e3) + ' k' : fr(Math.floor(x)), fr0 = x => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 const palierDe = x => PALIERS.reduce((m, p, i) => x >= p[1] ? i : m, 0), PAR_PALIER = 8;
@@ -111,11 +113,13 @@ async function drawRank(charger) {
     rankAt = Date.now(); $('rankMsg').textContent = 'Chargement du classement…';
     try {
       if (u) await pushCloud();
-      const [rows, place, prof] = await Promise.all([Cloud.leaderboard(50), Cloud.rank(moi), u ? Cloud.profile() : null]);
-      rankData = { rows, place, pseudo: prof && prof.pseudo };
+      // le score inscrit n'est relu que s'il peut différer du score réel ; la place se compte alors à partir de lui
+      const classe = u && scoreNote(null) && Cloud.rankedScore ? await Cloud.rankedScore().catch(() => null) : null;
+      const [rows, place, prof] = await Promise.all([Cloud.leaderboard(50), Cloud.rank(classe != null ? classe : moi), u ? Cloud.profile() : null]);
+      rankData = { rows, place, pseudo: prof && prof.pseudo, classe };
     } catch (e) { console.warn(e); rankData = null; rankAt = 0; $('rankMsg').textContent = 'Classement indisponible pour le moment.'; }
   }
-  const R = rankData, lignes = PALIERS.map(() => []);
+  const R = rankData, lignes = PALIERS.map(() => []), note = u ? scoreNote(R ? R.classe : null) : '', ref = note && R && R.classe != null ? R.classe : moi;
   let vu = false;
   if (R) R.rows.forEach((r, i) => { const m = !!R.pseudo && r.pseudo === R.pseudo; vu = vu || m; lignes[palierDe(r.total)].push({ n: i + 1, p: r.pseudo, t: r.total, m }); });
   if (!vu) { const L = lignes[i0], k = L.findIndex(x => x.t <= moi); L.splice(k < 0 ? L.length : k, 0, { n: R && u ? R.place.devant + 1 : null, p: 'Toi', t: moi, m: true }); }
@@ -123,11 +127,11 @@ async function drawRank(charger) {
     const L = lignes[i], mi = L.findIndex(x => x.m), V = L.slice(0, PAR_PALIER); if (mi >= PAR_PALIER) V[PAR_PALIER - 1] = L[mi];
     return `<li class="etage e${i}${i === i0 ? ' ici' : ''}"><h3>${p[0]}<small>${i ? 'dès ' + court(p[1]) + ' sève' : 'premiers pas'}</small></h3><div class="feuilles">${V.map(x => `<span class="feuille${x.m ? ' moi' : ''}${x.n === 1 ? ' tete' : ''}">${x.n ? `<i>${fr(x.n)}</i>` : ''}<b>${esc(x.p)}</b><small>${court(x.t)}</small></span>`).join('') || '<span class="vide">Branche libre</span>'}${L.length > V.length ? `<span class="vide">et ${L.length - V.length} autres</span>` : ''}</div></li>`;
   }).reverse().join('');
-  const nx = PALIERS[i0 + 1], dev = R && R.rows.filter(r => r.total > moi && r.pseudo !== R.pseudo).pop();
+  const nx = PALIERS[i0 + 1], dev = R && R.rows.filter(r => r.total > ref && r.pseudo !== R.pseudo).pop();
   $('rankMe').innerHTML = `<b>${u && R ? `${fr(R.place.devant + 1)}${R.place.devant ? 'e' : 're'} place sur ${fr(Math.max(R.place.total, R.place.devant + 1))}` : PALIERS[i0][0]}</b>
-    <p>${big(moi)} sève récoltée en tout, tous cycles compris.</p>
+    <p>${big(moi)} sève récoltée en tout, tous cycles compris.</p>${note ? `<p class="note">${esc(note)}</p>` : ''}
     ${nx ? `<div class="bar"><i style="transform:scaleX(${Math.max(.02, Math.min(1, (moi - PALIERS[i0][1]) / (nx[1] - PALIERS[i0][1]))).toFixed(3)});background:var(--gold)"></i></div><p class="note">Encore ${big(nx[1] - moi)} sève pour devenir ${nx[0]}.</p>` : '<p class="note">Tu es sur la plus haute branche.</p>'}
-    ${dev ? `<p class="note">Juste devant toi : ${esc(dev.pseudo)}, à ${big(dev.total - moi)} sève.</p>` : ''}
+    ${dev ? `<p class="note">Juste devant toi : ${esc(dev.pseudo)}, à ${big(dev.total - ref)} sève.</p>` : ''}
     ${u ? '' : `<button class="go" type="button" id="rankLogin">${cloudOn ? 'Me connecter pour être classé' : 'Voir mon compte'}</button>`}`;
   if (R) $('rankMsg').textContent = R.rows.length ? '' : 'Aucun joueur classé pour l’instant : la cime est libre.';
   else if (!cloudOn) $('rankMsg').textContent = 'Le classement en ligne n’est pas joignable. Voici ta propre hauteur.';

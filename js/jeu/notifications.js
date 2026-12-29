@@ -23,11 +23,39 @@ function montrer(el, oui) {
 // Affiche, ou non, une notification. cle : ce qu'elle annonce (null = rien à dire) ; ici : false si elle n'a pas sa place dans la vue.
 function notifier(id, cle, ici) {
   if (cle === null) rangees[id].clear();
+  const neuve = cleNotif[id] !== cle;
   cleNotif[id] = cle;
-  const cache = cle === null || ici === false || rangees[id].has(cle);
-  montrer($(id), !cache);
+  const cache = cle === null || ici === false || rangees[id].has(cle), el = $(id), etait = el.hidden;
+  montrer(el, !cache);
+  // une alerte qui arrive ou change dans la zone repliée (placerAlertes) est amenée sous les yeux
+  if (!cache && (etait || neuve) && el.parentNode === ALERTES) { placerAlertes(); if (ALERTES.classList.contains('defile')) ALERTES.scrollTop = el.offsetTop - parseFloat(getComputedStyle(ALERTES).paddingTop); }
   drawRange();
 }
+// ---------- les alertes ne passent jamais sous la barre de navigation ----------
+// Les pastilles d'alerte (rencontre, ravageur, milieu basculé) s'empilent sous les ressources. Quand la hauteur manque (fenêtre zoomée à
+// 200 %, téléphone couché, trois alertes à la fois), leur zone reçoit une hauteur maximale et défile : le tableau de bord s'arrête
+// au-dessus de la barre de navigation, en laissant sa place au bandeau « ← Parcelle » pendant une visite. Au clavier, le focus amène la
+// pastille dans la zone ; au doigt, la zone défile verticalement (les pastilles se rangent alors en les glissant de côté) ; la cloche,
+// affichée dans ce cas sur tous les écrans, range ou ramène tout. Aucune pastille n'est jamais plus basse que la zone : au moins une tient.
+const ALERTES = $('alertes');
+function placerAlertes() {
+  const hud = document.querySelector('.hud'), dock = document.querySelector('.dock'), where = $('where'), rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const reserve = where.classList.contains('on') ? where.offsetHeight + rem : rem * .5; // bandeau de visite, posé à 0,5 rem sous le tableau de bord
+  const visibles = [...ALERTES.children].filter(x => !x.hidden), bas = dock.getBoundingClientRect().top;
+  // ce qui dépasse, mesuré sur la hauteur naturelle de la zone (scrollHeight) : la mesure ne dépend pas du repli déjà en place
+  const trop = () => hud.getBoundingClientRect().bottom + (ALERTES.classList.contains('defile') ? ALERTES.scrollHeight - ALERTES.clientHeight : 0) + reserve - bas;
+  let t = visibles.length ? trop() : 0;
+  // hors repli, la zone n'a pas de boîte (display:contents) : les pastilles se rangent comme toujours. Elle n'en prend une que pour défiler.
+  if (t > 0 && !ALERTES.classList.contains('defile')) { ALERTES.classList.add('defile'); t = trop(); }
+  const replie = t > 0;
+  let h = '';
+  if (replie) { const marge = 2 * parseFloat(getComputedStyle(ALERTES).paddingTop); h = Math.floor(Math.max(Math.max(...visibles.map(x => x.offsetHeight)) + marge, ALERTES.scrollHeight - t)) + 'px'; }
+  if (ALERTES.style.maxHeight !== h) ALERTES.style.maxHeight = h;
+  ALERTES.classList.toggle('defile', replie); ALERTES.parentNode.classList.toggle('serre', replie);
+  if (replie) ALERTES.setAttribute('tabindex', '0'); else ALERTES.removeAttribute('tabindex'); // une zone qui défile s'atteint au clavier
+}
+addEventListener('resize', placerAlertes);
+if (window.ResizeObserver) new ResizeObserver(placerAlertes).observe(document.querySelector('.hud'));
 const rangeeOui = id => cleNotif[id] != null && rangees[id].has(cleNotif[id]);
 function memoriserCarte() { try { if (rangeeOui('next')) localStorage.setItem(CARTE_KEY, '1'); else localStorage.removeItem(CARTE_KEY); } catch (e) { /* rien */ } }
 // doux : sortie animée (bouton « tout ranger ») ; sinon l'élément vient d'être glissé hors de la vue, il se cache aussitôt
@@ -89,4 +117,4 @@ function glissable(el, fin) {
   el.liberer = libre;
 }
 RANGEABLES.forEach(id => glissable($(id), () => { ranger(id); announce('Notification rangée.'); }));
-glissable($('toast'), () => $('toast').classList.remove('on'));
+glissable($('toast'), () => { $('toast').classList.remove('on'); toastSuite(); });

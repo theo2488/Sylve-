@@ -8,7 +8,8 @@
 //   1. la surface de chaque milieu, à 0,15 arpent près ;
 //   2. la liste des frontières et la longueur de chacune, à 0,6 unité près ;
 //   3. la cohérence du graphe d'écoulement (carteControle() : une arête et une seule par frontière, aucune boucle, parts sortantes ≤ 1) ;
-//   4. le fondement de chaque sens d'écoulement : « relief » (l'amont est plus haut en moyenne) ou « eau » (l'aval est plus avancé vers l'étang).
+//   4. le fondement de chaque sens d'écoulement : « relief » (l'ALTITUDE MOYENNE du milieu d'amont dépasse celle du milieu d'aval ; ce n'est pas
+//      la pente à la frontière, affichée à côté et parfois contraire) ou « eau » (l'aval est plus avancé vers l'étang).
 // Utilisation : node tools/carte.js [--mesure] [--pas 0.05]
 //   --mesure : affiche en plus les lignes à recopier dans js/economy.js après une retouche voulue de la carte.
 'use strict';
@@ -96,7 +97,8 @@ try { g = geographie(); m = mesurer(g, PAS); }
 catch (e) { console.error('La géométrie du moteur ne se charge pas (fichier en cours de modification ?) : ' + (e && e.message || e)); process.exit(2); }
 
 // 1. surfaces
-console.log(`\nCarte des territoires, mesurée sur la carte du jeu (grille au pas de ${fr(PAS, 3)} unité, ${Math.round(Object.values(m.milieux).reduce((q, x) => q + x.surface, 0))} unités carrées en tout).\n`);
+const TOTAL = Math.round(Object.values(m.milieux).reduce((q, x) => q + x.surface, 0));
+console.log(`\nCarte des territoires, mesurée sur la carte du jeu (grille au pas de ${fr(PAS, 3)} unité, ${TOTAL} unités carrées en tout).\n`);
 const T1 = [['Milieu', 'Mesuré (u²)', 'Arpents mesurés', 'Arpents (economy.js)', 'Écart', 'Altitude moyenne', 'Avancée vers l’étang']];
 for (const b of ORDER) {
   const x = m.milieux[b], d = CARTE.arpents[b];
@@ -116,11 +118,19 @@ const T2 = [['Frontière', 'Mesurée', 'economy.js', 'Écart', 'En escalier', 'D
 const contacts = [];
 for (const c of Object.keys(m.frontieres).sort((a, b) => m.frontieres[b].longueur - m.frontieres[a].longueur)) {
   const f = m.frontieres[c], d = decl[c];
-  if (d == null) { if (f.longueur >= CARTE.contact) ko(`frontière ${c} : ${fr(f.longueur, 2)} unités sur la carte, absente de CARTE.frontieres (et sans sens d'écoulement)`); else contacts.push(`${c} (${fr(f.longueur, 2)})`); if (f.longueur < CARTE.contact) continue; }
-  else if (Math.abs(d - f.longueur) > TOL_FRONTIERE) ko(`frontière ${c} : ${fr(d)} unités dans js/economy.js, ${fr(f.longueur, 2)} mesurées sur la carte (écart ${signe(d - f.longueur, 2)}, tolérance ${fr(TOL_FRONTIERE)})`);
-  T2.push([c.replace('|', ' – '), fr(f.longueur, 2), d == null ? '—' : fr(d), d == null ? '—' : signe(d - f.longueur, 2), fr(f.escalier, 1), f.denivele == null ? '—' : signe(f.denivele, 2), f.plusHaut == null ? '—' : Math.round(f.plusHaut * 100) + ' %']);
+  if (d == null) {
+    if (f.longueur >= CARTE.contact) ko(`frontière ${c} : ${fr(f.longueur, 2)} unités sur la carte, absente de CARTE.frontieres (et sans sens d'écoulement)`);
+    else contacts.push(`${c} (${fr(f.longueur, 2)})`);
+    if (f.longueur < CARTE.contact) continue;
+  }
+  else if (Math.abs(d - f.longueur) > TOL_FRONTIERE) {
+    ko(`frontière ${c} : ${fr(d)} unités dans js/economy.js, ${fr(f.longueur, 2)} mesurées sur la carte (écart ${signe(d - f.longueur, 2)}, tolérance ${fr(TOL_FRONTIERE)})`);
+  }
+  T2.push([c.replace('|', ' – '), fr(f.longueur, 2), d == null ? '—' : fr(d), d == null ? '—' : signe(d - f.longueur, 2), fr(f.escalier, 1),
+    f.denivele == null ? '—' : signe(f.denivele, 2), f.plusHaut == null ? '—' : Math.round(f.plusHaut * 100) + ' %']);
 }
-for (const c in decl) if (!m.frontieres[c] || m.frontieres[c].longueur < CARTE.contact) ko(`frontière ${c} : ${fr(decl[c])} unités dans js/economy.js, mais les deux milieux ne se touchent plus sur la carte`);
+for (const c in decl) if (!m.frontieres[c] ||
+  m.frontieres[c].longueur < CARTE.contact) ko(`frontière ${c} : ${fr(decl[c])} unités dans js/economy.js, mais les deux milieux ne se touchent plus sur la carte`);
 console.log(''); table(T2);
 if (contacts.length) console.log(`\nSimples points de contact (moins de ${CARTE.contact} unité), sans frontière ni écoulement : ${contacts.join(', ')}.`);
 
@@ -131,15 +141,19 @@ for (const t of E.carteControle(ORDER)) ko('graphe : ' + t);
 const T3 = [['Écoulement', 'Part', 'Fondé sur', 'Altitude moyenne (amont, aval)', 'Avancée vers l’étang (amont, aval)', 'Dénivelé local', 'Verdict']];
 for (const e of CARTE.ecoulement) {
   const a = m.milieux[e.de], v = m.milieux[e.vers], nom = `${e.de} → ${e.vers}`, c = [e.de, e.vers].sort().join('|'), f = m.frontieres[c];
-  const P = E.carteAval(e.de).find(x => x.vers === e.vers), part = P ? Math.round(P.part * 1000) / 10 : NaN, loc = f && f.denivele != null ? signe((c.split('|')[0] === e.de ? 1 : -1) * f.denivele, 2) : '—';
+  const P = E.carteAval(e.de).find(x => x.vers === e.vers), part = P ? Math.round(P.part * 1000) / 10 : NaN, loc = f &&
+    f.denivele != null ? signe((c.split('|')[0] === e.de ? 1 : -1) * f.denivele, 2) : '—';
   let verdict = 'posée par la conception';
   if (e.sur === 'relief' || e.sur === 'eau') {
     if (!a || !v) { ko(`écoulement ${nom} : milieu absent de la carte`); continue; }
-    const relief = a.alt > v.alt, eau = a.rive < v.rive;
-    if (e.sur === 'relief') { verdict = relief ? 'le relief le confirme' : 'LE RELIEF NE LE CONFIRME PLUS'; if (!relief) ko(`écoulement ${nom} : fondé sur le relief, mais l'amont (${signe(a.alt, 2)}) n'est plus au-dessus de l'aval (${signe(v.alt, 2)}) : sens à revoir`); }
-    else { verdict = eau ? 'l’avancée vers l’étang le confirme' + (relief ? '' : ' ; le relief dit l’inverse') : 'L’AVANCÉE VERS L’ÉTANG NE LE CONFIRME PLUS'; if (!eau) ko(`écoulement ${nom} : fondé sur l'avancée vers l'étang, mais l'amont (${signe(a.rive, 1)}) est désormais plus avancé que l'aval (${signe(v.rive, 1)}) : sens à revoir`); }
+    const relief = a.alt > v.alt, eau = a.rive < v.rive, contraire = loc[0] === '−' ? ' ; la pente à la frontière dit l’inverse' : '';
+    if (e.sur === 'relief') { verdict = relief ? 'l’altitude moyenne le confirme' + contraire : 'L’ALTITUDE MOYENNE NE LE CONFIRME PLUS';
+      if (!relief) ko(`écoulement ${nom} : fondé sur l'altitude moyenne (« relief »), mais l'amont (${signe(a.alt, 2)}) n'est plus au-dessus de l'aval (${signe(v.alt, 2)}) : sens à revoir`); }
+    else { verdict = eau ? 'l’avancée vers l’étang le confirme' + (relief ? '' : ' ; l’altitude moyenne dit l’inverse') + contraire : 'L’AVANCÉE VERS L’ÉTANG NE LE CONFIRME PLUS';
+      if (!eau) ko(`écoulement ${nom} : fondé sur l'avancée vers l'étang, mais l'amont (${signe(a.rive, 1)}) est désormais plus avancé que l'aval (${signe(v.rive, 1)}) : sens à revoir`); }
   } else if (e.sur !== 'regle') ko(`écoulement ${nom} : fondement inconnu « ${e.sur} »`);
-  T3.push([nom, fr(part) + ' %' + (e.saisons ? ' (' + e.saisons.join(', ') + ')' : ''), e.sur, a && v ? `${signe(a.alt, 2)}, ${signe(v.alt, 2)}` : '—', a && v ? `${signe(a.rive, 1)}, ${signe(v.rive, 1)}` : '—', loc, verdict]);
+  T3.push([nom, fr(part) + ' %' + (e.saisons ? ' (' + e.saisons.join(', ') + ')' : ''), e.sur, a && v ? `${signe(a.alt, 2)}, ${signe(v.alt, 2)}` : '—', a &&
+    v ? `${signe(a.rive, 1)}, ${signe(v.rive, 1)}` : '—', loc, verdict]);
 }
 console.log(''); table(T3);
 let ordre = null; try { ordre = E.carteOrdre(); } catch (e) { /* déjà signalé par carteControle() */ }
@@ -148,8 +162,14 @@ if (ordre) console.log(`\nDe l'amont vers l'aval : ${ordre.join(', ')}, puis la 
 if (process.argv.includes('--mesure')) {
   console.log('\nÀ recopier dans CARTE (js/economy.js) après une retouche voulue de la carte :');
   console.log('    arpents: { ' + ORDER.filter(b => m.milieux[b]).map(b => `${b}: ${(m.milieux[b].surface / CARTE.unite).toFixed(1)}`).join(', ') + ' },');
-  console.log('    frontieres: [' + Object.keys(m.frontieres).filter(c => m.frontieres[c].longueur >= CARTE.contact).sort((a, b) => m.frontieres[b].longueur - m.frontieres[a].longueur).map(c => `['${c.replace('|', "', '")}', ${m.frontieres[c].longueur.toFixed(1)}]`).join(', ') + '],');
+  console.log('    frontieres: [' + Object.keys(m.frontieres).filter(c => m.frontieres[c].longueur >= CARTE.contact).sort((a, b) =>
+    m.frontieres[b].longueur - m.frontieres[a].longueur).map(c => `['${c.replace('|', "', '")}', ${m.frontieres[c].longueur.toFixed(1)}]`).join(', ') + '],');
 }
 
-if (fautes.length) { console.error(`\nÉCART ENTRE LA CARTE ET LES RÈGLES (${fautes.length}) :\n  ` + fautes.join('\n  ') + '\n\nSi la carte a été retouchée exprès : « node tools/carte.js --mesure », puis recopier les valeurs dans CARTE (js/economy.js) et revoir les sens signalés.'); process.exit(1); }
-console.log(`\nCarte et règles accordées : ${ORDER.length} surfaces (à ${fr(TOL_SURFACE, 2)} arpent près), ${CARTE.frontieres.length} frontières (à ${fr(TOL_FRONTIERE)} unité près), ${CARTE.ecoulement.length} arêtes d'écoulement, aucune boucle.`);
+if (fautes.length) {
+  console.error(`\nÉCART ENTRE LA CARTE ET LES RÈGLES (${fautes.length}) :\n  ` + fautes.join('\n  ') +
+    '\n\nSi la carte a été retouchée exprès : « node tools/carte.js --mesure », puis recopier les valeurs dans CARTE (js/economy.js) et revoir les sens signalés.');
+  process.exit(1);
+}
+console.log(`\nCarte et règles accordées : ${ORDER.length} surfaces (à ${fr(TOL_SURFACE, 2)} arpent près), ${CARTE.frontieres.length} frontières ` +
+  `(à ${fr(TOL_FRONTIERE)} unité près), ${CARTE.ecoulement.length} arêtes d'écoulement, aucune boucle.`);

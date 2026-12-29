@@ -70,6 +70,7 @@
       return { def: Object.assign({ type: 'herbe', hauteur: .4, emprise: .2, rayonClic: .25 }, def), g, mat, ombre, tris: [tri(g[0]), tri(g[1])], matHL: surligne(mat, .55), matGlow: surligne(mat, .28) };
     };
     try { FL[id] = lire(Flore); } catch (e) { avert('plante « ' + id + ' »', e); FL[id] = lire(secFlore()); }
+    varianteDe(FL[id]); // une espèce qui arrive pendant qu'un milieu est usé prend la variante en cours
     return FL[id];
   }
   let HB = null;
@@ -100,16 +101,67 @@
   const plageUs = (x, z) => G.terrain.plage(x, z);
   // usure locale : les plages gagnent de proche en proche, comme sur le sol
   const usLocale = G.terrain.usLocale;
+  // usure locale d'un pied, telle que majEspece l'a posée (0 si le milieu va bien) : la copie surlignée au survol la reprend
+  const usurePied = (r, s, it) => { const U = r.us[s.bio]; return U && U.vq > 0 && it.pl >= 0 ? usLocale(U.vq, it.pl) : 0; };
+  // Ligneux : la variante « USURE » de leurs matériaux (flore.js) n'est active que tant qu'un milieu au moins porte une végétation usée,
+  // dans le monde r ou dans un autre ; sinon leurs shaders sont exactement ceux d'avant. Appelée quand un palier de végétation change.
+  let floreUsee = false;
+  const US_LIGNEUX = { bocage: 1, foret: 1, ripisylve: 1, montagne: 1 }; // les milieux qui portent des arbres ou des arbustes
+  function varianteFlore(r, amorce) { // amorce : la variante est posée avant que l'usure ne commence
+    let use = !!amorce;
+    for (const b in US_LIGNEUX) if (r.us[b] && r.us[b].vq > 0) use = true;
+    for (const k in worlds) { const us = worlds[k].us; for (const b in US_LIGNEUX) if (us[b] && us[b].vq > 0) use = true; }
+    if (use === floreUsee) return; floreUsee = use;
+    for (const id in FL) varianteDe(FL[id]);
+  }
+  function varianteDe(F) { // le matériau, ses deux copies surlignées et celui des ombres ; la flore de secours n'a pas de variante
+    if (!F.mat.userData || !F.mat.userData.usure) return;
+    for (const m of [F.mat, F.matHL, F.matGlow, F.ombre]) G.outils.variante(m, 'USURE', floreUsee);
+  }
   function poseUsure(r, b) {
     const U = r.us[b]; if (!U) return;
     if (r.terrain.usure(b, U.sol)) demande();
     const vq = Math.round(U.veg * 24) / 24, sq = Math.round(U.sol * 24) / 24;
     if (vq !== U.vq || sq !== U.sq) {
       const plantes = vq !== U.vq; U.vq = vq; U.sq = sq; if (r.herbes[b]) r.herbes[b].sale = true;
+      if (plantes) varianteFlore(r);
       if (plantes) for (let i = 0; i < r.liste.length; i++) { const s = r.liste[i]; if (s.kind === 'plante' && s.bio === b) s.sale = true; }
     }
     if (US_EAU[b]) r.eau.usure(US_EAU[b], U.vert, U.trouble);
     if (b === 'marais' && r.decor && r.decor.usure) r.decor.usure(U.vert, U.trouble);
+  }
+  // Changer de variante fait compiler des programmes (six dans la même image pour la ripisylve : un à-coup possible sur téléphone). Une
+  // variante posée à l'usure 0 ne change pas l'image : on les pose donc une à une, toutes les US_PAUSE images, avant que la transition ne
+  // commence. Rien n'est compilé d'avance au chargement. Une fois compilés, les programmes restent : revenir ou rebasculer ne coûte plus rien.
+  const US_PAUSE = 3, US_ETAPES = 4;
+  function amorcer(r) { // vrai quand toutes les variantes utiles aux cibles demandées sont en place
+    if (r.usEtape >= US_ETAPES) return true;
+    if (r.usAttente-- > 0) return false;
+    let veg = false, sol = false; for (const b in r.us) { const c = USURE[b]; if (c && c.veg > 0 && US_LIGNEUX[b]) veg = true; if (c && c.sol > 0) sol = true; }
+    const e = r.usEtape++; r.usAttente = US_PAUSE - 1;
+    if (e === 0) { if (veg) amorceFlore(true); }
+    else if (e === 1) {
+      for (const b in r.us) {
+        const c = USURE[b]; if (!c || !(c.vert > 0 || c.trouble > 0)) continue;
+        if (US_EAU[b]) r.eau.variante(US_EAU[b], true);
+        if (b === 'marais' && r.decor && r.decor.variante) r.decor.variante(true);
+      }
+    }
+    else if (e === 2) { if (sol) r.terrain.variante(true); }
+    else if (veg) varianteFlore(r, true); // les ombres en dernier : leur passe ne tourne qu'une image sur deux ou quatre
+    return false;
+  }
+  function amorceFlore(oui) { // les matériaux des ligneux, sans celui des ombres
+    for (const id in FL) {
+      const F = FL[id]; if (!F.mat.userData || !F.mat.userData.usure) continue;
+      for (const m of [F.mat, F.matHL, F.matGlow]) G.outils.variante(m, 'USURE', oui || floreUsee);
+    }
+  }
+  // fin d'une transition : chaque variante est gardée si l'état la demande encore, retirée sinon
+  function rangerVariantes(r) {
+    varianteFlore(r); amorceFlore(false); r.terrain.variante();
+    for (const b in US_EAU) r.eau.variante(US_EAU[b]);
+    if (r.decor && r.decor.variante) r.decor.variante();
   }
   // à la création d'un monde : chaque milieu prend tout de suite l'état mémorisé
   function semerUsure(r) {
@@ -119,13 +171,14 @@
   // transition : vrai UNIQUEMENT tant qu'une valeur n'a pas rejoint sa cible
   function majUsure(r, dt) {
     if (!r.usSale) return false;
+    if (!amorcer(r)) return true;
     let bouge = false; const pas = G.RM ? 9 : dt / US_DUREE;
     for (const b in r.us) {
       const U = r.us[b], c = USURE[b]; let ici = false;
       for (let i = 0; i < 4; i++) { const k = US_CLES[i], cible = c ? c[k] : 0, d = cible - U[k]; if (d !== 0) { U[k] = Math.abs(d) <= pas ? cible : U[k] + Math.sign(d) * pas; ici = true; } }
       if (ici) { poseUsure(r, b); bouge = true; }
     }
-    if (!bouge) r.usSale = false;
+    if (!bouge) { r.usSale = false; rangerVariantes(r); }
     return bouge;
   }
   function definirUsure(b, etat) {
@@ -138,7 +191,7 @@
     for (const k in worlds) {
       const r = worlds[k], U = r.us && r.us[b]; if (!U) continue;
       if (e.net || G.RM || r !== R) { for (const q of US_CLES) U[q] = c[q]; poseUsure(r, b); } // sans transition : demandé, « moins d'animations », ou monde qu'on ne voit pas
-      else r.usSale = true;
+      else if (!r.usSale) { r.usSale = true; r.usEtape = r.usAttente = 0; }
     }
     demande(6); return true;
   }
@@ -370,9 +423,11 @@
           e[p + 3] = e[p + 7] = e[p + 11] = 0; e[p + 12] = M0[o + 12]; e[p + 13] = M0[o + 13] + (fh < 1 ? H.dy[i] * (1 - r.terrain.front(fh, H.rg[i])) : 0) - H.dm[i] * (1 - tk); e[p + 14] = M0[o + 14]; e[p + 15] = 1;
           c[w * 3] = col[i * 3]; c[w * 3 + 1] = col[i * 3 + 1]; c[w * 3 + 2] = col[i * 3 + 2];
           if (sec > 0) { c[w * 3] *= 1 + sec * .75; c[w * 3 + 1] *= 1 + sec * .12; c[w * 3 + 2] *= 1 - sec * .35; }
-          if (ul > 0) { // d'abord uniforme et terne, puis jaunie
-            const un = Math.min(1, ul * 3) * .9, j = lisse(.5, 1, ul), q = w * 3, gris = (moy[0] * .3 + moy[1] * .6 + moy[2] * .1) * un * .5, k1 = 1 - un * .5;
-            c[q] = ((c[q] + (moy[0] - c[q]) * un) * k1 + gris * .92) * (1 + j * 1.7); c[q + 1] = ((c[q + 1] + (moy[1] - c[q + 1]) * un) * k1 + gris * .96) * (1 + j * .5); c[q + 2] = ((c[q + 2] + (moy[2] - c[q + 2]) * un) * k1 + gris * .62) * (1 - j * .4);
+          if (ul > 0) { // d'abord uniforme, terne et un peu olive (« moyen » : un vert fatigué, sans alarme), puis jaunie
+            const un = Math.min(1, ul * 3) * .9, j = lisse(.5, 1, ul), ol = lisse(.02, .28, ul), q = w * 3, gris = (moy[0] * .3 + moy[1] * .6 + moy[2] * .1) * un * .5, k1 = 1 - un * .5;
+            c[q] = ((c[q] + (moy[0] - c[q]) * un) * k1 + gris * .92) * (1 + ol * .36) * (1 + j * 1.25);
+            c[q + 1] = ((c[q + 1] + (moy[1] - c[q + 1]) * un) * k1 + gris * .96) * (1 + j * .5);
+            c[q + 2] = ((c[q + 2] + (moy[2] - c[q + 2]) * un) * k1 + gris * .62) * (1 - ol * .34) * (1 - j * .25);
           }
           if (pres) { n0++; reste--; } else n1++;
         }
@@ -389,22 +444,26 @@
     const ty = s.def.type, dl = D_PLANTE[ty] ? D_PLANTE[ty][quality] : 0, d2 = dl * dl, max0 = MAX0[ty] || 40;
     const e0 = a0.instanceMatrix.array, e1 = a1.instanceMatrix.array, c0 = a0.instanceColor.array, c1 = a1.instanceColor.array;
     const ep = px && px.instanceMatrix.array, cp = px && px.instanceColor.array, H = s.def.hauteur, ray = Math.max(H * .6, s.def.emprise || .3);
-    let n0 = 0, n1 = 0, np = 0, tr = 1, tg = 1, tb = 1; // tr, tg, tb : teinte de l'usure, multipliée à celle du pied
+    let n0 = 0, n1 = 0, np = 0, tr = 1, tg = 1, tb = 1, ub = 0; // tr, tg, tb : teinte de l'usure, multipliée à celle du pied ; ub : palier d'usure rangé dans le bleu
     const US = r.us[s.bio], uv = US ? US.vq : 0, lig = ty === 'arbre' || ty === 'arbuste';
+    // ligneux : le matériau de la flore lit lui-même l'usure (feuillage gris-brun et clairsemé, bois intact) ; le matériau de secours, non : simple teinte
+    const pal = lig && s.F.mat.userData ? s.F.mat.userData.usure | 0 : 0;
     const ecrit = (e, c, w, it, k, ky) => { // k : largeur, ky : hauteur
       const q = w * 16, m = it.m;
       e[q] = m[0] * k; e[q + 1] = m[1] * k; e[q + 2] = m[2] * k; e[q + 3] = 0; e[q + 4] = m[3] * ky; e[q + 5] = m[4] * ky; e[q + 6] = m[5] * ky; e[q + 7] = 0;
       e[q + 8] = m[6] * k; e[q + 9] = m[7] * k; e[q + 10] = m[8] * k; e[q + 11] = 0; e[q + 12] = it.x; e[q + 13] = it.y; e[q + 14] = it.z; e[q + 15] = 1;
-      c[w * 3] = it.tint[0] * tr; c[w * 3 + 1] = it.tint[1] * tg; c[w * 3 + 2] = it.tint[2] * tb;
+      c[w * 3] = it.tint[0] * tr; c[w * 3 + 1] = it.tint[1] * tg; c[w * 3 + 2] = it.tint[2] * tb + ub;
     };
     for (let i = 0; i < s.inst.length; i++) {
       const it = s.inst[i], xn = G.RM ? 1 : (r.introT - it.bt) / .9, xo = vr >= 1 ? 1 : ouvre(v, it.rg); let ky = it.sc * pousseY(xn) * pousseY(xo); const k = it.sc * pousseL(xn) * pousseL(xo); it.k = ky;
       if (ky <= .002) continue;
       if (uv > 0) { // plante usée : ternie, brunie, un peu affaissée ; aucun pied n'est retiré ni déplacé
         if (it.pl < 0) it.pl = plageUs(it.x, it.z);
-        const ul = usLocale(uv, it.pl) * (lig ? .7 : 1), j = lisse(.25, 1, ul);
-        tr = (1 - ul * .3) * (1 + j * .55); tg = (1 - ul * .3) * (1 - j * .14); tb = (1 - ul * .3) * (1 - j * .6); ky *= 1 - ul * (lig ? .06 : .24);
-      } else tr = tg = tb = 1;
+        const ul = usLocale(uv, it.pl), j = lisse(.25, 1, ul);
+        if (pal) { tr = tg = tb = 1; ub = 4 * Math.round(ul * pal); ky *= 1 - ul * .06; }
+        else if (lig) { tr = 1 - ul * .22; tg = 1 - ul * .42; tb = 1 - ul * .5; ky *= 1 - ul * .06; } // secours : gris-brun sombre, sans jaune
+        else { tr = (1 - ul * .3) * (1 + j * .55); tg = (1 - ul * .3) * (1 - j * .14); tb = (1 - ul * .3) * (1 - j * .6); ky *= 1 - ul * .24; }
+      } else { tr = tg = tb = 1; ub = 0; }
       if (px) ecrit(ep, cp, np++, it, k, ky);
       const dx = it.x - cam.x, dy = it.y - cam.y, dz = it.z - cam.z, dd = dx * dx + dy * dy + dz * dz;
       if (!dansLeChamp(it.x, it.y + H * k * .5, it.z, ray * k * 1.3, dd)) continue;
@@ -412,7 +471,7 @@
     }
     // pieds qui meurent : ils brunissent, s'affaissent, puis disparaissent
     if (s.mourants) for (let i = s.mourants.length - 1; i >= 0; i--) {
-      const it = s.mourants[i], x = (r.introT - it.mort) / 1.1; tr = tg = tb = 1;
+      const it = s.mourants[i], x = (r.introT - it.mort) / 1.1; tr = tg = tb = 1; ub = 0;
       if (x >= 1 || n1 >= s.cap) { s.mourants.splice(i, 1); continue; }
       const f = easeIO(x), w = n1++; ecrit(e1, c1, w, it, it.sc * (1 - f * .35), it.sc * (1 - f) * (1 - f * .5));
       c1[w * 3] = it.tint[0] * (1 + f * .25); c1[w * 3 + 1] = it.tint[1] * (1 - f * .3); c1[w * 3 + 2] = it.tint[2] * (1 - f * .6);
@@ -970,6 +1029,7 @@
       const it = hov.it, k = (it.k || it.sc) * (1 + .1 * easeOut(r.hk)), m = it.m, e = r.surb.matrix.elements;
       e[0] = m[0] * k; e[1] = m[1] * k; e[2] = m[2] * k; e[4] = m[3] * k; e[5] = m[4] * k; e[6] = m[5] * k; e[8] = m[6] * k; e[9] = m[7] * k; e[10] = m[8] * k; e[12] = it.x; e[13] = it.y; e[14] = it.z;
       r.surb.geometry = hov.sp.F.g[quality === 0 ? 1 : 0]; r.surb.material = hov.sp.F.matHL; r.surb.matrixWorldNeedsUpdate = true; r.surb.visible = true;
+      if (Flore.usureSurvol) Flore.usureSurvol.value = usurePied(r, hov.sp, it);
     } else r.surb.visible = false;
     if (hov && hov.sp && hov.sp.kind === 'animal') { const a = anchorOf(hov); hr.position.set(a.x, a.y + .04, a.z); }
     const ha = hr.material.uniforms.uA, sa = sr.material.uniforms.uA;

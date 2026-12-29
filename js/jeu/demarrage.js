@@ -20,6 +20,7 @@ function start() {
   for (const id in G.gifts) for (let i = 0; i < G.gifts[id]; i++) SylveScene.addPlant(id); // pieds offerts par le chevreuil
   if (G.proj) SylveScene.startWorks(G.proj.b);
   counts = SylveScene.counts();
+  usureEnvoi(false, true); // aspect des milieux déjà basculés dans la sauvegarde : posé tel quel, sous l'écran de chargement
   if ((G.total > 2000 || G.runs) && tutoStep === 0) tutoStep = TUTO.length; // joueur déjà avancé : pas de guide
   offline(away);
   applyTheme(); buildHerb(); buildTree(); buildList(); buildChips(); buildShop(); draw(); drawEnc(); drawPest(); tutoTick();
@@ -28,6 +29,7 @@ function start() {
   $('encBtn').addEventListener('click', () => { $('encBtn').dataset.mode === 'obs' ? observe() : outing(); });
   $('pestBtn').addEventListener('click', cure);
   $('tipBtn').addEventListener('click', restore);
+  placerAlertes();
   setTimeout(() => $('load').classList.add('off'), 250);
   setTimeout(() => { $('load').hidden = true; }, 250 + MOUV.t4 * 2); // retiré aussi de l'arbre d'accessibilité
   if (flat) setTimeout(() => toast('Mode sans 3D', "Ton navigateur n'affiche pas la 3D : la pépinière, les chantiers, l'herbier et la liste restent jouables.", 'Compris', null), 900);

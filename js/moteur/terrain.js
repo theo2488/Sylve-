@@ -177,13 +177,27 @@
         sh.fragmentShader = 'varying float vLab;\n' + sh.fragmentShader.replace('diffuseColor.rgb *= alb;', `
         float raie = dot( vUv, vec2( .34, .94 ) ) * 38. + sin( dot( vUv, vec2( .94, -.34 ) ) * 1.6 ) * .7 + ( tB.r - .12 ) * 5.;
         float fort = vLab * ( 1. - smoothstep( 26., 60., length( vViewPosition ) ) * .75 );
+        // Sol usé (aLab négatif) : croûte lisse et pâle, fendue en plaques de boue séchée. Ce code n'existe que dans la variante « USURE » du
+        // shader, posée par terrain.usure tant qu'un milieu est usé : sinon le shader est mot pour mot celui d'un sol en bon état.
+        // Plaques : cellules irrégulières (les quatre germes voisins du pixel), fentes d'épaisseur inégale, une nuance par plaque ; effacées au loin.
+        // Aucune lecture de texture dans la condition (tB est lu plus haut) : les dérivées restent définies, en WebGL 1 comme en WebGL 2.
+        #ifdef USURE
         alb *= 1. + max( fort, 0. ) * ( sin( raie ) * .34 + sin( raie + 1.6 ) * .16 - .06 );
-        // sol usé (aLab négatif) : croûte lisse et pâle, fendillée en plaques (pavage déformé calculé dans le pixel, effacé au loin)
         float crou = max( -vLab, 0. );
-        vec2 pc = vUv * 6.4 + vec2( sin( vUv.y * 5.3 ) * .34 + sin( vUv.y * 13.1 + 2. ) * .13, sin( vUv.x * 4.7 + 1. ) * .34 + sin( vUv.x * 11.9 ) * .13 );
-        pc.x += floor( pc.y ) * .37; pc = abs( fract( pc ) - .5 );
-        float fente = smoothstep( .452, .494, max( pc.x, pc.y ) + ( tB.r - .12 ) * .12 ) * ( 1. - smoothstep( 16., 44., length( vViewPosition ) ) );
-        alb = mix( alb, vec3( dot( alb, vec3( .4, .45, .15 ) ) ) * vec3( 1.12, 1.04, .86 ), crou * .6 ) * ( 1. - crou * fente * .42 );
+        if ( crou > 0. ) {
+          vec2 pc = vUv * 4.6 + vec2( sin( vUv.y * 5.3 ) * .34 + sin( vUv.y * 13.1 + 2. ) * .13, sin( vUv.x * 4.7 + 1. ) * .34 + sin( vUv.x * 11.9 ) * .13 );
+          vec2 ic = floor( pc - .5 ), fc = pc - ic; float d1 = 9., d2 = 9., hp = 0.;
+          for ( int j = 0; j < 2; j ++ ) for ( int i = 0; i < 2; i ++ ) {
+            vec2 g = vec2( float( i ), float( j ) ), c = ic + g, h = fract( sin( vec2( dot( c, vec2( 12.99, 78.23 ) ), dot( c, vec2( 39.35, 11.14 ) ) ) ) * 437.585 );
+            vec2 d = g + .5 + ( h - .5 ) * .62 - fc; float dd = dot( d, d );
+            if ( dd < d1 ) { d2 = d1; d1 = dd; hp = h.x; } else if ( dd < d2 ) d2 = dd;
+          }
+          float fente = ( 1. - smoothstep( .0, .035 + hp * .05, sqrt( d2 ) - sqrt( d1 ) + ( tB.r - .12 ) * .22 ) ) * ( 1. - smoothstep( 16., 44., length( vViewPosition ) ) );
+          alb = mix( alb, vec3( dot( alb, vec3( .4, .45, .15 ) ) ) * vec3( 1.12, 1.04, .86 ) * ( .92 + hp * .16 ), crou * .6 ) * ( 1. - crou * fente * .42 );
+        }
+        #else
+        alb *= 1. + fort * ( sin( raie ) * .34 + sin( raie + 1.6 ) * .16 - .06 );
+        #endif
         diffuseColor.rgb *= alb;`);
       };
     }
@@ -206,6 +220,7 @@
     return g;
   }
   let gRocher = null, mSol = null, mRoche = null;
+  let solUses = 0; // nombre de terrains dont un milieu au moins est usé : le matériau du sol, partagé, ne passe à sa variante « USURE » que s'il y en a
   // bruit des plages d'usure : le sol, l'herbe et les plantes lisent le même, les plages se superposent
   const plage = (x, z) => clamp((fbm2(x * .55 + 31, z * .55 + 7, 3) - .25) * 2, 0, 1);
   // usure locale d'un point : v = usure du milieu, pl = bruit du lieu ; la moyenne suit v, les plages s'en écartent d'un quart
@@ -296,7 +311,7 @@
       const ecart = (x, z) => { const b = geo.biomeAt(x, z), e = etat[b]; if (!e || e.h >= 1) return 0; const d = av.dh(x, z, b); return d ? d * (1 - front(e.h, av.rang(x, z, b))) : 0; };
       // ----- usure du sol (0 = bon, 1 = mauvais) : couleurs et matière repeintes par paliers, sans toucher au relief -----
       // CoB, SB, LaB : le sol sans usure (créés à la première usure) ; VB : sommets de chaque milieu ; Pl : bruit des plages
-      const us = {}, VB = {}; let CoB = null, SB = null, LaB = null, Pl = null;
+      const us = {}, VB = {}; let CoB = null, SB = null, LaB = null, Pl = null, usee = false;
       const PALE = [2.0, 1.76, 1.34], CROUTE = [2.9, 2.62, 2.06];
       function peindre(b) {
         const v = us[b] || 0, bi = BL.indexOf(b); if (bi < 0) return;
@@ -307,7 +322,7 @@
           // les plages claires gagnent de proche en proche ; la roche, la neige et le fond de l'eau changent peu
           let w = usLocale(v, Pl[k]) * Bf[k] * (1 - SB[j + 1]) * (1 - SB[j + 2]); if (Y1[k] < WATER_Y) w *= .3;
           const cr = lisse(.6, 1, w);
-          const wc = Math.min(1, w * 2.3) * .94; // la teinte pâlit tôt, la croûte ne vient qu'à la fin
+          const wc = Math.min(1, w * 3.2) * .94; // la teinte pâlit tôt (« moyen » se voit déjà), la croûte ne vient qu'à la fin
           for (let a = 0; a < 3; a++) Co[j + a] = CoB[j + a] + (PALE[a] + (CROUTE[a] - PALE[a]) * cr - CoB[j + a]) * wc;
           S[j] = SB[j] + (1 - SB[j]) * Math.min(1, w * 1.5); S[j + 1] = SB[j + 1]; S[j + 2] = SB[j + 2];
           La[k] = LaB[k] > 0 ? LaB[k] : -lisse(.45, .95, w);
@@ -352,11 +367,16 @@
           if (!CoB) { CoB = Co.slice(); SB = S.slice(); LaB = La.slice(); Pl = new Float32Array(nv); }
           us[b] = v; peindre(b);
           for (const n of ['color', 'aSol', 'aLab']) gT.attributes[n].needsUpdate = true;
-          return true;
+          Tn.variante(); return true;
+        },
+        // choisit la variante du shader du sol ; amorce = vrai : la pose déjà, avant que l'usure ne commence (l'image ne change pas)
+        variante(amorce) {
+          let use = !!amorce; for (const m in us) if (us[m] > 0) use = true;
+          if (use !== usee) { usee = use; solUses += use ? 1 : -1; G.outils.variante(mSol, 'USURE', solUses > 0); }
         },
         // relief de la montagne : 0 = plaine, 1 = montagne
         definirMontagne(k) { if (!ile || !MTN.length) return; Tn.mtK = mtK = k; relever(); },
-        liberer() { gT.dispose(); texH.dispose(); rochers.dispose(); }
+        liberer() { gT.dispose(); texH.dispose(); rochers.dispose(); if (usee) { usee = false; solUses--; G.outils.variante(mSol, 'USURE', solUses > 0); } }
       };
       return Tn;
     }

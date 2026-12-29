@@ -116,10 +116,25 @@ const canStart = b => projState(b) === 'ready'; // un chantier ne coûte rien : 
 function toastHide() { clearTimeout(toast.t); toast.t = setTimeout(() => { const t = $('toast'); if (t.matches(':hover,:focus-within')) toastHide(); else t.classList.remove('on'); }, 12000); }
 // Si un message est déjà là, son texte s'efface le temps d'un appui (classe .change) avant que le nouveau n'apparaisse : fondu croisé, le panneau reste.
 // niveau : récompense éventuelle (voir celebrer), jouée une fois le message arrivé, et après la cinématique s'il y en a une.
+// Il n'y a qu'un emplacement de message. Un message affiché a droit à TOAST_MIN millisecondes de lecture : celui qui arrive entre-temps
+// attend son tour dans une file courte (TOAST_FILE messages au plus, les plus anciens cèdent), au lieu de l'effacer aussitôt.
+const TOAST_MIN = 4000, TOAST_FILE = 5;
+const toastFile = [];
+function toastSuite() { clearTimeout(toast.s); const m = toastFile.shift(); if (m) { toast.vu = -TOAST_MIN; toast(...m); } }
 function toast(title, sub, label, fn, niveau) {
-  const t = $('toast'), pose = () => {
+  const t = $('toast'), reste = TOAST_MIN - (performance.now() - (toast.vu || -TOAST_MIN));
+  if (t.classList.contains('on') && reste > 0) {
+    toastFile.push([title, sub, label, fn, niveau]); if (toastFile.length > TOAST_FILE) toastFile.shift();
+    clearTimeout(toast.s); toast.s = setTimeout(toastSuite, reste); return;
+  }
+  toast.vu = performance.now();
+  if (toastFile.length) { clearTimeout(toast.s); toast.s = setTimeout(toastSuite, TOAST_MIN); }
+  const pose = () => {
     $('toastN').textContent = title; $('toastP').textContent = sub; $('toastGo').textContent = label; toast.fn = fn;
     t.classList.remove('change'); t.querySelectorAll('.lisere').forEach(x => x.remove());
+    // petit écran, fiche ou pépinière ouverte en tiroir, herbier ou arbre affiché : le message se pose tout en haut, sur les ressources,
+    // pas sur ce que le joueur lit
+    t.classList.toggle('haut', innerWidth <= 700 && (view !== 'parcelle' || fiche.classList.contains('on') || shop.classList.contains('on')));
     if (t.liberer) t.liberer();
     t.classList.add('on'); clearTimeout(toast.t); toastHide();
     clearTimeout(toast.f); if (niveau) toast.f = setTimeout(() => { if (t.classList.contains('on')) celebrer(niveau, t); }, mouv('t3') + (document.body.classList.contains('cine') ? MOUV.t5 : 0));

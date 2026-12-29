@@ -178,7 +178,11 @@
     cyclePlein: 1800,  // entre 10 et 30 minutes, le mouvement est proportionnel à la durée
     an: 4 * SEASON_T,  // une année agricole : quatre saisons de jeu actif
     gel: 120,          // secondes réelles comptées au plus par tic d'horloge : au-delà, l'appareil dormait, ce n'est pas du jeu actif
-    pas: SEASON_T / 2  // horloge du domaine : un sous-pas de calcul ne dépasse jamais une demi-saison
+    pas: SEASON_T / 2, // horloge du domaine : un sous-pas de calcul ne dépasse jamais une demi-saison
+    // Garde-fous de l'horloge du domaine (une sauvegarde abîmée ou retouchée ne doit jamais figer la page) :
+    hMax: 1e12,        // temps du domaine le plus grand accepté, en secondes (31 700 ans de jeu). En dessous, le millième de seconde reste exact
+                       // et la borne de sous-pas suivante se distingue toujours du temps courant ; au-delà de 5 × 10^18 s, elle ne s'en distinguait plus.
+    sousPasMax: 4096   // nombre de sous-pas rendus au plus par appel (512 h de domaine) : une absence en livre 16 au plus, un tic 6 au plus
   };
   const agrDixieme = x => Math.round(x * 10) / 10;
   // achats : pieds achetés de chaque espèce du milieu (les pieds présents d'office ne comptent pas).
@@ -222,9 +226,16 @@
   const agrHorloge = h => { const t = Math.max(0, h || 0), dans = t % SEASON_T; return { an: agrAn(t), saison: seasonAt(t), rang: Math.floor(t / SEASON_T) % 4, part: dans / SEASON_T, reste: SEASON_T - dans }; };
   // Le temps livré d'un coup (mode démonstration ×20, onglet en arrière-plan, absence) se calcule par sous-pas : une demi-saison au plus,
   // coupés aux changements de saison. Rend la liste des sous-pas { h (début), d (durée), an, rang (saison) } : leurs durées font d.
+  // La boucle ne peut pas tourner sans fin : le temps de départ est borné à AGR.hMax, elle s'arrête dès qu'un sous-pas n'avance plus
+  // (durée nulle ou négative) et après AGR.sousPasMax tours ; le temps livré au-delà est abandonné (jamais atteint par le jeu).
+  const agrBorne = h => Math.min(AGR.hMax, Math.max(0, Number.isFinite(h) ? h : 0)); // temps du domaine valide : fini, de 0 à AGR.hMax
   const agrSousPas = (h, d) => {
-    const P = []; let t = Math.max(0, h || 0), r = Number.isFinite(d) ? d : 0;
-    while (r > 0) { const borne = (Math.floor(t / AGR.pas) + 1) * AGR.pas, p = Math.min(r, borne - t); P.push({ h: t, d: p, an: agrAn(t), rang: Math.floor(t / SEASON_T) % 4 }); r -= p; t = p < borne - t ? t + p : borne; }
+    const P = []; let t = agrBorne(h), r = Number.isFinite(d) ? d : 0;
+    while (r > 0 && P.length < AGR.sousPasMax) {
+      const borne = (Math.floor(t / AGR.pas) + 1) * AGR.pas, p = Math.min(r, borne - t);
+      if (!(p > 0)) break;
+      P.push({ h: t, d: p, an: agrAn(t), rang: Math.floor(t / SEASON_T) % 4 }); r -= p; t = p < borne - t ? t + p : borne;
+    }
     return P;
   };
   // Absence : le domaine vit un temps équivalent, celui de la règle OFFLINE (8 h au plus, à 25 %), soit deux années agricoles au plus.
@@ -350,7 +361,8 @@
   };
   // ---------- Production : la seule écriture du calcul (déc. 2026) ----------
   // Le jeu (rates() et health() dans js/jeu/etat.js), tools/parties.js et tools/simulate.js passent tous par ces fonctions :
-  // chacun décrit sa partie sous une forme neutre, et le calcul n'est écrit qu'ici. tools/parite.js vérifie qu'ils s'accordent.
+  // chacun décrit sa partie sous une forme neutre, et le calcul n'est écrit qu'ici. tools/parite.js vérifie qu'ils s'accordent, et que
+  // le résultat est identique à celui du code d'avant (référence figée tools/parite-reference.json) pour un état valide.
   // Ces fonctions sont pures : ni partie en cours, ni page, ni horloge, ni hasard. Tout passe par les arguments.
   //
   // Description neutre d'une partie (e) :
@@ -365,8 +377,11 @@
   //   saison     : identifiant de la saison ('printemps', 'ete', 'automne', 'hiver'), ou null pour l'ignorer ;
   //   humus      : Humus gagné en tout ; terreau : niveaux de Terreau ;
   //   collection : bonus permanent de la collection d'animaux ; animauxVus : nombre d'espèces animales observées.
-  // Tout champ absent vaut « rien » (aucun savoir, aucun effet, 0). Le mode de jeu n'entre pas dans le calcul :
-  // il décide seulement, en amont, s'il peut y avoir un ravageur ou un milieu basculé.
+  // Deux champs sont OBLIGATOIRES : milieux (un tableau) et presents (un objet) ; sans eux, le calcul lève une erreur.
+  // Tous les autres sont facultatifs : absents, ils valent « rien » (aucun achat, aucun savoir, aucun ravageur, aucun effet, saison ignorée, 0).
+  // Le calcul attend un état VALIDE : des nombres de pieds et des bonus finis et positifs (c'est ce que rendent migrate() et la scène).
+  // Avec un état invalide (pieds non numériques, Humus ou collection NaN), le résultat n'est pas garanti et peut différer de celui du jeu
+  // d'avant l'unification. Le mode de jeu n'entre pas dans le calcul : il décide seulement, en amont, s'il peut y avoir un ravageur ou un milieu basculé.
   const EMERV_K = .3;                                                  // part du Culturel convertie en Émerveillement
   const HV_MILIEUX = ['friche', 'prairie', 'mare'];                    // milieux du savoir « humus_vivant »
   const LISIERES = ['bocage', 'foret', 'ripisylve'];                   // milieux du pivot « haies » (Haies productives)
@@ -407,9 +422,14 @@
   //   facteurs = { seve: { milieu: f }, recoltes: { milieu: f }, emerveillement: { milieu: f }, regulation: { milieu: f } }
   // Chaque facteur multiplie, pour toutes les espèces du milieu (plantes et animaux), à côté du facteur de milieu basculé (TIP.hit) :
   // la sève, les récoltes, l'Émerveillement, ou le poids du milieu dans l'Équilibre (Régulation).
-  // Tout ce qui manque vaut 1 : sans l'argument, le résultat est celui du jeu d'avant, au dernier chiffre près.
+  // Tout ce qui manque vaut 1 : sans l'argument, le résultat est celui du jeu d'avant, au dernier chiffre près, pour un état valide.
+  // Chaque facteur est contrôlé : seul un NOMBRE fini, de 0 à FACTEUR_MAX, est pris tel quel. Une valeur absente, non numérique (texte, objet),
+  // non finie (NaN, Infinity) ou négative vaut 1 ; au-dessus de FACTEUR_MAX, elle vaut FACTEUR_MAX. Ainsi aucune sève invalide ou négative ne
+  // sort de production() à cause d'un facteur. 0 est admis : un milieu peut ne rien produire.
   // Rien ne passe encore autre chose que 1 (voir docs/conception.md § 6).
-  const prodFacteurs = (cat, F, k) => { const f = F && F[k]; return f ? cat.milieux.map(b => f[b] == null ? 1 : f[b]) : null; };
+  const FACTEUR_MAX = 100; // plafond d'un facteur par milieu : bien au-dessus de tout effet prévu (l'effet le plus fort du jeu, la pluie d'été, vaut 5)
+  const prodFacteur = x => typeof x === 'number' && x >= 0 && x < Infinity ? Math.min(x, FACTEUR_MAX) : 1;
+  const prodFacteurs = (cat, F, k) => { const f = F && F[k]; return f && typeof f === 'object' ? cat.milieux.map(b => prodFacteur(f[b])) : null; };
   // production(cat, e, facteurs, options) : ce que la partie décrite par e produit.
   //   S, A, C     : sève, récoltes et Émerveillement par seconde ;
   //   R           : Équilibre (stabilité), de 0 à 100 ; perm : produit des bonus permanents de sève ;
@@ -418,7 +438,10 @@
   //   global      : { S, A, C }, le multiplicateur qui fait passer de brut au résultat ;
   //   parMilieu   : { milieu: { S, A, C (par seconde, multiplicateurs globaux compris), R (somme pondérée de Régulation), pieds } } ;
   //   pieds, especes (plantes présentes d'au moins un pied) ;
-  //   parEspece   : seulement avec options.detail : { espèce: { presents, effectif, part, penalite, S, A, C } }.
+  //   parEspece   : seulement avec options.detail : { espèce: { presents, effectif, part, penalite, S, A, C, Su } }, pour chaque espèce
+  //                 d'un milieu ouvert. S, A, C : ce que l'espèce produit par seconde, tout compris (ravageur, milieu basculé, savoirs de
+  //                 milieu, effets temporaires, facteurs, diversité, bonus permanents, saison). Su : sève par seconde d'UN pied effectif
+  //                 de cette espèce, tout compris : S = effectif × Su. C'est ce que lisent la fiche d'une espèce et le « Meilleur choix ».
   // Options :
   //   detail : ajoute parEspece (plus lent : à ne pas demander à chaque tic) ;
   //   animauxHorsMilieu : ÉCART HISTORIQUE de tools/parties.js, reproduit tel quel. Les animaux y ignorent les savoirs de milieu
@@ -458,7 +481,7 @@
       const xr = raw * o.R * (fR ? fR[b] : 1);
       s += xs; a += xa; c += xc; r += xr; n += raw;
       mS[b] += xs; mA[b] += xa; mC[b] += xc; mR[b] += xr; mN[b] += raw;
-      if (D0) D0[o.id] = { presents: raw, effectif: k, part: o.plante ? h.share[o.id] || 0 : 0, penalite: pen, S: xs, A: xa, C: xc };
+      if (D0) D0[o.id] = { presents: raw, effectif: k, part: o.plante ? h.share[o.id] || 0 : 0, penalite: pen, S: xs, A: xa, C: xc, Su: o.y * pen * pest * hv * dg * (fS ? fS[b] : 1) * BM[b] };
     }
     const coll = (e.collection || 0) * (prodSait(e, 'grand_herbier') ? SKILL.grand_herbier : 1);
     const sci = prodSait(e, 'sciences') ? SKILL.sciences * (e.animauxVus || 0) : 0;
@@ -471,13 +494,13 @@
     const res = { S: s * h.mult * perm, A: a * h.mult * kA * (sai.rec || 1), C: c * h.mult * (sai.emerv || 1) * kC, R, perm, h,
       brut: { S: s, A: a, C: c }, global: { S: h.mult * perm, A: h.mult * kA * (sai.rec || 1), C: h.mult * (sai.emerv || 1) * kC }, parMilieu: {}, pieds: n, especes: kinds };
     for (let b = 0; b < nB; b++) if (ouv[b]) res.parMilieu[cat.milieux[b]] = { S: mS[b] * h.mult * perm, A: mA[b] * h.mult * kA * (sai.rec || 1), C: mC[b] * h.mult * (sai.emerv || 1) * kC, R: mR[b], pieds: mN[b] };
-    if (D0) { for (const id in D0) { const x = D0[id]; x.S = x.S * h.mult * perm; x.A = x.A * h.mult * kA * (sai.rec || 1); x.C = x.C * h.mult * (sai.emerv || 1) * kC; } res.parEspece = D0; }
+    if (D0) { for (const id in D0) { const x = D0[id]; x.S = x.S * h.mult * perm; x.A = x.A * h.mult * kA * (sai.rec || 1); x.C = x.C * h.mult * (sai.emerv || 1) * kC; x.Su = x.Su * h.mult * perm; } res.parEspece = D0; }
     return res;
   }
   root.SYLVE_ECO = { TIER, PROJ, START, yieldS, baseCost, costOf, penalty, WILD, MILES, MS, level, nextMile, effCount, AF, CAP,
     HUMUS_K, HUMUS_BONUS, RENEW_AT, humusFor, WOODY, cover, DOM, SEASON_T, SEASONS, seasonAt, RAR, ENC, GOALS, goalSet, goalHumus, TREE_IDS, PIVOT_IDS, terreauCost, TERREAU, NODE_COST, PIVOT_COST, SKILL, OFFLINE, PEST, MODES, TIP, DEATH_EVERY,
     AGR, agrPlantations, agrRepartition, agrEquilibre, agrNote, agrPoids, agrAn, agrProvisoire, agrMemoire,
-    agrHorloge, agrSousPas, agrAbsence, agrTic, agrAnnee, agrAccueil, agrPays,
+    agrHorloge, agrBorne, agrSousPas, agrAbsence, agrTic, agrAnnee, agrAccueil, agrPays,
     CARTE, carteLongueur, carteVoisins, carteAval, carteAmont, carteOrdre, carteAir, carteControle,
-    EMERV_K, HV_MILIEUX, LISIERES, prodPresents, prodCatalogue, prodSante, production };
+    EMERV_K, HV_MILIEUX, LISIERES, FACTEUR_MAX, prodPresents, prodCatalogue, prodSante, production };
 })(typeof window !== 'undefined' ? window : globalThis);

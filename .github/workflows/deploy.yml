@@ -29,7 +29,8 @@ jobs:
           node tools/parite.js
           node tools/carte.js
       - name: Simulation d'équilibrage
-        run: node tools/simulate.js 12
+        # --controle : échoue si l'ouverture des premiers milieux sort de sa fourchette (tools/simulate.js, FOURCHETTES)
+        run: node tools/simulate.js 12 --controle
       - name: Essai du jeu dans un vrai navigateur
         run: |
           npm install --no-save --no-package-lock playwright@1

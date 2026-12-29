@@ -55,26 +55,68 @@ Une base déjà en service ne reçoit que les fichiers qu'elle n'a pas encore. C
 | Migration | Ce qu'elle change | Par rapport au site |
 |---|---|---|
 | `004_neuf_milieux.sql` | le classement accepte 9 milieux | avant la mise en ligne |
-| `005_classement_au_long_cours.sql` | le plafond du classement passe de 5 milliards à 10 000 milliards de sève par minute ; un refus dit ce qui aurait été accepté | avant ou après, au choix |
+| `005_classement_au_long_cours.sql` | deux plafonds pour le classement (10 000 milliards de sève par minute entre deux envois, 1 000 milliards par minute depuis la création du compte) ; la date de création est lue dans `auth.users` ; le joueur ne peut plus modifier que son pseudo ; un refus dit ce qui aurait été accepté | avant ou après, au choix (avant de préférence : elle ferme une faille) |
 
-**Appliquer la 005.** Elle ne touche qu'à la fonction `submit_score` : aucune table, aucune ligne de score, aucun droit ne change.
+**Ce que fait la 005.** Elle remplace la fonction `submit_score` et réduit le droit de mise à jour de `public.profiles` à la colonne `pseudo`. Aucune table ne change, aucune ligne n'est modifiée ni supprimée.
+
+La faille qu'elle ferme : la fonction lisait la date de création du compte dans `public.profiles`, et chaque joueur pouvait écrire cette colonne dans sa propre ligne. En reculant la date, il faisait accepter n'importe quel score. La fonction lit maintenant `auth.users`, que le joueur ne peut ni lire ni écrire.
+
+**Appliquer la 005.**
 
 1. Dans **SQL Editor**, garde une copie de la fonction en place (c'est aussi le moyen de vérifier où en est la base) :
    ```sql
    select pg_get_functiondef('public.submit_score(double precision, integer, integer)'::regprocedure);
    ```
    Le texte doit contenir `p_biomes > 9` (004 appliquée) et `double precision := 5000000000;`. S'il contient `p_biomes > 8`, la 004 manque : la 005 la rattrape, rien d'autre à faire.
-2. Colle le contenu de `supabase/migrations/005_classement_au_long_cours.sql` dans une nouvelle requête, puis **Run**. Réponse attendue : `Success. No rows returned`.
-3. Vérifie, avec la requête de l'étape 1 : le texte contient maintenant `double precision := 10000000000000;`. Puis :
+2. Lance la **requête de constat** ci-dessous avec le seuil `5e9`, et garde le résultat. Elle ne modifie rien.
+3. Colle le contenu de `supabase/migrations/005_classement_au_long_cours.sql` dans une nouvelle requête, puis **Run**. Réponse attendue : `Success. No rows returned`. Si la réponse est « le rôle … ne peut pas lire auth.users », rien n'a été modifié : relance la requête avec le rôle `postgres` (celui du SQL Editor par défaut).
+4. Vérifie :
    ```sql
+   -- le texte contient « max_rate constant double precision := 10000000000000; »,
+   -- « age_rate constant double precision := 1000000000000; » et « from auth.users »
+   select pg_get_functiondef('public.submit_score(double precision, integer, integer)'::regprocedure);
    select count(*), max(total) from public.scores;   -- mêmes valeurs qu'avant
    select has_function_privilege('anon', 'public.submit_score(double precision, integer, integer)', 'execute');   -- false
+   select has_column_privilege('authenticated', 'public.profiles', 'pseudo', 'update') as pseudo,       -- true
+          has_column_privilege('authenticated', 'public.profiles', 'created_at', 'update') as date;     -- false
    ```
-4. Rien à relancer : le jeu en ligne, ancien ou nouveau, utilise la nouvelle fonction dès son prochain envoi (une minute au plus).
+5. Dans le jeu en ligne, connecté : change ton pseudo (panneau Compte), puis attends une minute et ouvre Arbre › Classement. Le pseudo et le score doivent suivre.
+6. Rien à relancer : le jeu en ligne, ancien ou nouveau, utilise la nouvelle fonction dès son prochain envoi (une minute au plus).
 
-La 005 peut être rejouée sans dommage. **Retour en arrière** : rejouer `002`, `003` puis `004`, dans cet ordre ; la fonction redevient exactement celle d'avant, les scores ne bougent pas. Les scores acceptés entre-temps au-dessus de l'ancien plafond restent classés ; leurs joueurs retrouvent simplement l'ancien rythme.
+La 005 peut être rejouée sans dommage.
 
-**L'ordre avec le site.** Les deux ordres fonctionnent. Le plus simple : pousser le site, puis appliquer la 005. Tant qu'elle n'est pas appliquée, le nouveau jeu plafonne lui-même ses envois à 5 milliards par minute au lieu d'être refusé. Une ancienne version du jeu restée ouverte dans un onglet fonctionne avec la nouvelle fonction.
+**Requête de constat** (à lancer à la main, elle ne modifie rien). Elle liste les scores qu'aucun compte de cet âge n'a pu obtenir honnêtement, et les profils dont la date ne correspond plus à celle du compte. Seuil : `5e9` avant la 005 (le plafond en vigueur jusque-là), `1e12` après.
+
+```sql
+select p.pseudo, s.total, s.updated_at,
+       u.created_at as compte_cree_le, p.created_at as date_du_profil,
+       round(extract(epoch from (now() - u.created_at)) / 60) as age_minutes,
+       s.total / greatest(extract(epoch from (s.updated_at - u.created_at)) / 60, 1) as seve_par_minute_d_age,
+       abs(extract(epoch from (p.created_at - u.created_at))) > 300 as date_du_profil_modifiee
+  from public.scores s
+  join auth.users u on u.id = s.user_id
+  join public.profiles p on p.id = s.user_id
+ where s.total > 5e9 * greatest(extract(epoch from (s.updated_at - u.created_at)) / 60, 1)   -- le seuil
+    or abs(extract(epoch from (p.created_at - u.created_at))) > 300
+ order by s.total desc;
+```
+
+Ce que deviennent ces scores après la 005 : ils restent affichés, rien n'est effacé tout seul. Le compte, lui, ne garde aucun avantage : son âge réel s'applique dès le prochain envoi, et un score classé au-dessus de ce que cet âge permet ne peut plus monter tant que l'âge ne l'a pas rattrapé. Retirer un score du classement reste une décision à prendre ligne par ligne, à la main (`delete from public.scores where user_id = '…';`).
+
+**Retour en arrière.** Dans cet ordre :
+
+1. Remets les dates de profil d'aplomb. L'ancienne fonction relit `public.profiles` : une date reculée avant la 005 y retrouverait son effet.
+   ```sql
+   update public.profiles p set created_at = u.created_at
+     from auth.users u
+    where u.id = p.id and p.created_at is distinct from u.created_at;
+   ```
+2. Rejoue `002`, `003` puis `004`. La fonction redevient exactement celle d'avant (un seul plafond de 5 milliards par minute, pas de détail dans les refus, pas de verrou). Les scores ne bougent pas ; ceux qui ont été acceptés entre-temps au-dessus de l'ancien plafond restent classés, et leurs joueurs retrouvent l'ancien rythme.
+3. Les droits sur `public.profiles` **ne reviennent pas en arrière** : 002, 003 et 004 n'y touchent pas, le joueur ne peut toujours modifier que son pseudo. C'est voulu : sans cela, l'ancienne fonction serait de nouveau exposée à la faille. Le jeu, ancien ou nouveau, ne modifie que le pseudo : il fonctionne tel quel. Pour rétablir malgré tout l'ancien droit (déconseillé) : `grant update on public.profiles to anon, authenticated;`.
+
+Réappliquer ensuite la 005 redonne exactement le même état.
+
+**L'ordre avec le site.** Les deux ordres fonctionnent. Appliquer la 005 d'abord ferme la faille tout de suite : la version du jeu déjà en ligne fonctionne avec la nouvelle fonction. Tant que la 005 n'est pas appliquée, le nouveau jeu plafonne lui-même ses envois à 5 milliards par minute au lieu d'être refusé.
 
 ## Structure
 
@@ -108,10 +150,19 @@ js/
     demarrage.js          lance tout, en dernier
   moteur/               moteur 3D (détail dans docs/moteur.md)
 vendor/  fonts/         three.js, supabase-js, polices (copies locales)
-supabase/migrations/    schéma de la base, règles d'accès, classement (001 à 005, à appliquer dans l'ordre)
-tools/                  verifier.js, simulate.js, parties.js, savoirs.js, tables.js
-tests/navigateur.js     joue au jeu dans un navigateur : ordinateur, téléphone, sans 3D
-essais/                 pages d'essai de la flore et des effets (non mises en ligne)
+supabase/migrations/    cinq migrations, à appliquer dans l'ordre : 001 schéma et règles d'accès, 002 à 005 contrôle des scores
+tools/
+  verifier.js           syntaxe, fichiers appelés, identifiants, secrets
+  simulate.js           durée jusqu'à chaque milieu
+  parties.js            parties complètes, dix profils de joueur
+  savoirs.js            ordre d'achat des savoirs
+  tables.js             régénère docs/matrices.md
+  parite.js             la production du jeu et celle des outils donnent les mêmes chiffres (référence figée : parite-reference.json)
+  carte.js              surfaces, frontières et sens d'écoulement des neuf milieux, mesurés sur la carte du jeu
+tests/
+  navigateur.js         joue au jeu dans un navigateur : ordinateur, téléphone, sans 3D
+  sauvegarde.js         aucun champ de la partie ne se perd à l'enregistrement, au chargement ni au Renouveau
+essais/                 pages d'essai, non mises en ligne : flore.html, effets.html, etats.html (états des milieux)
 docs/                   conception, moteur 3D, matrices de valeurs (générées)
 ```
 
@@ -119,8 +170,11 @@ docs/                   conception, moteur 3D, matrices de valeurs (générées)
 
 ```bash
 node tools/verifier.js                                   # syntaxe, fichiers manquants, identifiants, secrets
+node tools/parite.js                                     # production : le jeu et les outils d'accord
+node tools/carte.js                                      # carte des territoires
 npm install --no-save playwright && npx playwright install chromium
 node tests/navigateur.js                                 # quatre parties jouées pour de vrai
+node tests/sauvegarde.js                                 # onze contrôles de la sauvegarde
 ```
 
 Les mêmes contrôles tournent sur GitHub à chaque push sur `main` : si l'un échoue, le site en ligne ne change pas.

@@ -27,7 +27,7 @@
 <div class="chip" title="Équilibre : la stabilité du milieu, qui protège des perturbations"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4c5 6 7 9 7 13a7 7 0 0 1-14 0c0-4 2-7 7-13z" fill="#5cb6e2"/><path d="M8 28h16" stroke="#5cb6e2" stroke-width="2.6" stroke-linecap="round"/></svg><div><span class="sr">Équilibre</span><b id="vR">0 %</b><small id="rR">stabilité</small></div></div>
 <div class="chip" title="Émerveillement : attire les rencontres rares"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4l3 8.6L28 16l-9 3.4L16 28l-3-8.6L4 16l9-3.4z" fill="#bf9bec"/></svg><div><span class="sr">Émerveillement</span><b id="vC">0</b><small id="rC">+0/min</small></div></div>
 </div>
-<div class="pills"><div class="saison pill" id="saison"><i aria-hidden="true"></i><b id="saisonN"></b><span id="saisonD"></span></div><button type="button" class="rangeb" id="rangeBtn" data-etat="0" aria-label="Ranger les notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5h-15z" stroke-linejoin="round"/><path d="M10 21h4"/><path class="barre" d="M4 4l16 16"/></svg><span id="rangeN"></span></button><button type="button" class="encb" id="encBtn" hidden></button><button type="button" class="encb pest" id="pestBtn" hidden></button><button type="button" class="encb pest" id="tipBtn" hidden></button></div></div><span class="sr" id="encLive" aria-live="polite"></span>
+<div class="pills"><div class="saison pill" id="saison"><i aria-hidden="true"></i><b id="saisonN"></b><span id="saisonD"></span></div><button type="button" class="rangeb" id="rangeBtn" data-etat="0" aria-label="Ranger les notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5h-15z" stroke-linejoin="round"/><path d="M10 21h4"/><path class="barre" d="M4 4l16 16"/></svg><span id="rangeN"></span></button><div class="alertes" id="alertes" role="group" aria-label="Alertes et rencontres"><button type="button" class="encb" id="encBtn" hidden></button><button type="button" class="encb pest" id="pestBtn" hidden></button><button type="button" class="encb pest" id="tipBtn" hidden></button></div></div></div><span class="sr" id="encLive" aria-live="polite"></span>
 <div class="goal pill" id="next">
 <button type="button" class="l" id="nxL">Prochain milieu</button>
 <button type="button" class="gob" id="goBtn" hidden>Lancer</button>
@@ -38,6 +38,8 @@
 <span hidden><i id="hBar"></i></span><small id="hTxt" class="htx"></small>
 </div>
 </header>
+<!-- Le message suit le tableau de bord dans l'ordre du clavier : son bouton s'atteint en quelques tabulations, avant qu'il ne disparaisse. -->
+<div class="toast pill" id="toast" role="status"><div><h3 id="toastN"></h3><p id="toastP">La terre reprend vie.</p></div><button type="button" id="toastGo">Visiter</button></div>
 
 <div class="tip" id="tip" aria-hidden="true"><b id="tipN"></b><small id="tipK"></small></div>
 
@@ -59,8 +61,11 @@
 <div class="tree savoirs" id="tree"></div>
 <div class="tside savoirs"><div class="ninfo" id="ninfo" aria-live="polite"></div>
 <div class="renew"><p><b><span id="humusN">0</span> Humus</b> à dépenser</p><p class="note" id="humusInfo"></p>
-<p class="note">Le Renouveau fait repartir la parcelle de la friche. Tu gardes l’Humus, les savoirs, les animaux observés et le score du classement.</p>
-<button class="go" type="button" id="renewBtn">Faire un Renouveau</button></div><div class="renew goals" id="goals"></div></div>
+<p class="note">Le Renouveau fait repartir la parcelle de la friche, avec de l’Humus en plus.</p>
+<p class="note" id="renewPerd"></p><p class="note" id="renewGarde"></p>
+<button class="go" type="button" id="renewBtn" data-etat="repos">Faire un Renouveau</button>
+<p class="note" id="renewDit" role="status"></p>
+<button class="go alt" type="button" id="renewNon" hidden>Annuler</button></div><div class="renew goals" id="goals"></div></div>
 <ol class="rtree rangs" id="rankTree" aria-label="Paliers du classement, du plus haut au plus bas"></ol>
 <div class="rside rangs"><div class="rme" id="rankMe"></div><p class="note" id="rankMsg" role="status"></p><div id="rankTop" hidden><h3>Les dix premiers</h3><ol class="lb" id="rankList"></ol></div></div>
 </section>
@@ -82,7 +87,6 @@
 <dialog class="choice" id="choice" aria-labelledby="chH"><form method="dialog"><h3 id="chH">Deux parties</h3><p id="chTxt"></p><p id="chDev"></p><p id="chCloud"></p>
 <button class="go" value="device">Garder la partie de cet appareil</button><button class="go alt" value="cloud" id="chKeepCloud">Reprendre la partie du compte</button>
 <p class="note">L’autre partie sera remplacée. Fermer sans choisir suspend la synchronisation.</p></form></dialog>
-<div class="toast pill" id="toast" role="status"><div><h3 id="toastN"></h3><p id="toastP">La terre reprend vie.</p></div><button type="button" id="toastGo">Visiter</button></div>
 <div class="list" id="list" role="dialog" aria-label="Tous les éléments de la parcelle"></div>
 <div class="list acct" id="acct" role="dialog" aria-label="Compte et sauvegarde"></div>
 

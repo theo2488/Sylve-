@@ -6,9 +6,42 @@
 const SAVE_KEY = 'sylve-save-v1';
 const SAVE_V = 3;
 const snapshot = () => Object.assign({}, G, { v: SAVE_V, t: Date.now() });
+// ---------- sauvegarde d'une version plus récente (retour à un ancien code, onglet resté ouvert pendant une mise à jour) ----------
+// Une sauvegarde dont le numéro « v » dépasse SAVE_V a été écrite par un code plus récent que celui-ci. Elle est CHARGÉE, jamais mise de côté
+// ni détruite : ce que ce code connaît est lu comme d'habitude, et ce qu'il ne connaît pas est gardé tel quel dans le « bagage » G.plus :
+//   { v : le numéro de version d'origine, haut : les champs inconnus du premier niveau, agr : les champs inconnus de agr }.
+// Le bagage est réécrit à chaque enregistrement (champ « plus » de la sauvegarde) et traverse le Renouveau. Un code qui connaît la version
+// du bagage (plus.v <= SAVE_V) remet d'abord ces champs à leur place (saveDeballe), puis lit la sauvegarde normalement.
+// Limites, voulues : seuls le premier niveau et agr sont gardés (un champ inconnu ailleurs est perdu) ; un bagage de plus de SAVE_PLUS_MAX
+// caractères est abandonné (le serveur refuse une sauvegarde de plus de 50 000 octets). Règle complète : docs/conception.md, « Sauvegarde d'une version plus récente ».
+const SAVE_PLUS_MAX = 4000;
+const saveObjet = x => !!x && typeof x === 'object' && !Array.isArray(x);
+// Le bagage d'une sauvegarde brute s, ou null. Il réunit celui qu'elle porte déjà (s.plus) et, si elle vient d'une version plus récente, ses champs inconnus.
+function savePlus(s) {
+  const connus = fresh(), agrConnus = agrNeuf(), v = Number.isFinite(+s.v) ? +s.v : 0, p = saveObjet(s.plus) && Number.isFinite(+s.plus.v) && +s.plus.v > SAVE_V ? s.plus : null;
+  if (!p && !(v > SAVE_V)) return null;
+  const r = { v: Math.max(v, p ? +p.v : 0), haut: {}, agr: {} };
+  if (p) { if (saveObjet(p.haut)) Object.assign(r.haut, p.haut); if (saveObjet(p.agr)) Object.assign(r.agr, p.agr); }
+  if (v > SAVE_V) {
+    for (const k in s) if (!(k in connus) && k !== 'v' && k !== 't') r.haut[k] = s[k];
+    if (saveObjet(s.agr)) for (const k in s.agr) if (!(k in agrConnus)) r.agr[k] = s.agr[k];
+  }
+  for (const k in r.haut) if (k in connus || k === 'v' || k === 't') delete r.haut[k];
+  for (const k in r.agr) if (k in agrConnus) delete r.agr[k];
+  let taille = Infinity; try { taille = JSON.stringify(r).length; } catch (e) { /* bagage non enregistrable */ }
+  return taille <= SAVE_PLUS_MAX ? JSON.parse(JSON.stringify(r)) : null;
+}
+// Si ce code connaît la version du bagage, ses champs retrouvent leur place (sans jamais remplacer un champ présent) et le bagage disparaît.
+function saveDeballe(s) {
+  const p = s.plus; if (!saveObjet(p) || !Number.isFinite(+p.v) || +p.v > SAVE_V) return s;
+  const r = Object.assign({}, saveObjet(p.haut) ? p.haut : {}, s); delete r.plus;
+  if (saveObjet(p.agr)) r.agr = Object.assign({}, p.agr, saveObjet(s.agr) ? s.agr : {});
+  return r;
+}
 // Remet une sauvegarde dans la forme attendue ; écarte tout ce qui est invalide au lieu de planter.
 function migrate(s) {
   if (!s || typeof s !== 'object') return null;
+  s = saveDeballe(s);
   const n = fresh(), fin = (x, d) => Number.isFinite(+x) && +x >= 0 ? +x : d;
   for (const k of ['seve', 'rec', 'emerv', 'total', 'time', 'life', 'humus', 'humusAll', 'terreau', 'runs', 'pestT', 'rainT']) n[k] = fin(s[k], 0);
   for (const id in s.bought || {}) if (byId[id] && byId[id].kind === 'plante') n.bought[id] = Math.min(CAP, Math.floor(fin(s.bought[id], 0)));
@@ -35,6 +68,7 @@ function migrate(s) {
   n.tipT = Math.min(TIP.time, fin(s.tipT, 0)); n.tipA = Math.min(3, Math.floor(fin(s.tipA, 0)));
   for (const b in s.deg || {}) if (ORDER.includes(b)) n.deg[b] = { left: s.deg[b] && Number.isFinite(s.deg[b].left) && s.deg[b].left >= 0 ? s.deg[b].left : null };
   n.agr = agrMigre(s.agr, n);
+  n.plus = savePlus(s);
   n.t = fin(s.t, 0);
   return n;
 }
@@ -50,7 +84,8 @@ function agrMigre(a, n) {
   r.t = fin(a.t, 0); r.cyc = fin(a.cyc, 0); r.dur = fin(a.dur, 0);
   // Note du pays et horloge du domaine : absentes d'une sauvegarde plus ancienne, elles gardent leur valeur de départ (pas de note, hameau non accueilli, horloge à l'arrêt).
   r.pays = a.pays == null || !Number.isFinite(+a.pays) || +a.pays < 0 ? null : note(a.pays);
-  r.accueil = a.accueil === 1 ? 1 : 0; r.h = fin(a.h, 0); r.h0 = Math.min(fin(a.h0, 0), r.h);
+  // Le temps du domaine est borné (AGR.hMax) : une valeur énorme figeait la page à chaque ouverture (agrSousPas ne pouvait plus avancer).
+  r.accueil = a.accueil === 1 ? 1 : 0; r.h = agrBorne(fin(a.h, 0)); r.h0 = Math.min(fin(a.h0, 0), r.h);
   const M = a.m && typeof a.m === 'object' ? a.m : {}, H = a.mem && typeof a.mem === 'object' ? a.mem : {};
   for (const b of n.unl) {
     const m = M[b] && typeof M[b] === 'object' ? M[b] : {}, ouv = fin(m.ouv, 0);
@@ -64,7 +99,43 @@ function agrMigre(a, n) {
 }
 let lastSave = null;
 let noSave = false; // posé juste avant un rechargement voulu, pour qu'aucune sauvegarde n'écrase l'état choisi
-function saveLocal() { if (noSave) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot())); lastSave = new Date(); } catch (e) { /* stockage indisponible : la partie continue */ } }
+let sauveKo = false;    // le dernier enregistrement a échoué (stockage plein ou refusé) : le joueur est prévenu une fois par panne
+let sauveAutre = false; // un autre onglet a enregistré cette partie pendant que celui-ci était en arrière-plan : celui-ci n'enregistre plus
+let sauveDit = false;   // l'avertissement « deux onglets » a déjà été donné
+function saveLocal() {
+  if (noSave || sauveAutre) return;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot())); lastSave = new Date(); sauveKo = false; }
+  catch (e) {
+    // stockage indisponible : la partie continue, et le joueur l'apprend (une fois, pas à chaque essai)
+    if (!sauveKo) { sauveKo = true; toast('Sauvegarde impossible', 'Le stockage de ce navigateur est plein ou refusé. La partie continue, mais ce que tu fais maintenant ne sera pas retrouvé au prochain chargement.', 'Compris', null); }
+  }
+}
+// Deux onglets sur la même partie : chacun enregistre son propre état, et le dernier qui écrit l'emporte.
+// L'onglet en arrière-plan qui voit l'autre enregistrer cesse d'écrire (il écraserait les achats faits ailleurs) et se recharge quand on y
+// revient : il reprend alors la partie la plus récente. Un onglet visible, lui, continue d'enregistrer et prévient une fois.
+const ONGLET_KEY = 'sylve-onglet-repris';
+function ongletsDire() {
+  if (sauveDit) return;
+  sauveDit = true;
+  toast('Sylve est ouvert dans un autre onglet', 'Les deux onglets enregistrent la même partie : le dernier qui enregistre l’emporte, et des achats peuvent se perdre. Ferme l’un des deux.', 'Compris', null);
+}
+function autreOnglet(e) {
+  if (e.key !== SAVE_KEY || e.newValue == null || noSave) return;
+  if (document.hidden) { sauveAutre = true; return; }
+  if (!sauveAutre) ongletsDire();
+}
+// Avancement d'une partie : nombre de cycles, puis sève récoltée en tout. Sert seulement à ne pas reprendre une sauvegarde en retard.
+const sauveAvance = x => [Math.floor(+x.runs || 0), (+x.life || 0) + (+x.total || 0)];
+function ongletRevenu() {
+  if (document.hidden || !sauveAutre || noSave) return;
+  // La sauvegarde écrite par l'autre onglet n'est reprise que si elle est au moins aussi avancée que cette partie (au millième près : les deux
+  // onglets récoltent en même temps). Sinon l'autre onglet est en retard (onglet oublié, ancien code) : celui-ci garde la main et prévient.
+  let s = null; try { s = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { /* illisible */ }
+  const a = s && typeof s === 'object' ? sauveAvance(s) : null, b = sauveAvance(G);
+  if (!a || a[0] < b[0] || (a[0] === b[0] && a[1] < b[1] * .999)) { sauveAutre = false; ongletsDire(); saveLocal(); return; }
+  noSave = true; try { sessionStorage.setItem(ONGLET_KEY, '1'); } catch (e) { /* rien */ }
+  location.reload();
+}
 function loadLocal() {
   let raw = null;
   try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { return null; }
@@ -78,6 +149,10 @@ function loadLocal() {
 // Appelé par start(), une fois la partie chargée : une sauvegarde plus tôt écraserait la partie par une partie neuve.
 function lancerSauvegarde() {
   setInterval(saveLocal, 10000);
-  addEventListener('visibilitychange', () => { if (document.hidden) saveLocal(); });
+  addEventListener('visibilitychange', () => { if (document.hidden) saveLocal(); else ongletRevenu(); });
   addEventListener('pagehide', saveLocal);
+  addEventListener('storage', autreOnglet);
+  let repris = false; try { repris = !!sessionStorage.getItem(ONGLET_KEY); sessionStorage.removeItem(ONGLET_KEY); } catch (e) { /* rien */ }
+  if (repris) setTimeout(() => toast('Partie mise à jour', 'Elle avait avancé dans un autre onglet : celui-ci a repris la sauvegarde la plus récente.', 'Compris', null), 1200);
+  if (G.plus) setTimeout(() => toast('Version plus récente', 'Cette partie vient d’une version plus récente du jeu. Tu peux continuer : ce que cette version ne connaît pas est conservé tel quel. Recharger la page peut suffire à retrouver la version à jour.', 'Compris', null), 1600);
 }

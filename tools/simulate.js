@@ -2,7 +2,10 @@
 // Sylve : simulation d'équilibrage.
 // Joue une partie « raisonnable » seconde par seconde et affiche quand chaque milieu se débloque,
 // et l'écart entre deux décisions significatives. Un chantier se lance dès que la sève totale atteint son seuil : il ne coûte rien.
-// Utilisation : node tools/simulate.js [heures_max]
+// Utilisation : node tools/simulate.js [heures_max] [--controle]
+//   --controle : après l'affichage habituel, sort en erreur (code 1) si l'ouverture des premiers milieux sort de sa fourchette
+//                (voir FOURCHETTES plus bas). C'est ce que lance la chaîne automatique : un changement de règle qui déplace
+//                l'équilibrage ne passe plus en silence. Sans l'option, rien ne change : même sortie, code 0.
 // Elle lit les mêmes règles que le jeu (js/data.js et js/economy.js).
 'use strict';
 global.window = globalThis;
@@ -11,7 +14,14 @@ require('../js/economy.js');
 const D = window.SYLVE, E = window.SYLVE_ECO;
 const ORDER = D.biomes.map(b => b.id);
 const all = D.plantes.map(p => ({ ...p, kind: 'plante' })).concat(D.animaux.map(a => ({ ...a, kind: 'animal' })));
-const maxH = +(process.argv[2] || 12);
+const ARGS = process.argv.slice(2), CONTROLE = ARGS.includes('--controle');
+const maxH = +(ARGS.find(a => !a.startsWith('--')) || 12);
+// Fourchettes du contrôle : secondes de jeu simulées jusqu'à l'ouverture de chaque milieu, [minimum, maximum].
+// Elles sont larges, de 0,6 à 1,5 fois la valeur mesurée le 29 décembre 2026 (prairie 223 s, mare 1 049 s, bocage 4 312 s, forêt 8 900 s,
+// ripisylve 18 524 s) : elles laissent passer un réglage fin, pas un milieu deux fois plus long ou deux fois plus court à atteindre.
+// Après un changement d'équilibrage VOULU, relever les nouvelles durées (sortie de cet outil) et recaler ces fourchettes dans le même commit.
+const MESURE = { prairie: 223, mare: 1049, bocage: 4312, foret: 8900, ripisylve: 18524 };
+const FOURCHETTES = {}; for (const b in MESURE) FOURCHETTES[b] = [Math.round(MESURE[b] * .6), Math.round(MESURE[b] * 1.5)];
 
 const bought = {}, open = new Set(['friche']);
 let seve = 0, rec = 0, total = 0, proj = null, t = 0, buys = 0, lastMeaning = 0;
@@ -72,4 +82,19 @@ const g30 = mgaps.filter(g => g[1] < 1800).map(g => g[0]).sort((a, b) => a - b);
 console.log(`\nDécisions significatives (palier, +2 % de production, chantier) dans les 30 premières min : ${g30.length}, écart médian ${g30.length ? g30[g30.length >> 1] : '—'} s`);
 console.log(`Plus longue attente sans décision : ${fmt(Math.max(0, ...mgaps.map(g => g[0])))}`);
 console.log(`Production finale : ${Math.round(rates().S * 60).toLocaleString('fr-FR')} sève/min\n`);
+
+if (CONTROLE) {
+  const fautes = [], nom = b => D.biomes.find(x => x.id === b).nom;
+  for (const b in FOURCHETTES) {
+    const l = log.find(x => x[0] === b), [min, max] = FOURCHETTES[b];
+    if (!l) fautes.push(`${nom(b)} : jamais atteint en ${maxH} h (attendu entre ${fmt(min)} et ${fmt(max)})`);
+    else if (l[1] < min || l[1] > max) fautes.push(`${nom(b)} : atteint après ${fmt(l[1])}, hors de la fourchette ${fmt(min)} à ${fmt(max)}`);
+  }
+  if (fautes.length) {
+    console.error('CONTRÔLE DE L’ÉQUILIBRAGE : ÉCHEC\n  ' + fautes.join('\n  ') +
+      '\n\nSi l’équilibrage a changé exprès : recaler MESURE dans tools/simulate.js sur les nouvelles durées, dans le même commit.');
+    process.exit(1);
+  }
+  console.log(`Contrôle de l'équilibrage : ${Object.keys(FOURCHETTES).length} milieux ouverts dans leur fourchette (de 0,6 à 1,5 fois la durée de référence).\n`);
+}
 }

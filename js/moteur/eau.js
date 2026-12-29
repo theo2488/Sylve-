@@ -16,14 +16,19 @@
       return normalize( vec3( -( hx - h0 ) / e * force, 1., -( hz - h0 ) / e * force ) );
     }`;
   // Usure de l'eau : uUsure.x = verdissement (algues, eau opaque, reflet qui s'éteint), uUsure.y = trouble (terre en suspension, vase au bord).
-  // À zéro, l'eau est exactement celle d'avant. Le film d'algues ne dépend pas du temps : rien ne bouge en plus.
+  // Tout ce code est derrière « #ifdef USURE », posé sur le matériau par E.usure seulement quand l'eau est usée : en bon état, le shader
+  // est mot pour mot celui d'avant et ne paie rien (ni le film d'algues de eauUsee, ni la vase au bord du plan d'eau : deux bruits).
+  // Le film d'algues ne dépend pas du temps : rien ne bouge en plus.
   const USURE = `
+    #ifdef USURE
     uniform vec2 uUsure;
-    vec3 eauUsee( vec3 corps, vec2 p, float nuit ){
+    vec3 eauUsee( vec3 corps, vec2 p, float nuit, vec2 us ){
       float film = smoothstep( .38, .7, fbm3( p * 1.9 + 4. ) );
-      corps = mix( corps, mix( vec3( .105, .21, .035 ), vec3( .21, .34, .06 ), film ) * nuit, uUsure.x * .94 );
-      return mix( corps, mix( vec3( .30, .215, .115 ), vec3( .40, .30, .17 ), film ) * nuit, uUsure.y * .95 );
-    }`;
+      corps = mix( corps, mix( vec3( .105, .21, .035 ), vec3( .21, .34, .06 ), film ) * nuit, us.x * .94 );
+      return mix( corps, mix( vec3( .30, .215, .115 ), vec3( .40, .30, .17 ), film ) * nuit, us.y * .95 );
+    }
+    #endif
+    `;
   const FS_PLAN = () => 'varying vec3 vW; uniform sampler2D tH; uniform sampler2D tMir; uniform mat4 uMirM; uniform float uMir; uniform float uEau; uniform vec3 uOrigine; uniform vec4 uBoite; uniform vec3 uCentre; uniform float uMonte;' + G.GLSL.CIEL + ONDES + USURE + `
     float n2( vec2 p ){ return sin( p.x * .7 + sin( p.y * .5 ) * 1.3 ) * .5 + sin( p.y * .9 + p.x * .3 ) * .35 + sin( ( p.x + p.y ) * 1.7 ) * .12; }
     void main(){
@@ -55,12 +60,19 @@
         vec3 corps = mix( vec3( .10, .13, .07 ), vec3( .03, .068, .062 ), smoothstep( 0., .8, prof ) ) * ( 1. - uNuit * .7 );
         float bord = smoothstep( 0., .035, prof ) * smoothstep( uCentre.z, uCentre.z - .5, length( dC * vec2( .8, 1. ) ) );
       #endif
-      float use = max( uUsure.x, uUsure.y ), terne = 1. - max( uUsure.x * .8, uUsure.y * .93 );
-      corps = eauUsee( corps, L.xz, 1. - uNuit * .7 ); opa = mix( opa, 1., min( 1., use * 1.5 ) ); F *= terne;
-      // eau trouble : la vase affleure au bord, la rive avance
-      corps = mix( corps, vec3( .38, .31, .20 ) * ( 1. - uNuit * .7 ), uUsure.y * ( 1. - smoothstep( .03, .34, prof + ( fbm3( L.xz * 2.3 ) - .5 ) * .22 ) ) );
+      #ifdef USURE
+        float use = max( uUsure.x, uUsure.y ), terne = 1. - max( uUsure.x * .8, uUsure.y * .93 );
+        corps = eauUsee( corps, L.xz, 1. - uNuit * .7, uUsure ); opa = mix( opa, 1., min( 1., use * 1.5 ) );
+        // eau trouble : la vase affleure au bord, la rive avance (second bruit, seulement si l'eau est trouble)
+        if( uUsure.y > 0. ) corps = mix( corps, vec3( .38, .31, .20 ) * ( 1. - uNuit * .7 ), uUsure.y * ( 1. - smoothstep( .03, .34, prof + ( fbm3( L.xz * 2.3 ) - .5 ) * .22 ) ) );
+        F *= terne;
+      #endif
       vec3 col = mix( corps, refl, F );
-      col += mix( vec3( 1., .86, .62 ), vec3( .6, .7, 1. ), uNuit ) * pow( max( dot( R, uSoleilDir ), 0. ), 420. ) * mix( 18., 4., uNuit ) * terne;
+      #ifdef USURE
+        col += mix( vec3( 1., .86, .62 ), vec3( .6, .7, 1. ), uNuit ) * pow( max( dot( R, uSoleilDir ), 0. ), 420. ) * mix( 18., 4., uNuit ) * terne;
+      #else
+        col += mix( vec3( 1., .86, .62 ), vec3( .6, .7, 1. ), uNuit ) * pow( max( dot( R, uSoleilDir ), 0. ), 420. ) * mix( 18., 4., uNuit );
+      #endif
       float a = mix( opa * .93, 1., F ) * bord;
       col = mix( col, vec3( .62, .58, .47 ) * ( 1. - uNuit * .7 ), lis * .55 ); a = max( a, lis * .4 * bord );
       gl_FragColor = vec4( col, a );
@@ -82,15 +94,29 @@
       float F = .03 + .97 * pow( 1. - max( dot( N, V ), 0. ), 5. );
       vec3 R = reflect( -V, N ); R.y = abs( R.y );
       vec3 corps = mix( vec3( .10, .14, .10 ), vec3( .035, .07, .065 ), smoothstep( .9, .2, c ) ) * ( 1. - uNuit * .7 );
-      float use = max( uUsure.x, uUsure.y ), terne = 1. - max( uUsure.x * .8, uUsure.y * .93 );
-      corps = eauUsee( corps, vec2( vR.y * 1.2, s * .8 ), 1. - uNuit * .7 ); F *= terne;
+      #ifdef USURE
+        // à l'embouchure, l'usure s'efface : la rivière rejoint l'étang sans y dessiner un rectangle opaque
+        vec2 us = uUsure * ( 1. - smoothstep( .8, .98, vR.x ) );
+        float use = max( us.x, us.y ), terne = 1. - max( us.x * .8, us.y * .93 );
+        corps = eauUsee( corps, vec2( vR.y * 1.2, s * .8 ), 1. - uNuit * .7, us );
+        F *= terne;
+      #endif
       vec3 col = mix( corps, ciel( R, 0. ), F );
-      col += mix( vec3( 1., .86, .62 ), vec3( .6, .7, 1. ), uNuit ) * pow( max( dot( R, uSoleilDir ), 0. ), 300. ) * mix( 12., 3., uNuit ) * terne;
+      #ifdef USURE
+        col += mix( vec3( 1., .86, .62 ), vec3( .6, .7, 1. ), uNuit ) * pow( max( dot( R, uSoleilDir ), 0. ), 300. ) * mix( 12., 3., uNuit ) * terne;
+      #else
+        col += mix( vec3( 1., .86, .62 ), vec3( .6, .7, 1. ), uNuit ) * pow( max( dot( R, uSoleilDir ), 0. ), 300. ) * mix( 12., 3., uNuit );
+      #endif
       float ecume = smoothstep( .6, .82, fbm3( vec2( vR.y * 3.5, s * 2.6 - uTemps * 1.3 ) ) ) * ( .25 + .75 * smoothstep( .35, .95, c ) );
       float tete = ( 1. - smoothstep( .15, .8, df ) ) * ( .55 + .45 * fbm3( vec2( vR.y * 5., s * 4. - uTemps * 2. ) ) ) * step( uAvance, 1.05 );
       ecume = max( ecume, tete );
-      col = mix( col, mix( vec3( 1.25, 1.25, 1.2 ), vec3( .62, .52, .36 ), uUsure.y ) * ( 1. - uNuit * .75 ), ecume * .42 + tete * .3 );
-      float a = mix( mix( .62, .97, use ), 1., max( F, ecume * .6 ) ) * smoothstep( 1., .82, c ) * smoothstep( 0., .12, df );
+      #ifdef USURE
+        col = mix( col, mix( vec3( 1.25, 1.25, 1.2 ), vec3( .62, .52, .36 ), us.y ) * ( 1. - uNuit * .75 ), ecume * .42 + tete * .3 );
+        float a = mix( mix( .62, .97, use ), 1., max( F, ecume * .6 ) ) * smoothstep( 1., .82, c ) * smoothstep( 0., .12, df );
+      #else
+        col = mix( col, vec3( 1.25, 1.25, 1.2 ) * ( 1. - uNuit * .75 ), ecume * .42 + tete * .3 );
+        float a = mix( .62, 1., max( F, ecume * .6 ) ) * smoothstep( 1., .82, c ) * smoothstep( 0., .12, df );
+      #endif
       gl_FragColor = vec4( col, a );
       #include <tonemapping_fragment>
       #include <encodings_fragment>
@@ -166,7 +192,14 @@
       };
 
       // Usure d'un plan d'eau ('mare', 'riviere' ou 'tourbe') : deux uniformes, aucun triangle. Sans effet si ce monde n'a pas cette eau.
-      E.usure = function (quoi, vert, trouble) { const m = E[quoi]; if (m) m.material.uniforms.uUsure.value.set(clamp(vert || 0, 0, 1), clamp(trouble || 0, 0, 1)); };
+      // La variante « USURE » du shader n'est compilée et utilisée que tant que cette eau est usée.
+      E.usure = function (quoi, vert, trouble) {
+        const m = E[quoi]; if (!m) return;
+        vert = clamp(vert || 0, 0, 1); trouble = clamp(trouble || 0, 0, 1);
+        m.material.uniforms.uUsure.value.set(vert, trouble); E.variante(quoi);
+      };
+      // choisit la variante du shader ; amorce = vrai : la pose déjà, avant que l'usure ne commence (l'image ne change pas)
+      E.variante = function (quoi, amorce) { const m = E[quoi]; if (!m) return; const v = m.material.uniforms.uUsure.value; G.outils.variante(m.material, 'USURE', amorce || v.x > 0 || v.y > 0); };
 
       // reflet plan de la mare : la scène vue par une caméra miroir, limitée aux objets de la couche 1
       const plan = new T.Plane(new T.Vector3(0, 1, 0), 0), _up = new T.Vector3(), _c = new T.Vector3(), _w = new T.Vector3();

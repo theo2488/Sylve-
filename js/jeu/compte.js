@@ -206,14 +206,16 @@ async function pullCloud() {
   try { r = await Cloud.load(); } catch (e) { console.warn(e); return; }
   const cs = r && r.state ? migrate(r.state) : null;
   const foreign = G.uid && G.uid !== u.id, differ = cs && Math.abs(score(cs) - score(G)) > 1;
+  // un hameau en ligne, absent d'ici ou nettement plus avancé (plus d'une saison), ne s'efface jamais sans le demander
+  const domPlus = cs && cs.agr.accueil && (!G.agr.accueil || (cs.agr.h || 0) > (G.agr.h || 0) + window.SYLVE_ECO.SEASON_T);
   // même compte, et cet appareil est en avance : la copie en ligne est seulement un peu ancienne, on la met à jour sans déranger
-  if (cs && !foreign && G.uid === u.id && score(cs) <= score(G)) { pushCloud(); return; }
-  if ((cs && (differ || foreign)) || (!cs && foreign && score(G) > 50)) { cloudHold = true; askChoice(cs, foreign); return; }
+  if (cs && !foreign && G.uid === u.id && score(cs) <= score(G) && !domPlus) { pushCloud(); return; }
+  if ((cs && (differ || foreign || domPlus)) || (!cs && foreign && score(G) > 50)) { cloudHold = true; askChoice(cs, foreign); return; }
   pushCloud();
 }
 // Deux parties existent : le joueur choisit, rien ne se recharge sans lui.
 function askChoice(cs, foreign) {
-  const d = $('choice'), sum = s => `${big(score(s))} sève récoltée en tout, ${s.unl.length} milieu${s.unl.length > 1 ? 'x' : ''} sur ${ORDER.length}`;
+  const d = $('choice'), sum = s => `${big(score(s))} sève récoltée en tout, ${s.unl.length} milieu${s.unl.length > 1 ? 'x' : ''} sur ${ORDER.length}${s.agr && s.agr.accueil && s.agr.dom ? `, hameau de niveau ${s.agr.dom.niv}, année ${agrHorloge(s.agr.h || 0).an}` : ''}`;
   $('chTxt').textContent = foreign ? 'Cette partie a été jouée avec un autre compte.' : 'Ton compte contient une autre partie que celle de cet appareil.';
   $('chDev').textContent = 'Sur cet appareil : ' + sum(G);
   $('chCloud').textContent = cs ? 'Sur ton compte : ' + sum(cs) : 'Sur ton compte : aucune partie';

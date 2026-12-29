@@ -96,7 +96,10 @@ function agrMigre(a, n) {
     r.mem[b] = { m: note(x.m), an: Math.floor(fin(x.an, 0)), prov: x.prov === 1 || x.prov === 2 ? x.prov : 0, n: x.n == null || !Number.isFinite(+x.n) || +x.n < 0 ? null : note(x.n) };
   }
   // Domaine : contrôlé champ par champ par domRepare() (js/economy.js). Hameau accueilli sans domaine lisible : un domaine neuf, pas une partie perdue.
-  if (r.accueil || saveObjet(a.dom)) r.dom = window.SYLVE_ECO.domRepare(a.dom, r.mem, n.mode, r.h);
+  if (r.accueil || saveObjet(a.dom)) {
+    try { r.dom = window.SYLVE_ECO.domRepare(a.dom, r.mem, n.mode, r.h); }
+    catch (e) { console.warn('Sylve : domaine illisible, il repart de zéro ; le reste de la partie est gardé.', e); r.dom = window.SYLVE_ECO.domRepare(null, r.mem, n.mode, r.h); }
+  }
   return r;
 }
 let lastSave = null;

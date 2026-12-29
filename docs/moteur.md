@@ -36,9 +36,10 @@ Style « naturaliste réaliste », lumière cinématographique claire et dorée.
 | `chantiers.js`, `orogenese.js`, `ambiance.js` | Une mise en scène chacun ; se chargent après `effets.js` et s'y inscrivent |
 | `signes.js` | Pluie, essaim, halo |
 | `agraire.js` | Pratiques agricoles de la friche, de la prairie et de la mare : motif des cultures, objets, bétail, engins (`SylveScene.pratique`, `SylveScene.geste`) |
+| `agraire-eau.js` | Pratiques agricoles de la tourbière, du marais saumâtre et de la montagne ; se charge après `agraire.js`, dont il enveloppe la façade |
 | `scene3.js` | Placement, caméra, sélection, boucle, et la façade `SylveScene` utilisée par le jeu |
 
-Pages d'essai : `essais/flore.html` (présentoir des plantes), `essais/effets.html` (animaux, chantiers, orogenèse) et `essais/etats.html` (états des milieux : un curseur par milieu et par composante, les trois qualités, « moins d'animations », la saison, la visite d'un milieu, les mesures), et `essais/pratiques.html` (pratiques agricoles : méthode, emprise, saison, bétail, aménagements, usure, gestes). Elles ne sont pas mises en ligne.
+Pages d'essai : `essais/flore.html` (présentoir des plantes), `essais/effets.html` (animaux, chantiers, orogenèse) et `essais/etats.html` (états des milieux : un curseur par milieu et par composante, les trois qualités, « moins d'animations », la saison, la visite d'un milieu, les mesures), et `essais/pratiques.html` (pratiques agricoles : méthode, emprise, saison, bétail, aménagements, usure, gestes) avec sa sœur `essais/pratiques-eau.html` (tourbière, marais, montagne). Elles ne sont pas mises en ligne.
 
 **Vocabulaire** : dans le code, le monde principal garde l'identifiant interne `'ile'`. Il désigne la parcelle dans son paysage. `terrain.rive(x, z)` donne l'avancée vers l'étang : 0 au centre, 6 à l'entrée du marais, 11 en eau libre.
 
@@ -227,3 +228,47 @@ SylveScene.geste(milieu, nom)       // -> true si l'animation part ; elle s'arr�
 La première pratique posée fait compiler les variantes du sol, des herbacées et de la composition, puis les matériaux des objets et du bétail : à faire sous l'écran de chargement (`net: true`) quand la partie en porte déjà une. Une variante de plus de `CULT` ou une nouvelle méthode ne coûte rien en triangles.
 
 **Limites** : les animaux sauvages gardent leurs perchoirs de départ (un papillon peut se poser au-dessus d'une fleur rapetissée) ; les objets ne se reflètent pas dans la mare ; les rochers de la friche restent dans les champs. `SylveGfx.debug.agraire()` rend l'état affiché, la part cultivée et le nombre de bêtes.
+
+## Pratiques agricoles de la tourbière, du marais et de la montagne : `agraire-eau.js` (29 décembre 2026)
+
+Même façade, mêmes états, mêmes règles que la section précédente : `SylveScene.pratique(milieu, etat)` et `SylveScene.geste(milieu, nom)`. **Aucune ligne de `scene3.js` ne change** : le fichier enveloppe `G.agraire`. La scène parle à un seul objet (`r.agr`), qui crée au besoin les terres (`agraire.js`) et les eaux (ce fichier) et leur répartit les appels selon le milieu. `SylveScene.pratique` rend maintenant `true` pour six milieux.
+
+```js
+SylveScene.pratique('tourbiere' | 'marais' | 'montagne', { methode, emprise, saison, betail, amenagements, net })   // ou null pour effacer
+//   methode : '<milieu>-trad', '<milieu>-int', '<milieu>-agro' ; null : seuls les aménagements se montrent
+//   amenagements : ['fosses'] (tourbière), ['recul'] (marais), ['chiens', 'reboisement'] (montagne) ; mêmes clés que les fiches
+SylveScene.geste(milieu, nom)   // false si la méthode ou la saison ne convient pas
+//   tourbiere : 'drainage' (int), 'roseau' (agro, saison 3) ; marais : 'digue' (int), 'repli' (trad, agro) ; montagne : 'montee' (saison 1), 'descente' (saison 2)
+```
+
+| Milieu | Traditionnelle | Intensive | Agroécologique |
+|---|---|---|---|
+| Tourbière | tranchées d'extraction, front de taille, briques qui sèchent l'été et l'automne ; tranchées noyées l'hiver | fossés droits, rangs sur sol noir, une bande en pâture, quelques vaches ; l'eau de la tourbière baisse | bandes de roseau, de massette et de sphaigne séparées par des rigoles pleines ; roseau coupé et botté l'hiver |
+| Marais | brebis sur l'herbu ras, clôture côté terre, abri de repli | digue de mer, portes à clapet, champs de céréales entre des fossés | petit troupeau dans un secteur sur quatre, filets mobiles, herbe haute ailleurs |
+| Montagne | troupeau groupé près d'une cabane, deux chiens de conduite | grand troupeau dispersé, sentes le long des courbes de niveau, plages de terre nue | quatre quartiers de hauteurs différentes, fils, cabane, abreuvoir |
+
+| Aménagement | Ce qui se voit |
+|---|---|
+| `fosses` | barrages de planches dans les fossés ou les tranchées, eau haute derrière, nappe remontée ; sans méthode, les anciens fossés seuls |
+| `recul` | digue neuve plus haut dans les terres, restes bas et ouverts de l'ancienne, herbe salée et salicorne entre les deux ; le polder ne garde que l'intérieur |
+| `chiens` | parc de filets et, l'été, deux chiens clairs |
+| `reboisement` | jeunes conifères sur les courbes de niveau et petits barrages de rondins ; ce versant sort du pâturage |
+
+- **Places** : aucune coordonnée n'est écrite. Une grille lit `biomeAt`, `sdBox`, `rive`, `dChenal`, `height` ; la digue suit une ligne d'égale avancée vers l'étang, la cabane et le parc cherchent le replat le plus doux. Essayé avec `G.ECH` à 1,4 et à 2 (et `g.hm`, hauteur de la montagne agrandie, absent = 1). La distance au bord est lissée : les parcelles n'ont pas de marches d'escalier.
+- **Montagne** : l'alpage est peint sur le bas du versant, par-dessus la roche, jusqu'à une altitude fixe du plan ; les sapins du joueur y sont dessinés petits (ni retirés ni déplacés). Rien ne s'y montre tant que `terrain.mtK` est sous 1 ou que l'orogenèse est en scène. Le troupeau n'est là qu'en saison 1.
+- **Bêtes** : modèles de `agraire.js` (`G.agraire.formes`), matériaux recopiés avec un attribut de plus, `iS`, la pente sous la bête : le corps reste presque d'aplomb et chaque patte va jusqu'au sol. `libre` écarte l'eau, les gouilles, les chenaux, les fossés, les digues, le chemin, les rochers, les fortes pentes, les sapins, les objets et les filets.
+- **Gestes à pied** (`montee`, `descente`, `repli`) : pas d'engin ; les bêtes suivent en file un chemin calculé de proche en proche sur la grille. Elles peuvent alors se serrer et passer entre les jeunes arbres.
+- **Dessin** : un seul maillage pour les objets des trois milieux (attributs `aBase` et `aX` = milieu et eau ; les plans d'eau ont une rugosité faible), un index réduit pour leurs ombres, un maillage bref pour ce qui s'en va. L'ombre d'une bête est une forme de 56 triangles au plus.
+- **Sol** : second motif, dans la variante `AGREAU`, lue seulement à l'intérieur de `AGRAIRE`. `r.eau.peatT` est réglé par la méthode de la tourbière et rendu à 1 quand la pratique est effacée.
+
+Coût mesuré, trois milieux ensemble, neuf milieux ouverts, 80 pieds par plante, au pire des saisons, aménagements compris :
+
+| Qualité | Triangles ajoutés (échelle 1,4 / 2) | Appels ajoutés | Plafond fixé |
+|---|---:|---:|---:|
+| 0 (et WebGL 1) | 3 976 / 4 158 | 3 ; 4 pendant une transition | 4 500 et 4 |
+| 1 | 10 328 / 11 488 | 6 ; 7 pendant une transition | 18 000 et 9 |
+| 2 | 11 936 / 12 972 | 6 ; 7 pendant une transition | 18 000 et 9 |
+
+Un engin ajoute 1 appel en qualité 0 et 2 au-dessus. Sans pratique, l'image et les comptages sont identiques à ceux d'avant, y compris après une pratique posée puis effacée.
+
+**Limites** : un geste d'ici et un geste d'`agraire.js` peuvent jouer en même temps (deux engins). La marée ne monte pas pendant le repli. Les objets ne se reflètent pas dans la mare. `agraire-eau.js` dépend de `G.agraire.formes` (`vache`, `mouton`, `engin('pelle')`), de leurs attributs `aM` et `aOs`, et de `G.agraireSol`.

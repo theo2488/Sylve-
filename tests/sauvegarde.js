@@ -587,7 +587,7 @@ const taille = () => avec(partieAvancee(C, false), true, async j => {
     catch (e) { rate++; console.error(`ÉCHEC  : ${nom} : ${e.message}` + (e.lignes ? e.lignes.slice(0, 40).map(x => '\n    ' + x).join('') + (e.lignes.length > 40 ? `\n    … et ${e.lignes.length - 40} autre(s)` : '') : '')); }
   };
   try {
-    await new Promise(f => serveur.listen(0, f));
+    await new Promise(f => serveur.listen(+process.env.PORT || 0, f));
     url = 'http://localhost:' + serveur.address().port;
     nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
     // Partie neuve : donne les catalogues et les valeurs par défaut. Sans elle, aucun autre cas n'a de sens.

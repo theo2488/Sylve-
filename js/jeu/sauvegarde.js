@@ -4,8 +4,10 @@
 
 // ---------- sauvegarde locale ----------
 const SAVE_KEY = 'sylve-save-v1';
-const SAVE_V = 4; // 4 (29 déc. 2026) : le hameau peut être accueilli, agr.dom porte le domaine. Une partie en version 3 se lit telle quelle (agr.dom absent : null).
-const snapshot = () => Object.assign({}, G, { v: SAVE_V, t: Date.now() });
+// 5 : la même, quand DOMAINE.version vaut 2 (js/economy.js). agr.dom reste alors un domaine que la version 4 sait lire, et agr.suite porte le reste (domSepare).
+const SAVE_V = window.SYLVE_ECO.DOMAINE.version > 1 ? 5 : 4; // 4 (29 déc. 2026) : le hameau peut être accueilli, agr.dom porte le domaine. Une partie en version 3 se lit telle quelle (agr.dom absent : null).
+const snapshot = () => Object.assign({}, G, { v: SAVE_V, t: Date.now() }, SAVE_V > 4 ? { agr: saveAgr(G.agr) } : {});
+const saveAgr = a => { const x = window.SYLVE_ECO.domSepare(a.dom), r = Object.assign({}, a, { dom: x.dom }); if (x.suite) r.suite = x.suite; else delete r.suite; return r; };
 // ---------- sauvegarde d'une version plus récente (retour à un ancien code, onglet resté ouvert pendant une mise à jour) ----------
 // Une sauvegarde dont le numéro « v » dépasse SAVE_V a été écrite par un code plus récent que celui-ci. Elle est CHARGÉE, jamais mise de côté
 // ni détruite : ce que ce code connaît est lu comme d'habitude, et ce qu'il ne connaît pas est gardé tel quel dans le « bagage » G.plus :
@@ -18,7 +20,8 @@ const SAVE_PLUS_MAX = 4000;
 const saveObjet = x => !!x && typeof x === 'object' && !Array.isArray(x);
 // Le bagage d'une sauvegarde brute s, ou null. Il réunit celui qu'elle porte déjà (s.plus) et, si elle vient d'une version plus récente, ses champs inconnus.
 function savePlus(s) {
-  const connus = fresh(), agrConnus = agrNeuf(), v = Number.isFinite(+s.v) ? +s.v : 0, p = saveObjet(s.plus) && Number.isFinite(+s.plus.v) && +s.plus.v > SAVE_V ? s.plus : null;
+  if (SAVE_V < 5 && +s.v === 5 && saveObjet(s.agr) && !s.agr.suite) s = Object.assign({}, s, { agr: saveAgr(s.agr) }); // écrite d'un bloc par le Renouveau de la version 5
+  const connus = fresh(), agrConnus = Object.assign(agrNeuf(), SAVE_V > 4 ? { suite: null } : {}), v = Number.isFinite(+s.v) ? +s.v : 0, p = saveObjet(s.plus) && Number.isFinite(+s.plus.v) && +s.plus.v > SAVE_V ? s.plus : null;
   if (!p && !(v > SAVE_V)) return null;
   const r = { v: Math.max(v, p ? +p.v : 0), haut: {}, agr: {} };
   if (p) { if (saveObjet(p.haut)) Object.assign(r.haut, p.haut); if (saveObjet(p.agr)) Object.assign(r.agr, p.agr); }
@@ -96,7 +99,7 @@ function agrMigre(a, n) {
     r.mem[b] = { m: note(x.m), an: Math.floor(fin(x.an, 0)), prov: x.prov === 1 || x.prov === 2 ? x.prov : 0, n: x.n == null || !Number.isFinite(+x.n) || +x.n < 0 ? null : note(x.n) };
   }
   // Domaine : contrôlé champ par champ par domRepare() (js/economy.js). Hameau accueilli sans domaine lisible : un domaine neuf, pas une partie perdue.
-  if (r.accueil || saveObjet(a.dom)) r.dom = window.SYLVE_ECO.domRepare(a.dom, r.mem, n.mode, r.h);
+  if (r.accueil || saveObjet(a.dom)) r.dom = window.SYLVE_ECO.domRepare(a.dom, r.mem, n.mode, r.h, a.suite);
   return r;
 }
 let lastSave = null;

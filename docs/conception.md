@@ -377,7 +377,7 @@ Trois autres fondations invisibles de la phase agraire. **Rien n'est affiché et
 
 ## Le domaine, version 1 : « Les premières terres » (29 déc. 2026)
 
-Le cœur de la phase agraire, sans son interface. Règles pures dans `js/economy.js` (`DOMAINE`, fonctions `dom…`), textes et faits sourcés dans `js/data.js` (`SYLVE.domaine`), façade pour l'interface dans `js/jeu/domaine.js` (aucun affichage).
+Le cœur de la phase agraire ; son interface est décrite dans la section suivante. Règles pures dans `js/economy.js` (`DOMAINE`, fonctions `dom…`), textes et faits sourcés dans `js/data.js` (`SYLVE.domaine`), façade pour l'interface dans `js/jeu/domaine.js` (aucun affichage).
 
 **Le principe.** Après un premier Renouveau, le joueur peut accueillir un hameau. Tant qu'il ne l'a pas fait, ou quand le domaine dort, tout vaut 1 : `tools/parite.js` le vérifie au bit près. Ensuite :
 
@@ -414,6 +414,20 @@ Le cœur de la phase agraire, sans son interface. Règles pures dans `js/economy
 **Mesures** (`node tools/domaine.js --controle` pour le domaine seul, `node tools/parties.js 5 --domaine` pour les parties entières, 29 décembre 2026). Valeur = Fertilité × facteur de sève, 1 sans domaine, années 7 à 12 : très bon héritage 2,30 (traditionnel), moyen 1,97, médiocre 1,63 (agroécologique), mauvais 1,38 (intensif). Rattrapé par des Renouveaux soignés, un mauvais héritage retrouve l'état « moyen » en 7 à 8 années. À 30 h de jeu, l'Humus cumulé est multiplié par 1,4 à 3,2 selon la conduite et l'héritage, et par 0,9 à 1,1 (le bruit) si l'on accueille sans rien installer.
 
 **Classement.** Besoin « âge » au pire : 7,4 × 10¹⁰ à 30 h, 1,4 × 10¹¹ à 60 h (plafond 10¹²) : tenu. Besoin « écart » : jusqu'à 1,8 × 10¹³ sur un seul envoi pour le profil « Petites pauses » (plafond 10¹³) : **dépassé** par une rencontre légendaire en fin de partie. L'envoi plafonné du jeu le rattrape en une à deux minutes (moins de 0,1 % des envois).
+
+## Le domaine, version 1 : l'interface (29 déc. 2026)
+
+Fichiers : `js/jeu/domaine-interface.js` (ouverture, essais, décisions, annonces), `js/jeu/domaine-interface-vues.js` (ce qui s'affiche), `css/domaine.css`. L'interface ne lit et n'écrit que par la façade `js/jeu/domaine.js`. Essai aux boutons : `node tests/domaine-interface.js`.
+
+- **Accueil.** Après un premier Renouveau, un bouton « Hameau » apparaît à côté de la saison ; un message le signale une seule fois. La carte dit ce qui change, ce qui ne change pas, et propose « Plus tard ». Avant le premier Renouveau, rien ne se voit.
+- **Panneau « Domaine »**, cinq rubriques : Suivi (alertes, situations, piliers), Hameau, Terres, Savoirs, Bilans.
+- **Deux écrans.** Gestion complète dès 900 × 600 px ; mode suivi en dessous, avec six grandeurs chiffrées au plus dans Suivi et Hameau. « Gestion complète » est offerte au pied du panneau et le choix est gardé sur l'appareil. « Changer de méthode » s'ouvre aussi depuis le mode suivi, pour le seul territoire affiché.
+- **Aucune décision sans aperçu** : le changement est d'abord à l'essai, avec maintenant et dans un an ; les baisses d'état passent en tête ; rien ne s'applique avant la confirmation. Deux exceptions, sans effet à prévoir : acquérir un savoir (il ne change rien tant qu'on ne choisit pas la méthode) et « Ne rien changer ». `domApercu` accepte pour cela `{ action }`, une décision du hameau telle que `domAgir` l'attend.
+- **Un milieu sous 1, ou qui va y passer, est toujours annoncé** : pastille dans les alertes, carte en tête du Suivi, message quand cela arrive.
+- **Faits et réglages.** Un fait ne s'affiche qu'avec sa source en lien ; `regle` et `sansSource` paraissent sous « Réglage du jeu ». Les trois familles ont le même aspect.
+- **Bilans.** Fertilité et ses causes, quatre dernières années, mémoire de chaque milieu avant et après un Renouveau fait maintenant. L'arbre des savoirs répète ces notes au-dessus du bouton du Renouveau, et dit qu'un milieu gardé mais pas replanté est noté bas.
+- **Gestes d'engins** (`pratiqueGeste`, `js/jeu/domaine.js`) : semis au printemps et moisson à l'automne sur la friche, fauche à l'automne sur la prairie (sauf pâturage tournant), curage quand il vient d'être fait. Toujours après l'envoi de `pratique` ; jamais au chargement, au retour d'une visite, après une absence, onglet caché ou en « moins d'animations ».
+- **Coût.** La prévision (`domGrandeur`) se refait à l'ouverture, après une action et une fois par minute de jeu ; entre-temps, l'horloge ne lit que `domResume`. Le panneau garde le focus, le défilement et les replis quand il se redessine, et attend si un doigt est posé ou un texte sélectionné.
 
 ## Aspect des milieux : un seul point d'envoi (29 déc. 2026)
 

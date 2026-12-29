@@ -24,7 +24,7 @@ function domSuivre(f) { domEcoutes.push(f); return () => { const i = domEcoutes.
 function domDire(e) { for (const f of domEcoutes.slice()) try { f(e); } catch (err) { console.warn(err); } }
 // Appelé par agrAvance() (js/jeu/renouveau.js) après chaque avance du domaine.
 function domEvenements(L, absent) {
-  if (absent) domAbsNote(L);
+  if (absent) { domAbsNote(L); pratiqueMuet = true; }
   for (const e of L) domDire(Object.assign({ absent: !!absent }, e));
   const D0 = domD(), pas = Math.floor(G.agr.h / DOMX.pas); if (!D0 || pas === domVuPas) return;
   domVuPas = pas; const g = ECO.domGrandeurs(G.agr, domCtx()), avant = domEtats; domEtats = domEtats || {};
@@ -101,10 +101,11 @@ function domCauses(cle) {
   if (k === 'etat') { const m = d.mil[b]; return [['sol', m.sol], ['aux', m.aux], ['eau', m.eau]].map(x => ({ nom: DOMT.jauges[x[0]].nom, v: x[1], unite: 'points' })).concat([{ nom: DOMT.jauges.terre.nom, v: 100 - Math.max(m.ph, m.te), unite: 'points' }], b === 'mare' ? [{ nom: DOMT.jauges.azote.nom, v: 100 - m.az, unite: 'points' }] : []).sort((x, y) => x.v - y.v); }
   const c = ECO.domCibles(A, C, b, T)[k]; return c ? tri(Object.keys(c).filter(n => n !== 'cible').map(n => ({ nom: n === 'socle' && k === 'pay' ? 'Base' : N0[n], v: c[n], unite: 'points' }))) : [];
 }
-// Aperçu avant validation. a : un changement, sous la forme de domRegler ({ b, methode, crans, jachere }) ou { b, amenagement }.
+// Aperçu avant validation. a : un changement, sous la forme de domRegler ({ b, methode, crans, jachere }) ou { b, amenagement }, ou { action } :
+// une décision du hameau telle que domAgir() l'attend ({ t: 'monter' | 'descendre' | 'dormir' | 'reveiller' }, { t: 'repondre', id, ap }).
 // Rend { ok, maintenant: { avant, apres }, dansUnAn: { sans, avec }, changements: [{ cle, nom, sans, avec, etatSans, etatAvec }] } ; les écarts de plus d'un point, du plus grand au plus petit.
 function domApercu(a, ans) {
-  const x = a.amenagement ? { t: 'batir', b: a.b, quoi: a.amenagement } : { t: 'regler', b: a.b, met: a.methode === null ? '' : a.methode, cr: a.crans, ja: a.jachere }, r = domD() ? ECO.domApercu(G.agr, domCtx(), x, ans || 1) : { ok: false, raison: 'hameau' }; if (!r.ok) return domRefus(r);
+  const x = a.action || (a.amenagement ? { t: 'batir', b: a.b, quoi: a.amenagement } : { t: 'regler', b: a.b, met: a.methode === null ? '' : a.methode, cr: a.crans, ja: a.jachere }), r = domD() ? ECO.domApercu(G.agr, domCtx(), x, ans || 1) : { ok: false, raison: 'hameau' }; if (!r.ok) return domRefus(r);
   const s = r.avantPlusTard.grandeurs, v = r.apresPlusTard.grandeurs, L = Object.keys(v).filter(c => Math.abs(v[c] - s[c]) >= 1 && (c[0] === 'd' || isOpen(c.split('.')[0]))).map(c => { const q = c.split('.'); return { cle: c, nom: q[0] === 'domaine' ? DOMT.piliers[q[1]].nom : `${bName(q[0])} : ${DOMT.jauges[q[1]].nom}`, sans: s[c], avec: v[c], etatSans: domNomEtat(s[c]), etatAvec: domNomEtat(v[c]) }; });
   const vue = y => ({ recolte: y.vivres, bras: y.bras, demande: y.demande, grenier: y.grenier, fertilite: y.fertilite, crans: y.cre });
   return { ok: true, maintenant: { avant: vue(r.avant), apres: vue(r.apres) }, dansUnAn: { sans: vue(r.avantPlusTard), avec: vue(r.apresPlusTard) }, changements: L.sort((p, q) => Math.abs(q.avec - q.sans) - Math.abs(p.avec - p.sans)) };
@@ -177,10 +178,21 @@ function pratiqueCompose(b) {
   const m = d.dort === 0 && t.cr ? DOMX.methodes[t.met] : null, am = (t.ban ? ['bande'] : []).concat(G.agr.h < t.cur ? ['curage'] : []); if (!m && !am.length) return null;
   return { methode: m ? t.met : null, emprise: m ? Math.round(t.cr * DOMX.part * 100) / 100 : 0, saison: agrHorloge(G.agr.h).rang, betail: m ? Math.round(m.betail * t.cr / DOMX.crans[b] * 100) / 100 : 0, amenagements: am };
 }
-let pratiqueVue = {};
+let pratiqueVue = {}, pratiqueMuet = false; // pratiqueMuet : du temps vient de passer sans le joueur, le prochain envoi ne joue aucun geste
+// Le geste d'engin qui accompagne un changement, ou '' : semis au printemps et moisson à l'automne sur la friche, fauche à l'automne sur la prairie
+// (sauf en pâturage, qui ne se fauche pas), curage quand il vient d'être fait. av, e : l'état d'avant et le nouveau. Seulement si le joueur a vu les deux.
+function pratiqueGeste(b, av, e) {
+  if (!av || !e) return '';
+  if (b === 'mare') return e.amenagements.includes('curage') && !av.amenagements.includes('curage') ? 'curage' : '';
+  if (!e.methode || av.methode !== e.methode || av.saison === e.saison) return '';
+  return b === 'friche' ? ['semis', '', 'moisson', ''][e.saison] : b === 'prairie' && e.saison === 2 && e.methode !== 'prairie-agro' ? 'fauche' : '';
+}
 function pratiqueEnvoi(tout, net) {
+  const muet = tout || net || pratiqueMuet || RMq.matches || document.hidden, gestes = []; pratiqueMuet = false;
   for (const b of DOMX.terres) {
-    const e = pratiqueCompose(b), cle = JSON.stringify(e); if (!tout && (pratiqueVue[b] || 'null') === cle) continue;
-    pratiqueVue[b] = cle; if (e) e.net = !!net; scene3('pratique', b, e);
+    const e = pratiqueCompose(b), cle = JSON.stringify(e), av = pratiqueVue[b]; if (!tout && (av || 'null') === cle) continue;
+    pratiqueVue[b] = cle; const g = muet ? '' : pratiqueGeste(b, av ? JSON.parse(av) : null, e); if (g) gestes.push([b, g]);
+    if (e) e.net = !!net; scene3('pratique', b, e);
   }
+  for (const [b, g] of gestes) scene3('geste', b, g); // toujours après l'envoi du nouvel état : le geste part de l'ancien aspect et découvre le nouveau
 }

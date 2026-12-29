@@ -13,7 +13,7 @@ function setView(v) {
     else if (innerWidth < 1000) { const c = $('tree').querySelector('[aria-pressed=true]'); if (c) setTimeout(() => { const V = $('vTree'), r = c.getBoundingClientRect(), t = V.getBoundingClientRect(); V.scrollTop += r.top - t.top - V.clientHeight * .4; }, 60); } } // sur petit écran, on arrive sur le savoir à acquérir
   tutoTick();
   for (const k in views) views[k].classList.toggle('on', k === v);
-  if (v !== 'parcelle') { closeFiche(); toggleList(false); shopOpen(false); }
+  if (v !== 'parcelle') { closeFiche(); toggleList(false); shopOpen(false); domUiOuvrir(false); }
   if (v === 'herbier') { const here = SylveScene.current(); if (here !== 'ile') herbB = here; counts = SylveScene.counts(); buildHerb(); }
   SylveScene.setView(v);
 }
@@ -24,7 +24,7 @@ let busy = false;
 function visit(mode, focusId) {
   if (busy || mode === SylveScene.current()) { if (focusId) SylveScene.focus(focusId); return; }
   if (mode !== 'ile' && !isOpen(mode)) { openFiche(mode); return; }
-  busy = true; setView('parcelle'); closeFiche(); toggleList(false);
+  busy = true; setView('parcelle'); closeFiche(); toggleList(false); if (innerWidth <= 700) domUiOuvrir(false);
   $('transN').textContent = mode === 'ile' ? 'La parcelle' : bName(mode);
   $('transP').textContent = mode === 'ile' ? 'Retour à vue d’ensemble' : byId[mode].signe;
   $('trans').classList.add('on');

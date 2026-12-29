@@ -3,7 +3,7 @@
 // avec leur nombre, et elle revient d'elle-même quand la situation change (autre animal, autre ravageur, autre chantier).
 'use strict';
 
-const RANGEABLES = ['encBtn', 'pestBtn', 'tipBtn', 'ready', 'next'];
+const RANGEABLES = ['encBtn', 'pestBtn', 'tipBtn', 'domAlBtn', 'ready', 'next'];
 const CARTE_KEY = 'sylve-carte-rangee';
 const cleNotif = {};                                              // ce que chaque notification annonce en ce moment (null : rien)
 const rangees = Object.fromEntries(RANGEABLES.map(id => [id, new Set()])); // ce que le joueur a déjà rangé
@@ -65,7 +65,7 @@ function toutMontrer() {
   memoriserCarte(); draw(); drawEnc(); drawPest(); drawTip(); drawRange();
 }
 function drawRange() {
-  const b = $('rangeBtn'), n = RANGEABLES.filter(rangeeOui).length, alerte = rangeeOui('pestBtn') || rangeeOui('tipBtn'), etat = n + (alerte ? '!' : '');
+  const b = $('rangeBtn'), n = RANGEABLES.filter(rangeeOui).length, alerte = rangeeOui('pestBtn') || rangeeOui('tipBtn') || rangeeOui('domAlBtn'), etat = n + (alerte ? '!' : '');
   if (b.dataset.etat === etat) return;
   b.dataset.etat = etat; b.classList.toggle('alerte', alerte); $('rangeN').textContent = n || '';
   b.setAttribute('aria-label', n ? `Afficher ${n > 1 ? `les ${n} notifications rangées` : 'la notification rangée'}${alerte ? ', dont une alerte' : ''}` : 'Ranger les notifications');

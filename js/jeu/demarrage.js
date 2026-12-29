@@ -29,6 +29,7 @@ function start() {
   $('encBtn').addEventListener('click', () => { $('encBtn').dataset.mode === 'obs' ? observe() : outing(); });
   $('pestBtn').addEventListener('click', cure);
   $('tipBtn').addEventListener('click', restore);
+  domUiLancer();
   placerAlertes();
   setTimeout(() => $('load').classList.add('off'), 250);
   setTimeout(() => { $('load').hidden = true; }, 250 + MOUV.t4 * 2); // retiré aussi de l'arbre d'accessibilité

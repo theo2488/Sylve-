@@ -122,11 +122,13 @@ function agrBilan() {
 // Effets de la 3D facultatifs : absents du mode sans 3D, une erreur ici ne doit jamais arrêter la partie.
 function scene3(nom, a, b) { try { if (SylveScene[nom]) SylveScene[nom](a, b); } catch (e) { console.warn(e); } }
 let saisonVue = null;
+// Le nom de la saison ; après l'accueil du hameau, l'année du domaine le suit (« Été · an 2 »).
+function saisonNom() { $('saisonN').textContent = saison().nom + (G.agr.accueil ? ` · an ${agrHorloge(G.agr.h).an}` : ''); }
 function seasonTick() {
   const s = saison(); if (s === saisonVue) { return; }
   const debut = saisonVue === null; saisonVue = s;
   scene3('saison', SEASONS.indexOf(s), debut);
-  const el = $('saison'); el.dataset.s = s.id; $('saisonN').textContent = s.nom; $('saisonD').textContent = s.d;
+  const el = $('saison'); el.dataset.s = s.id; saisonNom(); $('saisonD').textContent = s.d;
   el.title = `${s.nom} : ${s.d}. Une saison dure ${SEASON_T / 60} min de jeu.`;
   if (!debut) announce(`${s.nom} : ${s.d}.`);
 }
@@ -167,6 +169,7 @@ function drawRenew() {
   const gardeTxt = `Tu gardes : l’Humus, les savoirs, le terreau,${garde ? ' les récoltes,' : ''} les animaux observés, les fiches lues, le mode de jeu et le score du classement.${G.agr.accueil ? ` Le domaine continue.${gardes.length ? ` Restent ouverts : ${gardes.map(bName).join(', ')}.` : ''}` : ''}`;
   if ($('renewPerd').textContent !== perdu) $('renewPerd').textContent = perdu;
   if ($('renewGarde').textContent !== gardeTxt) $('renewGarde').textContent = gardeTxt;
+  domUiRenouveau();
   if (renewArm && !canRenew()) renewAnnule();
   const etat = renewEtat(), non = $('renewNon'), dit = $('renewDit');
   // pas « disabled » pendant l'attente : le bouton garde le focus du clavier
@@ -190,7 +193,7 @@ function lancerHorloge() {
     const r = rates(); G.seve += r.S * dt; G.total += r.S * dt; G.rec += r.A * dt; G.emerv += r.C * dt;
     agrTick(dt, r.h); G.time += dt; seasonTick(); encTick(dt); pestTick(dt); tipTick(dt); rainTick(dt);
     stepProject(dt); draw();
-    if (++tick % 2 === 0) { drawShop(); drawEnc(); drawPest(); drawTip(); if (view === 'arbre') drawRenew(); drawHumusTab(); goalTick(); tutoTick(); }
+    if (++tick % 2 === 0) { drawShop(); drawEnc(); drawPest(); drawTip(); if (view === 'arbre') drawRenew(); domUiTic(); drawHumusTab(); goalTick(); tutoTick(); }
   }, MOUV.pas);
 
   // petites bulles de sève au-dessus des plantes

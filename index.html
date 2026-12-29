@@ -9,6 +9,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/polices.css">
 <link rel="stylesheet" href="css/interface.css">
+<link rel="stylesheet" href="css/domaine.css">
 </head>
 <body>
 <div class="app">
@@ -27,7 +28,7 @@
 <div class="chip" title="Équilibre : la stabilité du milieu, qui protège des perturbations"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4c5 6 7 9 7 13a7 7 0 0 1-14 0c0-4 2-7 7-13z" fill="#5cb6e2"/><path d="M8 28h16" stroke="#5cb6e2" stroke-width="2.6" stroke-linecap="round"/></svg><div><span class="sr">Équilibre</span><b id="vR">0 %</b><small id="rR">stabilité</small></div></div>
 <div class="chip" title="Émerveillement : attire les rencontres rares"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4l3 8.6L28 16l-9 3.4L16 28l-3-8.6L4 16l9-3.4z" fill="#bf9bec"/></svg><div><span class="sr">Émerveillement</span><b id="vC">0</b><small id="rC">+0/min</small></div></div>
 </div>
-<div class="pills"><div class="saison pill" id="saison"><i aria-hidden="true"></i><b id="saisonN"></b><span id="saisonD"></span></div><button type="button" class="rangeb" id="rangeBtn" data-etat="0" aria-label="Ranger les notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5h-15z" stroke-linejoin="round"/><path d="M10 21h4"/><path class="barre" d="M4 4l16 16"/></svg><span id="rangeN"></span></button><div class="alertes" id="alertes" role="group" aria-label="Alertes et rencontres"><button type="button" class="encb" id="encBtn" hidden></button><button type="button" class="encb pest" id="pestBtn" hidden></button><button type="button" class="encb pest" id="tipBtn" hidden></button></div></div></div><span class="sr" id="encLive" aria-live="polite"></span>
+<div class="pills"><div class="saison pill" id="saison"><i aria-hidden="true"></i><b id="saisonN"></b><span id="saisonD"></span></div><button type="button" class="domb" id="domBtn" aria-expanded="false" aria-controls="domaine" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l6-6 6 6v8H3z" fill="currentColor"/><path d="M14 9l3-3 5 5v9h-5v-9z" fill="currentColor" opacity=".7"/></svg><span id="domBtnT">Hameau</span></button><button type="button" class="rangeb" id="rangeBtn" data-etat="0" aria-label="Ranger les notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5h-15z" stroke-linejoin="round"/><path d="M10 21h4"/><path class="barre" d="M4 4l16 16"/></svg><span id="rangeN"></span></button><div class="alertes" id="alertes" role="group" aria-label="Alertes et rencontres"><button type="button" class="encb" id="encBtn" hidden></button><button type="button" class="encb pest" id="pestBtn" hidden></button><button type="button" class="encb pest" id="tipBtn" hidden></button><button type="button" class="encb pest" id="domAlBtn" hidden></button></div></div></div><span class="sr" id="encLive" aria-live="polite"></span>
 <div class="goal pill" id="next">
 <button type="button" class="l" id="nxL">Prochain milieu</button>
 <button type="button" class="gob" id="goBtn" hidden>Lancer</button>
@@ -63,6 +64,7 @@
 <div class="renew"><p><b><span id="humusN">0</span> Humus</b> à dépenser</p><p class="note" id="humusInfo"></p>
 <p class="note">Le Renouveau fait repartir la parcelle de la friche, avec de l’Humus en plus.</p>
 <p class="note" id="renewPerd"></p><p class="note" id="renewGarde"></p>
+<div class="rennotes" id="renewNotes" hidden><p class="note" id="renewNotesT"></p><button class="tag" type="button" id="renewBilan">Voir le bilan écologique</button></div>
 <button class="go" type="button" id="renewBtn" data-etat="repos">Faire un Renouveau</button>
 <p class="note" id="renewDit" role="status"></p>
 <button class="go alt" type="button" id="renewNon" hidden>Annuler</button></div><div class="renew goals" id="goals"></div></div>
@@ -77,6 +79,11 @@
 <div class="hd"><div class="r1"><h2 id="shopH">Pépinière</h2><div class="qty" role="group" aria-label="Quantité achetée"><button type="button" data-q="1" aria-pressed="true">×1</button><button type="button" data-q="10" aria-pressed="false">×10</button></div></div>
 <p class="prod"><b id="pMin">0</b> sève/min</p></div>
 <div class="sbody" id="shopList"></div>
+</aside>
+<aside class="domaine" id="domaine" role="dialog" aria-modal="false" aria-labelledby="domH">
+<div class="hd"><div><h2 id="domH" tabindex="-1">Domaine</h2><p id="domSous"></p></div><button class="x" id="domX" type="button" aria-label="Fermer le domaine"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3l12 12M15 3 3 15" stroke="#f6ecd6" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+<div class="domtabs" role="group" aria-label="Rubriques du domaine" id="domTabs"></div>
+<div class="dbody" id="domB"></div>
 </aside>
 <div class="where pill" id="where"><button type="button" id="back">← Parcelle</button><h2 id="whereN">Mare</h2></div>
 <div class="trans" id="trans" aria-hidden="true"><div><h2 id="transN"></h2><p id="transP"></p></div></div>
@@ -150,6 +157,8 @@
 <script src="js/jeu/guide.js"></script>
 <script src="js/jeu/gestes.js"></script>
 <script src="js/jeu/domaine.js"></script>
+<script src="js/jeu/domaine-interface-vues.js"></script>
+<script src="js/jeu/domaine-interface.js"></script>
 <script src="js/jeu/demarrage.js"></script>
 </body>
 </html>

@@ -134,7 +134,7 @@ function toast(title, sub, label, fn, niveau) {
     t.classList.remove('change'); t.querySelectorAll('.lisere').forEach(x => x.remove());
     // petit écran, fiche ou pépinière ouverte en tiroir, herbier ou arbre affiché : le message se pose tout en haut, sur les ressources,
     // pas sur ce que le joueur lit
-    t.classList.toggle('haut', innerWidth <= 700 && (view !== 'parcelle' || fiche.classList.contains('on') || shop.classList.contains('on')));
+    t.classList.toggle('haut', (innerWidth <= 700 && (view !== 'parcelle' || fiche.classList.contains('on') || shop.classList.contains('on'))) || (innerWidth < 900 && domUiOuvert()));
     if (t.liberer) t.liberer();
     t.classList.add('on'); clearTimeout(toast.t); toastHide();
     clearTimeout(toast.f); if (niveau) toast.f = setTimeout(() => { if (t.classList.contains('on')) celebrer(niveau, t); }, mouv('t3') + (document.body.classList.contains('cine') ? MOUV.t5 : 0));

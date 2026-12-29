@@ -43,6 +43,7 @@ addEventListener('keydown', e => {
   if (acct.classList.contains('on')) { acctOpen(false); return; }
   if ($('biomes').classList.contains('on')) { bioPop(false); $('bioBtn').focus(); }
   else if (list.classList.contains('on')) { toggleList(false); $('allBtn').focus(); }
+  else if (domUiOuvert()) domUiEchap();
   else if (fiche.classList.contains('on')) { closeFiche(); if (ficheFrom && document.contains(ficheFrom)) ficheFrom.focus(); }
   else if (shop.classList.contains('on')) { shopOpen(false); $('shopBtn').focus(); }
   else if (view !== 'parcelle') setView('parcelle');

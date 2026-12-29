@@ -58,6 +58,9 @@
                 float vert = smoothstep( .04, .4, ( col.g - max( col.r * .92, col.b ) ) / max( col.g, .001 ) ) * haut;
                 float caduc = vert * ( 1. - smoothstep( .75, 1.15, col.b / max( col.r, .001 ) ) ); // les conifères, plus bleus, restent verts
                 float ns = texture2D( tN, p.xz * .11 + p.y * .07 ).r;
+                #ifdef AGRAIRE
+                  float cult = clamp( img.a - 1., 0., 1. ); caduc *= 1. - cult * .85;
+                #endif
                 col = mix( col, col * vec3( 1.02, 1.10, .92 ) + vec3( .012, .0, .008 ), uSaison.x * vert * .8 );
                 col = mix( col, mix( vec3( 1.75, .92, .22 ), vec3( 1.6, .52, .16 ), smoothstep( .35, .7, ns ) ) * lum * 1.15, uSaison.z * caduc * ( .55 + .4 * ns ) );
                 col = mix( col, col * vec3( 1.2, 1.05, .76 ), uSaison.y * haut );
@@ -65,6 +68,9 @@
                   vec3 N = cross( nx, nz ); N /= max( length( N ), 1e-6 ); if( dot( N, uCam - p ) < 0. ) N = -N;
                   float ng = smoothstep( .30, .62, N.y + ( ns - .5 ) * .55 ) * haut * ( .62 + .38 * smoothstep( .25, .6, ns ) );
                   ng = max( ng, vert * ( .30 + .45 * ns ) );
+                  #ifdef AGRAIRE
+                    ng *= 1. - cult * .72; // terre travaillée : la neige y tient mal, le motif reste lisible
+                  #endif
                   col = mix( col, mix( vec3( lum ), col, .55 ), uSaison.w * haut * .6 );
                   col = mix( col, vec3( .80, .87, 1.0 ) * ( .42 + min( lum, .8 ) * 1.5 ) * mix( 1., .32, uNuit ), ng * uSaison.w * .82 );
                 }
@@ -182,6 +188,8 @@
       if (R.qualite === 2 && lisse4) passe(p.comp, null);
       else { passe(p.comp, rtB); p.fxaa.uniforms.tC.value = rtB.texture; passe(p.fxaa, null); }
     };
+    // sol cultivé (alpha au-delà de 1) : variante de la composition, posée seulement quand le monde affiché porte une pratique
+    R.cultures = oui => { if (post) G.outils.variante(post.comp, 'AGRAIRE', oui); };
     R.mobile = mobile; R.definirQualite(mobile ? Math.min(1, qMax) : qMax); // un téléphone démarre en qualité moyenne : fluide d'abord
     verifier();
     return R;

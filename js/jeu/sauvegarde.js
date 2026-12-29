@@ -4,7 +4,7 @@
 
 // ---------- sauvegarde locale ----------
 const SAVE_KEY = 'sylve-save-v1';
-const SAVE_V = 3;
+const SAVE_V = 4; // 4 (29 déc. 2026) : le hameau peut être accueilli, agr.dom porte le domaine. Une partie en version 3 se lit telle quelle (agr.dom absent : null).
 const snapshot = () => Object.assign({}, G, { v: SAVE_V, t: Date.now() });
 // ---------- sauvegarde d'une version plus récente (retour à un ancien code, onglet resté ouvert pendant une mise à jour) ----------
 // Une sauvegarde dont le numéro « v » dépasse SAVE_V a été écrite par un code plus récent que celui-ci. Elle est CHARGÉE, jamais mise de côté
@@ -95,6 +95,8 @@ function agrMigre(a, n) {
     const x = H[b]; if (!x || typeof x !== 'object' || !Number.isFinite(+x.m) || +x.m < 0) continue;
     r.mem[b] = { m: note(x.m), an: Math.floor(fin(x.an, 0)), prov: x.prov === 1 || x.prov === 2 ? x.prov : 0, n: x.n == null || !Number.isFinite(+x.n) || +x.n < 0 ? null : note(x.n) };
   }
+  // Domaine : contrôlé champ par champ par domRepare() (js/economy.js). Hameau accueilli sans domaine lisible : un domaine neuf, pas une partie perdue.
+  if (r.accueil || saveObjet(a.dom)) r.dom = window.SYLVE_ECO.domRepare(a.dom, r.mem, n.mode, r.h);
   return r;
 }
 let lastSave = null;

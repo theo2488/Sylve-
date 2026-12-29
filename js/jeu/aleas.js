@@ -71,7 +71,7 @@ function drawPest() {
 // La méthode « usure » du moteur (milieu, { sol, vegetation, eau, net }) remplace tout l'état d'un milieu (docs/moteur.md) :
 // deux appelants s'effaceraient l'un l'autre. Tout passe donc par usureEnvoi(), et nulle part ailleurs dans le jeu (tools/verifier.js le contrôle).
 // Chaque source d'usure est une fonction (milieu) → { sol, vegetation, eau } ou null ; l'état envoyé est le maximum, composante par
-// composante, de toutes les sources. Aujourd'hui : le Basculement. Demain : l'état écologique du milieu, à ajouter à USURE_SOURCES.
+// composante, de toutes les sources : le Basculement, et l'état écologique du milieu quand un hameau est accueilli (USURE_SOURCES).
 // Le moteur ne lit pas la partie : le jeu mémorise ce qu'il a envoyé (usureVue) et renvoie l'état d'un milieu dès qu'il change (à chaque
 // pas de l'horloge, sans rien envoyer s'il n'a pas changé), et celui des neuf milieux au démarrage et à chaque entrée ou retour de visite.
 // Rien n'est ajouté à la partie.
@@ -81,7 +81,16 @@ function usureBascule(b) {
   const d = G.deg[b], k = !d ? 0 : d.left == null ? 1 : Math.min(1, Math.ceil(Math.max(0, d.left) / tipDur() * 20) / 20);
   return k ? { vegetation: k, sol: k * 2 / 3, eau: k * 2 / 3 } : null;
 }
-const USURE_SOURCES = [usureBascule];
+// État écologique d'un milieu (domaine actif seulement) : rien au-dessus de 50 (« bon » et « moyen » ne se voient pas), puis de plus en plus jusqu'à 0.
+// Par douzièmes, pour n'envoyer un changement que lorsqu'il se voit. L'eau verdit avec la charge en phosphore et se trouble avec la mare.
+const usureNote = x => Math.round(Math.max(0, Math.min(1, (50 - x) / 50)) * 12) / 12, USURE_EAUX = ['mare', 'ripisylve', 'tourbiere', 'marais'];
+function usureDomaine(b) {
+  const D = G.agr.accueil ? G.agr.dom : null, x = D && D.dort < 2 ? D.mil[b] : null; if (!x) return null;
+  const e = { sol: usureNote(x.sol), vegetation: usureNote(x.aux) }, vert = USURE_EAUX.includes(b) ? usureNote(100 - x.ph) : 0;
+  if (vert) e.eau = { vert, trouble: b === 'mare' && D.tr ? .5 : 0 };
+  return e;
+}
+const USURE_SOURCES = [usureBascule, usureDomaine];
 // L'eau se donne par un nombre ou par { vert, trouble } : dès qu'une source détaille, tout est comparé sous la forme détaillée
 // (pour un nombre, le moteur prend vert = 1,5 × eau plafonné à 1, et trouble de 0 à 1 entre 2/3 et 1).
 const usureEau = e => typeof e === 'number' ? { vert: Math.min(1, 1.5 * e), trouble: Math.max(0, Math.min(1, (e - 2 / 3) * 3)) } : { vert: +(e && e.vert) || 0, trouble: +(e && e.trouble) || 0 };
@@ -106,6 +115,7 @@ function usureEnvoi(tout, net) {
     if (!tout && (usureVue[b] || USURE_NEUF) === cle) continue;
     usureVue[b] = cle; e.net = !!net || debut; scene3('usure', b, e);
   }
+  pratiqueEnvoi(tout, net || debut); // les pratiques du domaine suivent les mêmes moments : démarrage, changement, entrée et retour de visite
 }
 
 // ---------- Basculement ----------

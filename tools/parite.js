@@ -18,6 +18,10 @@
 //      retoucher le témoin du point 4 si la formule a changé, et livrer le tout dans le même commit que la règle.
 //      « --code <dossier> » produit la référence avec le code d'un autre arbre du dépôt (c'est ainsi qu'elle a été faite :
 //      git archive main | tar -x -C /tmp/main, puis node tools/parite.js --ecrire-reference --code /tmp/main).
+//   8. le domaine (dom… de js/economy.js), dans l'état du jeu : rien ne change sans hameau ni pendant le sommeil (bit pour bit) ; le même temps donne le
+//      même domaine en petits tics, en ×20 ou d'un coup ; sur des domaines tirés au hasard et des centaines d'actions, aucune valeur ne sort de ses
+//      bornes, la Fertilité reste au-dessus de 1, un milieu ne perd jamais plus de 20 % de sève ni rien en Paisible, l'absence ne fait descendre
+//      aucun état, une prévision ne modifie rien, et une sauvegarde relue rend le même domaine.
 // S'y ajoute un contrôle des autres fondations pures de js/economy.js, toujours sans navigateur :
 //   6. l'horloge du domaine (année, saison, sous-pas, absence, accueil sans saut, recalage de la mémoire) et son interrupteur dans le jeu
 //      (saison() de js/jeu/etat.js : la saison du cycle tant que le hameau n'est pas accueilli, celle du domaine ensuite) ;
@@ -62,6 +66,8 @@ function chargerJeu(racine) {
     G.time = time; G.agr.accueil = accueil; G.agr.h = h; counts = window.SYLVE_ECO.prodPresents({}); unlocked = new Set(['friche']);
     const r = rates(); return { id: saison().id, etat: prodEtat().saison, A: r.A, C: r.C, neuf };
   }`, page);
+  // une partie tirée avec un hameau accueilli : ce que rates() et prodDetail() du jeu en font
+  if (!racine) { vm.runInContext(`function pariteDomaine(p, agr) { pariteMesure(p); Object.assign(G.agr, JSON.parse(agr)); return { r: rates(), detail: prodDetail(), saison: saison().id }; }`, page); page.pariteMesure.domaine = page.pariteDomaine; }
   page.pariteMesure.saison = page.pariteSaison;
   return page.pariteMesure;
 }
@@ -460,6 +466,68 @@ function fondation(ok, quoi, detail) {
   }
 }
 
+// ---------- 8. le domaine ----------
+let nbDom = 0; const nbAvant = nbComp; // les comparaisons faites ici sont comptées à part
+{
+  const X = E.DOMAINE, dire = (ok, quoi, detail) => { nbDom++; if (!ok) { console.error(`\nÉCART SUR LE DOMAINE\n  contrôle : ${quoi}\n  détail   : ${JSON.stringify(detail)}`); process.exit(1); } };
+  const R = rng(20261229), ent8 = n => Math.floor(R() * n), un8 = a => a[ent8(a.length)], rang = E.domRang, cp = x => JSON.parse(JSON.stringify(x));
+  const nouveau = (m, h, mode) => { const A = { accueil: 1, h: h || 0, h0: 0, mem: Object.fromEntries(ORDER.map(b => [b, { m: m == null ? R() * 100 : m, an: 0, prov: 0, n: 50 }])) }; A.dom = E.domNeuf(A.mem, mode || 'equilibre', A.h); return A; };
+  const vivre = (A, C, d) => { const L = E.domAvance(A, C, A.h, A.h + d); A.h += d; return L; };
+  const agit = (A, C) => { const b = un8(X.terres), M = Object.keys(X.methodes).filter(m => X.methodes[m].b === b);
+    const a = un8([{ t: 'regler', b, met: un8(M), cr: ent8(6), ja: ent8(3) }, { t: 'regler', b, met: un8(M), cr: 1 + ent8(4) }, { t: 'regler', b, met: '' }, { t: 'batir', b, quoi: un8(['bande', 'curage']) }, { t: 'monter' }, { t: 'monter' }, { t: 'savoir', id: un8(['rotation', 'paturage']) },
+      { t: 'repondre', id: un8(['algues', 'greniers']), ap: un8(['rien', 'curer', 'amont', 'cueillette', 'emprises']) }, { t: un8(['descendre', 'dormir', 'reveiller', 'reveiller', 'inconnu']) }, { t: 'regler', b, met: 'x', cr: NaN }, { t: 'regler', b: 'foret', cr: 1 }]); return [a, E.domAgir(A, C, a)]; };
+  const sain = (A, C, quoi) => {
+    const D = A.dom, mauvais = []; (function voir(x, ch) { for (const k in x) { const v = x[k]; if (typeof v === 'number') { if (!Number.isFinite(v) || v < 0) mauvais.push(ch + k); } else if (v && typeof v === 'object') voir(v, ch + k + '.'); } })(D, '');
+    dire(!mauvais.length, quoi + ' : des nombres finis et positifs', mauvais);
+    for (const b in D.mil) for (const k in D.mil[b]) if (k !== 'vase') dire(D.mil[b][k] <= 100, quoi + ' : jauges et charges de 0 à 100', [b, k, D.mil[b][k]]);
+    for (const b of X.terres) dire(D.terres[b].cr + (D.terres[b].ja || 0) <= X.crans[b], quoi + ' : jamais plus de crans que de place', D.terres[b]);
+    const F = E.domFertilite(A).total, f = E.domFacteurs(A, C), P = X.fertilite; dire(F >= 1 && F <= 1 + P.niveau * 2 + .5, quoi + ' : Fertilité de 1 à 1,8', F);
+    if (f) for (const b in f.seve) dire(f.seve[b] >= (C.mode === 'paisible' ? 1 : .8) && f.seve[b] <= 1.5, quoi + ' : facteur de sève', [b, f.seve[b], C.mode]); else dire(D.dort > 1, quoi + ' : pas de facteur seulement en sommeil', D.dort);
+    dire(JSON.stringify(D).length + 200 < 4000, quoi + ' : le domaine tient dans le bagage d’une version antérieure', JSON.stringify(D).length);
+    dire(JSON.stringify(E.domRepare(cp(D), A.mem, C.mode, A.h)) === JSON.stringify(D), quoi + ' : relu tel quel dans une sauvegarde', [E.domRepare(cp(D), A.mem, C.mode, A.h), D]);
+  };
+  // sans hameau, ou en sommeil : bit pour bit le calcul d'avant ; accueilli à l'instant : aussi
+  L.slice(0, 200).forEach((p, i) => {
+    const A = nouveau(null, 900 * ent8(9) + 5), base = mesureJeu(p).r, e = Object.assign(decrire(p), { saison: E.seasonAt(A.h).id }), pur = E.production(CAT, e);
+    dire(E.domFacteurs({ accueil: 0, dom: null }, { ouverts: p.unl, mode: p.mode }) === null && E.domFertilite({ accueil: 0, dom: null }).total === 1 && E.domFertilite(null).total === 1, 'hameau non accueilli : aucun facteur, Fertilité 1', '');
+    memes(p, 'rates() du jeu, hameau non accueilli', mesureJeu.domaine(p, '{"accueil":0,"dom":null}').r, base, TOUT);
+    memes(p, 'rates() du jeu, hameau accueilli à l’instant', mesureJeu.domaine(p, JSON.stringify(A)).r, pur, TOUT);
+    A.dom.vit = 1; A.dom.dort = 2 + i % 2; memes(p, 'rates() du jeu, domaine en sommeil', mesureJeu.domaine(p, JSON.stringify(A)).r, pur, TOUT); dire(E.domFertilite(A).total === 1, 'sommeil : Fertilité 1', '');
+    A.dom.dort = i % 2; const g = mesureJeu.domaine(p, JSON.stringify(A)), att = E.production(CAT, e, E.domFacteurs(A, { ouverts: p.unl, mode: p.mode }), { detail: true });
+    memes(p, 'rates() du jeu avec un domaine contre production() et ses facteurs', g.r, att, TOUT); for (const id in att.parEspece) dire(pareil(g.detail[id].S, att.parEspece[id].S), 'prodDetail() du jeu avec un domaine', id);
+    for (const k of ['A', 'C', 'R']) if (!pareil(g.r[k], pur[k])) ecart(p, 'le domaine ne touche qu’à la sève', k, g.r[k], pur[k]);
+  });
+  // le même temps, découpé autrement, donne le même domaine
+  for (let k = 0; k < 12; k++) {
+    const A = nouveau(null, k % 2 ? 1234.5 : 0), C = { ouverts: ORDER, mode: un8(MODES), humus: 1e9, recoltes: 1e9 }; for (let i = 0; i < 6; i++) agit(A, C); const B = cp(A), Z = cp(A), h0 = A.h, d = 4500.75;
+    vivre(A, C, d); for (let h = h0; h < h0 + d - 1e-9;) { const p = Math.min(5, h0 + d - h); E.domAvance(B, C, h, h + p); h += p; B.h = h; } for (let h = h0; h < h0 + d - 1e-9;) { const p = Math.min(.25 + R(), h0 + d - h); E.domAvance(Z, C, h, h + p); h += p; }
+    dire(JSON.stringify(A.dom) === JSON.stringify(B.dom) && JSON.stringify(A.dom) === JSON.stringify(Z.dom), 'domAvance : un gros tic, des tics de 5 s (×20) ou d’un quart de seconde donnent le même domaine', k);
+  }
+  // parties de domaine tirées au hasard
+  for (let k = 0; k < 40; k++) {
+    const C = { ouverts: k % 5 ? ORDER : ORDER.slice(0, 1 + ent8(4)), mode: MODES[k % 3], humus: k % 4 ? 1e9 : 10, recoltes: 1e9 }, A = nouveau(k % 7 ? null : 0, 0, C.mode);
+    for (let i = 0; i < 40; i++) {
+      const [a, x] = agit(A, C); dire(x.ok === true || (x.ok === false && !!D.domaine.refus[x.raison]), 'domAgir : permis, ou refusé avec une raison qui a son texte', [a, x]);
+      const fige = JSON.stringify(A); if (i % 10 === 0) { E.domPrevoir(A, C, .5); E.domApercu(A, C, { t: 'regler', b: 'friche', cr: 2 }); E.domCausesCharge(A, C, 'mare', 'ph'); E.domGrandeurs(A, C); E.domCroissance(A, C); dire(JSON.stringify(A) === fige, 'prévoir, essayer et expliquer ne modifient rien', i); }
+      if (i % 8 === 7) { // absence : rien ne descend d'un état, aucune situation n'avance, la mare ne se trouble pas
+        const g = E.domGrandeurs(A, C), si = cp(A.dom.si), tr = A.dom.tr; vivre(A, Object.assign({ absent: true }, C), 7200 * R()); const q = E.domGrandeurs(A, C);
+        if (A.dom.dort < 2) for (const c in g) dire(rang(q[c]) <= rang(g[c]), 'absence : aucune grandeur ne descend d’un état', [c, g[c], q[c], A.dom.dort]);
+        for (const id in A.dom.si) dire(si[id] && A.dom.si[id].p <= si[id].p, 'absence : aucune situation n’avance', [id, si, A.dom.si]); dire(A.dom.tr <= tr, 'absence : la mare ne se trouble pas', '');
+      } else vivre(A, C, 900 * R() * (i % 3 ? 1 : 5));
+      sain(A, C, `domaine tiré n° ${k}, pas ${i}`);
+    }
+  }
+  // sauvegardes abîmées : un domaine sain, jamais une erreur
+  for (const x of [null, 7, 'texte', [], {}, { niv: 99, viv: -3, vit: NaN, sav: ['x', 'rotation', 'rotation'], terres: { friche: { met: 'friche-agro', cr: 9, ja: 9, dep: 1e99 }, prairie: 5 }, mil: { mare: { sol: 1e9, az: 'a' } }, si: { algues: { p: 500, ap: 'x' }, autre: { p: 5 } }, an: { n: 1e9, so: 1e99 }, bil: [null, { e: 1e9, an: -4 }, 3] }]) {
+    const A = { accueil: 1, h: 5000, mem: {}, dom: null }; A.dom = E.domRepare(x, A.mem, 'equilibre', A.h); sain(A, { ouverts: ORDER, mode: 'equilibre' }, 'domaine illisible'); vivre(A, { ouverts: ORDER, mode: 'equilibre' }, 8000); sain(A, { ouverts: ORDER, mode: 'equilibre' }, 'domaine illisible, deux ans après');
+  }
+  // les données : un texte pour chaque méthode, aménagement, savoir et situation ; chaque fait a son énoncé, sa source et son lien
+  const T = D.domaine; for (const [k, l] of [['methodes', X.methodes], ['amenagements', X.amenagements], ['savoirs', X.savoirs], ['familles', X.familles]]) dire(Object.keys(l).join() === Object.keys(T[k]).join(), 'js/data.js et js/economy.js nomment les mêmes ' + k, [Object.keys(l), Object.keys(T[k])]);
+  JSON.stringify(T, (k, v) => { if (k === 'faits') for (const f of v) dire(f.t && f.src && /^https:\/\/\S+$/.test(f.lien) && ['etude', 'synthese', 'source'].includes(f.preuve), 'un fait affichable a sa source et son lien', f); return v; });
+}
+
+nbDom += nbComp - nbAvant; nbComp = nbAvant;
+
 // la couverture annoncée est-elle bien là ?
 const trous = [];
 SAVOIRS.forEach(id => { if (!vu.savoirAvec[id]) trous.push('aucune partie avec le savoir ' + id); if (!vu.savoirSans[id]) trous.push('aucune partie sans le savoir ' + id); });
@@ -482,3 +550,4 @@ console.log(`  horloge du domaine, carte des territoires et note du pays : ${nbF
   `dans js/jeu/etat.js, graphe d'écoulement sans boucle sur ${E.CARTE.ecoulement.length} arêtes), aucun écart.`);
 console.log(`  couverture : ${vu.debut} débuts, ${vu.fin} fins de partie, ${vu.monoculture} monocultures, ${vu.ravageur} ravageurs, ` +
   `${vu.bascule} milieux basculés, ${vu.effets} effets temporaires, ${vu.offerts} avec pieds offerts, ${vu.pertes} avec pieds perdus au placement.`);
+console.log(`  domaine (dom…, js/economy.js) : ${nbDom} contrôles (sans hameau et en sommeil : bit pour bit la production d'avant ; mêmes résultats quel que soit le découpage du temps ; bornes, absence, relecture), aucun écart.`);

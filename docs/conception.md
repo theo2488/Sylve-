@@ -184,7 +184,7 @@ Ces fonctions sont pures : elles ne lisent ni la partie en cours, ni la page, ni
 { seve: { marais: 1.35 }, recoltes: { prairie: .9 }, emerveillement: {}, regulation: {} }
 ```
 
-Chaque facteur multiplie, pour toutes les espèces du milieu, la sève, les récoltes, l'Émerveillement ou le poids du milieu dans l'Équilibre, à côté du facteur de milieu basculé. Tout ce qui manque vaut 1. **Chaque facteur est contrôlé** (`prodFacteur`) : seul un nombre fini de 0 à 100 (`FACTEUR_MAX`) est pris tel quel ; une valeur absente, non numérique (un texte comme « 2 », un objet), non finie ou négative vaut 1, et au-dessus de 100 elle vaut 100. Le plafond est très au-dessus de tout effet prévu (le plus fort du jeu, la pluie d'été, vaut 5) : il sert seulement à ce qu'une erreur d'appel ne produise ni sève négative, ni NaN que `migrate()` remettrait à zéro au rechargement. **Rien ne passe encore autre chose que 1** : sans cet argument, le résultat est celui d'avant, au dernier chiffre près, pour un état valide. L'état écologique des milieux et les méthodes agricoles se brancheront ici, dans `rates()`, et les simulateurs les recevront par le même chemin.
+Chaque facteur multiplie, pour toutes les espèces du milieu, la sève, les récoltes, l'Émerveillement ou le poids du milieu dans l'Équilibre, à côté du facteur de milieu basculé. Tout ce qui manque vaut 1. **Chaque facteur est contrôlé** (`prodFacteur`) : seul un nombre fini de 0 à 100 (`FACTEUR_MAX`) est pris tel quel ; une valeur absente, non numérique (un texte comme « 2 », un objet), non finie ou négative vaut 1, et au-dessus de 100 elle vaut 100. Le plafond est très au-dessus de tout effet prévu (le plus fort du jeu, la pluie d'été, vaut 5) : il sert seulement à ce qu'une erreur d'appel ne produise ni sève négative, ni NaN que `migrate()` remettrait à zéro au rechargement. Sans cet argument, le résultat est celui d'avant, au dernier chiffre près, pour un état valide. Depuis le 29 décembre 2026, `rates()` et `prodDetail()` y passent le facteur de sève de chaque milieu (`domFacteurs`), et `null` tant que le hameau n'est pas accueilli ou quand le domaine dort.
 
 **Écarts volontaires des simulateurs, reproduits tels quels et nommés dans le code** (à trancher, aucun n'a été corrigé) :
 
@@ -341,12 +341,12 @@ Trois autres fondations invisibles de la phase agraire. **Rien n'est affiché et
 
 **L'horloge du domaine.** Le domaine aura son propre temps, qui traverse les Renouveaux et porte l'année agricole (quatre saisons de 15 minutes, à partir du printemps).
 
-- État, dans `G.agr` : `accueil` (0, puis 1 quand le hameau sera accueilli), `h` (temps du domaine en secondes, jamais remis à zéro), `h0` (valeur de `h` à l'accueil : au-dessus de 0, la première année a commencé en cours de route et ne comptera pas dans les compteurs d'années). Un champ distinct de `G.agr.t` est nécessaire : `t` compte le jeu actif depuis le début de l'enregistrement et ignore l'absence, alors que l'horloge démarre à l'accueil, vit pendant l'absence et s'arrêtera pendant la mise en sommeil.
-- L'interrupteur est `G.agr.accueil`, lu par `saison()` (`js/jeu/etat.js`). À 0, la saison du jeu est celle du cycle (`seasonAt(G.time)`), et l'horloge du domaine reste à 0. À 1, la saison du jeu est celle du domaine, partout : pastille, avantages, décor. **Rien ne met encore l'interrupteur à 1** : `agrAccueillir()` (`js/jeu/renouveau.js`) n'est appelée par personne, elle sert aux essais.
+- État, dans `G.agr` : `accueil` (0, puis 1 quand le hameau sera accueilli), `h` (temps du domaine en secondes, jamais remis à zéro), `h0` (valeur de `h` à l'accueil : au-dessus de 0, la première année a commencé en cours de route et ne comptera pas dans les compteurs d'années). Un champ distinct de `G.agr.t` est nécessaire : `t` compte le jeu actif depuis le début de l'enregistrement et ignore l'absence, alors que l'horloge démarre à l'accueil, vit pendant l'absence et continue pendant la mise en sommeil (la saison affichée est la sienne : l'arrêter figerait la saison du jeu).
+- L'interrupteur est `G.agr.accueil`, lu par `saison()` (`js/jeu/etat.js`). À 0, la saison du jeu est celle du cycle (`seasonAt(G.time)`), et l'horloge du domaine reste à 0. À 1, la saison du jeu est celle du domaine, partout : pastille, avantages, décor. Depuis la version 1 du domaine, `domAccueillir()` (`js/jeu/domaine.js`) le met à 1, à la demande du joueur et après un premier Renouveau seulement.
 - À l'accueil (`agrAccueil`), l'horloge est calée sur le temps du cycle, au même point de la même saison : aucune saute. Le champ `an` de la mémoire des milieux est recalé : il comptait les années du temps enregistré, il compte ensuite celles du domaine (`agrAnnee`). Une hausse faite dans l'année en cours reste une hausse de cette année.
 - Le temps livré d'un coup se calcule par sous-pas d'une demi-saison au plus, coupés aux changements de saison (`agrSousPas`, `agrAvance`). Un tic compte comme du jeu actif jusqu'à 120 s réelles (onglet en arrière-plan, mode démonstration ×20 compris : une saison y dure 45 s) ; au-delà, l'appareil dormait et le reste suit la règle de l'absence.
 - Garde-fous (29 déc. 2026) : le temps du domaine est borné à 10¹² s (`AGR.hMax`, `agrBorne`), au chargement (`agrMigre`) comme à chaque avance (`agrAvance`). `agrSousPas` s'arrête si un sous-pas n'avance plus et après 4 096 tours (`AGR.sousPasMax`). Avant, un temps du domaine au-delà de 5 × 10¹⁸ s faisait tourner la boucle sans fin : la sauvegarde `{agr:{accueil:1,h:1e300}}` figeait la page à chaque ouverture. Elle s'ouvre maintenant, avec `h` ramené à 10¹².
-- Absence : le domaine vit 25 % de la durée, plafonnée à 8 h, soit deux années agricoles au plus (`agrAbsence`, la règle `OFFLINE`). Le savoir « Dormance » n'allonge pas ce temps. Les garde-fous (rien ne franchit un seuil vers le bas, aucun milieu ne bascule) se brancheront dans `agrAvance`, qui reçoit pour cela le drapeau « absent ».
+- Absence : le domaine vit 25 % de la durée, plafonnée à 8 h, soit deux années agricoles au plus (`agrAbsence`, la règle `OFFLINE`). Le savoir « Dormance » n'allonge pas ce temps. Les garde-fous (rien ne franchit un seuil vers le bas, aucune situation n'avance, la mare ne se trouble pas) sont dans `domAvance`, qui reçoit pour cela le drapeau « absent ».
 - Au Renouveau, les trois champs sont conservés tels quels.
 
 **La carte des territoires.** `CARTE`, dans `js/economy.js`, donne pour les neuf milieux la surface en arpents (1 arpent = 10 unités carrées de carte), les quinze frontières avec leur longueur, et le graphe d'écoulement de surface, orienté et sans boucle.
@@ -375,29 +375,69 @@ Trois autres fondations invisibles de la phase agraire. **Rien n'est affiché et
 
 `node tools/parite.js` couvre ces fonctions sans navigateur, les deux positions de l'interrupteur comprises.
 
+## Le domaine, version 1 : « Les premières terres » (29 déc. 2026)
+
+Le cœur de la phase agraire, sans son interface. Règles pures dans `js/economy.js` (`DOMAINE`, fonctions `dom…`), textes et faits sourcés dans `js/data.js` (`SYLVE.domaine`), façade pour l'interface dans `js/jeu/domaine.js` (aucun affichage).
+
+**Le principe.** Après un premier Renouveau, le joueur peut accueillir un hameau. Tant qu'il ne l'a pas fait, ou quand le domaine dort, tout vaut 1 : `tools/parite.js` le vérifie au bit près. Ensuite :
+
+- la **Fertilité du pays** multiplie l'Humus de chaque Renouveau : 1 + [0,15 × (niveau − 1) + (niveau ÷ 6) × g(état lissé)] × vitalité. Jamais sous 1, 1,8 au plus dans cette version ;
+- l'**état de chaque milieu** multiplie sa sève, de 0,8 (état 0) à 1,5 (état 100), 1 à 25. La part au-dessus de 1 demande un hameau nourri. Sous 1 : seulement en état « mauvais », jamais en Paisible ;
+- le hameau **garde des milieux ouverts** au Renouveau : 4, 5 puis 6, parmi ceux que le joueur avait ouverts.
+
+**Périmètre.** Friche, prairie, mare ; une activité chacune, plus la jachère sur la friche ; méthodes traditionnelle et intensive dès l'accueil, agroécologiques par deux savoirs (40 Humus chacun, hameau de niveau 2) ; niveaux 1 à 3 ; bande enherbée et curage ; situations « algues » et « greniers vides ». Ni Matières, ni nappe, ni pesticides, ni échanges, ni fêtes. Il n'y a pas de méthode agroécologique pour la mare (son savoir n'est pas dans cette version).
+
+**Le calcul.** Pas fixes de 15 s sur l'horloge du domaine : le même temps donne le même domaine, en petits tics, en ×20 ou d'un coup. Une absence de deux années fait 480 pas. À chaque pas : bras et crans travaillés, écoulement de l'amont vers l'aval (`CARTE`), charges, vase, jauges, récolte, besoins, piliers, situations. Tous les neuf milieux ont leurs jauges ; trois seulement se travaillent.
+
+**Choix faits ici, qui s'écartent de la conception révisée (VI.2 et VI.4)**, à relire avant la version 2 :
+
+| Sujet | Conception | Ici | Pourquoi |
+|---|---|---|---|
+| Besoins en Vivres, niveaux 2 et 3 | 16 et 28 | 24 et 60 | avec trois territoires, un cran de prairie nourrissait tout le hameau : aucune conduite ne se distinguait |
+| Milieux comptés dans les piliers | tous les milieux ouverts | ceux que le hameau garde ouverts | ouvrir un milieu jamais noté ne fait pas baisser le domaine |
+| Azote | montré à la mare | n'entre dans l'état que de la mare | aucune cause cachée au joueur |
+| Vitalité | couverture de l'année close | moyenne glissante (deux saisons) | le bonus monte peu à peu après l'accueil, sans saut |
+| Méthodes agroécologiques | Sol +3, Vie auxiliaire +3, Paysage +2 (friche) ; Sol +3, Paysage +2 (prairie) | +4, +4, +3 ; +4, +3 | le savoir doit valoir son prix |
+| Première année entamée | ne compte jamais | compte si les trois quarts en ont été vécus | un accueil au tout début du printemps perdait une heure |
+| Aménagements | 6 Vivres et 2 Matières | 12 Vivres | pas de Matières dans cette version |
+| Horloge en sommeil | arrêtée | continue | elle porte la saison affichée |
+| Aléa des mauvaises années, climat | présents | absents | version 2 |
+
+**Sommeil.** Les terres se reposent tout de suite ; les bonus tombent à la fin de l'année en cours ; le réveil prend effet à la saison suivante, vitalité à zéro. On ne gagne donc rien à alterner autour d'un Renouveau.
+
+**Absence.** Deux années au plus, mêmes règles. Aucune jauge, aucune charge, aucun état de milieu, aucun pilier ne descend d'un état nommé ; le grenier garde au moins une saison de besoins (s'il l'avait).
+
+**Moteur.** `pratiqueEnvoi()` (`js/jeu/domaine.js`) est le seul appelant de `SylveScene.pratique`, aux mêmes moments que `usureEnvoi()`.
+
+**Faits et valeurs de jeu.** Les nombres de `DOMAINE` sont des réglages, jamais des faits. Seuls les `faits` de `SYLVE.domaine` peuvent s'afficher comme une information, avec leur source ; `sansSource` dit ce que rien n'appuie.
+
+**Mesures** (`node tools/domaine.js --controle` pour le domaine seul, `node tools/parties.js 5 --domaine` pour les parties entières, 29 décembre 2026). Valeur = Fertilité × facteur de sève, 1 sans domaine, années 7 à 12 : très bon héritage 2,30 (traditionnel), moyen 1,97, médiocre 1,63 (agroécologique), mauvais 1,38 (intensif). Rattrapé par des Renouveaux soignés, un mauvais héritage retrouve l'état « moyen » en 7 à 8 années. À 30 h de jeu, l'Humus cumulé est multiplié par 1,4 à 3,2 selon la conduite et l'héritage, et par 0,9 à 1,1 (le bruit) si l'on accueille sans rien installer.
+
+**Classement.** Besoin « âge » au pire : 7,4 × 10¹⁰ à 30 h, 1,4 × 10¹¹ à 60 h (plafond 10¹²) : tenu. Besoin « écart » : jusqu'à 1,8 × 10¹³ sur un seul envoi pour le profil « Petites pauses » (plafond 10¹³) : **dépassé** par une rencontre légendaire en fin de partie. L'envoi plafonné du jeu le rattrape en une à deux minutes (moins de 0,1 % des envois).
+
 ## Aspect des milieux : un seul point d'envoi (29 déc. 2026)
 
 `SylveScene.usure(milieu, état)` remplace tout l'état visuel d'un milieu : deux appelants s'effaceraient l'un l'autre, et le moteur ne lit pas la partie. Côté jeu, tout passe donc par `usureEnvoi()` (`js/jeu/aleas.js`), et par rien d'autre ; `node tools/verifier.js` échoue si un second appel apparaît dans `js/jeu/`.
 
-- Chaque source d'usure est une fonction (milieu) → `{ sol, vegetation, eau }` inscrite dans `USURE_SOURCES`. Aujourd'hui il y en a une, le Basculement (`usureBascule`). L'état écologique de la phase agraire s'ajoutera à cette liste, sans toucher au reste.
+- Chaque source d'usure est une fonction (milieu) → `{ sol, vegetation, eau }` inscrite dans `USURE_SOURCES`. Il y en a deux : le Basculement (`usureBascule`) et, quand un hameau est accueilli, l'état écologique (`usureDomaine` : rien au-dessus de 50, puis par douzièmes).
 - L'état envoyé est le **maximum, composante par composante**, de toutes les sources (pour l'eau : nombre contre nombre, ou `vert` et `trouble` séparément dès qu'une source détaille).
 - Le jeu mémorise ce qu'il a envoyé (`usureVue`). Il renvoie l'état d'un milieu dès qu'il change (contrôle à chaque pas de l'horloge), tout ce qui n'est pas neutre au démarrage (sans transition, sous l'écran de chargement), et l'état des neuf milieux à chaque entrée et à chaque retour de visite (sans transition, sous le rideau).
 
 ## Sauvegarde d'une version plus récente (29 déc. 2026)
 
-Le numéro de version de la sauvegarde (`SAVE_V`) reste à 3 : la phase agraire a ajouté quatre champs à `G.agr` (`pays`, `accueil`, `h`, `h0`) sans le monter, parce que rien ne s'en sert encore. Un ancien code qui relit une sauvegarde récente (onglet resté ouvert pendant une mise à jour, retour à un commit précédent) perd ces champs, sans conséquence aujourd'hui.
+Le numéro de version de la sauvegarde (`SAVE_V`) est à 4 depuis que le hameau peut être accueilli (29 déc. 2026). Une partie en version 3 se lit telle quelle : `agr.dom` absent vaut `null`. Le domaine (`agr.dom`, 1 500 à 2 300 caractères) tient dans le bagage d'un code en version 3, qui le rend intact ; ce code fait avancer `h` mais pas le domaine : le temps joué ainsi ne compte ni récolte, ni besoin, ni pollution.
 
 **Ce que le code sait faire dès maintenant.** Une sauvegarde dont `v` dépasse `SAVE_V` est chargée, jamais mise de côté ni détruite (`migrate`, `savePlus`, `js/jeu/sauvegarde.js`) :
 
 - ce que le code connaît est lu comme d'habitude ;
 - les champs inconnus **du premier niveau et de `agr`** sont gardés tels quels dans `G.plus` (`{ v, haut, agr }`), réécrits à chaque enregistrement dans le champ `plus` de la sauvegarde, et conservés au Renouveau ;
-- la sauvegarde réécrite porte `v` = 3 (celle du code qui l'écrit) et `plus.v` = la version d'origine ;
+- la sauvegarde réécrite porte `v` = `SAVE_V` (celle du code qui l'écrit) et `plus.v` = la version d'origine ;
 - un code qui connaît la version du bagage (`plus.v` ≤ `SAVE_V`) remet d'abord ces champs à leur place, sans remplacer un champ présent (`saveDeballe`), puis lit normalement ;
 - le joueur est prévenu une fois par chargement (« Version plus récente »).
 
 Limites voulues : un champ inconnu ailleurs (dans `enc`, `obj`…) est perdu ; un bagage de plus de 4 000 caractères est abandonné (le serveur refuse une sauvegarde de plus de 50 000 octets) ; les champs du bagage n'ont pas vécu pendant que l'ancien code jouait (une horloge gardée dans le bagage n'a pas avancé).
 
-**La règle à appliquer le jour où `accueil` pourra passer à 1** (ou dès qu'un champ nouveau change ce que le joueur voit) :
+**La règle suivie pour le passage de `accueil` à 1** (à reprendre dès qu'un champ nouveau change ce que le joueur voit) :
 
 1. monter `SAVE_V` à 4 dans le même commit que ce qui pose `accueil` à 1 ;
 2. ranger tout champ nouveau au premier niveau de la sauvegarde ou dans `agr`, jamais plus profond, pour qu'un ancien code le garde dans son bagage ;

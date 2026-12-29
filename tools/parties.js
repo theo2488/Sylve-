@@ -2,8 +2,10 @@
 // Sylve : parties de test.
 // Fait jouer une centaine de parties complètes à dix profils de joueurs (rythme, façon d'acheter, usage du Renouveau, mode)
 // avec toutes les règles du jeu : achats, chantiers, rencontres, sorties, ravageurs, Basculement, hors ligne, Renouveau et savoirs.
-// Utilisation : node tools/parties.js [parties par profil = 12] [--json fichier] [--sans savoir1,savoir2] [--profil nom] [--bilan]
+// Utilisation : node tools/parties.js [parties par profil = 12] [--json fichier] [--sans savoir1,savoir2] [--profil nom] [--bilan] [--domaine]
 // --bilan : au lieu du tableau principal, la distribution de la note du bilan écologique (js/economy.js, AGR) par profil.
+// --domaine : au lieu du tableau principal, des profils qui accueillent le hameau (ou non) et continuent à renouveler une fois l'arbre complet :
+//   Humus, sève par minute, rythme des cycles et besoin du classement, selon la façon de conduire le domaine (stratégies de tools/domaine.js).
 // Lit les mêmes règles que le jeu (js/data.js et js/economy.js).
 'use strict';
 global.window = globalThis;
@@ -42,6 +44,7 @@ const PROFILS_BILAN = {
 };
 const AGR_ESP = {}; ORDER.forEach(b => { AGR_ESP[b] = PL.filter(p => p.biome === b).map(p => p.id); });
 const MAX_ACTIF = 60 * 3600, MAX_JOURS = 120;
+let DOMAINE = null; const domaine = () => DOMAINE || (DOMAINE = require('./domaine.js')); // chargé seulement si un profil a un domaine
 
 // ---------- production : une seule écriture, production() dans js/economy.js ----------
 const CAT = E.prodCatalogue(PL, AN);
@@ -50,14 +53,16 @@ const CAT = E.prodCatalogue(PL, AN);
 const ECARTS = { animauxHorsMilieu: true };
 // Description neutre d'une partie simulée, telle que production() l'attend. G : le cycle en cours ; S : ce qui traverse les Renouveaux.
 // Les pieds présents sont les valeurs nominales (d'office + achetés + offerts) ; un seul milieu basculé à la fois (G.deg).
+// La saison d'une partie simulée : celle du cycle, ou celle du domaine une fois le hameau accueilli (comme saison() dans le jeu).
+const saisonDe = (G, S) => E.seasonAt(S.dom && S.dom.A.accueil ? S.dom.A.h : S.t - G.t0);
 function decrire(G, S) {
   const effets = {}; G.buffs.forEach(x => { if (x.u > S.t) x.b.forEach(b => { effets[b] = (effets[b] || 1) * x.m; }); });
   return { milieux: G.open, presents: E.prodPresents(G.b, G.off), achetes: G.b, savoirs: [...S.nodes].filter(id => !SANS.has(id)), ravageur: G.pest ? G.pest.id : null,
-    degrades: G.deg ? { [G.deg.b]: true } : {}, effets, saison: E.seasonAt(S.t - G.t0).id, humus: S.humusAll, terreau: S.terreau, collection: S.enc.coll, animauxVus: Object.keys(S.enc.seen).length };
+    degrades: G.deg ? { [G.deg.b]: true } : {}, effets, saison: saisonDe(G, S).id, humus: S.humusAll, terreau: S.terreau, collection: S.enc.coll, animauxVus: Object.keys(S.enc.seen).length };
 }
 // Débits d'une partie simulée, sous les noms que ce fichier emploie (stab : Équilibre ; sh : parts ; n : couvert total ; div : bonus de diversité).
 function debitsPartie(G, S) {
-  const p = E.production(CAT, decrire(G, S), null, ECARTS), h = p.h;
+  const p = E.production(CAT, decrire(G, S), S.dom ? E.domFacteurs(S.dom.A, S.dom.C) : null, ECARTS), h = p.h;
   return { S: p.S, A: p.A, C: p.C, stab: p.R, sh: h.share, max: h.max, maxId: h.maxId, n: h.couvert, div: h.mult, perm: p.perm, eff: h.eff };
 }
 
@@ -82,11 +87,20 @@ function partie(P, graine, opt) {
   }
   function agrNotes() { const N = {}; for (const b of G.open) { const m = agrM(b); N[b] = E.agrNote({ achats: agrAchats(b), faune: agrFaune(b), ouv: m.ouv, eq: m.eq, pest: m.pest, basc: m.basc, deg: !!(G.deg && G.deg.b === b) }); } return N; }
   function agrBilan() {
-    const N = agrNotes(), cyc = S.t - AG.t0, an = E.agrAn(S.t), notes = {};
+    const N = agrNotes(), cyc = S.t - AG.t0, an = S.dom ? E.agrAn(S.dom.A.h) : E.agrAn(S.t), notes = {};
     for (const b in N) { notes[b] = N[b] ? N[b].note : null; AG.mem[b] = E.agrMemoire(AG.mem[b] || null, notes[b], cyc, an); }
     J.agr.bilans.push({ t: S.t, duree: cyc, notes, detail: N, mem: JSON.parse(JSON.stringify(AG.mem)) }); AG.m = {}; AG.t0 = S.t;
   }
   const has = id => S.nodes.has(id) && !SANS.has(id);
+  // Domaine (option P.domaine : une stratégie de tools/domaine.js, ou « aucune ») : l'état est celui du jeu (G.agr), les règles celles de js/economy.js.
+  // Accueil dès le début du cycle qui suit le premier Renouveau ; la stratégie est consultée une fois par saison.
+  function domPas(dt, absent) {
+    const X = S.dom; X.C.ouverts = G.open; X.C.absent = absent; X.C.humus = S.nodes.size < Object.keys(NODES).length ? 0 : S.humus; X.C.recoltes = G.rec;
+    const s = Math.floor(X.A.h / E.SEASON_T); if (s !== X.saison && !absent) { X.saison = s; X.A.mem = AG.mem; domaine().conduire(X.A, X.C, domaine().STRATEGIES[P.domaine], (quoi, n) => { S.humus -= n || 0; X.humus += n || 0; }); }
+    const h0 = X.A.h; E.domAvance(X.A, X.C, h0, h0 + dt); X.A.h = h0 + dt; if (Math.floor(X.A.h / E.DOMAINE.pas) !== Math.floor(h0 / E.DOMAINE.pas)) sale = true;
+    if (X.niv !== X.A.dom.niv) { X.niv = X.A.dom.niv; J.domaine.niveaux[X.niv] = J.domaine.niveaux[X.niv] || X.A.h; }
+  }
+  function domAccueil() { const A = Object.assign({ t: S.t }, E.agrAccueil({ t: S.t, mem: AG.mem }, 0)); AG.mem = A.mem; A.dom = E.domNeuf(A.mem, P.mode, A.h); S.dom = { A, C: { ouverts: G.open, mode: P.mode }, saison: -1, humus: 0, niv: 1 }; J.domaine = { t: S.t, niveaux: { 1: 0 }, dom: () => S.dom }; }
   const neuf = garde => { G = { seve: 0, rec: garde || 0, emerv: 0, total: 0, b: {}, off: {}, open: ['friche'], proj: null, t0: S.t, reel0: S.reel, buffs: [], sorties: 0, next: 150, pest: null, pestT: 0, rain: 0, tip: 0, obs: 0, gs: 0, gd: [], deg: null, dead: 0 }; sale = true; };
   neuf(0);
   if (opt.recolte) G.rec = opt.recolte;
@@ -153,24 +167,26 @@ function partie(P, graine, opt) {
     }
   }
   // une fois l'arbre complet, l'Humus approfondit le terreau
-  function terreau() { if (S.nodes.size < Object.keys(NODES).length) return; while (S.humus >= E.terreauCost(S.terreau)) { S.humus -= E.terreauCost(S.terreau); S.terreau++; sale = true; } }
+  function terreau() { if (S.nodes.size < Object.keys(NODES).length) return; const garde = S.dom && domaine().STRATEGIES[P.domaine].savoirs && S.dom.A.dom.sav.length < 2 ? 80 : 0; while (S.humus - garde >= E.terreauCost(S.terreau)) { S.humus -= E.terreauCost(S.terreau); S.terreau++; sale = true; } }
+  const domF = () => S.dom ? E.domFertilite(S.dom.A).total : 1; // Fertilité du pays
   function renouveau() {
-    if (P.renouveau === 'jamais' || !G.open.includes(E.RENEW_AT) || G.proj) return; const g = E.humusFor(G.total); if (g < 1) return;
+    if (P.renouveau === 'jamais' || !G.open.includes(E.RENEW_AT) || G.proj) return; let g = E.humusFor(G.total); if (g < 1) return;
     const cyc = S.t - G.t0, besoin = Object.keys(NODES).some(id => !S.nodes.has(id));
     // « tot » : quand le cycle en cours rapporte assez pour doubler l'élan ; « sommet » : une fois la montagne vue
-    const go = P.renouveau === 'tot' ? g >= Math.max(3, S.humusAll * .6) && besoin : G.open.includes('montagne') && besoin && cyc > 600;
+    const go = P.suite && !besoin ? cyc > 600 && g * domF() >= S.humusAll * P.suite : P.renouveau === 'tot' ? g >= Math.max(3, S.humusAll * .6) && besoin : G.open.includes('montagne') && besoin && cyc > 600;
     if (!go) return;
-    agrBilan(); S.humus += g; S.humusAll += g; if (J.humus1 == null) J.humus1 = S.t; J.cycles.push({ duree: cyc, jours: (S.reel - G.reel0) / 86400, humus: g, milieux: G.open.length, total: G.total }); S.life += G.total; S.runs++; savoirs(); terreau(); neuf(has('greniers') ? G.rec : 0); decision(); 
+    const ouverts = G.open; if (S.dom) g = Math.floor(E.humusFor(G.total) * domF());
+    agrBilan(); if (S.dom) S.dom.A.mem = AG.mem; S.humus += g; S.humusAll += g; if (J.humus1 == null) J.humus1 = S.t; J.cycles.push({ duree: cyc, jours: (S.reel - G.reel0) / 86400, humus: g, milieux: G.open.length, total: G.total }); S.life += G.total; S.runs++; savoirs(); terreau(); neuf(has('greniers') ? G.rec : 0); if (S.dom) { G.open = ['friche'].concat(E.domGardes(S.dom.A.dom).filter(b => b !== 'friche' && ouverts.includes(b))); sale = true; } else if (P.domaine) domAccueil(); decision(); 
   }
   const fini = () => J.sommet && J.arbre && J.collec;
   let i = 0;
   while (S.t < (opt.max || MAX_ACTIF) && S.reel < MAX_JOURS * 86400) {
     const [min, abs] = P.seances[i++ % P.seances.length], fin = S.t + min * 60; let act = 0;
     while (S.t < fin) {
-      const dt = Math.min(10, P.tic, fin - S.t); agrPas(dt); produit(dt); S.t += dt; S.reel += dt; act += dt; if (G.buffs.length || E.seasonAt(S.t - G.t0) !== G.sai) { G.sai = E.seasonAt(S.t - G.t0); sale = true; }
-      if (G.proj) { const b = G.proj.b; G.proj.p += dt / (E.PROJ[b].dur * (has('succession') ? SK.succession : 1) * (E.seasonAt(S.t - G.t0).proj || 1)); if (G.proj.p >= 1) ouvre(b); }
+      const dt = Math.min(10, P.tic, fin - S.t); agrPas(dt); produit(dt); if (S.dom) domPas(dt, false); S.t += dt; S.reel += dt; act += dt; if (opt.suivi) opt.suivi(S, G, calc, J); if (G.buffs.length || saisonDe(G, S) !== G.sai) { G.sai = saisonDe(G, S); sale = true; }
+      if (G.proj) { const b = G.proj.b; G.proj.p += dt / (E.PROJ[b].dur * (has('succession') ? SK.succession : 1) * (saisonDe(G, S).proj || 1)); if (G.proj.p >= 1) ouvre(b); }
       // rencontres (elles attendent le clic)
-      if (!G.pend) { G.next -= dt; if (G.next <= 0) { G.next = (120 + R() * 120) * (has('floraison') ? SK.floraison : 1) * (E.seasonAt(S.t - G.t0).enc || 1); const e = tirage(); if (e) { G.pend = e; } } }
+      if (!G.pend) { G.next -= dt; if (G.next <= 0) { G.next = (120 + R() * 120) * (has('floraison') ? SK.floraison : 1) * (saisonDe(G, S).enc || 1); const e = tirage(); if (e) { G.pend = e; } } }
       if (has('pluie')) { G.rain += dt; if (G.rain >= SK.pluie[0]) { G.rain = 0; const c = calc(), g = c.S * (SK.pluie[2] - 1) * SK.pluie[1]; G.seve += g; G.total += g; } }
       if (M.pest) {
         const c = calc();
@@ -199,12 +215,52 @@ function partie(P, graine, opt) {
     // absence
     const s0 = abs * 3600, [h, part] = has('dormance') ? SK.dormance : E.OFFLINE, s = Math.min(s0, h * 3600), c = calc(), g = c.S * s * part;
     J.off = (J.off || 0) + g; G.seve += g; G.total += g; G.rec += c.A * s * part; G.emerv += c.C * s * part; S.reel += s0; if (G.proj) { G.proj.p = Math.min(1, G.proj.p + s / E.PROJ[G.proj.b].dur); if (G.proj.p >= 1) ouvre(G.proj.b); } if (G.pest) { G.pest = null; sale = true; }
+    if (S.dom) domPas(E.agrAbsence(s0), true);
   }
   J.humusAll = S.humusAll; J.life = S.life + G.total; J.t = S.t; J.animaux = Object.keys(S.enc.seen).length; J.nodesN = S.nodes.size; J.ouverts = G.open.length; J.prod = calc().S * 60; return J;
 }
 // débits (sève, récoltes, Émerveillement par minute) d'un état donné : sert à vérifier l'accord avec le jeu
 function debits(e) { let out; partie(PROFILS.regulier, 1, { etat: e, sortie: x => { out = x; } }); return out; }
-module.exports = { debits, debitsPartie, decrire, ECARTS, partie, PROFILS, PROFILS_BILAN, NODES, TREE_COST, BR, PV, E, D };
+
+// ---------- le domaine à l'échelle des parties (--domaine) ----------
+// Chaque profil continue à renouveler une fois l'arbre complet (suite : quand le cycle rapporte au moins cette part de l'Humus déjà cumulé),
+// sinon le multiplicateur d'Humus ne se verrait pas. « sans » : le même joueur sans hameau. L'héritage est celui que le profil s'est fait.
+const PROFILS_DOMAINE = {
+  regulier: { p: PROFILS.regulier, d: 'bon héritage' }, pauses: { p: PROFILS.pauses, d: 'bon héritage' }, marathon: { p: PROFILS.marathon, d: 'renouvelle tôt, héritage moyen' }, mono: { p: PROFILS.mono, d: 'monoculture, mauvais héritage' },
+  assidu: { p: Object.assign({}, PROFILS.marathon, { nom: 'Assidu', seances: [[120, 2], [120, 2], [120, 2], [120, 10]], renouveau: 'sommet' }), d: '8 h par jour : le plus exigeant pour le classement' }
+};
+const CLASSEMENT = { ecart: 1e13, age: 1e12 }; // plafonds du serveur, en sève par minute (supabase/migrations/005)
+// Une partie suivie : Humus, sève par minute et besoins du classement (un envoi par minute de jeu) aux heures demandées.
+function suivre(P, graine, heures, max) {
+  const R = { points: [], ecart: 0, age: 0, envois: 0, retards: 0, retardMax: 0 }; let env = null, i = 0, der = 0, classe = 0, depuis = null;
+  const j = partie(P, graine, { continuer: true, max: (max || heures[heures.length - 1]) * 3600 + 60, suivi: (S, G, calc) => {
+    const sc = S.life + G.total; if (S.t - der >= 60) { if (env) R.ecart = Math.max(R.ecart, (sc - env.sc) / Math.max(1, (S.reel - env.reel) / 60)); R.age = Math.max(R.age, sc / Math.max(1, S.reel / 60));
+      // le jeu plafonne ce qu'il envoie (js/jeu/compte.js) : le score classé rejoint le score réel aux minutes suivantes ; retardMax : le plus long rattrapage, en minutes de jeu
+      const permis = Math.min(classe + CLASSEMENT.ecart * (env ? (S.reel - env.reel) / 60 : 1) + 5000, CLASSEMENT.age * Math.max(1, S.reel / 60)); R.envois++; if (sc > permis) { classe = permis; R.retards++; if (depuis == null) depuis = S.t; R.retardMax = Math.max(R.retardMax, (S.t - depuis) / 60 + 1); } else { classe = sc; depuis = null; }
+      env = { sc, reel: S.reel }; der = S.t; }
+    if (i < heures.length && S.t >= heures[i] * 3600) { R.points.push({ h: heures[i], humus: S.humusAll, seve: calc().S * 60, score: sc, fert: S.dom ? E.domFertilite(S.dom.A).total : 1, runs: S.runs }); i++; }
+  } });
+  R.j = j; return R;
+}
+function tableauDomaine(nb, un) {
+  const D0 = domaine(), H = (arg('--heures') || '5,10,15,20,30').split(',').map(Number), fin = H.length - 1, mil = H.indexOf(15) < 0 ? 1 : H.indexOf(15), med = a => { a = a.filter(x => x != null).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; }, e = x => x == null ? '—' : x < 1e5 ? String(Math.round(x)) : x.toExponential(1).replace('.', ',').replace('e+', 'e'), v = (x, d) => x == null ? '—' : x.toFixed(d).replace('.', ',');
+  const mi = x => x == null ? '—' : v(x / 60, 0) + ' min', L = [['Profil', 'Domaine', ...H.map(h => 'Humus ' + h + ' h'), '× sans, ' + H[mil] + ' h', H[fin] + ' h', 'Sève/min ' + H[mil] + ' h', H[fin] + ' h', 'Cycles', 'Cycle médian', 'Fertilité', 'Niveau 2', 'Niveau 3', 'Besoin écart', 'Besoin âge', 'Envois en retard']]; let pire = { ecart: 0, age: 0, retard: 0 };
+  for (const k in PROFILS_DOMAINE) {
+    if (un && un !== k) continue; let ref = null; const Q = PROFILS_DOMAINE[k];
+    for (const s of [null].concat(Object.keys(D0.STRATEGIES))) {
+      const A = []; for (let i = 0; i < nb; i++) A.push(suivre(Object.assign({}, Q.p, { suite: .25, domaine: s }), 1000 + i * 7919, H));
+      const pt = i => A.map(r => r.points[i]), hu = H.map((_, i) => med(pt(i).map(x => x && x.humus))); if (!s) ref = hu;
+      const niv = n => { const m = med(A.map(r => r.j.domaine && r.j.domaine.niveaux[n] != null ? r.j.domaine.niveaux[n] : null)); return m == null ? '—' : v(m / 3600, 1) + ' h'; }, ec = Math.max(...A.map(r => r.ecart)), ag = Math.max(...A.map(r => r.age)); pire = { ecart: Math.max(pire.ecart, ec), age: Math.max(pire.age, ag), retard: Math.max(pire.retard, ...A.map(r => r.retardMax)) };
+      const cyc = med(A.flatMap(r => r.j.cycles.slice(1).map(c => c.duree)));
+      L.push([s ? '' : Q.p.nom, s ? D0.STRATEGIES[s].nom : 'Sans domaine (' + Q.d + ')', ...hu.map(e), v(hu[mil] / ref[mil], 2), v(hu[fin] / ref[fin], 2), e(med(pt(mil).map(x => x && x.seve))), e(med(pt(fin).map(x => x && x.seve))), med(A.map(r => r.j.cycles.length)), mi(cyc), v(med(pt(fin).map(x => x && x.fert)), 2), niv(2), niv(3), e(ec), e(ag), `${v(100 * A.reduce((q, r) => q + r.retards, 0) / A.reduce((q, r) => q + r.envois, 0), 2)} %, ${v(Math.max(...A.map(r => r.retardMax)), 0)} min`]);
+    }
+  }
+  console.log(`\nLe domaine à l'échelle des parties : ${nb} partie(s) par ligne, ${H[fin]} h de jeu actif, médianes. Niveaux : heures du domaine après l'accueil.\nBesoins du classement (sève par minute, au pire des parties) : « écart » entre deux envois, plafond ${e(CLASSEMENT.ecart)} ; « âge » depuis le début de la partie, plafond ${e(CLASSEMENT.age)}.\n`);
+  const w = L[0].map((_, i) => Math.max(...L.map(x => String(x[i]).length)) + 2); L.forEach(x => console.log(x.map((c, i) => String(c).padEnd(w[i])).join('')));
+  console.log(`\nPire besoin mesuré : écart ${e(pire.ecart)} (${v(100 * pire.ecart / CLASSEMENT.ecart, 0)} % du plafond), âge ${e(pire.age)} (${v(100 * pire.age / CLASSEMENT.age, 0)} % du plafond). Avec l'envoi plafonné du jeu, plus long rattrapage : ${v(pire.retard, 0)} min.`);
+}
+
+module.exports = { suivre, PROFILS_DOMAINE, CLASSEMENT, debits, debitsPartie, decrire, ECARTS, partie, PROFILS, PROFILS_BILAN, NODES, TREE_COST, BR, PV, E, D };
 
 if (require.main === module) {
   const med = a => { a = a.filter(x => x != null).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; }, hm = s => s == null ? '—' : s >= 3600 ? Math.floor(s / 3600) + ' h ' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') : Math.round(s / 60) + ' min', jr = d => d == null ? '—' : d < 1 ? Math.round(d * 24) + ' h' : d.toFixed(1).replace('.', ',') + ' j';
@@ -232,6 +288,7 @@ if (require.main === module) {
     console.log(`\nToutes parties confondues (${PAYS.length}) : min ${f(q(PAYS, 0))}, 1er quart ${f(q(PAYS, .25))}, médiane ${f(q(PAYS, .5))}, 3e quart ${f(q(PAYS, .75))}, max ${f(q(PAYS, 1))} ; ${PAYS.filter(x => x < 25).length} sous 25, ${PAYS.filter(x => x >= 25 && x < 50).length} de 25 à 50, ${PAYS.filter(x => x >= 50 && x < 75).length} de 50 à 75, ${PAYS.filter(x => x >= 75).length} à 75 ou plus.`);
     return;
   }
+  if (process.argv.includes('--domaine')) { tableauDomaine(NB, un); return; }
   for (const k in PROFILS) { if (un && un !== k) continue; res[k] = []; for (let i = 0; i < NB; i++) { res[k].push(partie(PROFILS[k], 1000 + n * 7919)); n++; } }
   console.log(`\n${n} parties (${NB} par profil), arbre complet = ${TREE_COST} Humus. Valeurs médianes, temps de jeu actif.\n`);
   const L = [['Profil', 'Mare', 'Forêt', 'Montagne', '(calendrier)', '1er Humus', 'Collection', 'Arbre', 'Tout fini', '(calendrier)', 'Cycles', 'Attente max', 'Pull.', 'Basc.']];

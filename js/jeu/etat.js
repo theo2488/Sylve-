@@ -42,8 +42,8 @@ const msNow = () => has('resilience') ? SKILL.palier : window.SYLVE_ECO.MS;
 const effCount = (owned, b) => window.SYLVE_ECO.effCount(owned, b, has('seuils') ? SKILL.sauvages : 0, msNow());
 // sève totale à atteindre pour lancer un chantier
 const projSeuil = b => Math.round(PROJ[b].reveal * (has('succession') ? SKILL.chantiers : 1));
-// La saison du jeu. Tant que le hameau n'est pas accueilli (G.agr.accueil à 0, et rien ne permet encore de l'accueillir), c'est celle du cycle,
-// qui repart du printemps à chaque Renouveau. Après l'accueil, ce serait celle de l'horloge du domaine (G.agr.h), qui traverse les Renouveaux.
+// La saison du jeu. Tant que le hameau n'est pas accueilli (G.agr.accueil à 0), c'est celle du cycle, qui repart du printemps à chaque Renouveau.
+// Après l'accueil, c'est celle de l'horloge du domaine (G.agr.h), qui traverse les Renouveaux et continue pendant le sommeil du domaine.
 const saison = () => G.agr.accueil ? agrHorloge(G.agr.h).saison : seasonAt(G.time);
 const WOODY = new Set(window.SYLVE_ECO.WOODY);
 const UNLOCK = {}; for (const b in PROJ) UNLOCK[b] = PROJ[b].reveal;
@@ -56,11 +56,13 @@ const costN = (o, n) => { let c = 0; for (let i = 0; i < n; i++) c += costOf(o, 
 // cyc : durée du cycle en cours ; dur : durée du cycle clos ; pays : note du pays au dernier Renouveau (null avant le premier bilan).
 // Horloge du domaine : accueil (0 tant que le hameau n'est pas accueilli, 1 ensuite), h (temps du domaine en secondes, à l'arrêt avant l'accueil,
 // jamais remis à zéro ensuite), h0 (valeur de h à l'accueil : au-dessus de 0, la première année agricole a commencé en cours de route).
+// Domaine : dom, null avant l'accueil, puis l'état décrit devant domNeuf() (js/economy.js). Il traverse les Renouveaux tel quel. La façade qui le lit
+// et qui agit dessus est js/jeu/domaine.js.
 // plus : null, ou le « bagage » d'une sauvegarde écrite par une version plus récente du jeu, { v, haut, agr } : les champs que ce code
 // ne connaît pas, gardés tels quels et réécrits à chaque enregistrement (voir migrate(), js/jeu/sauvegarde.js).
 const AGR_ESP = {}; D.biomes.forEach(b => { AGR_ESP[b.id] = D.plantes.filter(p => p.biome === b.id).map(p => p.id); });
 const agrVide = () => ({ ouv: 0, eq: 0, pest: 0, basc: 0 });
-const agrNeuf = () => ({ v: 1, t: 0, cyc: 0, dur: 0, m: { friche: agrVide() }, mem: {}, pays: null, accueil: 0, h: 0, h0: 0 });
+const agrNeuf = () => ({ v: 1, t: 0, cyc: 0, dur: 0, m: { friche: agrVide() }, mem: {}, pays: null, accueil: 0, h: 0, h0: 0, dom: null });
 // total : sève récoltée pendant ce cycle ; life : pendant les cycles précédents (le classement additionne les deux).
 const fresh = () => ({ seve: 0, rec: 0, emerv: 0, total: 0, bought: {}, unl: ['friche'], proj: null, seen: [], time: 0, enc: null,
   life: 0, humus: 0, humusAll: 0, terreau: 0, gifts: {}, obj: { s: 0, done: [], obs: 0, sorties: 0 }, nodes: [], runs: 0, pest: null, pestT: 0, rainT: 0, read: [], uid: null, fast: false,
@@ -84,15 +86,19 @@ function prodStade(h) {
   return { eff: h.eff, max, maxId: h.maxId, share: h.share, stage, pct: Math.round(Math.min(1, h.eff / 24) * 100), mult: h.mult };
 }
 function health() { return prodStade(window.SYLVE_ECO.prodSante(PROD_CAT, { milieux: [...unlocked], presents: counts, savoirs: G.nodes })); }
-// Les facteurs par milieu de la phase agraire se brancheront ici, en troisième argument de production() : rien n'y passe pour l'instant.
+// Le contexte que les règles du domaine attendent (js/economy.js) : milieux ouverts, mode, et ce que le joueur peut dépenser.
+const domCtx = absent => ({ ouverts: [...unlocked], mode: G.mode, absent: !!absent, humus: G.humus, recoltes: G.rec });
+// Facteurs par milieu de la phase agraire, en troisième argument de production(). null tant que le hameau n'est pas accueilli ou quand le domaine dort :
+// le calcul est alors celui d'avant, au bit près.
+const domFacteurs = () => G.agr.dom ? window.SYLVE_ECO.domFacteurs(G.agr, { ouverts: [...unlocked], mode: G.mode }) : null;
 function rates() {
-  const p = window.SYLVE_ECO.production(PROD_CAT, prodEtat());
+  const p = window.SYLVE_ECO.production(PROD_CAT, prodEtat(), domFacteurs());
   return { S: p.S, A: p.A, C: p.C, R: p.R, h: prodStade(p.h), perm: p.perm };
 }
 
 // Le détail par espèce de la production en cours (option « detail » de production()) : ce que lisent la fiche d'une espèce et le
 // « Meilleur choix » de la pépinière. Plus lent que rates() : à ne pas appeler à chaque pas de l'horloge.
-function prodDetail() { return window.SYLVE_ECO.production(PROD_CAT, prodEtat(), null, { detail: true }).parEspece; }
+function prodDetail() { return window.SYLVE_ECO.production(PROD_CAT, prodEtat(), domFacteurs(), { detail: true }).parEspece; }
 
 function radar(o, size) {
   const c = size / 2, r = c - (size > 100 ? 24 : 8), k = ['S', 'A', 'R', 'C'], ang = [-90, 0, 90, 180].map(a => a * Math.PI / 180);

@@ -35,9 +35,10 @@ Style « naturaliste réaliste », lumière cinématographique claire et dorée.
 | `avant.js` | Terres abîmées : relief, matière et objets de chaque milieu avant sa restauration |
 | `chantiers.js`, `orogenese.js`, `ambiance.js` | Une mise en scène chacun ; se chargent après `effets.js` et s'y inscrivent |
 | `signes.js` | Pluie, essaim, halo |
+| `agraire.js` | Pratiques agricoles de la friche, de la prairie et de la mare : motif des cultures, objets, bétail, engins (`SylveScene.pratique`, `SylveScene.geste`) |
 | `scene3.js` | Placement, caméra, sélection, boucle, et la façade `SylveScene` utilisée par le jeu |
 
-Pages d'essai : `essais/flore.html` (présentoir des plantes), `essais/effets.html` (animaux, chantiers, orogenèse) et `essais/etats.html` (états des milieux : un curseur par milieu et par composante, les trois qualités, « moins d'animations », la saison, la visite d'un milieu, les mesures). Elles ne sont pas mises en ligne.
+Pages d'essai : `essais/flore.html` (présentoir des plantes), `essais/effets.html` (animaux, chantiers, orogenèse) et `essais/etats.html` (états des milieux : un curseur par milieu et par composante, les trois qualités, « moins d'animations », la saison, la visite d'un milieu, les mesures), et `essais/pratiques.html` (pratiques agricoles : méthode, emprise, saison, bétail, aménagements, usure, gestes). Elles ne sont pas mises en ligne.
 
 **Vocabulaire** : dans le code, le monde principal garde l'identifiant interne `'ile'`. Il désigne la parcelle dans son paysage. `terrain.rive(x, z)` donne l'avancée vers l'étang : 0 au centre, 6 à l'entrée du marais, 11 en eau libre.
 
@@ -177,3 +178,52 @@ SylveScene.usure(milieu, etat)   // -> true si le milieu existe, false sinon
 - **Ce qui n'est pas fait** : l'ambiance (insectes, pollen) et le vent ne changent pas avec l'état ; les bancs de vase de la planche (quelques dizaines de triangles) ne sont pas posés ; les animaux restent.
 - **Basculement** (`js/jeu/aleas.js`, `usureEnvoi`, seul appelant de `usure` dans le jeu) : à chaque pas de l'horloge, le jeu compose l'état de chaque milieu, le compare à ce qu'il a déjà transmis et n'appelle `usure` que si l'état d'un milieu a changé. Milieu basculé : `{ vegetation: 1, sol: 2/3, eau: 2/3 }`. Pendant la restauration, ces valeurs sont multipliées par la part de temps restante, par vingtièmes. Restauré : tout à 0. Le premier appel après le chargement porte `net: true` : un milieu déjà basculé dans la sauvegarde apparaît tel quel, sous l'écran de chargement.
 - **Essais** : `SylveGfx.debug.usure()` rend les cibles, les valeurs du monde affiché et `transition` ; `SylveGfx.debug.cadence()` dit si le moteur est à pleine cadence.
+
+## Pratiques agricoles : `SylveScene.pratique` et `SylveScene.geste` (29 décembre 2026)
+
+Principe : **le parcellaire habité.** Le motif des cultures se lit dans ce qui existe déjà (le sol et l'herbe de fond) ; s'y ajoutent un maillage d'objets par milieu, un troupeau et, le temps d'un geste, un engin. Aucune couleur ne juge une méthode : l'état du milieu reste dit par `usure`, et par elle seule.
+
+```js
+SylveScene.pratique(milieu, etat)   // -> true si le milieu peut porter une pratique ('friche', 'prairie', 'mare'), false sinon
+// etat : { methode, emprise, saison, betail, amenagements, net }, ou null pour effacer
+//   methode : '<milieu>-trad', '<milieu>-int' ou '<milieu>-agro' ; null, inconnue ou d'un autre milieu : seuls les aménagements se montrent
+//   emprise : part du milieu travaillée, 0 à 1, plafonnée à 0,77 : plus d'un cinquième reste sauvage. 0 (0,01 ou moins) : pas de culture
+//   saison : 0 semis, 1 pousse et épis, 2 récolte, 3 couvert d'hiver ou sol nu (même ordre que SylveScene.saison)
+//   betail : 0 à 1
+//   amenagements : ['bande'] (bande enherbée, les trois milieux), ['curage'] (tas de vase, mare seulement) ; les autres sont ignorés
+//   net : true = sans transition (à utiliser au chargement)
+SylveScene.geste(milieu, nom)       // -> true si l'animation part ; elle s'arrête seule
+//   'labour', 'semis', 'moisson' (friche), 'fauche' (prairie), 'curage' (mare)
+```
+
+- **Mémoire** : comme pour l'usure, le moteur garde l'état de chaque milieu (`PRAT` dans `scene3.js`) pour la parcelle et le milieu visité ; il ne lit pas la partie et n'écrit rien dans la sauvegarde. C'est le jeu qui rappelle l'état après un rechargement. Chaque appel remplace tout l'état. Redire le même état ne fait rien ; un état différent repeint la texture des cultures. Un milieu fermé attend son ouverture complète.
+- **Ordre des appels** : `pratique` avec la nouvelle saison, puis `geste`. Le geste remonte la parcelle à son état d'avant (labour et semis : saison 3 ; moisson et fauche : saison 1), puis la fait passer à l'état demandé derrière l'engin. Un nouvel appel à `pratique` pendant un geste l'interrompt. Un seul engin travaille à la fois : les gestes demandés ensemble se suivent. Le geste est refusé (`false`) sans pratique posée, en « moins d'animations », pendant l'orogenèse, ou quand la parcelle est trop petite.
+- **Sans 3D** : la scène plate n'a pas ces méthodes ; le jeu passe par `scene3('pratique', …)`, qui tolère l'absence.
+
+| Milieu | Traditionnelle | Intensive | Agroécologique |
+|---|---|---|---|
+| Friche | lanières étroites en trois soles, gerbes, moutons sur la jachère | deux grands blocs, bottes rondes, sol nu l'hiver, pas de bétail | six bandes variées séparées par des lisières fleuries, couvert l'hiver, moutons sur les couverts |
+| Prairie | foin haut et fleuri, puis andains et meules, clôture de bois | herbe rase en bandes de coupe, silo bâché, balles enrubannées, grand troupeau | quatre enclos à des hauteurs différentes ; le troupeau change d'enclos à chaque saison ; bande dorée non fauchée, ruches |
+| Mare | rive fauchée, vanne de vidange, caisses de pêche | rive de terre nue, distributeurs flottants, pas de bétail | clôture et descente pour abreuver, roselière intacte |
+
+**Comment le motif traverse l'herbe.**
+
+- **Sol** : une seule texture par monde (quatre tableaux empilés : couleur d'avant, couleur de maintenant, ordre de passage et sillons, milieu), lue dans le pixel par la variante `AGRAIRE` du matériau du sol. Sillons et rangs sont calculés dans le pixel. L'usure s'applique par-dessus : la culture pâlit et se fend sans disparaître.
+- **Herbe de fond** (`touffe`, appelée par `majHerbe`) : chaque touffe placée sur une parcelle prend la couleur, la hauteur et la largeur de la culture (table `CULT`), s'aligne sur les rangs ou s'efface. Aucune touffe n'est ajoutée.
+- **Plantes du joueur** (`pied`, appelée par `majEspece`) : plus petites et teintées sur les parcelles ; ni retirées ni déplacées. `counts()`, le volume de clic et le générateur de hasard partagé ne changent pas.
+- **Saisons** : le sol et l'herbe cultivés écrivent un alpha au-delà de 1 (les herbacées reçoivent 4 en plus dans le bleu de leur teinte, relu par `flore.js`) ; la composition (`rendu.js`, variante `AGRAIRE`) y pose moins d'ocre en automne et moins de neige en hiver.
+- **Transition** : 1,5 s ; pendant un geste, le front suit l'engin (`trajet`, `ordre`). Les objets sortent de terre quand le front les atteint.
+
+**Bétail.** Un maillage instancié par espèce pour tout le monde affiché (vaches ; moutons), plafonné à 14 vaches et 9 moutons par milieu ; le nombre suit `betail` et l'emprise. Cou et pattes sont pliés dans le shader (`aM`, `iA`), les taches calculées dans le pixel. Les bêtes broutent, lèvent la tête et font quelques pas ; elles évitent l'eau, le chemin, les ligneux, les objets et leurs voisines, et s'effacent un instant devant l'engin. Hasard privé. Leur mouvement suit la cadence d'ambiance : `maj` ne rend vrai que pendant un front ou un geste. En « moins d'animations », pose fixe.
+
+**Coût** : à `null` ou jamais appelée, rien n'est créé, aucune variante n'est posée, et l'image est identique pixel pour pixel. Ajouts mesurés, neuf milieux, 80 pieds achetés par plante, bande et curage compris :
+
+| Qualité | Triangles ajoutés, au pire | Appels ajoutés, au pire |
+|---|---:|---:|
+| 0 (et WebGL 1) | 5 204 | 5 |
+| 1 | 22 700 | 15 |
+| 2 | 21 856 | 15 |
+
+La première pratique posée fait compiler les variantes du sol, des herbacées et de la composition, puis les matériaux des objets et du bétail : à faire sous l'écran de chargement (`net: true`) quand la partie en porte déjà une. Une variante de plus de `CULT` ou une nouvelle méthode ne coûte rien en triangles.
+
+**Limites** : les animaux sauvages gardent leurs perchoirs de départ (un papillon peut se poser au-dessus d'une fleur rapetissée) ; les objets ne se reflètent pas dans la mare ; les rochers de la friche restent dans les champs. `SylveGfx.debug.agraire()` rend l'état affiché, la part cultivée et le nombre de bêtes.

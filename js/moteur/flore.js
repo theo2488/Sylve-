@@ -1420,6 +1420,16 @@
       };
       m.customProgramCacheKey = () => 'sylve-flore-1-' + a;
     }
+    if (a === 'h') { // herbe et herbacées d'une parcelle cultivée (agraire.js) : signalées par 4 ajouté au bleu de leur teinte. Au-delà de 1, l'alpha dit à
+      // la composition d'y poser moins d'ocre et de neige. Ce code n'existe que dans la variante « AGRAIRE ».
+      const base = m.onBeforeCompile;
+      m.onBeforeCompile = sh => {
+        base(sh);
+        sh.vertexShader = '#ifdef AGRAIRE\nvarying float vCult;\n#endif\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef AGRAIRE\n  vCult = 0.;\n  #ifdef USE_INSTANCING_COLOR\n    vCult = step( 3.9, instanceColor.z ); vColor.xyz = color.xyz * ( instanceColor.xyz - vec3( 0., 0., 4. * vCult ) );\n  #endif\n#endif');
+        sh.fragmentShader = '#ifdef AGRAIRE\nvarying float vCult;\n#endif\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n#ifdef AGRAIRE\n  if ( vCult > .5 ) gl_FragColor.a = 1.6;\n#endif');
+      };
+      m.userData.cultures = true;
+    }
     m.extensions = { derivatives: true }; m.name = 'flore-' + (a === 'h' ? 'herbacees' : 'ligneux');
     if (a === 'l' && usLisible()) m.userData.usure = US_PALIERS; // ce matériau sait lire l'usure dans la teinte d'instance (voir GLSL_US_LIRE), dans sa variante « USURE »
     return m;

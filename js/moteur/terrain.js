@@ -174,8 +174,10 @@
       m.onBeforeCompile = sh => {
         nu(sh);
         sh.vertexShader = 'attribute float aLab; varying float vLab;\n' + sh.vertexShader.replace('vSol = aSol;', 'vSol = aSol; vLab = aLab;');
+        // Pratiques agricoles (agraire.js) : la culture remplace le sol dans le pixel, avant l'usure qui la pâlit et la fend. Variante « AGRAIRE ».
+        const AG = G.agraireSol; if (AG) { AG.brancher(sh); sh.fragmentShader = AG.tete + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>' + AG.fin); }
         sh.fragmentShader = 'varying float vLab;\n' + sh.fragmentShader.replace('diffuseColor.rgb *= alb;', `
-        float raie = dot( vUv, vec2( .34, .94 ) ) * 38. + sin( dot( vUv, vec2( .94, -.34 ) ) * 1.6 ) * .7 + ( tB.r - .12 ) * 5.;
+        ${AG ? AG.corps : ''}float raie = dot( vUv, vec2( .34, .94 ) ) * 38. + sin( dot( vUv, vec2( .94, -.34 ) ) * 1.6 ) * .7 + ( tB.r - .12 ) * 5.;
         float fort = vLab * ( 1. - smoothstep( 26., 60., length( vViewPosition ) ) * .75 );
         // Sol usé (aLab négatif) : croûte lisse et pâle, fendue en plaques de boue séchée. Ce code n'existe que dans la variante « USURE » du
         // shader, posée par terrain.usure tant qu'un milieu est usé : sinon le shader est mot pour mot celui d'un sol en bon état.
@@ -363,6 +365,8 @@
           if (e.c === c && e.h === h) return false; e.c = c; e.h = h; if (!net) relever(); return true;
         },
         relever, front,
+        // le motif des cultures est lu par le sol du monde affiché seulement
+        cultures(oui) { G.outils.variante(mSol, 'AGRAIRE', oui); },
         // Qualité abaissée en cours de partie : une maille sur deux dans un sens, sans changer un sommet (à peu près la finesse d'un sol créé en
         // qualité 0), et les rochers simples. Le tableau d'index est réécrit sur place, une seule fois.
         qualite(q2) {

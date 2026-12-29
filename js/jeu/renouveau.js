@@ -3,7 +3,11 @@
 'use strict';
 
 // ---------- Renouveau (prestige) ----------
-const humusGain = () => humusFor(G.total);
+// La Fertilité du pays (1 sans hameau ou domaine endormi, jamais moins) multiplie l'Humus du cycle.
+const domFertilite = () => window.SYLVE_ECO.domFertilite(G.agr).total;
+const humusGain = () => Math.floor(humusFor(G.total) * domFertilite() + 1e-9);
+// Milieux que le hameau garde ouverts au Renouveau : seulement parmi ceux que le joueur a ouverts dans ce cycle. Aucun sans hameau ou domaine endormi.
+const domMilieuxGardes = () => { const d = G.agr.accueil ? G.agr.dom : null; return d && d.dort < 2 ? window.SYLVE_ECO.domGardes(d).filter(b => b !== 'friche' && G.unl.includes(b)) : []; };
 const canRenew = () => isOpen(RENEW_AT) && humusGain() >= 1 && !G.proj && !document.body.classList.contains('cine');
 // Le Renouveau se confirme en deux gestes séparés. Le premier arme le bouton ; pendant RENEW_GARDE millisecondes il reste inerte (un
 // double-clic, ou deux appuis rapprochés sur Entrée, ne lancent donc rien), puis il attend la confirmation. Sans réponse au bout de
@@ -31,7 +35,7 @@ function renew() {
   Object.assign(n, {
     life: G.life + G.total, humus: G.humus + gain, humusAll: G.humusAll + gain, terreau: G.terreau, nodes: G.nodes, runs: G.runs + 1,
     enc: Object.assign(newEnc(), { seen: G.enc.seen, coll: G.enc.coll, pity: G.enc.pity }), read: G.read, uid: G.uid, fast: G.fast,
-    rec: has('greniers') ? G.rec : 0, emerv: 0, mode: G.mode, agr: agrBilan(), plus: G.plus
+    rec: has('greniers') ? G.rec : 0, emerv: 0, mode: G.mode, agr: agrBilan(), plus: G.plus, unl: ['friche'].concat(domMilieuxGardes())
   });
   noSave = true;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(Object.assign(n, { v: SAVE_V, t: Date.now() }))); } catch (e) { /* rien */ }
@@ -53,7 +57,7 @@ function sceneRenouveau(gain) {
   });
 }
 
-// ---------- bilan écologique (enregistré, ni affiché ni utilisé pour l'instant) ----------
+// ---------- bilan écologique ----------
 // Les règles et la formule sont dans js/economy.js ; ici, seulement la mesure pendant le jeu et le bilan au Renouveau.
 const agrArr = x => Math.round(x * 1000) / 1000; // au millième de seconde : la sauvegarde reste courte
 const agrAchats = b => AGR_ESP[b].map(id => G.bought[id] || 0);
@@ -78,18 +82,20 @@ function agrTick(dt, h) {
   if (A.accueil) { agrAvance(d, false); agrAvance(agrTic(dt, speed).absence, true); }
 }
 // Fait avancer l'horloge du domaine de d secondes, par sous-pas d'une demi-saison au plus, coupés aux changements de saison (agrSousPas).
-// absent : le joueur n'était pas là (page fermée ou appareil en veille). LE POINT D'ACCROCHE des règles du domaine : production, besoins,
-// émissions et bilans de fin d'année se calculeront ici, un sous-pas après l'autre, avec les garde-fous de l'absence (rien ne franchit un seuil
-// vers le bas, aucune situation n'avance, aucun milieu ne bascule). Pour l'instant, seul le temps passe.
+// absent : le joueur n'était pas là (page fermée ou appareil en veille). Les règles du domaine (production, besoins, pollutions, jauges, bilans de fin
+// d'année) sont dans domAvance() (js/economy.js) : elles se calculent sur une grille fixe de 15 s, donc le même temps donne le même résultat en un tic
+// ou en mille. Pendant l'absence, rien ne descend d'un état, aucune situation n'avance et la mare ne se trouble pas.
 function agrAvance(d, absent) {
-  const A = G.agr; if (!(d > 0)) return;
+  const A = G.agr; if (!(d > 0)) return; const h0 = A.h;
   for (const p of agrSousPas(A.h, d)) A.h = agrBorne(agrArr(p.h + p.d)); // jamais au-delà de AGR.hMax
+  if (A.dom) domEvenements(window.SYLVE_ECO.domAvance(A, domCtx(absent), h0, A.h), absent);
 }
 // Accueil du hameau : l'horloge du domaine démarre, calée sur la saison en cours, et devient la saison du jeu (voir saison(), js/jeu/etat.js).
-// RIEN N'APPELLE ENCORE CETTE FONCTION : l'accueil viendra avec la phase agraire. Elle existe pour que les deux positions soient essayées dès maintenant.
+// Toujours au choix du joueur, et seulement après un premier Renouveau : l'interface passe par domAccueillir() (js/jeu/domaine.js), qui le vérifie.
 function agrAccueillir() {
   if (G.agr.accueil) return;
   Object.assign(G.agr, agrAccueil(G.agr, G.time));
+  G.agr.dom = window.SYLVE_ECO.domNeuf(G.agr.mem, G.mode, G.agr.h);
 }
 // Note de chaque milieu ouvert, d'après l'état présent : null si le milieu n'est pas encore noté.
 function agrNotes() {
@@ -107,7 +113,8 @@ function agrBilan() {
   }
   n.t = A.t; n.dur = A.cyc;
   n.pays = agrPays(notes); // note du pays : rangée, ni affichée ni utilisée
-  n.accueil = A.accueil; n.h = A.h; n.h0 = A.h0; // l'horloge du domaine traverse le Renouveau
+  n.accueil = A.accueil; n.h = A.h; n.h0 = A.h0; n.dom = A.dom; // l'horloge du domaine et le domaine traversent le Renouveau
+  for (const b of domMilieuxGardes()) n.m[b] = agrVide();
   return n;
 }
 
@@ -156,8 +163,8 @@ function drawRenew() {
   $('humusN').textContent = fr(G.humus);
   $('humusInfo').textContent = `Humus gagné en tout : ${fr(G.humusAll)}, soit +${fr(G.humusAll * HUMUS_BONUS * 100)} % de sève pour toujours. Cycles terminés : ${G.runs}.`;
   // ce qui est perdu et gardé, toujours sous les yeux (les récoltes ne passent qu'avec le savoir « Greniers »)
-  const garde = has('greniers'), perdu = `Tu perds : la sève, l’Émerveillement,${garde ? '' : ' les récoltes,'} toutes tes plantations, les milieux ouverts et les objectifs en cours.`;
-  const gardeTxt = `Tu gardes : l’Humus, les savoirs, le terreau,${garde ? ' les récoltes,' : ''} les animaux observés, les fiches lues, le mode de jeu et le score du classement.`;
+  const garde = has('greniers'), gardes = domMilieuxGardes(), perdu = `Tu perds : la sève, l’Émerveillement,${garde ? '' : ' les récoltes,'} toutes tes plantations, les milieux ouverts${gardes.length ? ' que le hameau ne garde pas' : ''} et les objectifs en cours.`;
+  const gardeTxt = `Tu gardes : l’Humus, les savoirs, le terreau,${garde ? ' les récoltes,' : ''} les animaux observés, les fiches lues, le mode de jeu et le score du classement.${G.agr.accueil ? ` Le domaine continue.${gardes.length ? ` Restent ouverts : ${gardes.map(bName).join(', ')}.` : ''}` : ''}`;
   if ($('renewPerd').textContent !== perdu) $('renewPerd').textContent = perdu;
   if ($('renewGarde').textContent !== gardeTxt) $('renewGarde').textContent = gardeTxt;
   if (renewArm && !canRenew()) renewAnnule();

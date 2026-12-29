@@ -35,6 +35,7 @@ const SURVIT = [
   'agr.accueil', // horloge du domaine : hameau accueilli (0 ou 1) ; à 1, la saison du jeu est celle du domaine
   'agr.h',     // horloge du domaine : temps du domaine, jamais remis à zéro
   'agr.h0',    // horloge du domaine : sa valeur à l'accueil (première année agricole incomplète si elle dépasse 0)
+  'agr.dom',   // le domaine (hameau, greniers, territoires, jauges, situations, bilans) continue tel quel d'un cycle à l'autre
   'plus'       // bagage d'une sauvegarde écrite par une version plus récente du jeu : champs inconnus, gardés tels quels (migrate())
 ];
 // Renouveau, 2 : champs qui survivent en étant recalculés. a : état avant, gain : Humus gagné (humusGain()).
@@ -47,18 +48,21 @@ const RECALCULE = {
   runs: (a) => a.runs + 1,                                 // nombre de cycles
   rec: (a) => a.nodes.includes('greniers') ? a.rec : 0,    // les récoltes ne passent qu'avec le savoir « greniers »
   'agr.dur': (a) => a.agr.cyc,                             // bilan écologique : durée du cycle qui vient de se clore
+  // milieux gardés ouverts par le hameau (partie d'essai : hameau de niveau 2, quatre milieux ouverts, tous gardés), compteurs du cycle remis à zéro
+  unl: (a) => a.unl.filter((b, i) => i < 5),
+  'agr.m': (a) => Object.fromEntries(a.unl.filter((b, i) => i < 5).map(b => [b, { ouv: 0, eq: 0, pest: 0, basc: 0 }])),
   'agr.mem': null,                                         // bilan écologique : mémoire de chaque milieu, mise à jour par agrBilan()
   'agr.pays': null                                         // note du pays au Renouveau (agrPays), calculée par agrBilan()
 };
 // Renouveau, 3 : champs remis à leur valeur de départ PAR CONCEPTION.
 const REMIS_A_ZERO = [
   'seve', 'emerv', 'total', 'time',            // ressources et temps du cycle
-  'bought', 'gifts', 'unl', 'seen', 'proj',    // plantations, milieux ouverts, chantier
+  'bought', 'gifts', 'seen', 'proj',           // plantations, chantier (milieux ouverts : voir RECALCULE)
   'obj',                                       // objectifs du cycle
   'pest', 'pestT', 'rainT',                    // ravageurs, pluie d'été
   'tipT', 'tipA', 'deg',                       // basculement
   'enc.next', 'enc.pending', 'enc.buffs', 'enc.outings', // rencontre en cours, effets temporaires, prix des sorties
-  'agr.cyc', 'agr.m'                           // bilan écologique : durée et compteurs par milieu du cycle en cours
+  'agr.cyc'                                    // bilan écologique : durée du cycle en cours (compteurs par milieu : voir RECALCULE)
 ];
 // Tout champ qui n'est dans aucune de ces listes fait échouer le test : il faut décider de son sort au Renouveau.
 
@@ -77,7 +81,7 @@ const NULS_ADMIS = [
 // Valeurs d'essai supplémentaires pour le cas « sentinelle », quand un champ n'accepte que des valeurs d'un catalogue
 // que le test ne peut pas deviner. Exemple : { 'agr.*.outil': ['herse', 'faux'] }. Les identifiants de milieux, de plantes,
 // d'animaux, de savoirs, d'objectifs et de modes sont essayés d'office.
-const SENTINELLES = {};
+const SENTINELLES = { 'agr.dom.terres.friche.met': ['friche-int', 'friche-trad'], 'agr.dom.terres.prairie.met': ['prairie-int'], 'agr.dom.terres.mare.met': ['mare-int'], 'agr.dom.sav': ['paturage'], 'agr.dom.si.algues.ap': ['curer'], 'agr.dom.si.greniers.ap': ['emprises'] };
 
 // Complément fusionné dans la partie avancée fabriquée par le test, pour donner un exemple plausible à un champ
 // qui vaut null ou {} au départ, ou qu'un autre champ borne (le test ne peut pas inventer la forme de son contenu).
@@ -85,6 +89,12 @@ const SENTINELLES = {};
 const EXEMPLES = ouverts => ({
   plus: { v: (C ? C.version : 3) + 2, haut: { futur: 12.5, hameau: { habitants: 7 } }, agr: { eau: 3.25, etat: 'essai' } },    // sauvegarde venue d'un code plus récent
   agr: {
+    // domaine en cours de route : hameau de niveau 2, trois territoires réglés, deux situations, un bilan
+    dom: { niv: 2, viv: 12.5, vit: .5, couv: .5, plein: 1, ch: 4400.5, cue: 3, dort: 0, tr: 0, sav: ['rotation'], si: { algues: { p: 30.5, ap: 'rien' }, greniers: { p: 20.5, ap: 'rien' } },
+      an: { n: 40, so: 2000.5, re: 2100.5, cu: 1900.5, va: 30.5, co: 31.5, pr: 9.5, pe: 1.5, gr: 3.5, la: 5.5, po: .75, cl: 0 },
+      bil: [{ an: 1, ok: 1, niv: 1, e: 50.5, so: 60.5, ap: 70.5, re: 65.5, cu: 50.5, co: .75, pr: 20.5, pe: 2.5, gr: 8.5, la: 10.5, po: 1.5 }],
+      terres: { friche: { met: 'friche-agro', cr: 1, dep: 1000.5, ja: 1, ban: 1 }, prairie: { met: 'prairie-trad', cr: 2, dep: 1100.5, ban: 0 }, mare: { met: 'mare-trad', cr: 1, dep: 1200.5, cur: 1300.5, cp: 0 } },
+      mil: Object.fromEntries((C ? C.milieux : []).map((b, i) => [b, { sol: 50.5 + i, aux: 52.5 + i, eau: 54.5 + i, pay: 48.5 + i, az: 20.5 + i, ph: 22.5 + i, te: 24.5 + i, vase: 1.5 + i }])) },
     t: 5000.5, cyc: 1800.25, dur: 900.5,
     pays: 61.5, accueil: 1, h: 4321.5, h0: 1350.25,                                                                              // hameau accueilli : l'horloge du domaine tourne (h0 ne dépasse jamais h)
     m: Object.fromEntries(ouverts.map((b, i) => [b, { ouv: 1800.25 - i, eq: 900.5 - i, pest: 60.25 + i, basc: 1 + i }])),       // eq et pest ne dépassent jamais ouv
@@ -542,6 +552,18 @@ const versionRecente = () => {
   });
 };
 
+// Cas 4 quinquies : la règle de docs/conception.md pour le passage à la version 4. Une partie en version 3 se lit telle quelle (pas de domaine) ;
+// une partie en version 4 relue par le code de la version 3 y laisse son domaine dans le bagage « plus », et la version 4 le retrouve intact.
+const versionQuatre = () => { const p4 = partieAvancee(C, false), dom = p4.agr.dom; return avec(JSON.stringify((() => { const s = O.copie(p4); delete s.agr.dom; return Object.assign(s, { v: 3, agr: Object.assign(s.agr, { h: 4400.5 }), plus: { v: 4, haut: {}, agr: { dom } } }); })()), true, async j => {
+  const l = [], e = await j.etat(); if (C.version !== 4) l.push('SAVE_V : 4 attendu, ' + C.version + ' trouvé (adapter ce cas)');
+  if (!O.egal(e.agr.dom, dom)) l.push('agr.dom : le domaine laissé dans le bagage par la version 3 devait revenir intact, obtenu ' + dire(e.agr.dom)); if (e.plus !== null) l.push('plus : le bagage de la version 4 devait être déballé, obtenu ' + dire(e.plus));
+  if (e.agr.h !== 4400.5) l.push('agr.h : le temps joué sous la version 3 devait être gardé, obtenu ' + e.agr.h);
+  const d = await j.pg.evaluate(() => { const v3 = migrate({ v: 3, seve: 5, runs: 2, unl: ['friche', 'prairie'], agr: { t: 10, accueil: 0, h: 0, h0: 0 } }), sans = migrate({ v: 3, agr: { t: 10, accueil: 1, h: 900, h0: 0 } }); return { dom: v3.agr.dom, seve: v3.seve, unl: v3.unl.length, niv: sans.agr.dom && sans.agr.dom.niv, taille: JSON.stringify({ v: 4, haut: {}, agr: { dom: G.agr.dom } }).length, max: SAVE_PLUS_MAX }; });
+  if (d.dom !== null || d.seve !== 5 || d.unl !== 2) l.push('partie en version 3 : lue telle quelle, sans domaine ; obtenu ' + JSON.stringify(d)); if (d.niv !== 1) l.push('hameau accueilli sans domaine : un domaine neuf était attendu, obtenu ' + d.niv);
+  if (d.taille > d.max) l.push(`le domaine (${d.taille} caractères) ne tient pas dans le bagage d’un ancien code (${d.max})`);
+  conclure('défaut(s) au passage de la version 3 à la version 4', l); j.sansErreur(); return `partie en version 3 lue sans domaine, domaine retrouvé intact après un passage par la version 3 (${d.taille} caractères sur ${d.max})`;
+}); };
+
 // Cas 5 : la plus grosse sauvegarde plausible tient sous la limite du serveur. Sans 3D : la taille n'en dépend pas, et la page n'a pas à planter des milliers de pieds.
 const taille = () => avec(partieAvancee(C, false), true, async j => {
   const c = await j.pg.evaluate(() => window.__sylveTest.complete());
@@ -583,6 +605,7 @@ const taille = () => avec(partieAvancee(C, false), true, async j => {
     await cas('temps du domaine énorme (1e300), hameau accueilli', () => domaineEnorme(1e300));
     await cas('temps du domaine énorme (5e18), hameau accueilli', () => domaineEnorme(5e18));
     await cas('sauvegarde d’une version plus récente', versionRecente);
+    await cas('versions 3 et 4 : lecture, et retour par le code de la version 3', versionQuatre);
     await cas('taille de la sauvegarde d’une partie complète', taille);
     await cas('aller-retour simple, sans 3D', () => allerRetourSimple(true));
   } catch (e) { rate++; console.error('ÉCHEC  : ' + e.message); }

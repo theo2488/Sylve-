@@ -1,0 +1,90 @@
+// Essai de la connexion dans un vrai navigateur, serveur de comptes simulé : rien ne part vers Supabase.
+// Usage : PLAYWRIGHT=/chemin/vers/playwright node tests/connexion.js [dossier du site]
+'use strict';
+const http = require('http'), fs = require('fs'), path = require('path');
+const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
+const racine = path.resolve(process.argv[2] || path.join(__dirname, '..'));
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
+const site = http.createServer((q, r) => {
+  const f = path.join(racine, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html'));
+  if (!f.startsWith(racine) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+  r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
+});
+const UID = '11111111-1111-4111-8111-111111111111', JETON = 'a'.repeat(56);
+const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+const user = { id: UID, aud: 'authenticated', role: 'authenticated', email: 'essai@exemple.fr', created_at: '2026-12-01T10:00:00Z', app_metadata: {}, user_metadata: {} };
+const session = () => { const exp = Math.floor(Date.now() / 1000) + 3600; return { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: UID, exp, role: 'authenticated' })}.x`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user }; };
+const TETES = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+
+async function ouvrir(nav, base, o = {}) {
+  const ctx = await nav.newContext({ viewport: o.vue || { width: 390, height: 780 } }), pg = await ctx.newPage(), vus = [], erreurs = [];
+  pg.on('pageerror', e => erreurs.push(e.message));
+  await pg.route(/supabase\.co/, async r => {
+    const q = r.request(), u = new URL(q.url()), rep = (status, corps) => r.fulfill({ status, headers: TETES, contentType: 'application/json', body: JSON.stringify(corps) });
+    if (q.method() === 'OPTIONS') return rep(200, {});
+    if (u.pathname.endsWith('/settings')) return rep(200, { external: { email: true, github: !!o.github } });
+    if (u.pathname.endsWith('/otp')) { vus.push({ otp: q.postDataJSON() }); return rep(200, {}); }
+    if (u.pathname.endsWith('/verify')) {
+      const d = q.postDataJSON(); vus.push({ verify: d });
+      return d.token === '12345678' || d.token_hash === JETON ? rep(200, session()) : rep(403, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' });
+    }
+    if (u.pathname.endsWith('/user')) return rep(200, user);
+    if (u.pathname.includes('/profiles')) return rep(200, { pseudo: 'essai' });
+    return rep(200, u.pathname.includes('/rpc/') ? null : []);
+  });
+  await pg.addInitScript(() => { localStorage['sylve-tuto'] = 'done'; HTMLCanvasElement.prototype.getContext = (g => function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a); })(HTMLCanvasElement.prototype.getContext); });
+  await pg.goto(base + (o.suite || ''));
+  await pg.waitForFunction(() => document.getElementById('load').hidden && typeof cloudVu !== 'undefined' && cloudVu);
+  const compte = async () => { if (!await pg.evaluate(() => acct.classList.contains('on'))) await pg.click('#acctBtn'); };
+  return { ctx, pg, vus, erreurs, compte };
+}
+const exige = (v, m) => { if (!v) throw new Error(m); };
+async function demander(j) { await j.compte(); await j.pg.fill('#acctEmail', 'essai@exemple.fr'); await j.pg.click('#acctForm button[type=submit]'); await j.pg.waitForSelector('#codeForm'); }
+const saisir = async (j, v) => { await j.pg.fill('#acctCode', v); await j.pg.click('#codeForm button[type=submit]'); };
+const connecte = j => j.pg.waitForFunction(() => !!Cloud.user() && !document.getElementById('codeForm'));
+
+const CAS = {
+  'code reçu par e-mail, puis page rechargée : toujours connecté': async (n, b) => {
+    const j = await ouvrir(n, b); await demander(j); await saisir(j, '1234 5678'); await connecte(j);
+    exige(j.vus.some(v => v.verify && v.verify.token === '12345678' && v.verify.email === 'essai@exemple.fr'), 'le code n’est pas parti comme attendu');
+    await j.pg.reload(); await j.pg.waitForFunction(() => typeof cloudVu !== 'undefined' && cloudVu);
+    exige(await j.pg.evaluate(() => !!Cloud.user()), 'déconnecté après le rechargement'); return j;
+  },
+  'lien collé au lieu du code, direct ou enveloppé par la messagerie': async (n, b) => {
+    const lien = 'https://x.supabase.co/auth/v1/verify?token=' + JETON + '&type=signup&redirect_to=https://exemple.fr/';
+    let j;
+    for (const l of [lien, 'https://www.google.com/url?q=' + encodeURIComponent(lien)]) {
+      if (j) await j.ctx.close();
+      j = await ouvrir(n, b); await demander(j); await saisir(j, l); await connecte(j);
+      exige(j.vus.some(v => v.verify && v.verify.token_hash === JETON && v.verify.type === 'signup'), 'le lien n’est pas lu');
+    }
+    return j;
+  },
+  'page rechargée pendant l’attente du code : la saisie est encore proposée': async (n, b) => {
+    const j = await ouvrir(n, b); await demander(j); await j.pg.reload(); await j.pg.waitForFunction(() => typeof cloudVu !== 'undefined' && cloudVu);
+    await j.compte(); await j.pg.waitForSelector('#codeForm'); await saisir(j, '12345678'); await connecte(j); return j;
+  },
+  'code refusé, texte quelconque : message clair, saisie gardée': async (n, b) => {
+    const j = await ouvrir(n, b); await demander(j); await saisir(j, '00000000');
+    await j.pg.waitForFunction(() => /Code refusé/.test(acct.textContent)); exige(await j.pg.inputValue('#acctCode') === '00000000', 'saisie perdue');
+    await saisir(j, 'bonjour'); await j.pg.waitForFunction(() => /ni un code ni un lien/.test(acct.textContent));
+    await j.pg.click('[data-act=autre]'); await j.pg.waitForSelector('#acctForm'); return j;
+  },
+  'GitHub éteint : aucun bouton ; GitHub activé : le bouton revient': async (n, b) => {
+    let j = await ouvrir(n, b); await j.compte(); await j.pg.waitForTimeout(400); exige(await j.pg.locator('[data-prov=github]').count() === 0, 'bouton vers une page d’erreur'); await j.ctx.close();
+    j = await ouvrir(n, b, { github: true }); await j.pg.waitForFunction(() => acctProv.includes('github')); await j.compte(); exige(await j.pg.locator('[data-prov=github]').count() === 1, 'bouton absent'); return j;
+  },
+  'retour par un lien expiré : le jeu le dit et nettoie l’adresse': async (n, b) => {
+    const j = await ouvrir(n, b, { suite: '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid' });
+    await j.pg.waitForFunction(() => /expiré ou a déjà servi/.test(document.body.textContent)); exige(!(await j.pg.url()).includes('error'), 'adresse non nettoyée'); return j;
+  }
+};
+(async () => {
+  await new Promise(r => site.listen(0, r)); const base = `http://localhost:${site.address().port}/index.html`;
+  const nav = await chromium.launch(); let rate = 0;
+  for (const [nom, f] of Object.entries(CAS)) {
+    try { const j = await f(nav, base); exige(!j.erreurs.length, 'erreurs : ' + j.erreurs.join(' | ')); await j.ctx.close(); console.log('réussi : ' + nom); }
+    catch (e) { rate++; console.log('ÉCHEC  : ' + nom + ' : ' + e.message.split('\n')[0]); }
+  }
+  await nav.close(); site.close(); process.exit(rate ? 1 : 0);
+})();

@@ -91,7 +91,7 @@
     const carte = new T.DataTexture(data, TX, TX, T.RGBAFormat); carte.minFilter = T.LinearMipmapLinearFilter; carte.magFilter = T.LinearFilter; carte.generateMipmaps = true; carte.anisotropy = 4; carte.needsUpdate = true;
 
     // ----- sol : anneaux de plus en plus larges à partir du bord de la parcelle -----
-    const NA = q === 0 ? 112 : 176, NR = q === 0 ? 40 : 58, bp = geo.contour(NA), n = (NA + 1) * (NR + 1), Po = new Float32Array(n * 3), N = new Float32Array(n * 3), Co = new Float32Array(n * 3), Uv = new Float32Array(n * 2), So = new Float32Array(n * 3), I = [];
+    const NA = q === 0 ? 112 : 176, NR = q === 0 ? 40 : 58, bp = geo.contour(NA), n = (NA + 1) * (NR + 1), Po = new Float32Array(n * 3), N = new Float32Array(n * 3), Co = new Float32Array(n * 3), Uv = new Float32Array(n * 2), So = new Float32Array(n * 3);
     for (let i = 0, k = 0; i <= NR; i++) { const e = i === 0 ? -.35 : (Math.exp(i / NR * 4.6) - 1) / (Math.exp(4.6) - 1) * (R0 - 24);
       for (let j = 0; j <= NA; j++, k++) {
         const p = bp[j % NA], u = .02, gx = sd(p.x * 1.002 + u, p.y * 1.002) - sd(p.x * 1.002 - u, p.y * 1.002), gz = sd(p.x * 1.002, p.y * 1.002 + u) - sd(p.x * 1.002, p.y * 1.002 - u), L = Math.hypot(gx, gz) || 1;
@@ -101,19 +101,26 @@
         const nx = H(x - v, z) - H(x + v, z), nz = H(x, z - v) - H(x, z + v), nl = Math.hypot(nx, 2 * v, nz); N.set([nx / nl, 2 * v / nl, nz / nl], k * 3);
         const m = geo.matiere(x, z, h), f = lisse(-.3, 2.2, e), pente = 1 - 2 * v / nl; // la teinte du milieu voisin se fond dans celle du pays
         Co.set(m.c.map(c => lerp(c, 1, f)), k * 3); So.set([lerp(m.sol, .07 + lisse(.5, .62, fbm2(x * .2, z * .2, 3)) * .3 + (P === LAGUNE ? (1 - lisse(EAU - .1, EAU + .22, h)) * .9 : 0), f), Math.max(m.roche * (1 - f), lisse(.36, .52, pente) * (P.massif ? .55 + .45 * lisse(9, 16, P.massif(x, z, e)) : 1), P.massif ? lisse(11, 20, P.massif(x, z, e) + (fbm2(x * .3, z * .3, 3) - .5) * 9) : 0), Math.max(m.neige * (1 - f), P.massif ? lisse(15, 18, P.massif(x, z, e) + (fbm2(x * .35, z * .35, 3) - .5) * 6) * (1 - lisse(.45, .65, pente) * .6) : 0)], k * 3);
-        if (i && j) { const a = k, b = k - 1, c = k - NA - 1, d = c - 1; I.push(d, c, b, b, c, a); }
       }
     }
+    // index rangé par secteurs (et non par anneaux), deux tours à la suite : on n'en dessine que l'arc visible, d'un seul tenant (voir champ()).
+    // Version légère (qualité abaissée en cours de partie) : un secteur sur deux.
+    const arcs = pasA => { const I = []; for (let t = 0; t < 2; t++) for (let j = pasA; j <= NA; j += pasA) for (let i = 1; i <= NR; i++) { const a = i * (NA + 1) + j, b = a - pasA, c = a - NA - 1, d = c - pasA; I.push(d, c, b, b, c, a); } return I; };
+    const SEC = 16; // secteurs du tri : NA en est un multiple dans toutes les qualités
     const Ma = new Float32Array(n); if (P.massif) for (let k = 0; k < n; k++) Ma[k] = P.massif(Po[k * 3], Po[k * 3 + 2], sd(Po[k * 3], Po[k * 3 + 2]));
-    const g = new T.BufferGeometry(); g.setAttribute('aMassif', new T.BufferAttribute(Ma, 1)); g.setAttribute('position', new T.BufferAttribute(Po, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('color', new T.BufferAttribute(Co, 3)); g.setAttribute('uv', new T.BufferAttribute(Uv, 2)); g.setAttribute('aSol', new T.BufferAttribute(So, 3)); g.setIndex(I);
+    const g = new T.BufferGeometry(); g.setAttribute('aMassif', new T.BufferAttribute(Ma, 1)); g.setAttribute('position', new T.BufferAttribute(Po, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('color', new T.BufferAttribute(Co, 3)); g.setAttribute('uv', new T.BufferAttribute(Uv, 2)); g.setAttribute('aSol', new T.BufferAttribute(So, 3)); g.setIndex(arcs(1));
     const mat = o.materiauSol(G.textures(q), { carte, r: R0, massif: uMassif }); mat.side = T.DoubleSide;
     const sol = new T.Mesh(g, mat); sol.frustumCulled = false; sol.receiveShadow = true; grp.add(sol);
 
     // ----- arbres -----
+    const secteur = (x, z) => Math.min(SEC - 1, Math.floor((Math.atan2(z, x) + Math.PI) / (2 * Math.PI) * SEC));
     const ph = photographier(o.renderer), gA = new T.InstancedBufferGeometry(), A = new Float32Array(arbres.length * 4), B = new Float32Array(arbres.length * 4);
-    arbres.sort((a, b) => a.x * a.x + a.z * a.z - b.x * b.x - b.z * b.z).forEach((t, i) => { A.set([t.x, t.y - .06, t.z, ph.tailles[t.e] * t.s], i * 4); B.set([t.e / ph.n, t.c, t.m ? 1 : 0, t.k], i * 4); });
+    arbres.forEach((t, i) => { t.rang = i; t.sec = secteur(t.x, t.z); });
+    arbres.sort((a, b) => a.sec - b.sec || a.x * a.x + a.z * a.z - b.x * b.x - b.z * b.z).forEach((t, i) => { A.set([t.x, t.y - .06, t.z, ph.tailles[t.e] * t.s], i * 4); B.set([t.e / ph.n, t.c, t.m ? 1 : 0, t.k], i * 4); });
     gA.setAttribute('position', new T.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, -.5, 1, 0, .5, 1, 0], 3)); gA.setIndex([0, 1, 2, 2, 1, 3]);
-    gA.setAttribute('aA', new T.InstancedBufferAttribute(A, 4)); gA.setAttribute('aB', new T.InstancedBufferAttribute(B, 4)); gA.instanceCount = arbres.length;
+    // les arbres sont rangés par secteurs, du plus proche au plus lointain dans chacun ; champ() recopie ceux des secteurs visibles en tête des tableaux
+    const bA = new T.InstancedBufferAttribute(new Float32Array(A.length), 4), bB = new T.InstancedBufferAttribute(new Float32Array(B.length), 4); bA.setUsage(T.DynamicDrawUsage); bB.setUsage(T.DynamicDrawUsage);
+    gA.setAttribute('aA', bA); gA.setAttribute('aB', bB); gA.instanceCount = 0;
     const mA = new T.ShaderMaterial({
       fog: true, uniforms: Object.assign(T.UniformsUtils.clone(T.UniformsLib.fog), { tP: { value: ph.rt.texture }, uN: { value: 1 / ph.n }, uMassif, uNuit: G.u.uNuit }), side: T.DoubleSide,
       vertexShader: `attribute vec4 aA; attribute vec4 aB; uniform float uN; uniform float uMassif; varying vec2 vU; varying float vC; varying float vY;
@@ -143,6 +150,50 @@
     const im = new T.InstancedMesh(hb.geometrie, hb.materiau, touffes.length), M = new T.Matrix4(), Qt = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), W = new T.Vector3(), t0 = F.solTeinte('prairie'), col = new T.Color();
     touffes.forEach((p, i) => { const s = (.95 + rnd() * .7) * (1 - .35 * lisse(4, 15, sd(p[0], p[2]))); M.compose(V.set(p[0], p[1], p[2]), Qt.setFromEuler(E.set(0, rnd() * 6.28, 0)), W.set(s, s, s)); im.setMatrixAt(i, M); im.setColorAt(i, col.copy(F.solTeinte(geo.biomeAt(p[0], p[2]))).lerp(t0, lisse(0, 9, sd(p[0], p[2])) * (geo.rive(p[0], p[2]) > 5 ? 0 : 1)).multiplyScalar(.75 + rnd() * .45)); });
     im.frustumCulled = false; im.receiveShadow = true; grp.add(im);
+
+    // ----- ce que voit la caméra : appelé par la scène quand elle a bougé, jamais à chaque image -----
+    // Sol : le plus petit arc de secteurs visibles. Arbres : ceux des secteurs visibles. Touffes : une à une ; au loin, une part s'efface en
+    // rétrécissant et les autres s'élargissent, comme l'herbe de la parcelle. Aucune allocation : les tableaux complets sont recopiés en tête.
+    const vusec = new Uint8Array(SEC), debS = new Int32Array(SEC + 1), M0 = im.instanceMatrix.array.slice(), C0 = im.instanceColor.array.slice(), nT = touffes.length; im.instanceMatrix.setUsage(T.DynamicDrawUsage); im.instanceColor.setUsage(T.DynamicDrawUsage);
+    { let i = 0; for (let k = 0; k <= SEC; k++) { while (i < arbres.length && arbres[i].sec < k) i++; debS[k] = i; } }
+    const rangA = Float32Array.from(arbres, t => t.rang / arbres.length);
+    const Bs = new Float32Array(SEC * 8 * 4).fill(NaN); // volumes : par secteur, huit couronnes (centre et rayon)
+    { // sphères englobantes par secteur du sol et par couronne d'anneaux
+      const pj = NA / SEC, pr = Math.ceil(NR / 8);
+      for (let s = 0; s < SEC; s++) for (let q = 0; q < 8; q++) {
+        let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
+        for (let i = q * pr; i <= Math.min(NR, (q + 1) * pr); i++) for (let j = s * pj; j <= (s + 1) * pj; j++) { const k = (i * (NA + 1) + j) * 3, x = Po[k], y = Po[k + 1], z = Po[k + 2], yb = y - Ma[k / 3]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (yb < y0) y0 = yb; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+        if (x1 >= x0) Bs.set([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2], (s * 8 + q) * 4);
+      }
+    }
+    const SA = new Float32Array(SEC * 8 * 4).fill(NaN); // mêmes volumes pour les arbres : par secteur, huit couronnes de 28 unités
+    { const L = Array.from({ length: SEC * 8 }, () => [1e9, -1e9, 1e9, -1e9, 1e9, -1e9]);
+      arbres.forEach(t => { const b = L[t.sec * 8 + Math.min(7, Math.floor(Math.hypot(t.x, t.z) / 28))]; b[0] = Math.min(b[0], t.x); b[1] = Math.max(b[1], t.x); b[2] = Math.min(b[2], t.y - t.k); /* t.k : le massif avant qu'il ne se soulève */ b[3] = Math.max(b[3], t.y + 5); b[4] = Math.min(b[4], t.z); b[5] = Math.max(b[5], t.z); });
+      L.forEach((b, i) => { if (b[1] >= b[0]) SA.set([(b[0] + b[1]) / 2, (b[2] + b[3]) / 2, (b[4] + b[5]) / 2, Math.hypot(b[1] - b[0], b[3] - b[2], b[5] - b[4]) / 2 + 3], i * 4); }); }
+    const couronne = Int32Array.from(arbres, t => t.sec * 8 + Math.min(7, Math.floor(Math.hypot(t.x, t.z) / 28))), vuA = new Uint8Array(SEC * 8);
+    const vu = (V, o, dans, cam) => { const dx = V[o] - cam.x, dy = V[o + 1] - cam.y, dz = V[o + 2] - cam.z; return dans(V[o], V[o + 1], V[o + 2], V[o + 3], dx * dx + dy * dy + dz * dz); };
+    let leger = false; const LISIERE = [[14, 30, .36], [20, 38, .5], [22, 42, .55]]; // par qualité : début, fin, part gardée au loin
+    function champ(dans, cam, qual) { // dans(x, y, z, rayon, d2) : vrai si la sphère touche le champ, marge comprise
+      const bas = qual === 0 && q > 0;
+      if (bas !== leger) { leger = bas; g.index.array.set(arcs(bas ? 2 : 1)); g.index.needsUpdate = true; }
+      // sol
+      for (let s = 0; s < SEC; s++) { vusec[s] = 0; for (let k = 0; k < 8 && !vusec[s]; k++) { const o = (s * 8 + k) * 4; if (Bs[o + 3] > 0 && vu(Bs, o, dans, cam)) vusec[s] = 1; } }
+      let trou = 0, fin = 0; for (let s = 0, n = 0; s < SEC * 2; s++) { if (vusec[s % SEC]) n = 0; else if (++n > trou && n <= SEC) { trou = n; fin = (s + 1) % SEC; } } // plus long arc caché, qui finit avant le secteur « fin »
+      const col = NA / (leger ? 2 : 1) / SEC; g.setDrawRange(Math.floor(fin * col) * NR * 6, (leger ? Math.ceil((SEC - trou) * col) + 1 : (SEC - trou) * col) * NR * 6); sol.visible = trou < SEC;
+      // arbres
+      for (let i = 0; i < SEC * 8; i++) { const o = i * 4; vuA[i] = SA[o + 3] > 0 && vu(SA, o, dans, cam) ? 1 : 0; }
+      let n = 0; const a = bA.array, b = bB.array, lim = leger ? .6 : 1; // qualité abaissée : les mêmes 60 % d'arbres qu'un démarrage en qualité 0
+      for (let i = 0; i < arbres.length; i++) if (vuA[couronne[i]] && rangA[i] < lim) { const o = i * 4, w = n++ * 4; for (let j = 0; j < 4; j++) { a[w + j] = A[o + j]; b[w + j] = B[o + j]; } }
+      gA.instanceCount = n; bois.visible = n > 0; if (n) { bA.updateRange.count = bB.updateRange.count = n * 4; bA.needsUpdate = bB.needsUpdate = true; }
+      // touffes de la lisière
+      let m = 0; const e = im.instanceMatrix.array, c = im.instanceColor.array, nt = leger ? Math.min(nT, 1800) : nT, E3 = LISIERE[qual], d0 = E3[0], d1 = E3[1], pm = E3[2];
+      for (let i = 0; i < nt; i++) {
+        const o = i * 16, x = M0[o + 12], y = M0[o + 13], z = M0[o + 14], dx = x - cam.x, dy = y - cam.y, dz = z - cam.z, d = dx * dx + dy * dy + dz * dz; if (!dans(x, y + .3, z, .7, d)) continue;
+        const pa = d > d0 * d0 ? 1 - (1 - pm) * lisse(d0, d1, Math.sqrt(d)) : 1, f = pa < 1 ? clamp((pa - (i * .618034) % 1) / .08 + (pa - pm) / (1 - pm), 0, 1) : 1; if (f <= .02) continue;
+        const k = f * Math.pow(pa, -.4), w = m++, p = w * 16; for (let j = 0; j < 12; j++) e[p + j] = M0[o + j] * k; e[p + 12] = x; e[p + 13] = y; e[p + 14] = z; e[p + 15] = 1; for (let j = 0; j < 3; j++) c[w * 3 + j] = C0[i * 3 + j];
+      }
+      im.count = m; im.visible = m > 0; if (m) { im.instanceMatrix.updateRange.count = m * 16; im.instanceColor.updateRange.count = m * 3; im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true; }
+    }
 
     // ----- étang et mer : dans la parcelle, la profondeur vient de la carte fine du terrain, qui dessine les chenaux du marais -----
     if (P === LAGUNE) {
@@ -192,7 +243,7 @@
       w.name = 'etang'; w.position.y = EAU; w.frustumCulled = false; w.renderOrder = 1; grp.add(w);
     }
     return {
-      objet: grp, arbres: arbres.length, definirMontagne(k) { uMassif.value = k; },
+      objet: grp, arbres: arbres.length, champ, definirMontagne(k) { uMassif.value = k; },
       // usure de l'étang, devant le marais : verdissement et trouble (deux uniformes)
       usure(vert, trouble) {
         const e = grp.getObjectByName('etang'); // absent hors de la parcelle et de la visite du marais : rien à faire
@@ -202,7 +253,7 @@
       },
       // choisit la variante du shader ; amorce = vrai : la pose déjà, avant que l'usure ne commence (l'image ne change pas)
       variante(amorce) { const e = grp.getObjectByName('etang'), v = e && e.material.uniforms.uUsure.value; if (e) G.outils.variante(e.material, 'USURE', amorce || v.x > 0 || v.y > 0); },
-      liberer() { grp.traverse(m => { if (m.isInstancedMesh) m.dispose(); else if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } }); carte.dispose(); }
+      liberer() { grp.traverse(m => { if (m.isInstancedMesh) m.dispose(); else if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } }); gA.dispose(); carte.dispose(); }
     };
   }
   G.decor = { relief: (x, z, d, g) => pays(g).relief(x, z, d, g), creer };

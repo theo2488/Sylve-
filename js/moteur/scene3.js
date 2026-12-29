@@ -67,7 +67,9 @@
       if (F.materiauOmbre) { try { ombre = F.materiauOmbre(id); } catch (e) { ombre = null; } }
       if (!ombre && mat.map && mat.alphaTest > 0) ombre = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: mat.map, alphaTest: mat.alphaTest, side: T.DoubleSide });
       const tri = x => (x.index ? x.index.count : x.attributes.position.count) / 3;
-      return { def: Object.assign({ type: 'herbe', hauteur: .4, emprise: .2, rayonClic: .25 }, def), g, mat, ombre, tris: [tri(g[0]), tri(g[1])], matHL: surligne(mat, .55), matGlow: surligne(mat, .28) };
+      const D = Object.assign({ type: 'herbe', hauteur: .4, emprise: .2, rayonClic: .25 }, def);
+      if (F.fonte && (D.type === 'arbre' || D.type === 'arbuste')) g.push(F.geometrie(id, 2)); // troisième niveau, très léger ; la flore de secours n'en a pas
+      return { def: D, g, mat, ombre, tris: g.map(tri), matHL: surligne(mat, .55), matGlow: surligne(mat, .28) };
     };
     try { FL[id] = lire(Flore); } catch (e) { avert('plante « ' + id + ' »', e); FL[id] = lire(secFlore()); }
     varianteDe(FL[id]); // une espèce qui arrive pendant qu'un milieu est usé prend la variante en cours
@@ -209,7 +211,7 @@
   }
   function spOf(r, id, kind) {
     let s = r.species[id]; if (s) return s;
-    s = r.species[id] = { id, kind: kind || 'plante', bio: BIO[id], inst: [], count: 0, glowT: 0, glow: 0, sale: true, animFin: 0, lods: null, prox: null, cap: 0, n0: 0, montre: [false, false] };
+    s = r.species[id] = { id, kind: kind || 'plante', bio: BIO[id], inst: [], count: 0, glowT: 0, glow: 0, sale: true, animFin: 0, lods: null, prox: null, cap: 0, n0: 0, montre: [false, false, false] };
     r.liste.push(s);
     if (s.kind === 'plante') { s.F = floreDe(id); s.def = s.F.def; }
     return s;
@@ -221,7 +223,7 @@
     const sc = (ligneux ? lerp(.85, 1.15, rnd()) : .8 + rnd() * .45) * (r.geo.ile ? 1.25 : 1), incl = ty === 'arbre' ? .03 : ty === 'arbuste' ? .05 : ty === 'flottante' || s.id === 'lierre' ? 0 : .11;
     _e.set((rnd() - .5) * 2 * incl, p.yaw != null ? p.yaw : rnd() * 6.283, (rnd() - .5) * 2 * incl, 'YXZ'); _m4.makeRotationFromEuler(_e);
     const e = _m4.elements, k = .88 + rnd() * .24, d = Math.hypot(p.x, p.z), bt = birth(r, d);
-    const it = { x: p.x, y: p.y, z: p.z, sc, rg: r.terrain.avant ? r.terrain.avant.rang(p.x, p.z, s.bio) : 0, m: [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10]], tint: [k, k, k * (.94 + rnd() * .12)], d, bt, pl: -1 };
+    const it = { x: p.x, y: p.y, z: p.z, sc, k: 0, ky: 0, kl: 0, ub: 0, vu: 1, rg: r.terrain.avant ? r.terrain.avant.rang(p.x, p.z, s.bio) : 0, m: [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10]], tint: [k, k, k * (.94 + rnd() * .12)], d, bt, pl: -1 };
     if (r.geo.ile) { it.dm = r.geo.mtDelta(p.x, p.z); if (it.dm > .004) { it.yH = p.y; it.y = p.y - it.dm * (1 - r.terrain.mtK); } }
     if (ligneux) { // chaque arbre a son port et sa nuance, tirés de sa position (le hasard du placement n'est pas touché)
       const h = q => { const v = Math.sin(p.x * 127.1 + p.z * 311.7 + q * 74.7) * 43758.5453; return v - Math.floor(v); }, l = .84 + h(1) * .34, ht = .86 + h(2) * .32, m = it.m, chaud = h(3);
@@ -229,29 +231,80 @@
       it.tint = [k * (.84 + chaud * .36), k * (.94 + chaud * .1), k * (1.06 - chaud * .3)];
     }
     s.inst.push(it); s.count++; s.sale = true; s.animFin = Math.max(s.animFin, bt + 1);
-    if (s.lods && s.inst.length > s.cap) monter(r, s, s.cap * 2);
+    if (s.lods && s.inst.length > s.cap) { monter(r, s, s.cap * 2); monterOmbres(r); }
     return it;
   }
-  // Deux maillages instanciés par espèce, proche et lointain, et une doublure lointaine réservée aux ombres et au reflet :
-  // ces deux passes n'ont ainsi jamais à dessiner les modèles détaillés, ni à dépendre de ce que voit la caméra.
+  // Un maillage instancié par espèce et par niveau : proche, lointain et, pour les ligneux, très lointain (une quinzaine de cartes).
+  // Le reflet de la mare a sa propre doublure (s.prox), réduite aux pieds qui s'y voient. Les ombres sont portées par des silhouettes communes
+  // à plusieurs espèces (r.ombres). Ces deux passes ne dessinent donc jamais les modèles détaillés.
   const libere = (r, s) => { if (s.lods) s.lods.forEach(im => { r.grp.remove(im); im.dispose(); }); if (s.prox) { r.grp.remove(s.prox); s.prox.dispose(); } s.lods = s.prox = null; };
+  function instancie(r, g, mat, cap) {
+    const im = new T.InstancedMesh(g, mat, cap);
+    im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+    im.instanceMatrix.setUsage(T.DynamicDrawUsage); im.instanceColor.setUsage(T.DynamicDrawUsage);
+    im.count = 0; im.visible = false; im.frustumCulled = false; r.grp.add(im); return im;
+  }
   function monter(r, s, cap) {
-    libere(r, s);
-    s.cap = cap; const ty = s.def.type, ligneux = ty === 'arbre' || ty === 'arbuste';
-    const mk = l => {
-      const im = new T.InstancedMesh(s.F.g[l], s.F.mat, cap);
-      im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
-      im.instanceMatrix.setUsage(T.DynamicDrawUsage); im.instanceColor.setUsage(T.DynamicDrawUsage);
-      im.count = 0; im.visible = false; im.frustumCulled = false; im.receiveShadow = true;
-      im.userData.sp = s; r.grp.add(im); return im;
-    };
-    s.lods = [mk(0), mk(1)];
-    const reflet = ligneux || s.bio === 'mare', ombre = ligneux || s.def.hauteur > .55;
-    if (quality > 0 && (reflet || ombre)) {
-      const im = s.prox = mk(1); im.layers.set(reflet ? 1 : 2); if (ombre) im.layers.enable(2);
-      im.castShadow = ombre; if (s.F.ombre) im.customDepthMaterial = s.F.ombre;
+    libere(r, s); s.cap = cap;
+    const mk = l => { const im = instancie(r, s.F.g[l], s.F.mat, cap); im.receiveShadow = true; im.userData.sp = s; return im; };
+    s.lods = s.F.g.map((g, l) => mk(l));
+    if (quality > 0 && r.geo.pond && (estLigneux(s) || (s.bio === 'mare' && s.def.type !== 'flottante'))) {
+      s.prox = instancie(r, modeleReflet(s), s.F.mat, cap); s.prox.layers.set(1); s.prox.receiveShadow = true; s.prox.userData.sp = s;
     }
     s.sale = true;
+  }
+  // qualité 1 : le miroir est petit (512 x 320), les silhouettes des ombres y suffisent
+  const modeleReflet = s => quality === 1 && Flore.fonte && estLigneux(s) ? Flore.geometrie(s.id, 3) : s.F.g[s.F.g.length - 1];
+  const estLigneux = s => s.def.type === 'arbre' || s.def.type === 'arbuste';
+  // ---------- ombres des plantes : quatre silhouettes pour toutes les espèces, donc quatre appels de dessin au plus ----------
+  // Chaque pied y prend la hauteur et l'emprise de son espèce ; l'usure (rangée dans le bleu de la teinte) y clairsème les feuilles comme à l'image.
+  const SILHOUETTES = { arbre: ['chene', 3], arbuste: ['noisetier', 3], conifere: ['sapin', 3], herbe: ['roseau', 3] };
+  const silhouetteDe = s => s.id === 'sapin' ? 'conifere' : s.def.type === 'arbre' ? 'arbre' : s.def.type === 'arbuste' ? 'arbuste' : s.def.hauteur > .55 ? 'herbe' : null;
+  function monterOmbres(r) {
+    if (r.ombres) for (const k in r.ombres) { const o = r.ombres[k]; if (o.im) { r.grp.remove(o.im); o.im.dispose(); } }
+    r.ombres = {}; if (quality === 0) return;
+    for (const s of r.liste) {
+      if (s.kind !== 'plante') continue; const k = s.sil = silhouetteDe(s); if (!k) continue;
+      const o = r.ombres[k] || (r.ombres[k] = { cap: 0, n: 0, im: null, F: floreDe(SILHOUETTES[k][0]) }); o.cap += s.cap;
+      s.silL = s.def.emprise / o.F.def.emprise; s.silH = s.def.hauteur / o.F.def.hauteur;
+    }
+    for (const k in r.ombres) {
+      const o = r.ombres[k], id = SILHOUETTES[k][0], g = Flore.fonte ? Flore.geometrie(id, SILHOUETTES[k][1]) : o.F.g[1], im = o.im = instancie(r, g, o.F.mat, o.cap);
+      im.layers.set(2); im.castShadow = true; if (o.F.ombre) im.customDepthMaterial = o.F.ombre;
+    }
+    r.omSale = true;
+  }
+  function majOmbres(r, cam) {
+    r.omSale = false; if (quality === 0 || !r.ombres) return;
+    const S = u.uSoleilDir.value, sy = Math.max(.25, S.y);
+    for (const k in r.ombres) r.ombres[k].n = 0;
+    for (const s of r.liste) {
+      if (s.kind !== 'plante' || !s.sil || !s.inst.length) continue;
+      const o = r.ombres[s.sil], e = o.im.instanceMatrix.array, c = o.im.instanceColor.array, lig = estLigneux(s), H = s.def.hauteur, em = s.def.emprise;
+      if (r.bvis[s.bio] && r.bvis[s.bio].v <= 0 && r.bvis[s.bio].t <= 0) continue;
+      for (let i = 0; i < s.inst.length; i++) {
+        const it = s.inst[i], ky = it.ky * it.vu, kl = it.kl * it.vu; if (!(ky > .002)) continue;
+        // l'ombre s'étend à l'opposé du soleil : on garde le pied si lui ou son ombre peut se voir
+        const h = H * ky * 1.2, L = h / sy, x = it.x - S.x * L * .5, z = it.z - S.z * L * .5, dx = it.x - cam.x, dy = it.y - cam.y, dz = it.z - cam.z;
+        if (!dansLeChamp(x, it.y + h * .3, z, L * .55 + em * kl, dx * dx + dy * dy + dz * dz)) continue;
+        const w = o.n++, q = w * 16, m = it.m, a = kl * s.silL, b = ky * s.silH;
+        e[q] = m[0] * a; e[q + 1] = m[1] * a; e[q + 2] = m[2] * a; e[q + 3] = 0; e[q + 4] = m[3] * b; e[q + 5] = m[4] * b; e[q + 6] = m[5] * b; e[q + 7] = 0;
+        e[q + 8] = m[6] * a; e[q + 9] = m[7] * a; e[q + 10] = m[8] * a; e[q + 11] = 0; e[q + 12] = it.x; e[q + 13] = it.y; e[q + 14] = it.z; e[q + 15] = 1;
+        c[w * 3] = c[w * 3 + 1] = 1; c[w * 3 + 2] = 1 + (lig ? it.ub : 0);
+      }
+    }
+    for (const k in r.ombres) { const o = r.ombres[k]; envoie(o.im, o.n); o.im.visible = o.n > 0; }
+  }
+  // ---------- reflet de la mare : un pied n'y figure que si son image, vue de la caméra, tombe sur l'eau ----------
+  // La caméra du miroir voit le pied à travers le plan d'eau : on cherche où ce rayon traverse le plan, pour le pied de la plante puis pour sa cime.
+  const MIR = { oui: false, y: 0, x: 0, z: 0, r: 0 };
+  function dansLeReflet(x, y, z, h, ray, cam) {
+    const yc = cam.y - MIR.y; if (yc < .1) return false;
+    const y0 = Math.max(.02, y - MIR.y), y1 = Math.max(y0, y + h - MIR.y), t0 = yc / (yc + y0), t1 = yc / (yc + y1);
+    const ax = cam.x + (x - cam.x) * t0, az = cam.z + (z - cam.z) * t0, bx = cam.x + (x - cam.x) * t1, bz = cam.z + (z - cam.z) * t1;
+    // distance du centre de la mare au segment, dans un repère où la mare est ronde (elle est 1,25 fois plus large en x)
+    const ex = (bx - ax) / 1.25, ez = bz - az, fx = (MIR.x - ax) / 1.25, fz = MIR.z - az, l2 = ex * ex + ez * ez, k = l2 > 1e-6 ? clamp((fx * ex + fz * ez) / l2, 0, 1) : 0, R2 = MIR.r + ray + .9;
+    const gx = fx - ex * k, gz = fz - ez * k; return gx * gx + gz * gz < R2 * R2;
   }
 
   function semerPlantes(r) {
@@ -318,6 +371,8 @@
       sem('scirpe', N(22), ou(6, 8.2, -.6, 1)); sem('obione', N(20), ou(6.6, 10, -.38, 1, 1.5)); sem('salicorne', N(26), ou(8, 11.2, -.42, 1)); sem('limonium', N(18), ou(6.8, 9.6, -.34, 1));
     }
     r.liste.forEach(s => { if (s.kind === 'plante') { s.n0 = s.inst.length; monter(r, s, s.n0 + 88); } });
+    reglerModeles();
+    monterOmbres(r);
   }
 
   // ---------- herbe de fond : touffes instanciées par milieu, denses seulement près de la caméra ----------
@@ -387,6 +442,34 @@
   // budgets de triangles de l'herbe (lointain, proche) et distances de détail selon la qualité
   const HERBE_TRI = [[36000, 0], [70000, 77000], [110000, 130000]];
   const D_HERBE = [0, 10, 14], D_PLANTE = { arbre: [0, 14, 19], arbuste: [0, 12, 17], herbe: [0, 9, 13], flottante: [0, 20, 28] }, MAX0 = { arbre: 14, arbuste: 18, herbe: 60, flottante: 95 };
+  // ---------- portée des niveaux de détail : les pieds les plus proches d'abord, dans la limite d'un budget de triangles ----------
+  // D_PLANTE et D_LOIN sont les distances les plus grandes ; quand trop de pieds s'y trouvent, la portée se resserre autour de la caméra.
+  // Les pieds hors du champ ne pèsent rien dans ce compte ; leur poids croît peu à peu à l'approche du bord, pour que rien ne saute quand on tourne.
+  const D_LOIN = [16, 24, 32], PROCHE_LIG = [0, 38000, 58000], PROCHE_HERBE = [0, 24000, 44000], LOIN_LIG = [18000, 42000, 66000];
+  const TR = 64, T0L = new Float32Array(TR), T0H = new Float32Array(TR), T1L = new Float32Array(TR), PORTEE = { lig: 1, herbe: 1, loin: 1 };
+  function part(t, budget) { // part de la distance maximale (0 à 1) à laquelle le budget est épuisé
+    let s = 0; for (let i = 0; i < TR; i++) { if (s + t[i] > budget) return (i + (budget - s) / t[i]) / TR; s += t[i]; } return 1;
+  }
+  function majPortees(r, cam) {
+    T0L.fill(0); T0H.fill(0); T1L.fill(0);
+    const tf = Math.tan(camera.fov * Math.PI / 360), demi = Math.atan(tf * Math.hypot(1, camera.aspect)), c1 = Math.cos(demi + .17), c0 = Math.cos(demi + .6), V = r.lodDir; // demi-angle du champ, en diagonale
+    const pese = (s, D, D0, t, cout) => { // ajoute à t le coût des pieds situés entre D0 et D
+      for (let i = 0; i < s.inst.length; i++) {
+        const it = s.inst[i], dx = it.x - cam.x, dy = it.y - cam.y, dz = it.z - cam.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d >= D || d < D0) continue;
+        const w = d < 3 ? 1 : clamp(((dx * V.x + dy * V.y + dz * V.z) / d - c0) / (c1 - c0), 0, 1); if (w > 0) t[Math.floor(d / D * TR)] += cout * w;
+      }
+    };
+    const vue = s => s.kind === 'plante' && !(r.bvis[s.bio] && r.bvis[s.bio].v <= 0), D0de = s => (D_PLANTE[s.def.type] || D_PLANTE.herbe)[quality];
+    for (const s of r.liste) if (vue(s) && D0de(s)) pese(s, D0de(s), 0, estLigneux(s) ? T0L : T0H, s.F.tris[0]);
+    PORTEE.lig = part(T0L, PROCHE_LIG[quality]); PORTEE.herbe = part(T0H, PROCHE_HERBE[quality]);
+    for (const s of r.liste) if (vue(s) && s.lods.length > 2) pese(s, D_LOIN[quality], D0de(s) * PORTEE.lig, T1L, s.F.tris[1]); // sans les pieds déjà pris par le modèle proche
+    PORTEE.loin = part(T1L, LOIN_LIG[quality]);
+    // la fonte finit un peu avant le changement de modèle : les listes ne sont refaites que tous les 0,6 unité
+    if (Flore.fonte) { const f = Math.max(2, PORTEE.loin * D_LOIN[quality]) - .7; Flore.fonte.value.set(f * .82, f); }
+  }
+  // Herbacées lointaines, quand elles sont nombreuses : une part des pieds s'efface en rétrécissant, les autres s'élargissent d'autant.
+  // Ils comptent toujours, et on peut toujours les viser. [début, fin, part gardée] ; jamais moins de CLAIR_MIN pieds par espèce.
+  const CLAIR = [[15, 34, .32], [21, 42, .6], [28, 50, .8]], CLAIR_MIN = 36, CLAIR_TAPIS = [.68, .85, .95]; // tapis (nénuphars, sphaigne, canneberge) : ils couvrent leur milieu, on en garde davantage
   // au loin les touffes passent sous le pixel : on en garde une part, un peu élargie, pour la même couverture
   const ECLAIRCIE = [[16, 34, .5], [20, 38, .55], [22, 42, .6]];
   function majHerbe(r, cam, force) {
@@ -439,13 +522,15 @@
   function majEspece(r, s, cam, contenu) { // contenu : la liste ou la taille des pieds a changé, pas seulement la caméra
     s.sale = false;
     const v = r.bvis[s.bio], vr = !v ? 1 : G.RM ? (v.t ? 1 : 0) : v.v, a0 = s.lods[0], a1 = s.lods[1];
-    const px = contenu ? s.prox : null; if (contenu) ombresSales = true;
-    if (vr <= 0) { a0.count = a1.count = 0; if (px) px.visible = false; s.montre[0] = s.montre[1] = false; return; }
-    const ty = s.def.type, dl = D_PLANTE[ty] ? D_PLANTE[ty][quality] : 0, d2 = dl * dl, max0 = MAX0[ty] || 40;
-    const e0 = a0.instanceMatrix.array, e1 = a1.instanceMatrix.array, c0 = a0.instanceColor.array, c1 = a1.instanceColor.array;
+    const px = s.prox; if (contenu) ombresSales = true; r.omSale = true;
+    if (vr <= 0) { a0.count = a1.count = 0; if (px) px.visible = false; for (const it of s.inst) it.k = it.ky = 0; s.montre[0] = s.montre[1] = s.montre[2] = false; return; }
+    const ty = s.def.type, lig = ty === 'arbre' || ty === 'arbuste', dl = (D_PLANTE[ty] || D_PLANTE.herbe)[quality] * (lig ? PORTEE.lig : PORTEE.herbe), d2 = dl * dl, max0 = lig ? s.cap : MAX0[ty] || 40;
+    const a2 = s.lods[2] || a1, df = Flore.fonte && a2 !== a1 ? Math.max(2, PORTEE.loin * D_LOIN[quality]) : 1e6, df2 = df * df;
+    const e0 = a0.instanceMatrix.array, e1 = a1.instanceMatrix.array, e2 = a2.instanceMatrix.array, c0 = a0.instanceColor.array, c1 = a1.instanceColor.array, c2 = a2.instanceColor.array;
     const ep = px && px.instanceMatrix.array, cp = px && px.instanceColor.array, H = s.def.hauteur, ray = Math.max(H * .6, s.def.emprise || .3);
-    let n0 = 0, n1 = 0, np = 0, tr = 1, tg = 1, tb = 1, ub = 0; // tr, tg, tb : teinte de l'usure, multipliée à celle du pied ; ub : palier d'usure rangé dans le bleu
-    const US = r.us[s.bio], uv = US ? US.vq : 0, lig = ty === 'arbre' || ty === 'arbuste';
+    let n0 = 0, n1 = 0, n2 = 0, np = 0, tr = 1, tg = 1, tb = 1, ub = 0; // tr, tg, tb : teinte de l'usure, multipliée à celle du pied ; ub : palier d'usure rangé dans le bleu
+    const US = r.us[s.bio], uv = US ? US.vq : 0;
+    const [cl0, cl1, clp] = CLAIR[quality], pMin = lig ? 1 : Math.max(H < .12 ? CLAIR_TAPIS[quality] : clp, Math.min(1, CLAIR_MIN / Math.max(1, s.inst.length)));
     // ligneux : le matériau de la flore lit lui-même l'usure (feuillage gris-brun et clairsemé, bois intact) ; le matériau de secours, non : simple teinte
     const pal = lig && s.F.mat.userData ? s.F.mat.userData.usure | 0 : 0;
     const ecrit = (e, c, w, it, k, ky) => { // k : largeur, ky : hauteur
@@ -455,7 +540,7 @@
       c[w * 3] = it.tint[0] * tr; c[w * 3 + 1] = it.tint[1] * tg; c[w * 3 + 2] = it.tint[2] * tb + ub;
     };
     for (let i = 0; i < s.inst.length; i++) {
-      const it = s.inst[i], xn = G.RM ? 1 : (r.introT - it.bt) / .9, xo = vr >= 1 ? 1 : ouvre(v, it.rg); let ky = it.sc * pousseY(xn) * pousseY(xo); const k = it.sc * pousseL(xn) * pousseL(xo); it.k = ky;
+      const it = s.inst[i], xn = G.RM ? 1 : (r.introT - it.bt) / .9, xo = vr >= 1 ? 1 : ouvre(v, it.rg); let ky = it.sc * pousseY(xn) * pousseY(xo), k = it.sc * pousseL(xn) * pousseL(xo); it.k = it.ky = ky; it.kl = k; it.ub = 0; it.vu = 1;
       if (ky <= .002) continue;
       if (uv > 0) { // plante usée : ternie, brunie, un peu affaissée ; aucun pied n'est retiré ni déplacé
         if (it.pl < 0) it.pl = plageUs(it.x, it.z);
@@ -463,11 +548,16 @@
         if (pal) { tr = tg = tb = 1; ub = 4 * Math.round(ul * pal); ky *= 1 - ul * .06; }
         else if (lig) { tr = 1 - ul * .22; tg = 1 - ul * .42; tb = 1 - ul * .5; ky *= 1 - ul * .06; } // secours : gris-brun sombre, sans jaune
         else { tr = (1 - ul * .3) * (1 + j * .55); tg = (1 - ul * .3) * (1 - j * .14); tb = (1 - ul * .3) * (1 - j * .6); ky *= 1 - ul * .24; }
+        it.ky = ky; it.ub = ub;
       } else { tr = tg = tb = 1; ub = 0; }
-      if (px) ecrit(ep, cp, np++, it, k, ky);
       const dx = it.x - cam.x, dy = it.y - cam.y, dz = it.z - cam.z, dd = dx * dx + dy * dy + dz * dz;
+      if (pMin < 1 && dd > cl0 * cl0) { // herbacée lointaine : son rang (fixe) décide si elle s'efface
+        const pa = 1 - (1 - pMin) * lisse(cl0, cl1, Math.sqrt(dd)), f = clamp((pa - (i * .618034) % 1) / .08 + 1 - (1 - pa) / (1 - pMin) , 0, 1); it.vu = f; if (f <= .02) { it.vu = 0; continue; }
+        const g = Math.min(1.4, Math.pow(pa, H < .12 ? -.6 : -.42)); k *= f * g; ky *= f * Math.sqrt(g);
+      }
+      if (px && MIR.oui && dansLeReflet(it.x, it.y, it.z, H * ky * 1.15, (s.def.emprise || .3) * k, cam)) ecrit(ep, cp, np++, it, k, ky);
       if (!dansLeChamp(it.x, it.y + H * k * .5, it.z, ray * k * 1.3, dd)) continue;
-      if (n0 < max0 && dd < d2) ecrit(e0, c0, n0++, it, k, ky); else ecrit(e1, c1, n1++, it, k, ky);
+      if (n0 < max0 && dd < d2) ecrit(e0, c0, n0++, it, k, ky); else if (dd < df2) ecrit(e1, c1, n1++, it, k, ky); else ecrit(e2, c2, n2++, it, k, ky);
     }
     // pieds qui meurent : ils brunissent, s'affaissent, puis disparaissent
     if (s.mourants) for (let i = s.mourants.length - 1; i >= 0; i--) {
@@ -476,7 +566,7 @@
       const f = easeIO(x), w = n1++; ecrit(e1, c1, w, it, it.sc * (1 - f * .35), it.sc * (1 - f) * (1 - f * .5));
       c1[w * 3] = it.tint[0] * (1 + f * .25); c1[w * 3 + 1] = it.tint[1] * (1 - f * .3); c1[w * 3 + 2] = it.tint[2] * (1 - f * .6);
     }
-    envoie(a0, n0); envoie(a1, n1); if (px) { envoie(px, np); px.visible = np > 0; } s.montre[0] = n0 > 0; s.montre[1] = n1 > 0;
+    envoie(a0, n0); envoie(a1, n1); if (a2 !== a1) envoie(a2, n2); if (px) { envoie(px, np); px.visible = np > 0; } s.montre[0] = n0 > 0; s.montre[1] = n1 > 0; s.montre[2] = n2 > 0;
   }
 
   // ---------- animaux ----------
@@ -493,15 +583,31 @@
   function animal(r, id, x, y, z, yaw, graine) {
     // l'animal reçoit la surface où il peut se tenir (l'eau de la mare comprise) et des cibles réelles : fleurs, nénuphars, branches de son milieu
     const s = spOf(r, id, 'animal'), g = r.geo, opt = { hauteurSol: (px, pz) => { const h = r.terrain.hauteur(px, pz); return g.pond && g.dPond(px, pz) < 2.6 ? Math.max(h, WATER_Y) : h; }, graine, cibles: ciblesPour(r, id, x, z) };
-    let a = null;
-    try { a = Faune.creer(id, opt); } catch (e) { avert('animal « ' + id + ' »', e); }
-    if (!a || !a.objet) a = secFaune().creer(id, opt);
-    const o = a.objet; o.position.set(x, y, z); if (yaw != null) o.rotation.y = yaw;
-    const it = { sp: s, a, o, corps: a.corps || o, s0: o.scale.x || 1, variante: !!(Faune.especes && Faune.especes.variantes || Faune.variantes || []).includes(id), rc: a.rayonClic || .4, hv: 0, hvv: 0, ht: 0, x, y, z };
-    it.ombre = []; if (!it.variante || it.rc > .6) o.traverse(m => { if (m.isMesh && m.castShadow) it.ombre.push(m); }); // les petites déclinaisons ne portent pas d'ombre
-    s.inst.push(it); s.count++; r.animaux.push(it); r.grp.add(o);
-    if (a.materiaux && !s.mats) s.mats = a.materiaux.filter(m => m && m.emissive);
+    const it = { sp: s, opt, variante: !!(Faune.especes && Faune.especes.variantes || Faune.variantes || []).includes(id), hv: 0, hvv: 0, ht: 0, x, y, z, yaw };
+    incarner(r, it);
+    s.inst.push(it); s.count++; r.animaux.push(it);
     return it;
+  }
+  // construit le corps d'un animal et le pose à sa place
+  function incarner(r, it) {
+    const s = it.sp, id = s.id; let a = null;
+    try { a = Faune.creer(id, it.opt); } catch (e) { avert('animal « ' + id + ' »', e); }
+    if (!a || !a.objet) a = secFaune().creer(id, it.opt);
+    const o = a.objet; o.position.set(it.x, it.y, it.z); if (it.yaw != null) o.rotation.y = it.yaw;
+    it.a = a; it.o = o; it.corps = a.corps || o; it.s0 = o.scale.x || 1; it.rc = a.rayonClic || .4; it.om = undefined;
+    it.ombre = []; if (!it.variante || it.rc > .6) o.traverse(m => { if (m.isMesh && m.castShadow) it.ombre.push(m); }); // les petites déclinaisons ne portent pas d'ombre
+    r.grp.add(o);
+    if (a.materiaux && !s.mats) s.mats = a.materiaux.filter(m => m && m.emissive);
+  }
+  // Qualité abaissée à 0 en cours de partie : les animaux sont refaits avec les modèles légers, à la même place et avec la même graine.
+  let fauneFine = true; // faux quand la faune a été préparée pour la qualité 0
+  function allegerFaune() {
+    if (!fauneFine || quality > 0 || Faune === fauneS) return; fauneFine = false;
+    const vieux = new Set();
+    for (const k in worlds) for (const it of worlds[k].animaux) { worlds[k].grp.remove(it.o); it.o.traverse(m => { if (m.isMesh) { vieux.add(m.geometry); [].concat(m.material).forEach(x => vieux.add(x)); } }); it.sp.mats = null; }
+    try { Faune.init(T, { qualite: 0, mouvementReduit: G.params.get('rm') === '1' }); } catch (e) { avert('la faune', e); Faune = secFaune(); }
+    for (const k in worlds) for (const it of worlds[k].animaux) incarner(worlds[k], it);
+    vieux.forEach(x => x.dispose());
   }
   function poserAnimaux(r) {
     const g = r.geo, isle = g.ile, has = b => isle || g.mode === b, sol = (x, z) => g.height(x, z);
@@ -874,7 +980,9 @@
       const old = R.mode;
       if (old !== 'ile') { // on ne garde en mémoire que l'île ; un milieu se reconstruit à la visite suivante
         R.terrain.liberer(); R.eau.liberer(); if (R.decor) R.decor.liberer();
-        R.liste.forEach(s => libere(R, s));
+        R.liste.forEach(s => libere(R, s)); for (const k in R.ombres) R.ombres[k].im.dispose();
+        // géométries propres à ce monde : anneaux, pollen et rayons, pluie, essaim et halo (les matériaux sont laissés : leurs programmes resservent)
+        [R.hoverRing, R.selRing, R.ambiance && R.ambiance.objet, R.signes && R.signes.objet].forEach(o => { if (o) o.traverse(m => { if (m.geometry) m.geometry.dispose(); }); });
         for (const b in R.herbes) R.herbes[b].im.forEach(im => im.dispose());
         delete worlds[old];
       }
@@ -894,11 +1002,15 @@
   }
 
   // ---------- qualité ----------
+  // Qualité basse : les ligneux perdent leurs dernières houppes (elles sont rangées de la plus utile à la moins utile).
+  function reglerModeles() { for (const id in FL) for (const g of FL[id].g) if (g.userData.bas) g.setDrawRange(0, quality === 0 ? g.userData.bas : Infinity); }
   function appliquerQualite(q) {
     quality = clamp(q, 0, rendu.qMax);
     rendu.definirQualite(quality); ciel.ombres(R && !R.geo.ile ? 12.5 : 21, 0, 0); ciel.qualite();
     if (quality === 0) for (const k in worlds) worlds[k].eau.sansReflet();
-    for (const k in worlds) { const r = worlds[k]; r.lodPos.set(1e9, 0, 0); if (r.ambiance) r.ambiance.objet.visible = quality > 0; }
+    reglerModeles(); allegerFaune();
+    for (const k in worlds) { const r = worlds[k]; r.terrain.qualite(quality); monterOmbres(r); for (const s of r.liste) if (s.prox) { if (quality) s.prox.geometry = modeleReflet(s); else { r.grp.remove(s.prox); s.prox.dispose(); s.prox = null; } }
+      r.lodPos.set(1e9, 0, 0); if (r.ambiance) r.ambiance.objet.visible = quality > 0; }
     scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
     demande(6);
   }
@@ -955,7 +1067,8 @@
     controls.update();
     if (enOro) { stepOrogeny(t, Math.min(raw, .25)); actif = true; }
     camera.updateMatrixWorld();
-    if (camAv.distanceToSquared(camera.position) > 1e-7 || cibAv.distanceToSquared(controls.target) > 1e-7) { actif = true; camAv.copy(camera.position); cibAv.copy(controls.target); }
+    const bougeCam = camAv.distanceToSquared(camera.position) > 1e-7 || cibAv.distanceToSquared(controls.target) > 1e-7;
+    if (bougeCam) { actif = true; camAv.copy(camera.position); cibAv.copy(controls.target); }
     camL.copy(camera.position).sub(r.grp.position);
 
     // eau : la mare se remplit, la rivière s'écoule, la tourbière se gorge d'eau
@@ -978,6 +1091,7 @@
       dev = v.sale = true;
       if (v.delay > 0) { v.delay -= dt; continue; }
       v.v = RM ? v.t : v.t ? Math.min(1, v.v + dt / 5.5) : Math.max(0, v.v - dt * 2.5);
+      if (v.v === v.t) r.lodPos.set(1e9, 0, 0); // milieu entièrement ouvert ou refermé : les portées de détail sont recalculées
     }
     if (majAvant(r, dt)) actif = true;
     if (majUsure(r, dt)) actif = true;
@@ -986,8 +1100,16 @@
     let lod = false;
     camera.getWorldDirection(camDir);
     _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(_pv);
-    if (camL.distanceToSquared(r.lodPos) > .36 || camDir.dot(r.lodDir) < .9984) { r.lodPos.copy(camL); r.lodDir.copy(camDir); lod = true; }
+    const ecartCam = camL.distanceToSquared(r.lodPos);
+    // la dernière condition : une fois la caméra posée, les listes sont refaites pour sa place exacte
+    if (ecartCam > .36 || camDir.dot(r.lodDir) < .9984 || (!bougeCam && r.introT > 1.7 && (ecartCam > 1e-5 || camDir.distanceToSquared(r.lodDir) > 1e-7))) { r.lodPos.copy(camL); r.lodDir.copy(camDir); lod = true; }
     frustum.planes.forEach((p, i) => { PLANS[i * 4] = p.normal.x; PLANS[i * 4 + 1] = p.normal.y; PLANS[i * 4 + 2] = p.normal.z; PLANS[i * 4 + 3] = p.constant + p.normal.dot(r.grp.position); });
+    { // plan d'eau de la mare : s'il paraît, disparaît ou change de hauteur, la liste des pieds qui s'y reflètent est refaite
+      const m = r.eau.mare, oui = quality > 0 && !!m && m.visible, y = oui ? m.position.y : 0;
+      if (oui !== MIR.oui || Math.abs(y - MIR.y) > .08) { MIR.oui = oui; MIR.y = y; lod = true; }
+      if (oui) { MIR.x = m.position.x; MIR.z = m.position.z; MIR.r = 3.45 * r.geo.ech; }
+    }
+    if (lod) { majPortees(r, camL); if (r.decor.champ) r.decor.champ(dansLeChamp, camL, quality); }
     majHerbe(r, camL, lod);
     for (const s of r.liste) {
       if (s.kind !== 'plante') continue;
@@ -995,12 +1117,13 @@
       const contenu = s.sale || pousse || !!(v && v.sale);
       if (contenu || lod) { majEspece(r, s, camL, contenu); if (pousse) actif = true; }
       const gm = s.glowT ? s.F.matGlow : s.F.mat;
-      if (s.lods[0].material !== gm) { s.lods[0].material = s.lods[1].material = gm; demande(); }
+      if (s.lods[0].material !== gm) { for (const im of s.lods) im.material = gm; demande(); }
     }
+    if (r.omSale) majOmbres(r, camL);
     for (const b in r.bvis) r.bvis[b].sale = false;
     // élimination hors champ, milieu par milieu
     for (const b in r.sph) { const s = r.sph[b]; _sph.center.copy(s.c).add(r.grp.position); _sph.radius = s.r; s.vu = frustum.intersectsSphere(_sph); }
-    for (const s of r.liste) if (s.kind === 'plante') { const vu = !r.sph[s.bio] || r.sph[s.bio].vu; s.lods[0].visible = vu && s.montre[0]; s.lods[1].visible = vu && s.montre[1]; }
+    for (const s of r.liste) if (s.kind === 'plante') { const vu = !r.sph[s.bio] || r.sph[s.bio].vu; for (let l = 0; l < s.lods.length; l++) s.lods[l].visible = vu && s.montre[l]; }
     for (const b in r.herbes) { const H = r.herbes[b], vu = !r.sph[b] || r.sph[b].vu; H.im[0].visible = vu && H.montre[0]; H.im[1].visible = vu && H.montre[1]; }
 
     // animaux
@@ -1076,8 +1199,7 @@
     rendu.rendre(scene, camera, { ombres, apresOmbres: () => champOmbres(r, false), reflet: refl ? rd => r.eau.reflet(rd, scene, camera, quality) : null });
   }
   // La passe d'ombres se fait avec une caméra qui ne voit rien : ces maillages doivent alors être triés par elle, et jamais ensuite.
-  function champOmbres(r, oui) { for (const s of r.liste) if (s.prox) s.prox.frustumCulled = oui; r.terrain.rochers.frustumCulled = oui;
-  }
+  function champOmbres(r, oui) { for (const k in r.ombres) r.ombres[k].im.frustumCulled = oui; if (r.terrain.rochersS) r.terrain.rochersS.frustumCulled = oui; }
 
   // ---------- API ----------
   window.SylveScene = {
@@ -1089,7 +1211,7 @@
       scene = new T.Scene();
       camera = new T.PerspectiveCamera(42, 1.5, .1, 800);
       ciel = G.ciel.creer(scene, rendu); ciel.ombres(21, 0, 0);
-      brancher();
+      fauneFine = quality > 0; brancher();
       
       const r = worlds.ile = makeWorld('ile');
       (unlocked || []).forEach(b => { if (r.bvis[b]) { r.bvis[b].t = 1; r.bvis[b].v = 1; } });
@@ -1118,6 +1240,8 @@
         mesures: () => JSON.parse(JSON.stringify(rendu.mesures)),
         // usure des milieux : cibles demandées, valeurs du monde affiché, et transition en cours ou non
         usure: () => ({ cible: JSON.parse(JSON.stringify(USURE)), monde: JSON.parse(JSON.stringify(R.us)), transition: !!R.usSale }),
+        // portée des modèles détaillés, en unités : ligneux proches, herbacées proches (part de leur distance maximale), fonte des ligneux lointains
+        portees: () => ({ lig: PORTEE.lig, herbe: PORTEE.herbe, loin: PORTEE.loin * D_LOIN[quality], fonte: Flore.fonte ? Flore.fonte.value.toArray() : null }),
         cadence: () => ({ pleine, vif: clock.elapsedTime < vifT, besoin }),
         // position à l'écran d'un pied ou d'un animal (essais de survol et de clic)
         ecran(id, i) {

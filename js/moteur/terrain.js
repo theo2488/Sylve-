@@ -209,8 +209,9 @@
     return m;
   }
 
-  function creerRocher() {
-    const g = new T.SphereGeometry(1, 10, 6).rotateX(Math.PI / 2).rotateY(.7), p = g.attributes.position;
+  // simple : silhouette pour les ombres, le reflet et la qualité basse (deux à trois fois moins de triangles)
+  function creerRocher(simple) {
+    const g = new T.SphereGeometry(1, simple ? 7 : 10, simple ? 4 : 6).rotateX(Math.PI / 2).rotateY(.7), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
       const k = .72 + fbm2(x * 1.3 + y * .9 + 4, z * 1.3 - y * .7 + 2, 3) * .6 + (fbm2(x * 4 + 1, z * 4 + y * 3, 2) - .5) * .12;
@@ -219,7 +220,7 @@
     g.computeVertexNormals(); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 3, uv.getY(i) * 1.5);
     return g;
   }
-  let gRocher = null, mSol = null, mRoche = null;
+  let gRocher = null, gRocherS = null, mSol = null, mRoche = null;
   let solUses = 0; // nombre de terrains dont un milieu au moins est usé : le matériau du sol, partagé, ne passe à sa variante « USURE » que s'il y en a
   // bruit des plages d'usure : le sol, l'herbe et les plantes lisent le même, les plages se superposent
   const plage = (x, z) => clamp((fbm2(x * .55 + 31, z * .55 + 7, 3) - .25) * 2, 0, 1);
@@ -234,7 +235,7 @@
       const grp = new T.Group();
       mSol = mSol || materiauSol(TX);
       if (!mRoche) { mRoche = new T.MeshStandardMaterial({ map: TX.roche, normalMap: TX.rocheN, normalScale: new T.Vector2(1.4, 1.4), roughness: .9, metalness: 0, envMapIntensity: .4 }); mRoche.color.setRGB(1.5, 1.48, 1.4); }
-      gRocher = gRocher || creerRocher();
+      gRocher = gRocher || creerRocher(); gRocherS = gRocherS || creerRocher(true);
 
       // ----- sol de la parcelle : grille dont les sommets extérieurs sont ramenés sur le contour -----
       // multiples de 3 : dans le reflet, on ne garde qu'une maille sur trois
@@ -263,10 +264,11 @@
       const gT = new T.BufferGeometry();
       gT.setAttribute('position', new T.BufferAttribute(P, 3)); gT.setAttribute('color', new T.BufferAttribute(Co, 3));
       gT.setAttribute('uv', new T.BufferAttribute(U, 2)); gT.setAttribute('aSol', new T.BufferAttribute(S, 3)); gT.setAttribute('aLab', new T.BufferAttribute(La, 1));
-      gT.setIndex(I); gT.computeVertexNormals(); gT.computeBoundingSphere(); gT.boundingSphere.radius += 7;
+      gT.setIndex(I); const leger0 = I.length; let estLeger = false; gT.computeVertexNormals(); gT.computeBoundingSphere(); gT.boundingSphere.radius += 7;
       const dessus = new T.Mesh(gT, mSol); dessus.receiveShadow = true; grp.add(dessus);
       // mêmes sommets, moins de triangles, pour les passes secondaires : une maille sur trois dans le reflet (couche 1), la montagne seule dans les ombres (couche 2)
-      const allege = (index, couche) => { const a = new T.BufferGeometry(); for (const n in gT.attributes) a.setAttribute(n, gT.attributes[n]); a.setIndex(index); a.boundingSphere = gT.boundingSphere; const me = new T.Mesh(a, mSol); me.layers.set(couche); me.castShadow = couche === 2; me.receiveShadow = couche === 1; grp.add(me); return me; };
+      const secondaires = []; // géométries à libérer avec le terrain
+      const allege = (index, couche) => { const a = new T.BufferGeometry(); for (const n in gT.attributes) a.setAttribute(n, gT.attributes[n]); a.setIndex(index); a.boundingSphere = gT.boundingSphere; const me = new T.Mesh(a, mSol); me.layers.set(couche); me.castShadow = couche === 2; me.receiveShadow = couche === 1; grp.add(me); secondaires.push(a); return me; };
       if (q > 0) {
         const IR = [], IO = [], pr = 3;
         for (let i = 0; i < NX; i += pr) for (let j = 0; j < NZ; j += pr) { const a = i * (NZ + 1) + j, b = a + pr * (NZ + 1), c = a + pr, d = b + pr; if (dedans[a] || dedans[c] || dedans[b] || dedans[d]) IR.push(a, c, b, b, c, d); }
@@ -289,14 +291,15 @@
       }
       if (ile && geo.stream) for (let i = 0; i < 5; i++) { const x = 7.6 * ECH + rr(-.8, .8), z = -4.5 * ECH + rr(-.8, .6), s = rr(.2, .42); roches.push({ x, y: height(x, z) + s * .1, z, s, sy: rr(.6, .9), ry: rnd() * 6.28, del: geo.mtDelta(x, z), mt: true }); }
       const nSol = roches.length;
-      const rochers = new T.InstancedMesh(gRocher, mRoche, roches.length), m4 = new T.Matrix4(), qt = new T.Quaternion(), eu = new T.Euler(), v3 = new T.Vector3(), sc = new T.Vector3();
+      const rochers = new T.InstancedMesh(q === 0 ? gRocherS : gRocher, mRoche, roches.length), rochersS = q > 0 ? new T.InstancedMesh(gRocherS, mRoche, roches.length) : null, m4 = new T.Matrix4(), qt = new T.Quaternion(), eu = new T.Euler(), v3 = new T.Vector3(), sc = new T.Vector3();
       let mtK = 1;
       const poseRoches = k => {
         let n = 0; mtK = k;
-        roches.forEach(r => { eu.set(r.rx || 0, r.ry, 0); qt.setFromEuler(eu); const t = r.mt ? clamp(k * 3, 0, 1) : 1; if (t <= 0) return; m4.compose(v3.set(r.x, r.y - r.del * (1 - k), r.z), qt, sc.set(r.s * t, r.s * r.sy * t, r.s * t)); rochers.setMatrixAt(n++, m4); }); // la plaine d'avant ne porte aucun rocher
-        rochers.count = n; rochers.instanceMatrix.needsUpdate = true;
+        roches.forEach(r => { eu.set(r.rx || 0, r.ry, 0); qt.setFromEuler(eu); const t = r.mt ? clamp(k * 3, 0, 1) : 1; if (t <= 0) return; m4.compose(v3.set(r.x, r.y - r.del * (1 - k), r.z), qt, sc.set(r.s * t, r.s * r.sy * t, r.s * t)); rochers.setMatrixAt(n, m4); if (rochersS) rochersS.setMatrixAt(n, m4); n++; }); // la plaine d'avant ne porte aucun rocher
+        for (const m of [rochers, rochersS]) if (m) { m.count = n; m.instanceMatrix.needsUpdate = true; }
       };
-      poseRoches(1); rochers.castShadow = true; rochers.receiveShadow = true; rochers.frustumCulled = false; rochers.layers.enable(1); rochers.layers.enable(2); grp.add(rochers);
+      poseRoches(1); rochers.receiveShadow = true; rochers.frustumCulled = false; grp.add(rochers);
+      if (rochersS) { rochersS.castShadow = true; rochersS.frustumCulled = false; rochersS.layers.set(1); rochersS.layers.enable(2); grp.add(rochersS); }
 
       // ----- carte de hauteur lue par l'eau (profondeur) : rouge = relief entre -1,5 et 0,25 -----
       const box = { x0: -W - 1, z0: -DP - 1, w: 2 * W + 2, d: 2 * DP + 2 }, tw = q === 0 ? 192 : 384, th = Math.round(tw * box.d / box.w), data = new Uint8Array(tw * th * 4);
@@ -349,7 +352,7 @@
       { const s = new Set(MTN.map(m => m.k)); AV.forEach(v => { v.mt = s.has(v.k); }); }
 
       const Tn = {
-        objet: grp, dessus, rochers, texH, boite: box, mtK: 1, rochesSol: roches.slice(0, nSol), avant: av,
+        objet: grp, dessus, rochers, rochersS, texH, boite: box, mtK: 1, rochesSol: roches.slice(0, nSol), avant: av,
         // hauteur du sol pour le relief courant : montagne et terres abîmées comprises
         hauteur(x, z) { return (mtK >= 1 || !ile ? height(x, z) : height(x, z, true) + geo.mtDelta(x, z) * mtK) + (av ? ecart(x, z) : 0); },
         // hauteur de départ, avant tous travaux
@@ -360,6 +363,13 @@
           if (e.c === c && e.h === h) return false; e.c = c; e.h = h; if (!net) relever(); return true;
         },
         relever, front,
+        // Qualité abaissée en cours de partie : une maille sur deux dans un sens, sans changer un sommet (à peu près la finesse d'un sol créé en
+        // qualité 0), et les rochers simples. Le tableau d'index est réécrit sur place, une seule fois.
+        qualite(q2) {
+          const bas = q2 === 0 && q > 0; if (bas === estLeger) return; estLeger = bas;
+          const J = []; if (bas) for (let i = 0; i < NX; i += 2) for (let j = 0; j < NZ; j++) { const p = Math.min(2, NX - i), a = i * (NZ + 1) + j, b = a + p * (NZ + 1), c = a + 1, d = b + 1; if (dedans[a] || dedans[c] || dedans[b]) J.push(a, c, b); if (dedans[b] || dedans[c] || dedans[d]) J.push(b, c, d); }
+          gT.index.array.set(bas ? J : I); gT.index.needsUpdate = true; gT.setDrawRange(0, bas ? J.length : leger0); rochers.geometry = bas ? gRocherS : gRocher;
+        },
         // Usure du sol d'un milieu, de 0 (bon) à 1 (mauvais), par paliers de 1/16. Renvoie vrai si le sol a été repeint.
         // Aucun relief ni normale recalculés : seuls les attributs de couleur et de matière sont renvoyés à la carte graphique.
         usure(b, v) {
@@ -376,7 +386,7 @@
         },
         // relief de la montagne : 0 = plaine, 1 = montagne
         definirMontagne(k) { if (!ile || !MTN.length) return; Tn.mtK = mtK = k; relever(); },
-        liberer() { gT.dispose(); texH.dispose(); rochers.dispose(); if (usee) { usee = false; solUses--; G.outils.variante(mSol, 'USURE', solUses > 0); } }
+        liberer() { gT.dispose(); secondaires.forEach(a => { a.dispose(); }); texH.dispose(); rochers.dispose(); if (rochersS) rochersS.dispose(); if (usee) { usee = false; solUses--; G.outils.variante(mSol, 'USURE', solUses > 0); } }
       };
       return Tn;
     }

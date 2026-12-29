@@ -289,6 +289,32 @@
     k.restore();
   });
   cel('l', 'blanc', 64, 64, '#ffffff', (k, W, H) => { k.fillStyle = '#fff'; k.fillRect(-MARGE, -MARGE, W + 2 * MARGE, H + 2 * MARGE); }, true);
+  // ---------- houppes : bouquets serrés de rameaux, pour les niveaux très lointains ----------
+  // Une carte du niveau très lointain couvre toute une houppe de la couronne. Son image est composée avec les rameaux déjà peints dans l'atlas, en
+  // petit et en nombre : les feuilles gardent leur taille. Ces cellules occupent la place restée libre en bas de l'atlas ; elles se peignent en dernier.
+  const HP = 176, HP_PLACES = [[1472, 1536], [1648, 1536], [1824, 1536], [1472, 1712], [1648, 1712], [1824, 1712], [768, 1792], [944, 1792], [1120, 1792], [1296, 1792]];
+  function copie(k, nom, x, y, a, t, ombre) { // rameau « nom » posé en x, y par son pied, tourné de a, de taille t ; ombre : voile sombre (0 à 1)
+    const A = ATLAS.l, c = A.cels[nom], e = k.canvas.width / A.S, m = MARGE, tmp = copie.c || (copie.c = document.createElement('canvas')), q = 128; tmp.width = tmp.height = q;
+    const z = tmp.getContext('2d'); z.drawImage(k.canvas, (c.x + m) * e, (c.y + m) * e, (c.w - 2 * m) * e, (c.h - 2 * m) * e, 0, 0, q, q);
+    if (ombre) { z.globalCompositeOperation = 'source-atop'; z.fillStyle = 'rgba(8,16,4,' + ombre + ')'; z.fillRect(0, 0, q, q); }
+    k.save(); k.translate(x, y); k.rotate(a); k.drawImage(tmp, -t / 2, -t, t, t); k.restore();
+  }
+  function peindreHouppe(nom) {
+    return (k, W, H, r) => {
+      // du fond (sombre) vers le dessus (clair) : des rameaux tournés vers le dehors, mais semés sans ordre, pour un bord déchiqueté et des creux
+      const fin = nom === 'saule', n = fin ? 9 : 15, t0 = fin ? .56 : .4;
+      for (let i = 0; i < n; i++) {
+        const p = i / (n - 1), a = i * 2.39996 + (r() - .5) * 1.4, d = W * .24 * Math.sqrt(r()) * lerp(1, .8, p), t = W * t0 * (.7 + .5 * r()), y = -Math.cos(a) * d;
+        copie(k, nom, W * .5 + Math.sin(a) * d, H * .5 + y, a + (r() - .5) * 1.1, t, clamp(.52 - p * .6 + (r() - .5) * .3, 0, .55));
+      }
+    };
+  }
+  ['chene', 'hetre', 'saule', 'aulne', 'peuplier', 'aubepine', 'noisetier', 'sureau', 'prunellier', 'sapin'].forEach((nom, i) => {
+    const A = ATLAS.l, [x, y] = HP_PLACES[i], c = { nom: nom + 'Houppe', x, y, w: HP, h: HP, fond: A.cels[nom].fond, plein: false,
+      // sapin : un verticille entier vu de dessus, sept branches autour du tronc
+      peindre: nom === 'sapin' ? (k, W, H, r) => { for (let j = 0; j < 14; j++) copie(k, nom, W * .5, H * .5, (j % 7 + (j < 7 ? .5 : 0)) / 7 * 6.283 + (r() - .5) * .2, W * (j < 7 ? .4 : .5), j < 7 ? .35 : 0); } : peindreHouppe(nom) };
+    c.u0 = (c.x + MARGE) / A.S; c.du = (HP - 2 * MARGE) / A.S; c.v0 = 1 - (c.y + HP - MARGE) / A.S; c.dv = c.du; A.cels[c.nom] = c; A.liste.push(c);
+  });
 
   // ---------- atlas des herbacées ----------
   // Convention : la base d'un organe (pétiole, bas de tige) est en bas de la cellule ; les fleurs vues de dessus tiennent dans un rayon de 0,46.
@@ -738,6 +764,7 @@
         if (b.niv === 0 && !L) { const fl = 1 + S.empat * Math.exp(-t * 5.5), am = .16 * Math.exp(-t * 4); rad.push(a => r * fl * (1 + am * Math.sin(a * 5 + b.ph) + am * .5 * Math.sin(a * 3 + 1))); }
         else rad.push(b.niv === 0 ? r * (1 + S.empat * Math.exp(-t * 5.5)) : r);
       }
+      if (g.simp) g.simp.bois.push({ i0: g.n, cotes: S.cotes1[b.niv], rangs: n + 1, niv: b.niv });
       g.tube(pts, rad, (L ? S.cotes1 : S.cotes)[b.niv], b.niv === 0 ? pied : bc, b.niv === 0 ? bc : null, { cel: S.ecorce, uRep: b.niv === 0 ? (S.uRep || 2) : 1, vK: S.vK || .5, w: 0, tr: 0 });
     });
     // feuillage
@@ -745,6 +772,7 @@
     bouts.forEach(t => { cen.add(t.p); yMin = Math.min(yMin, t.p.y); yMax = Math.max(yMax, t.p.y); }); cen.multiplyScalar(1 / bouts.length); cen.y = lerp(yMin, yMax, .35);
     bouts.forEach(t => { R = Math.max(R, t.p.distanceTo(cen)); });
     const dv = new T.Vector3(), out = new T.Vector3(), d = new T.Vector3(), np = new T.Vector3(), wv = new T.Vector3(), n = new T.Vector3(), b = new T.Vector3(), sn = new T.Vector3(), q = new T.Vector3();
+    if (g.simp) Object.assign(g.simp, { t: S.tCarte * (S.k1 || 1.7) * .5, amp: S.amp === undefined ? .09 : S.amp, kc: .82 });
     const bas = S.degage || .04, nC = L ? S.cartes1 : S.cartes, rangs = 1, amp = S.amp === undefined ? .09 : S.amp, fleurs = [];
     g.tr = 1; g.c(S.cel);
     bouts.forEach(bt => {
@@ -765,14 +793,16 @@
           for (let sg = -1; sg <= 1; sg += 2) g.v(q.x + wv.x * hw * sg, q.y + wv.y * hw * sg, q.z + wv.z * hw * sg, sn.x, sn.y, sn.z, c, (sg + 1) * .5, t, w * (.2 + .8 * t), 2);
         }
         for (let rg = 0; rg < rangs; rg++) { const o = i0 + rg * 2; g.I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+        if (g.simp) g.simp.cartes.push({ v: [i0, i0 + 1, i0 + 2, i0 + 3], p: dist });
       }
       if (S.fleur && !bt.int) { out.copy(bt.p).sub(cen).normalize(); if (out.y > S.fleur.seuil && rng() < S.fleur.p) fleurs.push({ p: bt.p.clone(), o: out.clone() }); }
     });
     // corymbes posés sur le dessus du feuillage (sureau)
     if (S.fleur) fleurs.forEach((f, i) => {
       if (L && i % 2) return;
-      const rr = S.fleur.r * (.8 + .4 * rng()) * (L ? 1.3 : 1), p = f.p.clone().addScaledVector(f.o, S.rT * .9); p.y += S.rT * .3;
+      const rr = S.fleur.r * (.8 + .4 * rng()) * (L ? 1.3 : 1), p = f.p.clone().addScaledVector(f.o, S.rT * (L ? 1.25 : .9)); p.y += S.rT * .3;
       g.pousse(pose(p.x, p.y, p.z, f.o.z * .7, 0, -f.o.x * .7));
+      if (g.simp) g.simp.fleurs.push({ i0: g.n, n: 6 });
       g.disque(0, 0, 0, rr, L ? 4 : 7, -.16, { cel: S.fleur.cel, c0: [1.1, 1.08, 1], c1: [1, 1, .95], w: amp * .6, tr: .5 });
       g.retire();
     });
@@ -804,6 +834,7 @@
   function sapin(g, L, r) {
     const H = 2.8, R0 = .95, y0 = .4, pts = [], nS = L ? 2 : 6;
     for (let i = 0; i <= nS; i++) pts.push(new T.Vector3(Math.sin(i * 1.7) * .012, lerp(-.1, H * .965, i / nS), Math.cos(i * 2.3) * .012));
+    if (g.simp) g.simp.bois.push({ i0: g.n, cotes: 4, rangs: 3, niv: 0 });
     g.tr = 0; g.tube(pts, t => lerp(.105, .012, Math.pow(t, .8)) * (1 + .5 * Math.exp(-t * 14)), L ? 4 : 7, [.68, .68, .66], [1.0, 1.0, .97], { cel: 'ecSapin', uRep: 1, vK: .8, w: 0, tr: 0 });
     g.tr = .8;
     function branche(y, a, len, th, sombre) {
@@ -816,6 +847,7 @@
         }
       }
       for (let i = 0; i < rangs; i++) for (let j = 0; j < nc - 1; j++) { const q = i0 + i * nc + j; g.I.push(q, q + 1, q + nc, q + 1, q + nc + 1, q + nc); }
+      if (g.simp) g.simp.cartes.push({ v: [i0, i0 + 2, i0 + 3, i0 + 5], mil: [i0 + 1, i0 + 4], p: .6 });
       if (L || sombre < 1) return;
       // quille : demi-rameau pendant sous l'axe, pour que la branche garde de l'épaisseur vue de côté
       const k0 = g.n;
@@ -826,6 +858,15 @@
       }
       for (let i = 0; i < 2; i++) { const q = k0 + i * 2; g.I.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
     }
+    if (g.simp) g.simp.etages = (nb, kk, niveau) => { // un verticille par étage : une carte carrée, son centre relevé
+      const out = []; for (let v = 0; v < nb; v++) {
+        const th = nb > 1 ? v / (nb - 1) : 0, y = lerp(y0, H * .93, Math.pow(th, .88)), len = (R0 * Math.pow(1 - th, .72) * .96 + .13) * 1.0 * kk, chute = lerp(.24, -.16, th), a0 = v * 1.3, tn = tt(r, 1), P = [], N = [], col = [], uv = [];
+        const bord = y - len * chute * 1.15, k = lerp(.82, 1.08, th);
+        [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(e => { const x = (e[0] * Math.cos(a0) - e[1] * Math.sin(a0)) * len, z = (e[0] * Math.sin(a0) + e[1] * Math.cos(a0)) * len, l = Math.hypot(x, z); P.push([x, bord, z]); N.push([x / l * .55, .83, z / l * .55]); col.push(mulC(tn, 1.12 * k)); uv.push([e[0] * .5 + .5, e[1] * .5 + .5]); });
+        if (niveau !== 3) { P.push([0, y + len * .1, 0]); N.push([0, 1, 0]); col.push(mulC(tn, .5 * k)); uv.push([.5, .5]); }
+        out.push({ c: [0, y, 0], P, N, col, uv, I: niveau === 3 ? [0, 2, 1, 0, 3, 2] : [1, 0, 4, 2, 1, 4, 3, 2, 4, 0, 3, 4] /* face vers le haut : en qualité 0, l'éclairage dépend du sens */, tr: .8, w: .03 });
+      } return out;
+    };
     g.c('sapin');
     const nV = L ? 12 : 14;
     for (let v = 0; v < nV; v++) {
@@ -836,6 +877,64 @@
     for (let j = 0; j < 4; j++) { const a = j * 1.571 + .4; g.ruban(0, H * .93, 0, a, .9, .2, .13, .5, gris(.85), gris(1.1), { cel: 'sapin', segs: 1, haut: 1, w: .04 }); }
     if (!L) for (let j = 0; j < 5; j++) { const a = j * 1.257 + r(), d = .16 + r() * .14; g.croix(Math.cos(a) * d, H * (.8 + r() * .07), Math.sin(a) * d, .075, .17, 2, { cel: 'sapinCone', c0: gris(.8), c1: gris(1.1), rot: a, w: .01, tr: 0 }); }
     g.c('blanc');
+  }
+
+  // ---------- niveaux très lointains des ligneux ----------
+  // Le modèle lointain d'un arbre compte jusqu'à 600 triangles. Au-delà d'une vingtaine d'unités, une quinzaine de grandes cartes suffit : chacune
+  // porte une houppe entière (voir peindreHouppe) et remplace le groupe de rameaux qui l'entoure, avec la couleur et les normales de ces rameaux.
+  // [cartes, agrandissement] du niveau 2, puis du niveau 3 (ombres seules)
+  const REDUIT = {
+    chene: [20, 1.02, 5, 1.1], hetre: [20, 1.02, 5, 1.1], saule: [20, 1.06, 5, 1.1], aulne: [16, 1.08, 5, 1.1], peuplier: [16, 1.08, 5, 1.1],
+    aubepine: [12, 1.02, 4, 1.1], noisetier: [12, 1.02, 4, 1.1], sureau: [11, 1.02, 4, 1.1], prunellier: [12, 1.02, 4, 1.1], myrtille: [5, 1, 3, 1.1], sapin: [13, 1, 6, 1.1]
+  };
+  const reductible = id => !!REDUIT[id];
+  // Houppes : les cartes du niveau lointain sont réparties en groupes, de proche en proche ; une grande carte par groupe.
+  function houppes(g, id, niveau) {
+    const R = REDUIT[id], nb = R[niveau === 3 ? 2 : 0], kk = R[niveau === 3 ? 3 : 1], S = g.simp, C = S.cartes, out = [];
+    if (S.etages) return S.etages(nb, kk, niveau);
+    const rng = RNG(hache(id) + 5), moy = (T_, i, n) => { const q = [0, 0, 0]; C[i].v.forEach(j => { for (let a = 0; a < n; a++) q[a] += T_[j * 3 + a] / 4; }); return q; };
+    const cen = C.map((c, i) => moy(g.P, i, 3)), col = C.map((c, i) => moy(g.C, i, 3)), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    // milieu et rayon de la couronne
+    const mil = [0, 0, 0]; let y0 = 1e9, y1 = -1e9; cen.forEach(c => { mil[0] += c[0] / cen.length; mil[2] += c[2] / cen.length; y0 = Math.min(y0, c[1]); y1 = Math.max(y1, c[1]); }); mil[1] = lerp(y0, y1, .4);
+    const d = C.map(() => 1e9), G = []; let k = 0; cen.forEach((c, i) => { if (c[1] > cen[k][1]) k = i; });
+    while (G.length < Math.min(nb, C.length)) { G.push(cen[k].slice()); let m = -1; const a = cen[k]; cen.forEach((c, i) => { d[i] = Math.min(d[i], dist(c, a)); const w = d[i] * (.5 + C[i].p); if (w > m) { m = w; k = i; } }); }
+    let gr; for (let t = 0; t < 3; t++) { // chaque rameau rejoint la houppe la plus proche, chaque houppe se recentre
+      gr = G.map(() => []); cen.forEach((c, i) => { let b = 0; G.forEach((q, j) => { if (dist(c, q) < dist(c, G[b])) b = j; }); gr[b].push(i); });
+      G.forEach((q, j) => { if (gr[j].length) for (let a = 0; a < 3; a++) q[a] = gr[j].reduce((x, i) => x + cen[i][a], 0) / gr[j].length; });
+    }
+    const n = new T.Vector3();
+    G.forEach((q, j) => {
+      if (!gr[j].length) return; let r2 = 0, c = [0, 0, 0]; const cl = gr[j].slice().sort((a, b) => C[b].p - C[a].p).slice(0, Math.max(1, Math.ceil(gr[j].length * .7))); // couleur : surtout celle des rameaux du dehors
+      gr[j].forEach(i => { r2 += dist(cen[i], q) ** 2 / gr[j].length; }); cl.forEach(i => { for (let a = 0; a < 3; a++) c[a] += col[i][a] / cl.length; });
+      { const k = Math.max(1, .45 / Math.max(.05, c[1])); c = c.map(x => x * k); } // jamais de houppe noire au pied d'un arbre
+      const t = (Math.sqrt(r2) * 1.25 + S.t * .62) * kk; // demi-côté
+      n.set(q[0] - mil[0], q[1] - mil[1], q[2] - mil[2]); if (n.lengthSq() < 1e-4) n.set(0, 1, 0); n.normalize();
+      const N = [n.x + (rng() - .5) * .3, n.y + .38, n.z + (rng() - .5) * .3], il = 1 / Math.hypot(N[0], N[1], N[2]);
+      const an = rng() * 6.283, ca = Math.cos(an) * t, sa = Math.sin(an) * t, nu = (.84 + .32 * rng()) * lerp(.58, 1.1, lisse(y0, y1, q[1]));
+      c = c.map((x, a) => x * nu * (a === 1 ? 1 : a ? 1 + .14 * rng() : .84 + .14 * rng())); // un peu moins de rouge : une grande carte de face reçoit plus de soleil doré
+      // la carte fait face à la caméra (FONTE) : ses quatre sommets sont en son centre, face[] donne leur écart à l'écran
+      out.push({ c: q, P: [q, q, q, q], face: [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(e => [e[0] * ca - e[1] * sa, e[0] * sa + e[1] * ca]), N: [0, 1, 2, 3].map(() => N.map(x => x * il)), col: [0, 1, 2, 3].map(() => c.map(x => x * S.kc)), uv: [[0, 0], [1, 0], [0, 1], [1, 1]], I: [0, 1, 2, 1, 3, 2], tr: 2, w: S.amp });
+    });
+    return out;
+  }
+  // Ajoute les houppes à un constructeur. plie : repliées en leur centre (niveau lointain). vers[] reçoit le chemin de chaque sommet : voir FONTE.
+  function poserHouppes(g, L, cel, vers, plie) {
+    g.c(cel);
+    L.forEach(h => {
+      const i0 = g.n; h.P.forEach((p, i) => { const q = plie ? h.c : p; g.v(q[0], q[1], q[2], h.N[i][0], h.N[i][1], h.N[i][2], h.col[i], h.uv[i][0], h.uv[i][1], h.w, h.tr); vers.push(h.face ? [h.face[i][0], h.face[i][1], 0, plie ? 2 : 3] : [p[0] - q[0], p[1] - q[1], p[2] - q[2], 0]); });
+      h.I.forEach(i => g.I.push(i0 + i));
+    });
+    g.c('blanc');
+  }
+  const enTrop = L => Math.floor(L.length * .4); // houppes que la qualité basse ne dessine pas
+  // bois du niveau réduit : un fût à trois faces pour un arbre, un ruban par tige pour un buisson
+  function boisReduit(g, niveau) {
+    const B = g.simp.bois.filter(b => b.niv === 0), I = [], f = B.length > 1 || niveau === 3 ? 1 : 3;
+    B.slice(0, 3).forEach(b => {
+      const h = b.i0 + (b.rangs - 1) * (b.cotes + 1);
+      for (let j = 0; j < f; j++) { const u = f === 1 ? 0 : Math.round(j * b.cotes / 3), w = f === 1 ? Math.floor(b.cotes / 2) : Math.round((j + 1) * b.cotes / 3); I.push(b.i0 + u, b.i0 + w, h + u, b.i0 + w, h + w, h + u); }
+    });
+    return I;
   }
 
   // =====================================================================
@@ -1205,6 +1304,28 @@
     '  vFloreUs *= .72 + .56 * fh;',
     '}',
     '#endif'].join('\n').replace('US_TROUEE', US_TROUEE);
+  // Fonte du modèle lointain vers le très lointain : entre uFonte.x et uFonte.y, les houppes s'ouvrent, puis les rameaux se referment
+  // (aVers, sans effet sur les autres modèles, qui n'ont pas cet attribut : xyz y vaut 0). Quand scene3.js change de modèle, l'image est donc déjà celle du suivant : rien ne saute.
+  const U_FONTE = { value: new T.Vector2(1e6, 2e6) };
+  // Les houppes des feuillus (w = 2 ou 3) font face à la caméra, ou au soleil dans la passe d'ombres : quelques cartes suffisent à remplir la couronne.
+  // Chaque houppe reçoit l'ombre à peu près d'un bloc, prise en son centre (floreOmbre) : sinon l'ombre d'une carte plate y trace un trait droit.
+  const FONTE = (ombre, varie) => ['vec3 floreOmbre = vec3( 1e6 );', '{', ombre ? '  float fd = 0.;' : ['  float fd = ( distance( cameraPosition, ( modelMatrix *',
+    '#ifdef USE_INSTANCING', '  instanceMatrix *', '#endif',
+    '  vec4( 0., 0., 0., 1. ) ).xyz ) - uFonte.x ) / ( uFonte.y - uFonte.x );'].join('\n'),
+    '  if ( aVers.w > 1.5 ) {',
+    '    mat3 fm = mat3( modelViewMatrix ); float fa = 0.;',
+    // chaque pied tourne ses houppes à sa façon : le même motif ne se répète pas d'un arbre à l'autre
+    '#ifdef USE_INSTANCING', '    fm = fm * mat3( instanceMatrix ); fa = fract( sin( dot( instanceMatrix[ 3 ].xz, vec2( 12.99, 78.23 ) ) + position.y * 91.7 + position.x * 37.3 ) * 4375.85 ) * 6.2832;', '#endif',
+    '    float fc = cos( fa ), fs = sin( fa ); vec3 fo = vec3( aVers.x * fc - aVers.y * fs, aVers.x * fs + aVers.y * fc, 0. );',
+    ombre ? '    fo.z = - .4 * length( fo );' /* l'ombre d'une houppe part de son dos : sa face éclairée reste franche */ : '    vColor.rgb *= 1. + .42 * fo.y / max( length( fo ), 1e-4 );', // le haut de chaque houppe prend la lumière, le bas reste dans l'ombre
+    // une carte qu'on voit de face ne peut pas tourner le dos : sa normale est ramenée vers la caméra (sans quoi le contre-jour la blanchit)
+    ombre ? '' : '    transformedNormal.z = abs( transformedNormal.z ) + .55;' + ( varie ? ' vNormal = normalize( transformedNormal );' : '' ),
+    // Usée, la houppe se redresse à la verticale : la neige (rendu.js) se pose sur ce qui regarde le ciel, elle cacherait l'état du milieu en hiver.
+    ombre ? '' : '#ifdef USURE\n    { vec3 fh = normalize( mix( vec3( 0., 1., 0. ), viewMatrix[ 1 ].xyz, min( 1., vFloreUs * 1.3 ) * .85 ) ); fo = vec3( fo.x, fo.y * fh.y, fo.y * fh.z ); }\n#endif',
+    '    fo = ( fo * mat3( normalize( fm[ 0 ] ), normalize( fm[ 1 ] ), normalize( fm[ 2 ] ) ) ) * ( aVers.w > 2.5 ? 1. : smoothstep( 0., .6, fd ) );',
+    '    floreOmbre = transformed + fo * .25; transformed += fo;',
+    '  } else transformed += aVers.xyz * smoothstep( aVers.w * .4, .6 + aVers.w * .4, fd );',
+    '}'].join('\n');
   const GLSL_PROJ = [
     'vec4 mvPosition = vec4( transformed, 1.0 );', GLSL_US_SERRE,
     'float floreEch = 1.0;',
@@ -1248,9 +1369,10 @@
   const CHUNK_TEINTE = 'vColor.xyz *= instanceColor.xyz;';
   // vrai si le calcul de teinte de three.js est bien celui qu'on sait remplacer (r128) ; sinon l'usure reste une simple teinte, posée par scene3.js
   const usLisible = () => !!(T.ShaderChunk && T.ShaderChunk.color_vertex && T.ShaderChunk.color_vertex.indexOf(CHUNK_TEINTE) >= 0);
-  function greffeVent(sh, u, ombre) {
+  function greffeVent(sh, u, ombre, fonte) {
     sh.uniforms.uTemps = u.uTemps; sh.uniforms.uVent = u.uVent; sh.uniforms.uFloreUs = U_US;
     let vs = sh.vertexShader.replace('#include <project_vertex>', ombre ? GLSL_PROJ_OMBRE : GLSL_PROJ);
+    if (fonte) { sh.uniforms.uFonte = U_FONTE; vs = 'attribute vec4 aVers; uniform vec2 uFonte;\n' + vs.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + FONTE(ombre, /vNormal\s*=/.test(vs))); if (!ombre) vs = vs.replace('#include <worldpos_vertex>', 'if ( floreOmbre.x < 1e5 ) transformed = floreOmbre;\n#include <worldpos_vertex>'); }
     // three.js déclare instanceColor dès que le maillage en porte une : le matériau de profondeur la lit donc aussi (ombres clairsemées comme l'image)
     if (ombre) vs = vs.replace('#include <begin_vertex>', '#ifdef USURE\n' + GLSL_US_LIRE + '\n#endif\n#include <begin_vertex>');
     else if (usLisible()) vs = vs.replace('#include <color_vertex>', '#ifdef USURE\n' + GLSL_US_LIRE + '\n' + T.ShaderChunk.color_vertex.replace(CHUNK_TEINTE, 'vColor.xyz *= floreTeinte;') + '\n#else\n#include <color_vertex>\n#endif');
@@ -1262,7 +1384,7 @@
       // qualité basse : éclairage par sommet, pas de carte de normales ; translucidité calculée au sommet
       m = new T.MeshLambertMaterial({ map: tex.map, alphaTest: .4, vertexColors: true, side: T.DoubleSide });
       m.onBeforeCompile = sh => {
-        const u = uniformes(); greffeVent(sh, u); sh.uniforms.uSoleilDir = u.uSoleilDir; sh.uniforms.uSoleilCouleur = u.uSoleilCouleur; sh.uniforms.uNuit = u.uNuit;
+        const u = uniformes(); greffeVent(sh, u, false, a === 'l'); sh.uniforms.uSoleilDir = u.uSoleilDir; sh.uniforms.uSoleilCouleur = u.uSoleilCouleur; sh.uniforms.uNuit = u.uNuit;
         sh.vertexShader = 'uniform vec3 uSoleilDir; uniform vec3 uSoleilCouleur; uniform float uNuit;\n' + sh.vertexShader.replace('#include <lights_lambert_vertex>', [
           '#include <lights_lambert_vertex>',
           '{ vec3 fsv = normalize( ( viewMatrix * vec4( uSoleilDir, 0. ) ).xyz );',
@@ -1279,7 +1401,7 @@
     } else {
       m = new T.MeshStandardMaterial({ map: tex.map, normalMap: tex.normalMap, normalScale: new T.Vector2(a === 'h' ? .45 : .9, a === 'h' ? .45 : .9), alphaTest: .4, vertexColors: true, side: T.DoubleSide, roughness: a === 'h' ? .7 : .8, metalness: 0, envMapIntensity: .3 });
       m.onBeforeCompile = sh => {
-        const u = uniformes(); greffeVent(sh, u); sh.uniforms.uSoleilDir = u.uSoleilDir; sh.uniforms.uSoleilCouleur = u.uSoleilCouleur; sh.uniforms.uNuit = u.uNuit;
+        const u = uniformes(); greffeVent(sh, u, false, a === 'l'); sh.uniforms.uSoleilDir = u.uSoleilDir; sh.uniforms.uSoleilCouleur = u.uSoleilCouleur; sh.uniforms.uNuit = u.uNuit;
         // normales non retournées sur les faces arrière (éclairage cohérent des cartes), translucidité à contre-jour
         sh.fragmentShader = 'uniform vec3 uSoleilDir; uniform vec3 uSoleilCouleur; uniform float uNuit; varying float vFloreTr; varying vec3 vFlorePos;\n' + US_VAR + sh.fragmentShader
           .replace('#include <alphatest_fragment>', GLSL_TRANCHE)
@@ -1305,11 +1427,11 @@
   function creerOmbre(a) {
     const m = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: TOILES[a].map, alphaTest: .4, side: T.DoubleSide });
     m.onBeforeCompile = sh => {
-      greffeVent(sh, uniformes(), true);
+      greffeVent(sh, uniformes(), true, a === 'l');
       const ronge = '#ifdef USURE\n  diffuseColor.a *= 1. - vFloreUs * step( .7, vFloreTr ) * ' + US_RONGE + ';\n#endif\n#include <alphatest_fragment>';
       sh.fragmentShader = 'varying float vFloreTr; varying vec3 vFlorePos;\n' + US_VAR + sh.fragmentShader.replace('#include <alphatest_fragment>', ronge);
     };
-    m.customProgramCacheKey = () => 'sylve-flore-ombre'; return m;
+    m.customProgramCacheKey = () => 'sylve-flore-ombre-' + a; return m;
   }
 
   // =====================================================================
@@ -1319,7 +1441,34 @@
     const e = id === '_herbe' ? { atlas: 'h', gen: touffe, graine: 4242 } : ESP[id];
     if (!e) throw new Error('Espèce inconnue : ' + id);
     if (!T) T = window.THREE;
-    const g = new GB(e.atlas, lod); e.gen(g, lod, RNG(e.graine + 1)); const geo = g.geo(); geo.name = 'flore-' + id + '-' + lod; return geo;
+    const g = new GB(e.atlas, lod ? 1 : 0), reduit = lod && reductible(id), nom = geo => { geo.name = 'flore-' + id + '-' + lod; return geo; };
+    if (lod === 3 && !reduit) { // ombre d'une herbacée haute : cinq brins, à la hauteur et à l'emprise de l'espèce
+      const h = e.hauteur, r = RNG(e.graine); for (let i = 0; i < 5; i++) { const a = i * 1.257 + r(); g.ruban(Math.cos(a) * .06, 0, Math.sin(a) * .06, a, 1.25 + r() * .25, h * (.8 + .25 * r()), .06, .25 + r() * .4, BLANC, BLANC, { segs: 1, base: 1, forme: .3 }); }
+      return nom(g.geo());
+    }
+    if (reduit) g.simp = { cartes: [], bois: [], fleurs: [] };
+    e.gen(g, lod ? 1 : 0, RNG(e.graine + 1));
+    if (!reduit) return nom(g.geo());
+    const cel = ATLAS.l.cels[id + 'Houppe'] ? id + 'Houppe' : id, L = houppes(g, id, lod === 1 ? 2 : lod), S = g.simp;
+    const centre = v => { const q = [0, 0, 0]; v.forEach(j => { for (let a = 0; a < 3; a++) q[a] += g.P[j * 3 + a] / v.length; }); return q; };
+    if (lod === 1) {
+      // Niveau lointain : il porte aussi, repliées en leur centre, les houppes du niveau suivant. Avec la distance elles s'ouvrent, puis les rameaux se
+      // referment (aVers : xyz = chemin de chaque sommet ; w = 0 : s'ouvre, 1 : se referme, 2 : s'ouvre face à la caméra, 3 : toujours ouverte face à la caméra). Au changement de modèle, plus rien ne diffère.
+      const vers = []; for (let i = 0; i < g.n; i++) vers.push([0, 0, 0, 1]);
+      const vers0 = (i, q) => { for (let a = 0; a < 3; a++) vers[i][a] = q[a] - g.P[i * 3 + a]; };
+      S.cartes.forEach(c => { const q = centre(c.v); c.v.concat(c.mil || []).forEach(i => vers0(i, q)); });
+      S.bois.forEach(b => { if (b.niv > 0) for (let i = 0; i < b.rangs * (b.cotes + 1); i++) vers0(b.i0 + i, [g.P[b.i0 * 3], g.P[b.i0 * 3 + 1], g.P[b.i0 * 3 + 2]]); });
+      const i0 = g.I.length; poserHouppes(g, L, cel, vers, true); const plies = g.I.splice(i0);
+      const geo = g.geo(), idx = Array.from(geo.index.array).concat(plies); geo.setIndex(idx); if (id !== 'sapin') geo.userData.bas = idx.length - 6 * enTrop(L); // geo() retire les triangles sans surface : les houppes repliées sont remises après
+      geo.setAttribute('aVers', new T.Float32BufferAttribute([].concat.apply([], vers), 4)); return nom(geo);
+    }
+    // niveaux 2 et 3 : bois réduit, corymbes en carré, houppes ; seuls les sommets utiles sont gardés
+    const I = boisReduit(g, lod), q = new GB(e.atlas, 1), n = {}; if (lod === 2) S.fleurs.forEach(f => { I.push(f.i0 + 1, f.i0 + 3, f.i0 + 2, f.i0 + 1, f.i0 + 4, f.i0 + 3); });
+    I.forEach(i => { if (n[i] === undefined) { n[i] = q.n++; for (let a = 0; a < 3; a++) { q.P.push(g.P[i * 3 + a]); q.N.push(g.N[i * 3 + a]); q.C.push(g.C[i * 3 + a]); } q.U.push(g.U[i * 2], g.U[i * 2 + 1]); q.F.push(g.F[i * 2], g.F[i * 2 + 1]); } q.I.push(n[i]); });
+    const vers = []; for (let i = 0; i < q.n; i++) vers.push([0, 0, 0, 1]);
+    const i0 = q.I.length; poserHouppes(q, L, cel, vers); const cartes = q.I.splice(i0), geo = q.geo(); geo.setIndex(Array.from(geo.index.array).concat(cartes));
+    if (id !== 'sapin') geo.userData.bas = geo.index.count - 6 * enTrop(L); // fin de l'index utile en qualité basse
+    geo.setAttribute('aVers', new T.Float32BufferAttribute([].concat.apply([], vers), 4)); return nom(geo);
   }
   const TEINTES = { friche: '#8a9248', prairie: '#679a36', mare: '#58913c', bocage: '#5f9238', foret: '#46752e', ripisylve: '#5c8c3a', montagne: '#74964c', tourbiere: '#93904a', marais: '#7f9a58' };
   const especes = {}; Object.keys(ESP).forEach(id => { const e = ESP[id]; especes[id] = { type: e.type, hauteur: e.hauteur, emprise: e.emprise, rayonClic: e.rayonClic }; });
@@ -1335,12 +1484,14 @@
       });
       return this;
     },
-    geometrie(id, lod) { lod = lod ? 1 : 0; const k = id + ':' + lod; return GEO[k] || (GEO[k] = construire(id, lod)); },
+    // lod : 0 = proche, 1 = lointain, 2 = très lointain (ligneux ; les autres plantes n'ont que deux niveaux), 3 = ombre seule
+    geometrie(id, lod) { lod = lod ? (reductible(id) ? Math.min(3, lod) : lod > 2 ? 3 : 1) : 0; const k = id + ':' + lod; return GEO[k] || (GEO[k] = construire(id, lod)); },
     materiau(id) { if (!ESP[id]) throw new Error('Espèce inconnue : ' + id); return MAT[ESP[id].atlas]; },
     materiauOmbre(id) { return OMBRE[id === '_herbe' ? 'h' : ESP[id].atlas]; },
     herbe(lod) { return { geometrie: this.geometrie('_herbe', lod), materiau: MAT.h }; },
     solTeinte(biome) { const c = C(TEINTES[biome] || TEINTES.prairie); return new T.Color(c[0], c[1], c[2]); },
     triangles(id, lod) { return this.geometrie(id, lod).index.count / 3; },
+    fonte: U_FONTE, // distances (début, fin) de la fonte entre les niveaux 1 et 2, réglées par scene3.js
     usureSurvol: U_US, // usure (0 à 1) de la copie surlignée d'un ligneux, réglée par scene3.js au survol
     atlas(nom) { return TOILES[nom === 'ligneux' || nom === 'l' ? 'l' : 'h']; }
   };

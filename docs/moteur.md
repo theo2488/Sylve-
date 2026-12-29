@@ -9,7 +9,15 @@ Style « naturaliste réaliste », lumière cinématographique claire et dorée.
 - `prefers-reduced-motion` : aucune animation continue ; rendu à la demande.
 - Cadence (hors mouvement réduit) : pleine tant qu'un geste, un vol de caméra, un chantier ou une pousse est en cours (et 1,2 s après), sinon 30 images par seconde pour l'ambiance (vent, animaux, eau). Un module ne doit donc signaler « ça bouge » (`maj` qui rend vrai) que pendant une vraie transition.
 - Y vers le haut ; un chêne mesure environ 2,5 à 3 unités, une herbe 0,2 à 0,5.
-- Budget, parcelle entière, 9 milieux révélés, qualité normale : **au plus 400 000 triangles par image, toutes passes comprises, et 150 appels de dessin**. Qualité basse : au plus 125 000 triangles, sans post-traitement, ni ombres, ni reflet.
+- Budgets, parcelle entière, 9 milieux révélés, **80 pieds achetés par plante**, vue d'accueil, toutes passes comprises :
+
+  | Qualité | Triangles par image | Appels de dessin | À garder libre pour de nouveaux objets |
+  |---|---:|---:|---|
+  | 2 (normale) | 400 000 | 150 | |
+  | 1 (moyenne, départ des téléphones) | 300 000 | 150 | environ 25 000 triangles et 15 appels |
+  | 0 (basse : ni post-traitement, ni ombres, ni reflet) | 125 000 | | environ 8 000 triangles |
+
+  Une mesure faite sans achat ne prouve rien : ce sont les plantes achetées qui pèsent. Voir « Allègement ».
 - Trois niveaux de qualité : 2 (normale), 1 (moyenne), 0 (basse).
 
 ## Les fichiers, dans l'ordre de chargement
@@ -41,7 +49,9 @@ Pages d'essai : `essais/flore.html` (présentoir des plantes), `essais/effets.ht
 window.SylveFlore = {
   init(T, { qualite }) {},                 // prépare textures et matériaux
   especes: { trefle: { type: 'herbe' | 'arbuste' | 'arbre' | 'flottante', hauteur, emprise, rayonClic }, ... },
-  geometrie(id, lod) {},                   // BufferGeometry d'UN individu, pied à l'origine ; lod 0 = proche, 1 = lointain
+  geometrie(id, lod) {},                   // BufferGeometry d'UN individu, pied à l'origine ; lod 0 = proche, 1 = lointain,
+                                           // 2 = très lointain (ligneux ; sinon le niveau 1), 3 = silhouette d'ombre
+  fonte,                                   // uniforme { value: Vector2 } : distances où le niveau 1 se fond dans le niveau 2 ; absent : deux niveaux seulement
   materiau(id) {},                         // un seul matériau par espèce, compatible InstancedMesh, vent par SylveGfx.u
   herbe(lod) {},                           // { geometrie, materiau } de la touffe d'herbe de fond
   solTeinte(biome) {}                      // couleur dominante de l'herbe du milieu (THREE.Color)
@@ -50,7 +60,7 @@ window.SylveFlore = {
 
 - Une géométrie fusionnée et un matériau par espèce : une espèce = un appel de dessin par niveau de détail.
 - Attributs : `position`, `normal`, `uv`, `color`. Le matériau accepte `instanceColor` pour varier la teinte.
-- Budget indicatif par individu : herbe ou fleur 60 à 250 triangles (lod 0), 12 à 40 (lod 1) ; arbuste 1 500 (lod 0), 300 (lod 1) ; arbre 5 000 (lod 0), 800 (lod 1).
+- Budget indicatif par individu : herbe ou fleur 60 à 250 triangles (lod 0), 12 à 40 (lod 1) ; arbuste 1 500 (lod 0), 330 (lod 1) ; arbre 5 000 (lod 0), 800 (lod 1) ; ligneux 60 (lod 2), 18 (lod 3).
 
 ## Contrat de la faune et des effets
 
@@ -103,9 +113,9 @@ window.SylveEffets = {
 Principe : **les milieux fermés n'affichent aucune plante, les modèles restent simples, la lumière fait la beauté.**
 
 - **Couches** : 0 = image principale ; 1 = reflet de la mare ; 2 = objets qui portent ombre. Un objet qui doit projeter une ombre a besoin de `castShadow` **et** de `layers.enable(2)`.
-- **Doublures** (`s.prox` dans `scene3.js`) : les ligneux, les plantes hautes et celles de la mare ont un troisième maillage, lointain, réservé aux ombres et au reflet. Ces passes ne dessinent jamais les modèles proches. Le sol a de même un maillage allégé pour le reflet, et la montagne seule pour les ombres.
+- **Doublures** : les ombres et le reflet ne dessinent jamais les modèles de l'image, mais des maillages à eux (`r.ombres` et `s.prox` dans `scene3.js`, voir « Allègement »). Le sol a de même un maillage allégé pour le reflet, la montagne seule pour les ombres, et les rochers une forme simple pour les deux.
 - **Cadence** : ombres une image sur deux (sur quatre en qualité 1), reflet une image sur deux, sauf quand la végétation change.
-- **Champ de la caméra** : `dansLeChamp` écarte l'herbe par carrés de 3 unités et les plantes une à une ; les listes sont refaites quand la caméra a bougé de 0,6 unité ou tourné d'environ 3 degrés.
+- **Champ de la caméra** : `dansLeChamp` écarte l'herbe par carrés de 3 unités et les plantes une à une ; les listes sont refaites quand la caméra a bougé de 0,6 unité ou tourné d'environ 3 degrés, et une fois quand elle s'arrête.
 - **Terres abîmées** (`avant.js`) : `terrain.restaurer(biome, c, h)` mélange, sommet par sommet, l'état de départ et l'état vivant ; `c` règle les couleurs, `h` le relief, de 0 à 1, et le front part du chantier. Le sol n'est recalculé que par paliers de 1/36. Sillons du labour : calculés dans le pixel. Objets : un maillage par milieu, libéré après la restauration. Les touffes d'herbe conservées sont celles du milieu, jaunies. `terrain.hauteur(x, z)` donne le relief du moment, `hauteurAvant(x, z)` celui de départ.
 - **Téléphones** : cibles à demi-précision acceptées (`EXT_color_buffer_half_float`), départ en qualité 1, définition calculée sur un nombre de pixels visé (0,7 à 1,7 million) et non sur la densité de l'écran. Au démarrage, `verifier()` écrit une profondeur connue et la relit : si le pilote ne la rend pas, l'anticrénelage matériel puis les effets lus dans la profondeur sont coupés.
 - **Cadrage en hauteur** : sous un rapport largeur/hauteur de 0,8, la caméra regarde la parcelle dans sa longueur et recule pour que sa largeur tienne ; elle se recadre quand l'écran pivote.
@@ -114,6 +124,22 @@ Principe : **les milieux fermés n'affichent aucune plante, les modèles restent
 - **Animations (26 décembre 2026)** : ouverture d'un milieu étalée depuis le chantier (`ouvre(v, rang)` dans `scene3.js`, rang donné par `avant.rang`), pousse en hauteur puis en largeur, plants qui meurent en s'affaissant (`s.mourants`), vent à rafales (`uVent` modulé dans la boucle, bandes dans `flore.js`), vols de caméra en orbite que le joueur peut interrompre, crépuscule de trois secondes. Chantier : `api.dureeFin` donne la durée du retrait. Orogenèse : `secousse(force, dx, dz)`, rappel `temps` à chaque image, étapes dans `SylveGfx.effets.etapesOrogenese`.
 - **Mesurer** : `SylveGfx.debug.mesurer()` dans la console donne triangles et appels par passe.
 - **Signes** (`js/moteur/signes.js`) : pluie, essaim, halo ; invisibles, donc gratuits, hors de leur moment. Façade : `SylveScene.saison(i, net)`, `vague(id, force)`, `pluie(s)`, `ravage(id | null)`, `halo(id, rareté)`. Uniformes ajoutés : `uSaison`, `uOnde`, `uOndeC`, `uPluie`.
+
+## Allègement (29 décembre 2026)
+
+Principe : **un pied acheté compte toujours, mais ne coûte que ce qu'on en voit.** Le placement, `counts()`, la fiche et le clic ne dépendent de rien de ce qui suit.
+
+- **Trois niveaux pour les ligneux.** 0 = proche, 1 = lointain (190 à 650 triangles), 2 = très lointain (10 à 58). Au niveau 2, une couronne est faite de 5 à 20 **houppes** : des cartes qui font face à la caméra, chacune à la place d'un groupe de rameaux, avec sa couleur et sa normale. Leurs images sont composées à l'initialisation avec les rameaux déjà peints (`peindreHouppe`), dans la place libre de l'atlas : aucune texture de plus. Le sapin a un étage de branches par carte.
+- **Fonte.** Le niveau 1 porte aussi les houppes, repliées en un point. Entre `Flore.fonte.x` et `.y`, elles s'ouvrent, puis les rameaux se referment (attribut `aVers`, code `FONTE`). À la distance du changement, les deux modèles donnent la même image : rien ne saute. Toute retouche de l'un doit être reportée sur l'autre ; ils sortent tous deux de `houppes()`.
+- **Portées** (`majPortees`) : les pieds les plus proches ont les modèles détaillés, dans la limite d'un budget de triangles par qualité (`PROCHE_LIG`, `PROCHE_HERBE`, `LOIN_LIG`). La portée se resserre quand la végétation est dense. Les pieds hors du champ ne comptent pas ; leur poids croît peu à peu à l'approche du bord de l'image.
+- **Herbacées lointaines** (`CLAIR`) : au-delà de 15 à 28 unités, quand une espèce dépasse 36 pieds, une part s'efface en rétrécissant et les autres s'élargissent. `it.vu` vaut 0 pour un pied effacé. Il reste visable : au survol, sa copie surlignée apparaît à sa place.
+- **Ombres** (`r.ombres`, `majOmbres`) : quatre silhouettes pour toutes les espèces (arbre, arbuste, conifère, herbe haute), mises à la taille de chacune, donc quatre appels. Seuls les pieds dont l'ombre peut tomber dans le champ sont dessinés. Une houppe reçoit l'ombre d'un bloc, prise en son centre.
+- **Reflet** (`dansLeReflet`) : un pied n'est dessiné dans le miroir que si le rayon qui le montre traverse la mare. Les nénuphars, posés sur l'eau, n'y sont pas. Aucune doublure dans un monde sans mare.
+- **Décor** (`decor.champ`) : sol, arbres et lisière triés par le champ quand la caméra a bougé, jamais à chaque image.
+- **Usure** : les houppes la lisent comme les autres cartes (bleu de la teinte, tirage sur la normale) ; les silhouettes d'ombre aussi. Une houppe usée se redresse à la verticale : tournée vers une caméra en hauteur, elle prendrait la neige et cacherait l'état du milieu en hiver. À contrôler en hiver après toute retouche.
+- **Qualité abaissée en cours de partie** (`appliquerQualite`) : le sol, le décor, les rochers, les animaux, les houppes et le reflet passent à leur version légère ; le résultat pèse autant qu'un démarrage dans cette qualité, à 1 % près. Les matériaux, eux, restent ceux du démarrage.
+- **Milieu quitté** : toutes ses géométries sont libérées (`enterWorld`). Un module qui crée une géométrie propre à un monde doit l'y ajouter.
+- **Secours** : la flore de secours n'a pas de `fonte` ; la scène revient alors à deux niveaux.
 
 ## États des milieux : `SylveScene.usure` (28 décembre 2026)
 

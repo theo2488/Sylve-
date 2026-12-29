@@ -1,13 +1,14 @@
 // Sylve, lot 2 : page d'essai de la flore (essais/flore.html).
 // Paramètres d'adresse : ?m=friche (cadre un milieu, ou « herbe »), ?e=chene (cadre une espèce), ?q=0|1|2 (qualité),
-// ?soleil=contre (contre-jour), ?z=3 (rapproche la caméra), ?y=.7 (hauteur visée, en fraction de la plante), ?nu=1 (sans panneau), ?t=3 (fige le temps), ?test=1 (tableau des triangles et du budget), ?atlas=h|l (montre un atlas).
+// ?soleil=contre (contre-jour), ?l=2|3 (ligneux : montre le niveau très lointain, ou la silhouette d'ombre, à la place du niveau lointain), ?z=3 (rapproche la caméra), ?y=.7 (hauteur visée, en fraction de la plante), ?nu=1 (sans panneau), ?t=3 (fige le temps), ?test=1 (tableau des triangles et du budget), ?atlas=h|l (montre un atlas).
 (function () {
   'use strict';
   const T = window.THREE, F = window.SylveFlore, D = window.SYLVE, Q = new URLSearchParams(location.search);
   const QUAL = Q.has('q') ? Math.max(0, Math.min(2, parseInt(Q.get('q'), 10) || 0)) : 2;
   const MILIEU = Q.get('m'), ESPECE = Q.get('e'), T_FIGE = Q.has('t') ? parseFloat(Q.get('t')) : null;
+  const LOIN = Q.has('l') ? Math.max(1, Math.min(3, parseInt(Q.get('l'), 10) || 1)) : 1; // niveau montré à droite de chaque plante
   const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const BUDGET = { herbe: [250, 40], flottante: [250, 40], arbuste: [1500, 300], arbre: [5000, 800] };
+  const BUDGET = { herbe: [250, 40], flottante: [250, 40], arbuste: [1500, 330], arbre: [5000, 800] }, BUDGET2 = 60; // BUDGET2 : niveau très lointain des ligneux
 
   // ---------- liens du panneau ----------
   const adr = o => { const p = new URLSearchParams(location.search); Object.keys(o).forEach(k => { if (o[k] === null) p.delete(k); else p.set(k, o[k]); }); const s = p.toString(); return 'flore.html' + (s ? '?' + s : ''); };
@@ -28,7 +29,7 @@
   function tester() {
     const lignes = []; let ok = true;
     Object.keys(F.especes).forEach(id => {
-      const e = F.especes[id], b = BUDGET[e.type], t0 = F.triangles(id, 0), t1 = F.triangles(id, 1), g = F.geometrie(id, 0), bon = t0 <= b[0] && t1 <= b[1];
+      const e = F.especes[id], b = BUDGET[e.type], t0 = F.triangles(id, 0), t1 = F.triangles(id, 1), g = F.geometrie(id, 0), lig = e.type === 'arbre' || e.type === 'arbuste', bon = t0 <= b[0] && t1 <= b[1] && (!lig || F.triangles(id, 2) <= BUDGET2);
       const attrs = ['position', 'normal', 'uv', 'color'].every(n => !!g.getAttribute(n)); if (!bon || !attrs) ok = false;
       lignes.push({ id, type: e.type, lod0: t0, lod1: t1, max0: b[0], max1: b[1], ok: bon && attrs });
     });
@@ -96,10 +97,10 @@
     plantes.forEach(p => { eMax = Math.max(eMax, F.especes[p.id].emprise); });
     plantes.forEach(p => {
       const e = F.especes[p.id], petit = e.type === 'herbe' || e.type === 'flottante', ecart = Math.max(.42, e.emprise * (petit ? 2.3 : 2.05)), larg = ecart + e.emprise * 2 + .25, x0 = x + e.emprise + .12;
-      grp.add(instances(p.id, 0, [[x0, 0, .5, 1]]), instances(p.id, 1, [[x0 + ecart, 0, .5, 1]]));
+      grp.add(instances(p.id, 0, [[x0, 0, .5, 1]]), instances(p.id, petit ? 1 : LOIN, [[x0 + ecart, 0, .5, 1]]));
       if (petit) { const poses = []; for (let i = 0; i < 7; i++) poses.push([x0 - e.emprise * .6 + i * (ecart + e.emprise * 1.2) / 6 + (rng() - .5) * .08, -e.emprise * 2.1 - .1 - (i % 2) * e.emprise * 1.1, rng() * 6.28, .8 + rng() * .4]); grp.add(instances(p.id, 0, poses)); }
       if (e.type === 'flottante') { const eau = new T.Mesh(new T.CircleGeometry(1, 40).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: new T.Color('#2f4f52').convertSRGBToLinear(), roughness: .15, metalness: 0 })); eau.scale.set(larg * .56, 1, e.emprise * 3.4); eau.position.set(x0 + ecart * .5, .002, -e.emprise * 1.1); eau.receiveShadow = true; grp.add(eau); }
-      const et = etiquette(p.nom, p.latin, F.triangles(p.id, 0) + ' / ' + F.triangles(p.id, 1) + ' triangles', Math.min(1.5, Math.max(.62, larg * .8))); et.position.set(x0 + ecart * .5, .004, e.emprise + (petit ? .22 : .5)); grp.add(et);
+      const et = etiquette(p.nom, p.latin, F.triangles(p.id, 0) + ' / ' + F.triangles(p.id, petit ? 1 : LOIN) + ' triangles', Math.min(1.5, Math.max(.62, larg * .8))); et.position.set(x0 + ecart * .5, .004, e.emprise + (petit ? .22 : .5)); grp.add(et);
       blocs[p.id] = { grp, x: x0 + ecart * .5, larg, h: e.hauteur, z: 0, e: e.emprise };
       x += larg; hMax = Math.max(hMax, e.hauteur);
     });

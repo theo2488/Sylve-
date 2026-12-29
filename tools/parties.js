@@ -100,7 +100,8 @@ function partie(P, graine, opt) {
     const h0 = X.A.h; E.domAvance(X.A, X.C, h0, h0 + dt); X.A.h = h0 + dt; if (Math.floor(X.A.h / E.DOMAINE.pas) !== Math.floor(h0 / E.DOMAINE.pas)) sale = true;
     if (X.niv !== X.A.dom.niv) { X.niv = X.A.dom.niv; J.domaine.niveaux[X.niv] = J.domaine.niveaux[X.niv] || X.A.h; }
   }
-  function domAccueil() { const A = Object.assign({ t: S.t }, E.agrAccueil({ t: S.t, mem: AG.mem }, 0)); AG.mem = A.mem; A.dom = E.domNeuf(A.mem, P.mode, A.h); S.dom = { A, C: { ouverts: G.open, mode: P.mode }, saison: -1, humus: 0, niv: 1 }; J.domaine = { t: S.t, niveaux: { 1: 0 }, dom: () => S.dom }; }
+  function domAccueil() { const A = Object.assign({ t: S.t }, E.agrAccueil({ t: S.t, mem: AG.mem }, 0)); AG.mem = A.mem; A.dom = E.domNeuf(A.mem, P.mode, A.h); S.dom = { A, C: { ouverts: G.open, mode: P.mode }, saison: -1, humus: 0, niv: 1 }; J.domaine = { t: S.t, niveaux: { 1: 0 }, dom: () => S.dom };
+    for (const b of E.DOMAINE.terres) if (!G.open.includes(b) && AG.mem[b]) G.open.push(b); sale = true; } // comme domAccueillir() (js/jeu/domaine.js) : le hameau rouvre la prairie et la mare
   const neuf = garde => { G = { seve: 0, rec: garde || 0, emerv: 0, total: 0, b: {}, off: {}, open: ['friche'], proj: null, t0: S.t, reel0: S.reel, buffs: [], sorties: 0, next: 150, pest: null, pestT: 0, rain: 0, tip: 0, obs: 0, gs: 0, gd: [], deg: null, dead: 0 }; sale = true; };
   neuf(0);
   if (opt.recolte) G.rec = opt.recolte;

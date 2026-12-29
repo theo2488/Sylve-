@@ -4,11 +4,13 @@
 
 // ---------- guide des premiers pas ----------
 // Cinq bulles, une à la fois, ancrées sur l'élément concerné ; « Passer le guide » les coupe toutes.
+// Sur petit écran, la pépinière recouvre la carte d'objectif : on la range pour que le guide montre un élément visible.
+function tutoCarte() { if (petitEcran() || innerWidth <= 900) shopOpen(false); if ($('next').hidden) toutMontrer(); }
 const TUTO = [
   { at: () => $('vS').closest('.chip'), t: 'Bienvenue sur ta friche. Chaque plante produit de la sève en continu, même quand tu ne fais rien.', ok: 'Compris' },
-  { at: () => $('shopList').querySelector('.buy:not([disabled])') || $('shopBtn'), t: 'Plante ici : chaque pied augmente ta production. Le badge « Meilleur choix » montre l’achat le plus rentable.', until: () => Object.keys(G.bought).length > 0, prep: () => { if (!shop.classList.contains('on')) shopOpen(true); } },
-  { at: () => $('next'), t: 'La sève récoltée fait avancer cette carte. Au bout, un chantier se révèle et ouvre un nouveau milieu.', ok: 'Compris' },
-  { at: () => $('goBtn'), t: 'Le chantier est prêt : lance les travaux pour changer le champ labouré en prairie.', when: () => projState('prairie') === 'ready' || isOpen('prairie'), until: () => !!G.proj || isOpen('prairie') },
+  { at: () => $('shopList').querySelector('.buy:not([disabled])') || $('shopBtn'), t: 'Plante ici : chaque pied augmente ta production. Le badge « Meilleur choix » montre l’achat le plus rentable.', until: () => Object.keys(G.bought).length > 0, prep: () => { if (!shop.classList.contains('on')) shopOpen(true); const b = $('shopList').querySelector('.buy:not([disabled])'); if (b && petitEcran()) b.closest('.it').scrollIntoView({ block: 'center' }); } },
+  { at: () => $('next'), t: 'La sève récoltée fait avancer cette carte. Au bout, un chantier se révèle et ouvre un nouveau milieu.', ok: 'Compris', prep: tutoCarte },
+  { at: () => $('goBtn'), t: 'Le chantier est prêt : lance les travaux pour changer le champ labouré en prairie.', when: () => projState('prairie') === 'ready' || isOpen('prairie'), until: () => !!G.proj || isOpen('prairie'), prep: tutoCarte },
   { at: () => $('next'), t: 'Varie tes plantes : une parcelle diversifiée produit plus, et une espèce trop présente attire les ravageurs.', when: () => Object.values(G.bought).some(n => n >= 3), ok: 'Compris' }
 ];
 let tutoStep = (() => { try { const v = localStorage.getItem('sylve-tuto'); return v === 'done' ? TUTO.length : +v || 0; } catch (e) { return 0; } })();

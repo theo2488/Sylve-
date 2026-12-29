@@ -38,6 +38,8 @@ for (const k in TREE_IDS) TREE_IDS[k].forEach((id, j) => { NODE[id] = { id, nom:
 for (const id in PIVOT_IDS) { const [p, q] = PIVOT_IDS[id]; NODE[id] = { id, piv: true, nom: SAVOIRS[id][0], d: SAVOIRS[id][1], cost: PIVOT_COST, need: TREE_IDS[p].slice(0, 2).concat(TREE_IDS[q].slice(0, 2)), br: 'pivot ' + BRANCHES[p][0] + ' et ' + BRANCHES[q][0], col: '#f2b33d', x: PIV_POS[id][0], y: PIV_POS[id][1] }; }
 const nodeState = id => has(id) ? 'got' : NODE[id].need.every(has) ? (G.humus >= NODE[id].cost ? 'dispo' : 'need') : 'lock';
 let treeSel = null;
+// le premier savoir achetable, du moins cher au plus cher
+const treePremier = () => Object.keys(NODE).filter(id => nodeState(id) === 'dispo').sort((x, y) => NODE[x].cost - NODE[y].cost)[0];
 function buildTree() {
   const n = G.nodes.length, tout = Object.keys(NODE).length;
   // feuillage : il s'épaissit à chaque savoir acquis
@@ -55,7 +57,7 @@ function buildTree() {
   h += Object.keys(BRANCHES).map(k => `<span class="blab" style="left:${BRANCHES[k][1]}%;color:${SV[k]}">${BRANCHES[k][0]}</span>`).join('');
   h += `<button class="node core got" type="button" style="left:50%;top:92%" data-n="terreau" aria-pressed="${treeSel === 'terreau'}" aria-label="Terreau, profondeur ${G.terreau}"><span class="rond"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-8M12 13c-4 0-7-3-7-7 4 0 7 3 7 7zM12 11c0-4 3-6 6-6 0 4-3 6-6 6z" fill="#1f3326" stroke="#1f3326" stroke-width="1.6" stroke-linecap="round"/></svg></span></button>`;
   $('tree').innerHTML = svg + h;
-  if (!treeSel) { const d = Object.keys(NODE).filter(id => nodeState(id) === 'dispo').sort((x, y) => NODE[x].cost - NODE[y].cost)[0]; treeSel = d || 'terreau'; const b = $('tree').querySelector(`[data-n="${treeSel}"]`); if (b) b.setAttribute('aria-pressed', 'true'); }
+  if (!treeSel) { treeSel = treePremier() || 'terreau'; const b = $('tree').querySelector(`[data-n="${treeSel}"]`); if (b) b.setAttribute('aria-pressed', 'true'); }
   info(treeSel); drawRenew(); drawHumusTab();
 }
 const manque = c => `Il manque ${fr(c - G.humus)} Humus`;
@@ -86,10 +88,10 @@ $('ninfo').addEventListener('click', e => {
   const nb = $('tree').querySelector(`[data-n="${id}"]`); if (nb) { nb.classList.add('neuf'); nb.focus({ preventScroll: true }); celebrer(id === 'terreau' ? 1 : 3, nb.querySelector('.rond')); }
 });
 $('renewBtn').addEventListener('click', renew);
-// pastille sur l'onglet : il reste de l'Humus pour un savoir accessible
+// point doré sur l'onglet : il reste de l'Humus pour un savoir accessible (sans nombre : il se lisait comme des messages non lus)
 function drawHumusTab() {
   const n = Object.keys(NODE).filter(id => nodeState(id) === 'dispo').length, el = $('humusTab');
-  el.hidden = !n; el.textContent = n; $('t-arbre').setAttribute('aria-label', n ? `Arbre, ${n} savoir${n > 1 ? 's' : ''} à acquérir` : 'Arbre');
+  el.hidden = !n; el.title = n ? `${n} savoir${n > 1 ? 's' : ''} à acquérir` : ''; $('t-arbre').setAttribute('aria-label', n ? `Arbre, ${n} savoir${n > 1 ? 's' : ''} à acquérir` : 'Arbre');
 }
 
 // ---------- arbre de classement ----------
@@ -97,7 +99,7 @@ function drawHumusTab() {
 // Le classement montre les scores inscrits sur le serveur. Quand celui du joueur est en retard sur sa partie (rattrapage,
 // refus, serveur muet : voir sendScore dans compte.js), la place est celle du score inscrit, et une phrase le dit sous son total.
 const PALIERS = [['Graine', 0], ['Plantule', 3000], ['Arbrisseau', 1.2e6], ['Arbre', 3e8], ['Arbre remarquable', 1e10]];
-const court = x => x >= 1e9 ? fr0(x / 1e9) + ' Md' : x >= 1e6 ? fr0(x / 1e6) + ' M' : x >= 1e4 ? fr0(x / 1e3) + ' k' : fr(Math.floor(x)), fr0 = x => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+const court = x => x >= 1e9 ? fr0(x / 1e9) + ' Md' : x >= 1e6 ? fr0(x / 1e6) + ' M' : x >= 1e4 ? fr0(x / 1e3) + ' k' : fr(Math.floor(x)), fr0 = x => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 }).replace(/\u202f/g, '\u00a0');
 const palierDe = x => PALIERS.reduce((m, p, i) => x >= p[1] ? i : m, 0), PAR_PALIER = 8;
 let treeTab = 'savoirs', rankData = null, rankAt = 0;
 function setTreeTab(k) {

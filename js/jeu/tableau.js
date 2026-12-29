@@ -75,9 +75,9 @@ function draw() {
   compter('vR', r.R, v => fr(Math.round(v)) + ' %', null); $('rR').textContent = 'stabilité';
   compter('vC', G.emerv, big, r.C); $('rC').textContent = '+' + num(r.C * 60) + '/min';
   $('hLab').textContent = r.h.stage[0]; $('hp').style.color = r.h.stage[1];
-  $('hp').title = 'Santé du milieu : ≈ ' + fr(r.h.eff) + ' espèces équivalentes, bonus ×' + fr(r.h.mult, 2);
+  $('hp').title = 'Variété de plantes : comme ' + fr(r.h.eff) + ' espèces à parts égales, sève ×' + fr(r.h.mult, 2);
   $('hBar').style.width = r.h.pct + '%';
-  $('hTxt').textContent = '≈ ' + fr(r.h.eff) + ' espèces équivalentes · ×' + fr(r.h.mult, 2);
+  $('hTxt').textContent = (r.h.max > DOM[1] ? 'Trop peu de variété' : r.h.max > DOM[0] ? 'Variété à surveiller' : 'Bonne variété de plantes') + ' : sève ×' + fr(r.h.mult, 2);
   const nx = ORDER.find(b => !isOpen(b)), gb = $('goBtn');
   if (!nx) { // tous les milieux sont là : la carte suit l'objectif le plus avancé
     const L = goals().filter(g => !g.ok).sort((a, b) => b.v / b.n - a.v / a.n)[0];
@@ -134,7 +134,8 @@ function toast(title, sub, label, fn, niveau) {
     t.classList.remove('change'); t.querySelectorAll('.lisere').forEach(x => x.remove());
     // petit écran, fiche ou pépinière ouverte en tiroir, herbier ou arbre affiché : le message se pose tout en haut, sur les ressources,
     // pas sur ce que le joueur lit
-    t.classList.toggle('haut', (innerWidth <= 700 && (view !== 'parcelle' || fiche.classList.contains('on') || shop.classList.contains('on'))) || (innerWidth < 900 && domUiOuvert()));
+    t.classList.toggle('haut', (innerWidth <= 700 && (view !== 'parcelle' || fiche.classList.contains('on') || shop.classList.contains('on'))));
+    t.classList.toggle('bas', petitEcran() && document.body.classList.contains('panneau') && (innerHeight <= 480 || domUiOuvert())); // un panneau commence tout en haut : le message se pose en bas, jamais sur son titre ni sa croix
     if (t.liberer) t.liberer();
     t.classList.add('on'); clearTimeout(toast.t); toastHide();
     clearTimeout(toast.f); if (niveau) toast.f = setTimeout(() => { if (t.classList.contains('on')) celebrer(niveau, t); }, mouv('t3') + (document.body.classList.contains('cine') ? MOUV.t5 : 0));

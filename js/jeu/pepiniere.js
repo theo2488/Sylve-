@@ -7,9 +7,11 @@ const shop = $('shop');
 // la caméra se décale de la largeur réelle du panneau latéral ouvert (elle suit l'échelle de l'interface)
 function inset() {
   const open = innerWidth > 900 && [fiche, shop].find(el => el.classList.contains('on'));
+  document.body.classList.toggle('panneau', [fiche, shop, $('domaine')].some(el => el.classList.contains('on'))); // téléphone couché : la barre du bas s'efface (css/interface.css)
   if (window.SylveScene) SylveScene.setInset(open ? open.offsetWidth + 20 : 0); // absente tant que le mode sans 3D n'est pas installé
 }
-function shopOpen(on) { on = on == null ? !shop.classList.contains('on') : on; shop.classList.toggle('on', on); $('shopBtn').setAttribute('aria-expanded', on); inset(); }
+function shopOpen(on) { on = on == null ? !shop.classList.contains('on') : on; shop.classList.toggle('on', on); $('shopBtn').setAttribute('aria-expanded', on); inset(); if (on && petitEcran()) $('toast').classList.remove('on'); }
+$('shopX').addEventListener('click', () => { shopOpen(false); $('shopBtn').focus(); });
 $('shopBtn').addEventListener('click', () => { if (view !== 'parcelle') setView('parcelle'); closeFiche(); shopOpen(); });
 shop.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => { qty = +b.dataset.q; shop.querySelectorAll('[data-q]').forEach(x => x.setAttribute('aria-pressed', x === b)); drawShop(); }));
 // icônes simples de la pépinière

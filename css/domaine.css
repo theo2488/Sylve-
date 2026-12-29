@@ -6,8 +6,9 @@
 .domb[aria-expanded=true]{background:var(--gold);color:var(--dark)}.domb[aria-expanded=true] svg{color:inherit}
 @media(hover:hover){.domb:hover:not([aria-expanded=true]){background:var(--panel2)}}
 .domb>span{white-space:nowrap}
-/* Téléphone : le mot « Domaine » reste pour les lecteurs d'écran ; la saison, le domaine et la cloche tiennent sur une ligne. */
-@media(max-width:599px){.dlong{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+/* Téléphone : « Hameau » et une flèche ; l'état reste dit aux lecteurs d'écran. La saison, le hameau et la cloche tiennent sur une ligne. */
+.dcourt{display:none}
+@media(max-width:599px),(max-height:480px){.dlong{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.dcourt{display:inline}}
 .dfl{font-style:normal;margin-left:.25rem}
 
 .domaine{position:absolute;z-index:15;top:calc(var(--hud-h,5.625rem) + .5rem);right:.625rem;bottom:var(--dock);width:min(26rem,calc(100% - 1.25rem));display:flex;flex-direction:column;background:#1f3326;border:1px solid var(--line);border-radius:1.375rem;box-shadow:var(--sh);translate:calc(100% + var(--d-3)) 0;opacity:0;visibility:hidden;transition:translate var(--t-2) var(--e-in),opacity var(--t-2) var(--e-in),visibility 0s var(--t-2);font-size:.9375rem;line-height:1.45}
@@ -85,6 +86,9 @@
 .dcarte h3{font-family:var(--chalk);font-size:1.375rem}
 .dguide{background:#f6ecd6;color:#1f3326}.dguide .dbts{margin-bottom:0}.dguide small{font-size:.8125rem;font-weight:800;color:#6b5a2a}
 .dguide .dbt{border-color:#1f3326;background:#1f3326;color:#f6ecd6}.dguide .dlien{color:#1f3326}
+.dguide .dplus{border-top:1px solid rgba(31,51,38,.25);margin-top:.5rem;padding-top:.375rem;font-size:.875rem;margin-bottom:0}.dguide .dplus .dlien{display:block;padding:0}
+/* Confirmation d'une décision : entre les rubriques et le contenu, toujours visible. */
+.dfait{flex:none;margin:0 1.25rem .5rem;padding:.5rem .875rem;border-radius:.75rem;background:#cfe8b0;color:#1f3326;font-weight:700}
 .dguide button:focus-visible{outline-color:#8a5a00}
 .dalerte{border:2px solid #ff9a7a}.dalerte h4,.dsitu>h4{margin-top:0;font-size:1rem}
 .dcalme{padding:.625rem .875rem;border-radius:.875rem;background:var(--panel2)}
@@ -94,7 +98,7 @@
 .dap h4{margin-top:0;color:var(--gold)}
 .dtab{width:100%;border-collapse:collapse;font-size:.875rem;font-variant-numeric:tabular-nums;margin:.375rem 0}
 .dtab th,.dtab td{padding:.3125rem .25rem;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
-.dtab td{white-space:nowrap}.dtab th[scope=row]{overflow-wrap:anywhere}.dtab thead th{vertical-align:bottom}
+.dtab td{white-space:nowrap}.dtab th[scope=row]{overflow-wrap:break-word;hyphens:auto;min-width:8.5rem}.dtab thead th{vertical-align:bottom}
 .dtab th[scope=row],.dtab thead td{text-align:left;font-weight:600}.dtab thead th{font-size:.8125rem;color:var(--ink2);font-weight:700}
 .dtab small{display:block;font-size:.8125rem;color:var(--ink2)}
 .dtab td:last-child{font-weight:700}
@@ -132,7 +136,16 @@
 @media(max-width:700px){.domaine{top:auto;bottom:calc(var(--dock) - .375rem);left:.5rem;right:.5rem;width:auto;translate:0 calc(100% + var(--d-3))}.dbody{padding:.25rem .875rem 1rem}.domaine .hd{padding:.875rem .625rem .125rem .875rem}.domtabs{margin:.25rem .625rem .5rem}.domtabs button{font-size:.8125rem;padding:0 .125rem}
 .dpuces4{grid-template-columns:1fr;gap:.375rem}.dpuce{grid-template-columns:minmax(0,1fr) auto;align-items:baseline}.dpuce small{grid-column:1/-1}}
 /* Écran peu haut : le panneau passe devant le tableau de bord pour garder une hauteur utile. */
-@media(max-height:480px){.domaine{top:.625rem;bottom:var(--dock);height:auto;max-height:none}}
+@media(max-height:480px){.domaine{top:.625rem;bottom:.625rem;height:auto;max-height:none}}
+@media(max-height:480px) and (orientation:landscape) and (min-width:701px){.domaine{width:min(34.5rem,calc(100% - 18rem))}}
+/* Téléphone couché : le titre et les rubriques sur une ligne, sous-titre pour les lecteurs d'écran. */
+@media(max-height:480px) and (orientation:landscape){
+.domaine{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto minmax(0,1fr);column-gap:.5rem}
+.domaine .hd{display:contents}.domaine .hd>div{grid-area:1/1;align-self:center;padding-left:1rem}.domaine h2{font-size:1.25rem}
+#domSous{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.domaine .hd>.x{grid-area:1/3;margin:.5rem .5rem .25rem 0}.domtabs{grid-area:1/2;margin:.5rem 0 .25rem;padding:0;align-self:center}
+.dfait{grid-area:2/1/3/4;margin:0 .875rem .25rem;padding:.25rem .75rem}.domaine .dbody{grid-area:3/1/4/4}
+}
 @media(pointer:coarse){.domaine::before{content:'';position:absolute;top:.3125rem;left:50%;width:2.25rem;height:.25rem;margin-left:-1.125rem;border-radius:1rem;background:rgba(246,236,214,.34);pointer-events:none}}
 @media(prefers-reduced-motion:reduce){.domaine{translate:none}}
 /* Cinématique : le panneau s'efface avec le reste de l'interface. */

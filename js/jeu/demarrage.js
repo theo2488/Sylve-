@@ -33,7 +33,7 @@ function start() {
   placerAlertes();
   setTimeout(() => $('load').classList.add('off'), 250);
   setTimeout(() => { $('load').hidden = true; }, 250 + MOUV.t4 * 2); // retiré aussi de l'arbre d'accessibilité
-  if (flat) setTimeout(() => toast('Mode sans 3D', "Ton navigateur n'affiche pas la 3D : la pépinière, les chantiers, l'herbier et la liste restent jouables.", 'Compris', null), 900);
+  if (flat) setTimeout(() => toast('Mode sans 3D', "Ton navigateur n'affiche pas la 3D : la pépinière, les chantiers, l'herbier, la liste et le hameau restent jouables.", 'Compris', null), 900);
   lancerHorloge(); lancerSauvegarde();
   cloudInit();
 }

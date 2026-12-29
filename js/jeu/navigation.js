@@ -9,7 +9,8 @@ function setView(v) {
   if (v === view) return;
   view = v;
   document.querySelectorAll('.tab').forEach(t => { if (t.dataset.v === v) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
-  if (v === 'arbre') { buildTree(); if (treeTab === 'rang') drawRank(true); 
+  document.body.classList.toggle('hors-parcelle', v !== 'parcelle'); // téléphone : seule la barre des ressources reste en haut (css/interface.css)
+  if (v === 'arbre') { treeSel = treePremier() || treeSel; buildTree(); if (treeTab === 'rang') drawRank(true); 
     else if (innerWidth < 1000) { const c = $('tree').querySelector('[aria-pressed=true]'); if (c) setTimeout(() => { const V = $('vTree'), r = c.getBoundingClientRect(), t = V.getBoundingClientRect(); V.scrollTop += r.top - t.top - V.clientHeight * .4; }, 60); } } // sur petit écran, on arrive sur le savoir à acquérir
   tutoTick();
   for (const k in views) views[k].classList.toggle('on', k === v);

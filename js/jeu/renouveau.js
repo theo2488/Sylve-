@@ -138,13 +138,19 @@ function goals() {
   const B = Object.values(G.bought), val = { obs: G.obj.obs, sorties: G.obj.sorties, especes: B.filter(x => x >= 5).length, paliers: B.reduce((q, x) => q + level(x), 0), plants: B.reduce((q, x) => q + x, 0) };
   return goalSet(G.runs, G.obj.s).map(g => ({ k: g.k, n: g.n, v: Math.min(g.n, val[g.k]), t: GOALS[g.k].t(g.n), ok: G.obj.done.includes(g.k) }));
 }
+// Les objectifs tenus à peu d'intervalle tiennent dans un seul message.
+let goalFaits = [], goalTous = false, goalFin = 0;
+function goalDire() {
+  const L = goalFaits, n = L.length; goalFaits = []; if (!n) return;
+  toast(n > 1 ? `${n} objectifs tenus` : 'Objectif tenu', `${n > 1 ? '' : L[0].t + ' : '}+${L.reduce((q, x) => q + x.h, 0)} Humus.${goalTous ? ' De nouveaux objectifs t’attendent.' : ''}`, 'Voir l’arbre', () => setView('arbre'), 2); goalTous = false;
+}
 function goalTick() {
   let fait = null; const h = goalHumus(G.obj.s);
-  for (const g of goals()) if (!g.ok && g.v >= g.n) { G.obj.done.push(g.k); G.humus += h; G.humusAll += h; fait = g; }
+  for (const g of goals()) if (!g.ok && g.v >= g.n) { G.obj.done.push(g.k); G.humus += h; G.humusAll += h; fait = g; goalFaits.push({ t: g.t, h }); }
   if (!fait) return;
   const tous = goals().every(g => g.ok);
   if (tous) { G.obj.s++; G.obj.done = []; }
-  toast('Objectif tenu', `${fait.t} : +${h} Humus.${tous ? ' Trois nouveaux objectifs t’attendent.' : ''}`, 'Voir l’arbre', () => setView('arbre'), 2);
+  goalTous = goalTous || tous; clearTimeout(goalFin); goalFin = setTimeout(goalDire, 1500);
   saveLocal(); if (view === 'arbre') buildTree();
 }
 // La liste n'est reconstruite que si les objectifs changent : entre-temps, textes et jauges se mettent à jour sur place (les jauges glissent).
@@ -165,7 +171,7 @@ function drawRenew() {
   $('humusN').textContent = fr(G.humus);
   $('humusInfo').textContent = `Humus gagné en tout : ${fr(G.humusAll)}, soit +${fr(G.humusAll * HUMUS_BONUS * 100)} % de sève pour toujours. Cycles terminés : ${G.runs}.`;
   // ce qui est perdu et gardé, toujours sous les yeux (les récoltes ne passent qu'avec le savoir « Greniers »)
-  const garde = has('greniers'), gardes = domMilieuxGardes(), perdu = `Tu perds : la sève, l’Émerveillement,${garde ? '' : ' les récoltes,'} toutes tes plantations, les milieux ouverts${gardes.length ? ' que le hameau ne garde pas' : ''} et les objectifs en cours.`;
+  const garde = has('greniers'), gardes = domMilieuxGardes(), perdu = `${gardes.length ? 'Le Renouveau efface tes plantations. Les milieux que le hameau garde restent ouverts, et les cultures continuent. ' : ''}Tu perds : la sève, l’Émerveillement,${garde ? '' : ' les récoltes,'} toutes tes plantations, les milieux ouverts${gardes.length ? ' que le hameau ne garde pas' : ''} et les objectifs en cours.`;
   const gardeTxt = `Tu gardes : l’Humus, les savoirs, le terreau,${garde ? ' les récoltes,' : ''} les animaux observés, les fiches lues, le mode de jeu et le score du classement.${G.agr.accueil ? ` Le domaine continue.${gardes.length ? ` Restent ouverts : ${gardes.map(bName).join(', ')}.` : ''}` : !G.runs ? ' Ensuite, des gens pourront demander à s’installer dans le pays que tu as restauré.' : ''}`;
   if ($('renewPerd').textContent !== perdu) $('renewPerd').textContent = perdu;
   if ($('renewGarde').textContent !== gardeTxt) $('renewGarde').textContent = gardeTxt;
@@ -193,7 +199,7 @@ function lancerHorloge() {
     const r = rates(); G.seve += r.S * dt; G.total += r.S * dt; G.rec += r.A * dt; G.emerv += r.C * dt;
     agrTick(dt, r.h); G.time += dt; seasonTick(); encTick(dt); pestTick(dt); tipTick(dt); rainTick(dt);
     stepProject(dt); draw();
-    if (++tick % 2 === 0) { drawShop(); drawEnc(); drawPest(); drawTip(); if (view === 'arbre') drawRenew(); domUiTic(); drawHumusTab(); goalTick(); tutoTick(); }
+    if (++tick % 2 === 0) { drawShop(); drawEnc(); drawPest(); drawTip(); if (view === 'arbre') drawRenew(); domUiTic(); drawHumusTab(); goalTick(); domUiRenouvDit(); tutoTick(); }
   }, MOUV.pas);
 
   // petites bulles de sève au-dessus des plantes

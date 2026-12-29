@@ -256,12 +256,12 @@ window.SYLVE.domaine = {
   etats: ['bon', 'moyen', 'médiocre', 'mauvais'],
   familles: {
     trad: { nom: 'Traditionnelle', d: 'Peu de récolte et peu d’achats, beaucoup de bras. Elle dépend de l’état du milieu.' },
-    int: { nom: 'Intensive', d: 'Beaucoup de récolte avec peu de bras. Elle remplace une partie des services du milieu par des achats ; elle en dépend moins, pas plus du tout.' },
+    int: { nom: 'Intensive', d: 'Beaucoup de récolte avec peu de bras. Elle remplace une partie des services du milieu par des achats ; elle en dépend moins, mais toujours un peu.' },
     agro: { nom: 'Agroécologique', d: 'Une récolte moyenne à bonne et moins d’achats. Elle demande un savoir, deux années de montée en régime et un milieu en bon état.' }
   },
   jauges: {
     sol: { nom: 'Sol vivant', d: 'Ce que le sol porte de vie et de matière organique. Il descend en deux années et remonte en huit.' },
-    aux: { nom: 'Vie auxiliaire', d: 'Butineurs et ennemis naturels des ravageurs. Les terres laissées sauvages, ici et chez les voisins, la soutiennent.' },
+    aux: { nom: 'Petite faune utile', d: 'Butineurs et ennemis naturels des ravageurs. Les terres laissées sauvages, ici et chez les voisins, la soutiennent.' },
     eau: { nom: 'Eau', d: 'La quantité d’eau que garde le milieu.' },
     pay: { nom: 'Paysage', d: 'Ce que le lieu offre au regard. Un usage léger et varié le fait monter.' },
     terre: { nom: 'Terre et phosphore', d: 'Ce que l’eau amène des champs : la terre arrachée et le phosphore. Haut : le milieu en reçoit moins qu’il n’en supporte.' },
@@ -271,13 +271,13 @@ window.SYLVE.domaine = {
   piliers: {
     soutien: { nom: 'Soutien', d: 'Le Sol vivant des milieux que le hameau garde ouverts.' },
     appro: { nom: 'Approvisionnement', d: 'Les besoins du hameau : assez de Vivres, et assez de produits différents. Produire plus ne le fait pas monter.' },
-    regulation: { nom: 'Régulation', d: 'L’eau, la vie auxiliaire et la charge reçue. Le milieu le plus chargé la plafonne.' },
+    regulation: { nom: 'Régulation', d: 'L’eau, la petite faune utile et la charge reçue. Le milieu le plus chargé la plafonne.' },
     culturel: { nom: 'Culturel', d: 'Le paysage, et les produits de terroir au grenier.' },
     etat: { nom: 'État du domaine', d: 'Le plus bas des quatre piliers.' }
   },
   produits: { grain: 'Grain', lait: 'Lait', poisson: 'Poisson' },
   methodes: {
-    'friche-trad': { nom: 'Assolement triennal', d: 'Trois soles qui tournent : une céréale d’hiver, une de printemps, une jachère pâturée.', faits: [
+    'friche-trad': { nom: 'Assolement triennal', d: 'Le champ est partagé en trois : une céréale d’hiver, une de printemps, une part au repos pâturée.', faits: [
       { t: 'Le blé tendre rendait environ 8 à 10 quintaux par hectare avant 1850, 14 à 15 vers 1945, plus de 70 vers 1995.', src: 'Académie d’agriculture de France, 2024', lien: 'https://academie-agriculture.fr/sites/default/files/publications/encyclopedie/01.02.r02_rendement_annuel_ble_tendre_2024.pdf', preuve: 'synthese' },
       { t: 'La jachère regroupée servait de pâturage commun à tout le village.', src: 'Encyclopædia Universalis, « Assolement »', lien: 'https://www.universalis.fr/encyclopedie/assolement/', preuve: 'source' }],
       sansSource: 'Dans le jeu, l’écart de rendement avec la méthode intensive est resserré pour que l’assolement reste jouable.' },
@@ -285,11 +285,11 @@ window.SYLVE.domaine = {
       { t: 'En France, les actifs agricoles sont passés de 6,2 millions en 1955 à 970 000 en 2010 ; la production a presque doublé entre 1946 et 1974.', src: 'ministère de l’Agriculture, Centre d’études et de prospective', lien: 'https://agriculture.gouv.fr/sites/default/files/cep_document_de_travail_11_la_population_paysanne_reperes_historiques0609.pdf', preuve: 'synthese' },
       { t: 'En 2020, sur 145 kg d’azote apportés par hectare, 93 sont repartis dans les récoltes.', src: 'Insee, 2024', lien: 'https://www.insee.fr/fr/statistiques/7728891', preuve: 'synthese' },
       { t: 'Même dans les systèmes à forts intrants, les services du sol en azote et en eau expliquent en moyenne environ la moitié de la production, de 29 à 71 % selon les cas.', src: 'INRAE, étude EFESE', lien: 'https://www.inrae.fr/sites/default/files/pdf/etude-efese-resume-en-anglais-1.pdf', preuve: 'synthese' }] },
-    'friche-agro': { nom: 'Rotation longue et légumineuses', d: 'Des cultures plus nombreuses, des légumineuses, un couvert en hiver. Elle rapporte plus net, pas plus brut.', faits: [
+    'friche-agro': { nom: 'Rotation longue et légumineuses', d: 'Des cultures plus nombreuses, des légumineuses, un couvert en hiver. Elle récolte un peu moins, mais demande moins d’achats.', faits: [
       { t: 'Le bio produit en moyenne 19 % de moins ; l’écart tombe à 8 ou 9 % avec des rotations longues ou des cultures associées.', src: 'Ponisio et al., 2015', lien: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4286047', preuve: 'synthese' },
       { t: 'Après une légumineuse, le blé gagne 6,5 quintaux avec 40 kg d’azote en moins.', src: 'DRAAF Grand Est, 2021', lien: 'https://draaf.grand-est.agriculture.gouv.fr/IMG/pdf/gazote_4-202110-interet_economique_des_legumineuses_sur_la_culture_suivante.pdf', preuve: 'etude' },
       { t: 'Un couvert d’hiver réduit en général de plus de moitié le nitrate de l’eau drainée. Il peut augmenter un peu le protoxyde d’azote.', src: 'INRA, 2012', lien: 'https://reseau-eau.educagri.fr/files/fichierRessource1_Etude_CIPAN-8pages_juin12.pdf', preuve: 'synthese' }] },
-    'prairie-trad': { nom: 'Foin de fauche tardive', d: 'Une seule coupe après la floraison, un petit troupeau, un fromage au lait de foin.', faits: [
+    'prairie-trad': { nom: 'Foin de fauche tardive', d: 'Une seule coupe après la floraison, un petit troupeau, un fromage fait avec le lait de vaches nourries au foin.', faits: [
       { t: 'La fauche tardive se fait vers le 15 juillet, en une seule coupe de 1 à 5 tonnes de matière sèche par hectare.', src: 'Agrobio Bretagne, 2023', lien: 'https://www.agrobio-bretagne.org/voy_content/uploads/2023/12/5_Fiche-tech_fauche-tardive.pdf', preuve: 'source' },
       { t: 'Repousser la première fauche du printemps à l’été enrichit la prairie en plantes et en invertébrés ; la repousser à l’automne appauvrit la flore.', src: 'Humbert et al., 2012', lien: 'https://boris.unibe.ch/16610/1/2047-2382-1-9.pdf', preuve: 'synthese' },
       { t: 'Le cahier des charges du Comté interdit l’ensilage et limite le troupeau à 1,3 unité de gros bétail par hectare.', src: 'DRAAF Bourgogne-Franche-Comté', lien: 'https://draaf.bourgogne-franche-comte.agriculture.gouv.fr/IMG/pdf/FicheAOPComte_cle81fe31.pdf', preuve: 'source' }] },
@@ -325,20 +325,25 @@ window.SYLVE.domaine = {
     paturage: { nom: 'Pâturage tournant', d: 'Ouvre le pâturage tournant sur la prairie.' }
   },
   situations: {
-    algues: { nom: 'Des algues dans la mare', d: 'La mare reçoit plus de phosphore qu’elle n’en supporte.', paliers: ['à surveiller', 'installée', 'sérieuse', 'grave'],
+    algues: { nom: 'Des algues dans la mare', d: 'Trop d’engrais et de terre arrivent dans la mare : les algues prennent le dessus.', paliers: ['à surveiller', 'installées', 'sérieuses', 'graves'],
+      etats: {
+        charge: { nom: 'les algues prennent le dessus', d: 'Trop d’engrais et de terre arrivent dans la mare : les algues prennent le dessus.' },
+        guerison: { nom: 'en voie de guérison', d: 'La mare reçoit moins. L’eau n’est pas encore claire : réduis encore d’une part cultivée, ou cure la vase.' }
+      },
+      reussite: 'La mare reçoit moins qu’avant, et les algues ont reculé. C’est réussi.',
       sortie: 'L’eau redevient claire quand la charge descend plus bas que le seuil où elle s’est troublée.',
-      approches: { rien: { nom: 'Ne rien changer', d: 'La mare évolue avec ce qu’elle reçoit.' }, amont: { nom: 'Réduire ce qui arrive', d: 'Un cran de moins là d’où vient l’essentiel de la charge.' }, curer: { nom: 'Curer par tiers à l’automne', d: 'Chaque automne, tant que la situation dure et que le grenier le permet.' } },
+      approches: { rien: { nom: 'Ne rien changer', d: 'La mare évolue avec ce qu’elle reçoit.' }, amont: { nom: 'Réduire ce qui arrive', d: 'Une part cultivée de moins là d’où vient l’essentiel de la charge.' }, curer: { nom: 'Curer par tiers à l’automne', d: 'Chaque automne, tant que la situation dure et que le grenier le permet.' } },
       faits: [{ t: 'Un lac peu profond a deux états stables, clair ou trouble ; pour retrouver l’eau claire, il faut redescendre plus bas que le seuil de bascule.', src: 'Scheffer et Carpenter, 2003', lien: 'https://www.waterboards.ca.gov/waterrights/water_issues/programs/bay_delta/deltaflow/docs/exhibits/swrcb/swrcb_scheffer2003.pdf', preuve: 'synthese' },
         { t: 'Le phosphore commande l’eutrophisation des eaux douces. Celui des vases repart dans l’eau quand l’oxygène manque.', src: 'expertise collective Eutrophisation, 2017', lien: 'https://www.inee.cnrs.fr/sites/institut_inee/files/download-file/Eutrophication_short-version_ENG.pdf', preuve: 'synthese' }] },
-    greniers: { nom: 'Greniers vides', d: 'La récolte de l’année n’a pas suffi au hameau. Personne ne part ; les bras et les bonus baissent.', paliers: ['à surveiller', 'installée', 'sérieuse', 'grave'],
+    greniers: { nom: 'Greniers vides', d: 'La récolte de l’année n’a pas suffi au hameau. Personne ne part ; les bras et les bonus baissent.', paliers: ['à surveiller', 'installés', 'sérieux', 'graves'],
       sortie: 'Elle se ferme quand la récolte couvre de nouveau les besoins.',
-      approches: { rien: { nom: 'Ne rien changer', d: 'Le hameau fait avec ce qu’il a.' }, cueillette: { nom: 'La cueillette dépanne', d: 'Des récoltes de la parcelle contre des Vivres, une fois par saison. Cette année-là ne compte pas comme une année de besoins couverts.' }, emprises: { nom: 'Revoir les emprises', d: 'Le changement le plus simple qui nourrit mieux le hameau.' } },
+      approches: { rien: { nom: 'Ne rien changer', d: 'Le hameau fait avec ce qu’il a.' }, cueillette: { nom: 'La cueillette dépanne', d: 'Des récoltes de la parcelle contre des Vivres, une fois par saison. Cette année-là ne compte pas comme une année de besoins couverts.' }, emprises: { nom: 'Revoir les parts cultivées', d: 'Le changement le plus simple qui nourrit mieux le hameau.' } },
       faits: [{ t: 'L’évaluation française des services agricoles compte la cueillette et la chasse parmi les services rendus par les écosystèmes.', src: 'INRAE, étude EFESE', lien: 'https://www.inrae.fr/sites/default/files/pdf/etude-efese-resume-en-anglais-1.pdf', preuve: 'synthese' }] }
   },
   // Pourquoi une action est refusée (clé : raison rendue par domAgir, js/economy.js)
   refus: {
     hameau: 'Le hameau n’est pas encore accueilli.', deja: 'Le hameau est déjà accueilli.', renouveau: 'Le hameau peut être accueilli après un premier Renouveau.', territoire: 'Ce milieu ne se travaille pas dans cette version.', ferme: 'Ce milieu n’est pas encore ouvert dans ce cycle.',
-    methode: 'Cette méthode ne va pas sur ce territoire.', savoir: 'Il faut d’abord acquérir le savoir correspondant.', emprise: 'Emprise non valable.', place: 'Il n’y a plus de place sur ce territoire.', amenagement: 'Cet aménagement ne va pas sur ce territoire.',
+    methode: 'Cette méthode ne va pas sur ce territoire.', savoir: 'Il faut d’abord acquérir le savoir correspondant.', emprise: 'Cette part cultivée n’est pas possible.', place: 'Il n’y a plus de place sur ce territoire.', amenagement: 'Cet aménagement ne va pas sur ce territoire.',
     sommeil: 'Le domaine est en sommeil.', eveil: 'Le domaine est déjà éveillé.', niveau: 'Il faut un hameau de niveau 2.', fait: 'C’est déjà fait.', vivres: 'Il n’y a pas assez de Vivres au grenier.', dernier: 'C’est le niveau le plus haut de cette version.', premier: 'Il ne reste que les premiers foyers.',
     annees: 'Les besoins n’ont pas été couverts assez longtemps.', terres: 'Il faut travailler plus de territoires.', reserve: 'La réserve au grenier ne suffit pas.', humus: 'Il n’y a pas assez d’Humus.', situation: 'Cette situation n’est pas en cours.', approche: 'Cette réponse n’existe pas.', saison: 'La cueillette a déjà servi cette saison.', recoltes: 'Il n’y a pas assez de récoltes.', choix: 'Aucun changement simple n’améliore la situation.', action: 'Action inconnue.'
   }

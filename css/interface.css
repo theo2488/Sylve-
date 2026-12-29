@@ -501,3 +501,30 @@ button:active:not(:disabled):not([aria-disabled=true]){scale:none;opacity:.8}
 /* Petit écran, fiche ou pépinière ouverte en tiroir, herbier ou arbre affiché : le message se pose en haut de l'écran
    (classe posée par toast(), js/jeu/tableau.js). */
 .toast.haut{top:.625rem}
+
+/* Bouton de fermeture de la pépinière : seulement quand la barre du bas est masquée (téléphone couché). */
+#shopX{display:none}
+/* Téléphone, hors de la vue Parcelle : seule la barre des ressources reste en haut. */
+@media(max-width:700px),(max-height:480px){body.hors-parcelle .pills,body.hors-parcelle .goal{display:none}}
+/* « Lancer » ne recouvre pas les achats ni un panneau. */
+body.panneau .ready{display:none}
+/* Téléphone couché, un panneau ouvert : la barre du bas s'efface, le panneau prend sa place. */
+@media(max-height:480px) and (orientation:landscape){
+body.panneau .dock,body.panneau .goal{display:none}
+body.panneau .fiche,body.panneau .shop{bottom:.625rem;max-height:calc(100% - 1.25rem)}
+#shopX{display:grid;order:3}
+}
+/* Téléphone, panneau ouvert : le message se pose en bas, jamais sur un titre ni sur une croix (classe posée par toast()). */
+.toast.bas{top:auto;bottom:calc(var(--dock) + .5rem);background:#17281d;border-color:var(--gold)}
+@media(max-height:480px) and (orientation:landscape){.toast.bas{top:auto;bottom:.625rem;left:.625rem;right:auto;max-width:16.75rem;flex-wrap:wrap}}
+/* le contenu du panneau peut alors défiler au-dessus du message : aucun bouton ne reste dessous */
+.toast.bas.on~.domaine .dbody{padding-bottom:9rem}
+/* Écran large, fiche ou pépinière ouverte : le message se centre dans la place qui reste à gauche. */
+@media(min-width:901px){body.panneau .toast{left:calc((100% - 22rem)/2);max-width:calc(100% - 23.5rem)}}
+/* Sans 3D, la place à gauche est vide : le message s'y pose, à côté de la pépinière ou du domaine. */
+@media(min-width:900px){body.flat .toast{left:.625rem;transform:none;max-width:calc(100% - 22.5rem)}body.flat.dom-ouvert .toast{max-width:calc(max(19.5rem,100% - 46rem) - 2rem)}}
+/* Point de l'arbre : un savoir est à acquérir. Doré et sans nombre, il ne se lit pas comme un message non lu. */
+#humusTab{min-width:.75rem;width:.75rem;height:.75rem;padding:0;background:var(--gold);box-shadow:0 0 0 2px #1f3326}
+.tab[aria-current=page] #humusTab{background:#1f3326;box-shadow:none}
+/* Cibles d'au moins 44 px : la barre du bas prend toute la largeur sur les petits téléphones. */
+@media(max-width:400px){.dock{left:.125rem;right:.125rem;max-width:none;padding:2px 1px;gap:0}.dock>div{gap:0}}

@@ -4,9 +4,11 @@
 
 const D = window.SYLVE, $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fr = (n, d) => n.toLocaleString('fr-FR', { maximumFractionDigits: d || 0, minimumFractionDigits: d || 0 });
+// l'espace des milliers : insécable et de largeur normale (la fine, U+202F, manque à la police et disparaissait à l'écran)
+const fr = (n, d) => n.toLocaleString('fr-FR', { maximumFractionDigits: d || 0, minimumFractionDigits: d || 0 }).replace(/\u202f/g, '\u00a0');
 const num = n => n < 10 && n % 1 ? fr(n, 1) : big(n);
 const big = n => n >= 1e9 ? fr(n / 1e9, 2) + ' Md' : n >= 1e6 ? fr(n / 1e6, 2) + ' M' : n >= 1e4 ? fr(n / 1e3, 1) + ' k' : fr(Math.floor(n));
+const petitEcran = () => innerWidth <= 700 || innerHeight <= 480; // téléphone, droit ou couché : les panneaux prennent la place de la parcelle
 const RMq = matchMedia('(prefers-reduced-motion: reduce)');
 // Jetons de mouvement, en millisecondes : les mêmes durées que --t-1 à --t-5 dans css/interface.css (pas : la cadence de l'horloge du jeu).
 const MOUV = { t1: 120, t2: 200, t3: 320, t4: 500, t5: 900, pas: 250 };

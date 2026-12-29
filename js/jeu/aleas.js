@@ -82,12 +82,14 @@ function usureBascule(b) {
   return k ? { vegetation: k, sol: k * 2 / 3, eau: k * 2 / 3 } : null;
 }
 // État écologique d'un milieu (domaine actif seulement) : rien au-dessus de 50 (« bon » et « moyen » ne se voient pas), puis de plus en plus jusqu'à 0.
-// Par douzièmes, pour n'envoyer un changement que lorsqu'il se voit. L'eau verdit avec la charge en phosphore et se trouble avec la mare.
+// Par douzièmes, pour n'envoyer un changement que lorsqu'il se voit. L'eau verdit avec la charge en phosphore ; la mare se trouble tant que la situation « algues » est ouverte.
 const usureNote = x => Math.round(Math.max(0, Math.min(1, (50 - x) / 50)) * 12) / 12, USURE_EAUX = ['mare', 'ripisylve', 'tourbiere', 'marais'];
 function usureDomaine(b) {
   const D = G.agr.accueil ? G.agr.dom : null, x = D && D.dort < 2 ? D.mil[b] : null; if (!x) return null;
   const e = { sol: usureNote(x.sol), vegetation: usureNote(x.aux) }, vert = USURE_EAUX.includes(b) ? usureNote(100 - x.ph) : 0;
-  if (vert) e.eau = { vert, trouble: b === 'mare' && D.tr ? .5 : 0 };
+  if (vert) e.eau = { vert, trouble: 0 };
+  // La mare reste trouble à l'œil tant que le jeu dit que l'eau n'est pas claire (situation « algues » ouverte), même quand la charge est redescendue sous 50.
+  if (b === 'mare' && (D.tr || D.si.algues)) e.eau = { vert: Math.max(vert, D.tr ? .5 : .25), trouble: D.tr ? .5 : .25 };
   return e;
 }
 const USURE_SOURCES = [usureBascule, usureDomaine];

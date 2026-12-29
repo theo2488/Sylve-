@@ -63,7 +63,7 @@ function fautes() {
       const s0 = await pg.evaluate(() => rates().S + '/' + humusGain() + '/' + saison().id); await clic('#domBtn'); await clic('accueillir');
       verifie(await pg.evaluate(() => rates().S + '/' + humusGain() + '/' + saison().id) === s0 && await pg.evaluate(() => G.agr.accueil === 1 && /an 1/.test($('saisonN').textContent)), 'l’accueil change la sève, l’Humus ou la saison'); await ecran('suivi_premiers_pas'); dit('proposition refusée puis acceptée, sève et Humus inchangés');
       // --- réglage : l'aperçu d'abord, rien n'est appliqué avant la confirmation
-      await clic('guide-va'); await ecran('territoires');
+      await clic('suite'); verifie(await pg.evaluate(() => domUi.tab === 'terres' && domUi.b === 'friche' && !!document.querySelector('#domaine .dmeth')), 'la prochaine étape ne mène pas au choix pour la friche'); await ecran('territoires');
       await choisir('friche', 'friche-trad', 1); verifie((await terre('friche')).cr === 0 && await pg.locator('#domAp table').count(), 'le réglage s’applique avant la confirmation, ou l’aperçu manque'); await ecran('apercu');
       if (tel) await pg.evaluate(() => $('domAp').scrollIntoView()), await ecran('apercu_entier');
       verifie(await pg.evaluate(() => domUiEl.contains(document.activeElement) && document.activeElement.dataset.f === 'crans:plus'), 'le focus se perd en réglant les crans');
@@ -72,10 +72,10 @@ function fautes() {
       await choisir('prairie', 'prairie-int', 0); await clic('appliquer'); await choisir('mare', 'mare-trad', 0); await clic('appliquer');
       verifie(await pg.evaluate(() => DOMX.terres.every(b => G.agr.dom.terres[b].cr === 1)), 'les trois territoires ne sont pas réglés'); dit('trois territoires réglés, avec aperçu et confirmation');
       // --- les causes s'ouvrent, et le focus tient quand le panneau se redessine
-      await aller('friche'); await clic('cause:friche.etat'); verifie(await pg.locator('#domaine .dcauses li').count() >= 4, 'les causes ne s’ouvrent pas');
+      await aller('friche'); await clic('pli:jauges'); await clic('cause:friche.etat'); verifie(await pg.locator('#domaine .dcauses li').count() >= 4, 'les causes ne s’ouvrent pas');
       verifie(await pg.evaluate(() => { document.querySelector('#domaine [data-f="cause:friche.etat"]').focus(); domUi.html = ''; domUiDessine(); return document.activeElement.dataset.f; }) === 'cause:friche.etat', 'le focus se perd quand le panneau se redessine'); await ecran('territoire_causes');
       if (tel) { // mode suivi : six grandeurs chiffrées au plus en même temps
-        for (const c of ['suivi', 'hameau']) { await clic('tab:' + c); const k = await pg.evaluate(() => { const B = $('domB').getBoundingClientRect(); return [...$('domB').querySelectorAll('.dn')].filter(e => { const r = e.getBoundingClientRect(); return r.height && r.top < B.bottom && r.bottom > B.top; }).length; }); verifie(k <= 6, `mode suivi, ${c} : ${k} grandeurs à la fois`); }
+        for (const c of ['suivi', 'hameau']) { await clic('tab:' + c); const k = await pg.evaluate(() => { const B = $('domB').getBoundingClientRect(); return [...$('domB').querySelectorAll('.dn')].filter(e => { if (e.closest('details:not([open])') && !e.closest('summary')) return false; const r = e.getBoundingClientRect(); return r.height && r.top < B.bottom && r.bottom > B.top; }).length; }); verifie(k <= 6, `mode suivi, ${c} : ${k} grandeurs à la fois`); }
       }
       // --- trois années, puis le niveau suivant ; les gestes 3D partent après l'envoi du nouvel état
       await pg.evaluate(() => { window.appels = []; SylveScene.pratique = (b, e) => { appels.push(['pratique', b, e && e.saison]); return true; }; SylveScene.geste = (b, g) => { appels.push(['geste', b, g]); return true; }; }); await annees(3);
@@ -100,7 +100,7 @@ function fautes() {
       await clic('rep:algues:curer'); await clic('appliquer'); verifie(await pg.evaluate(() => G.agr.dom.si.algues.ap) === 'curer', 'le curage n’est pas retenu'); dit(`${si.a.length} milieu(x) à surveiller annoncé(s), situation « algues » : deux réponses appliquées`);
       // --- bilans, et ce que dit le Renouveau
       await clic('tab:bilans'); if (tel) await clic('pli:notes'); await ecran('bilans'); await pg.evaluate(() => { domUi.plis.annees = true; domUi.plis['note:mare'] = true; domUi.html = ''; domUiDessine(); }); await clic('cause:fertilite'); await ecran('bilans_ouverts');
-      const re = await pg.evaluate(() => { setView('arbre'); drawRenew(); const t = $('renewNotesT').textContent, o = domUiOuvert(); setView('parcelle'); return [t, o, domNotes().filter(x => x.ouvert).every(x => x.memoireApres == null || t.includes('→ ' + fr(x.memoireApres)))]; }); verifie(/noté bas/.test(re[0]) && !re[1] && re[2], 'notes au Renouveau : ' + re[0]);
+      const re = await pg.evaluate(() => { setView('arbre'); drawRenew(); const t = $('renewNotesT').textContent, o = domUiOuvert(); setView('parcelle'); return [t, o, domNotes().filter(x => x.ouvert).every(x => t.includes(x.nom + ', ' + domUiHeritage(x.memoireApres)))]; }); verifie(/noté bas/.test(re[0]) && !re[1] && re[2], 'notes au Renouveau : ' + re[0]);
       // --- absence de dix heures
       await pg.evaluate(() => { saveLocal(); const s = JSON.parse(localStorage.getItem('sylve-save-v1')); s.t -= 36e6; noSave = true; localStorage.setItem('sylve-save-v1', JSON.stringify(s)); }); await pg.reload(); await pret(); await pg.waitForFunction(() => domUi.absence); await clic('#domBtn');
       verifie(await pg.locator('#domaine .dabs li').count() >= 2, 'le bilan d’absence manque'); await ecran('absence'); await clic('absence'); verifie(!await pg.locator('#domaine .dabs').count(), 'le bilan d’absence reste'); dit('bilans lus, absence de deux années racontée');

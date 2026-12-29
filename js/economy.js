@@ -153,7 +153,7 @@
   // Modes de difficulté : Paisible sans ravageurs ni Basculement ; Exigeant ajoute la mort de plantes.
   const MODES = {
     paisible: { nom: 'Paisible', pest: false, tip: false, death: false, d: 'Ni ravageurs ni Basculement : on plante à son rythme.' },
-    equilibre: { nom: 'Équilibré', pest: true, tip: true, death: false, d: 'Les ravageurs et le Basculement sanctionnent une parcelle trop uniforme.' },
+    equilibre: { nom: 'Équilibré', pest: true, tip: true, death: false, d: 'Les ravageurs et le Basculement touchent une parcelle trop uniforme.' },
     exigeant: { nom: 'Exigeant', pest: true, tip: true, death: true, d: 'En plus, une pullulation fait mourir un plant acheté par minute.' }
   };
   // Basculement : une espèce au-delà de 80 % du couvert de son milieu pendant 60 min de jeu actif (jamais hors ligne),
@@ -430,7 +430,7 @@
     etats: [75, 50, 25],                                 // bon, moyen, médiocre, puis mauvais
     seve: [[0, .8], [25, 1], [50, 1.15], [75, 1.35], [100, 1.5]], // facteur de sève d'un milieu selon son état
     fertilite: { niveau: .15, etat: [[25, 0], [50, .3], [75, .7], [100, 1]] },
-    situations: { depart: 15, hausse: 8, grave: 12, baisse: 10, paisible: 49, algues: 50, greniers: .6, demi: 75 }, // points par saison
+    situations: { depart: 15, hausse: 8, grave: 12, baisse: 10, paisible: 49, algues: 50, claire: 45, greniers: .6, demi: 75 }, // points par saison ; claire : charge sous laquelle les algues reculent quand l'eau ne s'est pas troublée
     bilans: 4                                            // bilans d'année gardés
   };
   const DOM_K = ['az', 'ph', 'te'], DOM_J = ['sol', 'aux', 'eau'], DOM_B = Object.keys(CARTE.arpents), DOM_O = carteOrdre();
@@ -531,6 +531,17 @@
   // Charge vers laquelle un milieu se dirige, d'après le flux d'une saison : flux égal à la tolérance, charge de 50.
   const domCible = (D, b, k, q, rang, mode) => { const t = DOMAINE.tolere[b][k] * (DOMAINE.tolereMode[mode] || 1) * (.5 + D.mil[b].eau / 100) * (rang === 1 ? DOMAINE.eteDilue : 1); return q > 0 ? 100 * q / (q + t) : 0; };
   const domFluxTotal = (X, b, k) => X.fin[b][k] + (X.own[b] ? X.own[b][k] : 0) + (k === 1 ? DOMAINE.accroche * X.fin[b][2] + X.rel[b] : 0);
+  // Ce que la mare reçoit au réglage présent, dit en charge : le plus haut point du cycle des quatre saisons une fois la charge stabilisée (0 à 100).
+  // arrive : sans la vase, donc ce que les territoires envoient ; total : avec ce que la vase relâche. Au-dessus de DOMAINE.situations.algues, la mare reçoit trop.
+  function domRecoit(D, C, T) {
+    const v = [], w = [], c = DOM_CO.mare.ph, n = DOM_SAISON, mu = 1 - Math.pow(1 - c[0], n), md = 1 - Math.pow(1 - c[1], n);
+    for (let r = 0; r < 4; r++) { const X = domFlux(D, C, T, r, false), q = domFluxTotal(X, 'mare', 1); v.push(domCible(D, 'mare', 1, q - X.rel.mare, r, C.mode)); w.push(domCible(D, 'mare', 1, q, r, C.mode)); }
+    const haut = L => { let y = Math.max(...L), m = y; for (let i = 0; i < 32; i++) { if (i % 4 === 0) m = 0; y += (L[i % 4] - y) * (L[i % 4] > y ? mu : md); m = Math.max(m, y); } return m; };
+    return { arrive: haut(v), total: haut(w) };
+  }
+  // Où en sont les algues : null sans la situation ; 'charge' tant que les territoires envoient trop, 'guerison' quand la mare reçoit moins mais que l'eau n'est pas
+  // encore claire. La situation se ferme dès que l'eau est claire (domPas).
+  function domAlgues(A, C) { const D = A.dom; if (!D || !D.si.algues) return null; return domRecoit(D, C, domTravail(D, C, A.h)).arrive > DOMAINE.situations.algues ? 'charge' : 'guerison'; }
   // Cibles des quatre jauges d'un milieu, ligne par ligne (la somme des lignes, bornée, est la cible).
   function domCibles(A, C, b, T) {
     const D = A.dom, s = domSocle(A.mem, b, C.mode), t = domTerre(D, b, C), m = t && DOMAINE.methodes[t.met], cre = T.cre[b] || 0, ja = T.ja[b] || 0, J = DOMAINE.jachere;
@@ -617,11 +628,14 @@
       if (!G) {
         if (!D.si.algues && ph > S.algues) { D.si.algues = { p: S.depart, ap: 'rien' }; E.push({ t: 'situation', id: 'algues', palier: 0, ouvre: true, h }); }
         for (const id in D.si) {
-          const s = D.si[id], q = Math.floor(s.p / 25), cause = id === 'algues' ? ph > S.algues || !!D.tr : couv < .9;
-          s.p = domAr(domCl(s.p + dt * (cause ? (id === 'algues' && ph > 75 ? S.grave : S.hausse) : -S.baisse), 0, mode === 'paisible' ? S.paisible : 100));
+          if (id === 'algues' && !D.tr && ph < S.claire) continue; // eau claire : fermée plus bas
+          const s = D.si[id], q = Math.floor(s.p / 25), cause = id === 'algues' ? domRecoit(D, C, T).arrive > S.algues : couv < .9; // algues : la gravité redescend dès que la mare reçoit moins
+          s.p = domAr(domCl(s.p + dt * (cause ? (id === 'algues' && ph > 75 ? S.grave : S.hausse) : -S.baisse), id === 'algues' ? 1 : 0, mode === 'paisible' ? S.paisible : 100));
           if (s.p <= 0) { delete D.si[id]; E.push({ t: 'situation', id, ferme: true, h }); } else if (Math.floor(s.p / 25) !== q && s.p < 100) E.push({ t: 'situation', id, palier: Math.floor(s.p / 25), monte: Math.floor(s.p / 25) > q, h });
         }
       }
+      // eau claire : la situation se ferme aussitôt, même pendant l'absence
+      if (D.si.algues && !D.tr && ph < S.claire) { delete D.si.algues; E.push({ t: 'situation', id: 'algues', ferme: true, h }); }
     }
     // changements de saison (k tombe sur la grille des saisons)
     if (k % DOM_SAISON === 0) {
@@ -723,20 +737,24 @@
   // Prévision « si rien ne change » : pour chaque grandeur, sa valeur dans un an et le prochain changement d'état nommé (seconds du domaine), d'ici « ans » années.
   // Le calcul est celui du jeu, saisons comprises. Un changement ne compte que s'il dépasse le seuil d'un demi-point.
   function domPrevoir(A, C, ans) {
-    const X = domCopie(A), K = Object.assign({}, C, { absent: false }), g0 = domGrandeurs(A, C), R = {}, n = Math.round((ans || 3) * DOM_AN), k0 = Math.floor(A.h / DOMAINE.pas + 1e-9), E = [];
+    const X = domCopie(A), K = Object.assign({}, C, { absent: false }), g0 = domGrandeurs(A, C), R = {}, n = Math.round((ans || 3) * DOM_AN), k0 = Math.floor(A.h / DOMAINE.pas + 1e-9), E = [], D0si = A.dom.si;
     for (const c in g0) R[c] = { v: g0[c], an: null, vers: null, dans: null };
     for (let i = 1; i <= n; i++) {
       domPas(X, K, k0 + i, E, null); X.h = (k0 + i) * DOMAINE.pas; if (i % 4 && i !== DOM_AN) continue;
       const g = domGrandeurs(X, K); for (const c in g) { const r = R[c]; if (i === DOM_AN) r.an = g[c]; if (r.vers != null) continue; const a = domRang(r.v), b = domRang(g[c]); if (b !== a && domRang(b > a ? g[c] + .5 : g[c] - .5) !== a) { r.vers = b; r.dans = X.h - A.h; } }
     }
-    for (const c in R) { const r = R[c]; r.sens = r.an == null || Math.abs(r.an - r.v) <= 3 ? 0 : r.an > r.v ? 1 : -1; } return R;
+    for (const c in R) { const r = R[c]; r.sens = r.an == null || Math.abs(r.an - r.v) <= 3 ? 0 : r.an > r.v ? 1 : -1; }
+    // quand la mare redevient claire (secondes, ou null) : hors de la liste des grandeurs, qui se parcourt
+    const e = D0si.algues && E.find(x => x.t === 'situation' && x.id === 'algues' && x.ferme); return Object.defineProperty(R, 'eau', { value: e ? e.h - A.h : null });
   }
   // Aperçu avant validation : l'action essayée sur une copie, puis les deux avenirs (avec et sans) dans « ans » années.
   function domApercu(A, C, actions, ans) {
-    const K = Object.assign({}, C, { absent: false }), lire = X => { const T = domTravail(X.dom, K, X.h), N = domHameau(X.dom, K, X.h, T); return { vivres: N.total, produits: N.prod, bras: T.bras, demande: Math.max(...T.dem), parSaison: T.dem, cre: T.cre, grenier: X.dom.viv, grandeurs: domGrandeurs(X, K), fertilite: domFertilite(X).total, seve: (domFacteurs(X, K) || {}).seve || null }; };
+    const K = Object.assign({}, C, { absent: false }), lire = X => { const T = domTravail(X.dom, K, X.h), N = domHameau(X.dom, K, X.h, T); return { vivres: N.total, produits: N.prod, bras: T.bras, demande: Math.max(...T.dem), parSaison: T.dem, cre: T.cre, grenier: X.dom.viv, besoins: N.besoins, variete: N.produits, grandeurs: domGrandeurs(X, K), fertilite: domFertilite(X).total, seve: (domFacteurs(X, K) || {}).seve || null }; };
     const avant = domCopie(A), apres = domCopie(A); for (const a of [].concat(actions)) { const r = domAgir(apres, K, a); if (!r.ok) return r; }
     const r = { ok: true, avant: lire(avant), apres: lire(apres) }, d = Math.round((ans || 1) * DOM_AN) * DOMAINE.pas;
-    domAvance(avant, K, A.h, A.h + d); domAvance(apres, K, A.h, A.h + d); avant.h = apres.h = A.h + d; r.avantPlusTard = lire(avant); r.apresPlusTard = lire(apres); return r;
+    // eau : quand la mare redevient claire, en secondes (null : pas dans ce délai ; 0 : aucune algue)
+    const claire = X => { const l = domAvance(X, K, A.h, A.h + d), e = l.find(x => x.t === 'situation' && x.id === 'algues' && x.ferme); return !A.dom.si.algues ? 0 : e ? e.h - A.h : null; };
+    r.eau = { avant: claire(avant), apres: claire(apres) }; avant.h = apres.h = A.h + d; r.avantPlusTard = lire(avant); r.apresPlusTard = lire(apres); return r;
   }
   // D'où vient une charge (k : 'az', 'ph' ou 'te') : parts moyennes sur l'année, au réglage présent. [{ de (milieu ou 'vase'), voie: 'eau', 'air', 'place' ou 'vase', part }], de la plus forte à la plus faible.
   function domCausesCharge(A, C, b, k) {
@@ -910,6 +928,6 @@
     agrHorloge, agrBorne, agrSousPas, agrAbsence, agrTic, agrAnnee, agrAccueil, agrPays,
     CARTE, carteLongueur, carteVoisins, carteAval, carteAmont, carteOrdre, carteAir, carteControle,
     DOMAINE, domNeuf, domRepare, domSocle, domRang, domEtatMilieu, domPire, domTravail, domRendement, domFlux, domCibles, domGardes, domCompte, domHameau, domPiliers, domLisse, domFertilite, domFacteur, domFacteurs,
-    domAvance, domCroissance, domAgir, domGrandeurs, domPrevoir, domApercu, domCausesCharge,
+    domRecoit, domAlgues, domAvance, domCroissance, domAgir, domGrandeurs, domPrevoir, domApercu, domCausesCharge,
     EMERV_K, HV_MILIEUX, LISIERES, FACTEUR_MAX, prodPresents, prodCatalogue, prodSante, production };
 })(typeof window !== 'undefined' ? window : globalThis);

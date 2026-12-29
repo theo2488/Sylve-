@@ -12,7 +12,7 @@ const scripts = ['js', 'tools', 'tests', 'essais'].flatMap(liste).filter(f => f.
 for (const f of scripts) { try { execFileSync(process.execPath, ['--check', path.join(racine, f)], { stdio: 'pipe' }); } catch (e) { ko('Syntaxe : ' + f + '\n' + e.stderr); } }
 
 // 2. chaque fichier appelé par une page existe ; chaque script du jeu est appelé par index.html
-const pages = ['index.html', 'confidentialite.html', 'essais/flore.html', 'essais/effets.html', 'essais/etats.html', 'essais/pratiques.html'];
+const pages = ['index.html', 'confidentialite.html', 'essais/flore.html', 'essais/effets.html', 'essais/etats.html', 'essais/pratiques.html', 'essais/pratiques-eau.html'];
 const appels = p => [...lire(p).matchAll(/(?:src|href)="([^"#?:]+\.(?:js|css|html|woff2))"/g)].map(m => path.posix.join(path.posix.dirname(p), m[1]));
 for (const p of pages) for (const f of appels(p)) if (!fs.existsSync(path.join(racine, f))) ko(p + ' appelle un fichier absent : ' + f);
 const jeu = appels('index.html');

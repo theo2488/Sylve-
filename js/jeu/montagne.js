@@ -26,7 +26,7 @@ function startCine() {
   closeFiche(); toggleList(false); bioPop(false); shopOpen(false); setView('parcelle');
   const go = () => {
     document.body.classList.add('cine'); $('story').classList.add('on');
-    document.querySelectorAll('.hud,.dock,.shop,.where').forEach(el => { el.inert = true; });
+    document.querySelectorAll('.hud,.dock,.shop,.where,.domaine').forEach(el => { el.inert = true; });
     $('stTxt').textContent = STORY[0]; $('stYear').textContent = cineAnnee = "Aujourd'hui";
     // le compteur d'années suit l'horloge de la cinématique, image par image ; le texte n'est réécrit que s'il change
     const annee = t => { const a = yearsAt(t); if (a !== cineAnnee) $('stYear').textContent = cineAnnee = a; };
@@ -37,7 +37,7 @@ function startCine() {
 }
 function endCine() {
   $('stYear').textContent = cineAnnee = "Aujourd'hui";
-  document.querySelectorAll('.hud,.dock,.shop,.where').forEach(el => { el.inert = false; });
+  document.querySelectorAll('.hud,.dock,.shop,.where,.domaine').forEach(el => { el.inert = false; });
   setTimeout(() => { $('story').classList.remove('on'); document.body.classList.remove('cine'); }, 600);
   reveal('montagne');
 }

@@ -29,6 +29,7 @@ async function ouvrir(nav, base, o = {}) {
       return d.token === '12345678' || d.token_hash === JETON ? rep(200, session()) : rep(403, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' });
     }
     if (u.pathname.endsWith('/user')) return rep(200, user);
+    if (u.pathname.includes('/saves')) { if (q.method() !== 'GET') { vus.push({ save: q.postDataJSON() }); return rep(200, null); } return rep(200, o.ligne ? { state: o.ligne } : null); }
     if (u.pathname.includes('/profiles')) return rep(200, { pseudo: 'essai' });
     return rep(200, u.pathname.includes('/rpc/') ? null : []);
   });
@@ -77,6 +78,12 @@ const CAS = {
   'retour par un lien expiré : le jeu le dit et nettoie l’adresse': async (n, b) => {
     const j = await ouvrir(n, b, { suite: '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid' });
     await j.pg.waitForFunction(() => /expiré ou a déjà servi/.test(document.body.textContent)); exige(!(await j.pg.url()).includes('error'), 'adresse non nettoyée'); return j;
+  }
+,
+  'hameau sur le compte, absent de cet appareil : le jeu demande, il n’efface rien': async (n, b) => {
+    let j = await ouvrir(n, b); const ligne = await j.pg.evaluate(uid => { const s = snapshot(); s.uid = uid; s.runs = 1; s.agr = Object.assign({}, s.agr, { accueil: 1, h: 9000 }); return s; }, UID); await j.ctx.close();
+    j = await ouvrir(n, b, { ligne }); await j.pg.evaluate(uid => { G.uid = uid; G.total += 500; }, UID); await demander(j); await saisir(j, '12345678');
+    await j.pg.waitForFunction(() => document.getElementById('choice').open); exige(/hameau de niveau 1/.test(await j.pg.textContent('#chCloud')), 'le hameau n’est pas annoncé'); exige(!j.vus.some(v => v.save), 'la partie en ligne a été remplacée'); return j;
   }
 };
 (async () => {

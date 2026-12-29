@@ -16,7 +16,7 @@ concurrency:
 jobs:
   verifier:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,6 +28,7 @@ jobs:
         run: |
           node tools/parite.js
           node tools/carte.js
+          node tools/domaine.js --controle
       - name: Simulation d'équilibrage
         # --controle : échoue si l'ouverture des premiers milieux sort de sa fourchette (tools/simulate.js, FOURCHETTES)
         run: node tools/simulate.js 12 --controle
@@ -38,6 +39,9 @@ jobs:
           node tests/navigateur.js
           node tests/sauvegarde.js
           node tests/connexion.js
+          node tests/domaine.js
+          node tests/domaine-interface.js
+          node tests/domaine-parcours.js
 
   deployer:
     needs: verifier

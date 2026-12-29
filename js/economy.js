@@ -751,7 +751,7 @@
   function domApercu(A, C, actions, ans) {
     const K = Object.assign({}, C, { absent: false }), lire = X => { const T = domTravail(X.dom, K, X.h), N = domHameau(X.dom, K, X.h, T); return { vivres: N.total, produits: N.prod, bras: T.bras, demande: Math.max(...T.dem), parSaison: T.dem, cre: T.cre, grenier: X.dom.viv, besoins: N.besoins, variete: N.produits, grandeurs: domGrandeurs(X, K), fertilite: domFertilite(X).total, seve: (domFacteurs(X, K) || {}).seve || null }; };
     const avant = domCopie(A), apres = domCopie(A); for (const a of [].concat(actions)) { const r = domAgir(apres, K, a); if (!r.ok) return r; }
-    const r = { ok: true, avant: lire(avant), apres: lire(apres) }, d = Math.round((ans || 1) * DOM_AN) * DOMAINE.pas;
+    const r = { ok: true, avant: lire(avant), apres: lire(apres) }, d = Math.round((ans == null ? 1 : ans) * DOM_AN) * DOMAINE.pas;
     // eau : quand la mare redevient claire, en secondes (null : pas dans ce délai ; 0 : aucune algue)
     const claire = X => { const l = domAvance(X, K, A.h, A.h + d), e = l.find(x => x.t === 'situation' && x.id === 'algues' && x.ferme); return !A.dom.si.algues ? 0 : e ? e.h - A.h : null; };
     r.eau = { avant: claire(avant), apres: claire(apres) }; avant.h = apres.h = A.h + d; r.avantPlusTard = lire(avant); r.apresPlusTard = lire(apres); return r;
@@ -779,7 +779,7 @@
       t.dep = Math.min(nb(x.dep, h || 0, AGR.hMax), h || 0); if (t.ja != null) t.ja = en(x.ja, 0, max - t.cr); if (t.ban != null) t.ban = x.ban === 1 ? 1 : 0; if (t.cp != null) { t.cur = nb(x.cur, 0, AGR.hMax * 2); t.cp = x.cp === 1 ? 1 : 0; }
     }
     for (const b of DOM_B) { const x = ob(ob(d.mil)[b]), m = n.mil[b]; for (const k in m) m[k] = nb(x[k], m[k], k === 'vase' ? 1e4 : 100); }
-    const L = { algues: ['rien', 'amont', 'curer'], greniers: ['rien', 'cueillette', 'emprises'] }; for (const id in ob(d.si)) { const x = d.si[id]; if (L[id] && x && typeof x === 'object' && nb(x.p, 0, 100) > 0) n.si[id] = { p: nb(x.p, 0, 100), ap: L[id].indexOf(x.ap) >= 0 ? x.ap : 'rien' }; }
+    const L = { algues: ['rien', 'amont', 'curer'], greniers: ['rien', 'cueillette', 'emprises'] }; for (const id in ob(d.si)) { const x = d.si[id]; if (Object.prototype.hasOwnProperty.call(L, id) && x && typeof x === 'object' && nb(x.p, 0, 100) > 0) n.si[id] = { p: nb(x.p, 0, 100), ap: L[id].indexOf(x.ap) >= 0 ? x.ap : 'rien' }; }
     const a = ob(d.an); n.an.n = en(a.n, 0, DOM_AN); for (const k of ['so', 're', 'cu']) n.an[k] = nb(a[k], 0, 100 * n.an.n); for (const k of ['va', 'co']) n.an[k] = nb(a[k], 0, n.an.n); for (const k of ['pr', 'pe', 'gr', 'la', 'po']) n.an[k] = nb(a[k], 0, 1e5); n.an.cl = a.cl === 1 ? 1 : 0;
     n.bil = (Array.isArray(d.bil) ? d.bil : []).filter(x => x && typeof x === 'object' && Number.isFinite(x.e)).slice(-DOMAINE.bilans).map(x => { const r = { an: en(x.an, 1, AGR.hMax), ok: x.ok === 1 ? 1 : 0, niv: Math.max(1, en(x.niv, 1, DOMAINE.niveaux)) }; for (const k of ['e', 'so', 'ap', 're', 'cu']) r[k] = nb(x[k], 0, 100); r.co = nb(x.co, 0, 1); for (const k of ['pr', 'pe', 'gr', 'la', 'po']) r[k] = nb(x[k], 0, 1e5); return r; });
     return n;

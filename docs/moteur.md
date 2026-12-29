@@ -36,6 +36,7 @@ Style « naturaliste réaliste », lumière cinématographique claire et dorée.
 | `chantiers.js`, `orogenese.js`, `ambiance.js` | Une mise en scène chacun ; se chargent après `effets.js` et s'y inscrivent |
 | `signes.js` | Pluie, essaim, halo |
 | `agraire.js` | Pratiques agricoles de la friche, de la prairie et de la mare : motif des cultures, objets, bétail, engins (`SylveScene.pratique`, `SylveScene.geste`) |
+| `agraire-bois.js` | Pratiques du bois : bocage, forêt, ripisylve (même façade) ; se charge après `agraire.js` |
 | `scene3.js` | Placement, caméra, sélection, boucle, et la façade `SylveScene` utilisée par le jeu |
 
 Pages d'essai : `essais/flore.html` (présentoir des plantes), `essais/effets.html` (animaux, chantiers, orogenèse) et `essais/etats.html` (états des milieux : un curseur par milieu et par composante, les trois qualités, « moins d'animations », la saison, la visite d'un milieu, les mesures), et `essais/pratiques.html` (pratiques agricoles : méthode, emprise, saison, bétail, aménagements, usure, gestes). Elles ne sont pas mises en ligne.
@@ -227,3 +228,43 @@ SylveScene.geste(milieu, nom)       // -> true si l'animation part ; elle s'arr�
 La première pratique posée fait compiler les variantes du sol, des herbacées et de la composition, puis les matériaux des objets et du bétail : à faire sous l'écran de chargement (`net: true`) quand la partie en porte déjà une. Une variante de plus de `CULT` ou une nouvelle méthode ne coûte rien en triangles.
 
 **Limites** : les animaux sauvages gardent leurs perchoirs de départ (un papillon peut se poser au-dessus d'une fleur rapetissée) ; les objets ne se reflètent pas dans la mare ; les rochers de la friche restent dans les champs. `SylveGfx.debug.agraire()` rend l'état affiché, la part cultivée et le nombre de bêtes.
+
+## Pratiques du bois : bocage, forêt, ripisylve (29 décembre 2026)
+
+Même façade, même contrat, même mémoire que ci-dessus ; le code est dans `agraire-bois.js`. Principe : **la méthode se lit dans la taille des arbres.** Un pied coupé devient un rejet (12 à 35 % de sa taille) ; il n'est ni retiré, ni déplacé, ni reteint, et `counts()` ne change pas.
+
+```js
+SylveScene.pratique(milieu, etat)   // milieu : 'bocage', 'foret', 'ripisylve'
+//   methode : 'bocage-trad|int|agro', 'foret-trad|int|agro', 'ripisylve-trad|int|agro'
+//   emprise : 0 à 1, plafonnée à 0,77 ; saison : 0 à 3, même ordre que SylveScene.saison ; les coupes sont montrées en hiver (3), puis repoussent
+//   betail : accepté et ignoré (la glandée n'est pas modélisée)
+//   amenagements : 'talus' (bocage), 'couloirs' et 'boismort' (forêt), 'seuil' (ripisylve : le seuil est EFFACÉ, ses pierres sont sur la rive)
+SylveScene.geste(milieu, nom)
+//   'coupe' (les trois milieux, toutes méthodes), 'plessage' (bocage-trad), 'plantation' (foret-int, saison autre que l'hiver),
+//   'effacement' (ripisylve, avec l'aménagement 'seuil', même sans méthode : le seuil n'apparaît qu'au début du geste)
+```
+
+| Milieu | Traditionnelle | Intensive | Agroécologique |
+|---|---|---|---|
+| Bocage | têtards au-dessus d'une haie basse et plessée, un sur deux taillé en hiver, fagots, bûches | toute la haie coupée, sol nu, souches, grands tas de plaquettes | tronçons de quatre âges, un seul coupé, petit tas de plaquettes |
+| Forêt | cinq quartiers de taillis d'âges différents, grands arbres réservés cerclés de clair, stères, meule de charbonnier (hiver, printemps) | parterre nu, traces d'engins partout, grumes, puis plants en gaines ; à côté, une plantation plus âgée en rangs | arbres de toutes tailles, petites trouées, quelques troncs au sol |
+| Ripisylve | saules têtards, bottes d'osier dans un bassin (brunes en hiver, claires au printemps) | peupliers en lignes, herbe rase, un rang coupé puis replanté | bande continue en bouquets d'âges mêlés, un bouquet coupé |
+
+- **Ordre des appels** : `pratique` avec la nouvelle saison, puis `geste`. Le geste remet le milieu dans son état d'avant, puis le change derrière l'engin, en 5 à 9 s. Un seul geste du bois à la fois : un nouveau remplace le précédent (`agraire.js`, lui, les met en file). Un geste de chaque module peut jouer en même temps : au jeu de n'en demander qu'un. En qualité 0, le résultat apparaît sans engin.
+- **Sol** : le module complète `G.agraireSol` (greffe du matériau du sol) d'un bloc `AGRBOIS` et de sa propre texture ; `agraire.js` et `terrain.js` ne sont pas modifiés. Il se charge donc après `agraire.js` et avant la création du premier monde. La composition passe en variante `AGRAIRE` dès qu'un des deux modules est actif.
+- **Objets** : un seul maillage pour les trois milieux, refait quand l'un d'eux change (`souder`). **Houppiers** (têtards, plants, peupliers, haie sur talus) : modèles de la flore instanciés, avec leur silhouette d'ombre ; ils lisent l'usure comme les autres arbres.
+- **Emprise** : dans la parcelle, elle gagne depuis le bout dégagé et laisse intacte la part masquée par la montagne. Aucune position monde n'est écrite : tout vient de `G.geo` et `G.ECH` (essayé à 1,4 et à 2).
+- **Oiseaux perchés** : l'arbre qui porte un oiseau garde sa taille, et ses autres perchoirs sont limités aux arbres restés hauts. Un grand arbre isolé peut donc rester dans une coupe.
+- **Essais** : `essais/pratiques-bois.html` ; `SylveGfx.debug.bois()` rend l'état affiché.
+
+**Coût** : jamais appelée ou remise à `null`, rien n'existe et l'image est identique pixel pour pixel. Ajouts nets mesurés pour les trois milieux ensemble (emprise 1, tous les aménagements, neuf milieux, 80 pieds achetés par plante, `G.ECH` = 1,4) :
+
+| Qualité | Au repos, au pire | Pendant un geste, au pire | Changement des trois milieux à la fois (1,5 s) |
+|---|---|---|---|
+| 0 (et WebGL 1) | 3 882 triangles, 3 appels | 3 982 triangles, 5 appels | 4 336 triangles, 3 appels |
+| 1 | 16 720 triangles, 9 appels | 17 360 triangles, 14 appels | 19 510 triangles, 9 appels |
+| 2 | 14 362 triangles, 9 appels | 15 002 triangles, 14 appels | 15 744 triangles, 9 appels |
+
+Le module lui-même ne dessine jamais plus de 9 appels ; les autres viennent des plantes, réparties sur davantage de niveaux de détail quand une coupe dégage la vue. À `G.ECH` = 2, compter environ 1 000 triangles de plus en qualité 1.
+
+**Limites** : vue de loin, une forêt ou une ripisylve agroécologique ressemble beaucoup à un milieu sans pratique ; les anneaux des arbres réservés et les distances aux grands arbres sont calculés à la pose de la pratique, pas à chaque achat ; en visite, une seule rangée de haies (la plus proche) porte les tas et la machine.

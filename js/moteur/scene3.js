@@ -202,20 +202,30 @@
   // PRAT[milieu] : l'état demandé par le jeu, gardé pour tous les mondes, comme l'usure. r.agr n'existe que si un monde en montre une.
   const PRAT = {};
   function agraireDe(r) { if (!r.agr && G.agraire) { try { r.agr = G.agraire(r, { qualite: quality }); } catch (e) { avert('les pratiques agricoles', e); } } return r.agr; }
+  // Bocage, forêt, ripisylve : même contrat, dans agraire-bois.js ; r.agb suit les mêmes règles que r.agr.
+  let boisVu = false; // vrai dès la première pratique du bois : avant, rien n'est appelé
+  const auBois = b => !!G.agraireBois && G.agraireBois.MILIEUX.indexOf(b) >= 0;
+  function boisDe(r) { if (!r.agb && G.agraireBois) { boisVu = true; try { r.agb = G.agraireBois(r, { qualite: quality, flore: floreDe }); } catch (e) { avert('les pratiques du bois', e); } } return r.agb; }
+  function majBois(r, dt) {
+    const a = r.agb, oui = !!a && a.actif(); if (!oui) { rendu.cultures(cultive); if (G.agraireBois) G.agraireBois.eteindre(r); if (a) { r.agb = null; a.liberer(); for (const s of r.liste) s.sale = true; for (const b in r.herbes) r.herbes[b].sale = true; demande(); } return false; }
+    rendu.cultures(true); a.afficher(); const bouge = a.maj(dt, camL), q = a.sales();
+    if (q) for (const b in q) { if (r.herbes[b]) r.herbes[b].sale = true; for (const s of r.liste) if (s.kind === 'plante' && s.bio === b) s.sale = true; }
+    return bouge;
+  }
   function definirPratique(b, etat) {
-    if (!G.agraire || G.agraire.MILIEUX.indexOf(b) < 0) return false;
+    if (!auBois(b)) if (!G.agraire || G.agraire.MILIEUX.indexOf(b) < 0) return false;
     if (etat) PRAT[b] = { methode: etat.methode, emprise: etat.emprise, saison: etat.saison, betail: etat.betail, amenagements: (etat.amenagements || []).slice() }; else delete PRAT[b];
-    for (const k in worlds) { const r = worlds[k]; if ((r.geo.ile || r.mode === b) && (r.agr || etat)) { const a = agraireDe(r); if (a) a.definir(b, PRAT[b] || null, !!(etat && etat.net) || r !== R); } }
+    for (const k in worlds) { const r = worlds[k]; if ((r.geo.ile || r.mode === b) && ((auBois(b) ? r.agb : r.agr) || etat)) { const a = (auBois(b) ? boisDe : agraireDe)(r); if (a) a.definir(b, PRAT[b] || null, !!(etat && etat.net) || r !== R); } }
     demande(6); return true;
   }
-  function semerPratiques(r) { for (const b in PRAT) if (r.geo.ile || r.mode === b) { const a = agraireDe(r); if (a) a.definir(b, PRAT[b], true); } }
+  function semerPratiques(r) { for (const b in PRAT) if (r.geo.ile || r.mode === b) { const a = (auBois(b) ? boisDe : agraireDe)(r); if (a) a.definir(b, PRAT[b], true); } }
   let cultive = false; // variantes « cultures » du sol et de la composition en place
   function culturesDe(F) { if (F.mat.userData && F.mat.userData.cultures) for (const m of [F.mat, F.matHL, F.matGlow]) G.outils.variante(m, 'AGRAIRE', cultive); }
   function majPratiques(r, dt) {
     const a = r.agr, oui = !!a && a.actif();
     if (a && !oui) { a.maj(0); r.agr = null; a.liberer(); for (const s of r.liste) s.sale = true; for (const b in r.herbes) r.herbes[b].sale = true; demande(); }
     if (oui !== cultive) { cultive = oui; r.terrain.cultures(oui); for (const id in FL) culturesDe(FL[id]); if (HB) for (const m of HB.mat) if (m.userData.cultures) G.outils.variante(m, 'AGRAIRE', oui); }
-    rendu.cultures(oui); // sans effet si rien ne change ; la qualité a pu créer la composition entre-temps
+    rendu.cultures(oui || !!r.agb); // sans effet si rien ne change ; la qualité a pu créer la composition entre-temps
     if (!oui) return false;
     a.afficher(); const bouge = a.maj(dt), q = a.sales();
     if (q) for (const b in q) { if (r.herbes[b]) r.herbes[b].sale = true; for (const s of r.liste) if (s.kind === 'plante' && s.bio === b) s.sale = true; }
@@ -510,7 +520,7 @@
       if (ud > 0 && !H.pl) { const pl = H.pl = new Float32Array(H.n); for (let i = 0; i < H.n; i++) pl[i] = plageUs(H.M0[i * 16 + 12], H.M0[i * 16 + 14]); }
       if (vr <= 0 && !ferme) { a0.count = a1.count = 0; H.montre[0] = H.montre[1] = false; continue; }
       const e0 = a0.instanceMatrix.array, e1 = a1.instanceMatrix.array, c0 = a0.instanceColor.array, c1 = a1.instanceColor.array, M0 = H.M0, col = H.col;
-      const AG = r.agr, ag = AG && vr >= 1 ? AG.herbe(b, H) : null, LU = ag && AG.LU; // cultures : touffes reteintes, retaillées et alignées
+      const AG = auBois(b) ? r.agb : r.agr, ag = AG && vr >= 1 ? AG.herbe(b, H) : null, LU = ag && AG.LU; // cultures : touffes reteintes, retaillées et alignées
       let n0 = 0, n1 = 0;
       for (const q of H.carres) {
         const cy = (q.y0 + q.y1) / 2, qx = q.x - cam.x, qy = cy - cam.y, qz = q.z - cam.z, q2 = qx * qx + qy * qy + qz * qz;
@@ -541,7 +551,7 @@
             c[q + 1] = ((c[q + 1] + (moy[1] - c[q + 1]) * un) * k1 + gris * .96) * (1 + j * .5);
             c[q + 2] = ((c[q + 2] + (moy[2] - c[q + 2]) * un) * k1 + gris * .62) * (1 - ol * .34) * (1 - j * .25);
           }
-          if (cu && cultive && hb.mat[0].userData.cultures) c[w * 3 + 2] += 4; // relu par flore.js : moins d'ocre et de neige sur les cultures
+          if (cu && cultive && AG === r.agr && hb.mat[0].userData.cultures) c[w * 3 + 2] += 4; // relu par flore.js : moins d'ocre et de neige sur les cultures
           if (pres) { n0++; reste--; } else n1++;
         }
       }
@@ -559,7 +569,7 @@
     const e0 = a0.instanceMatrix.array, e1 = a1.instanceMatrix.array, e2 = a2.instanceMatrix.array, c0 = a0.instanceColor.array, c1 = a1.instanceColor.array, c2 = a2.instanceColor.array;
     const ep = px && px.instanceMatrix.array, cp = px && px.instanceColor.array, H = s.def.hauteur, ray = Math.max(H * .6, s.def.emprise || .3);
     let n0 = 0, n1 = 0, n2 = 0, np = 0, tr = 1, tg = 1, tb = 1, ub = 0; // tr, tg, tb : teinte de l'usure, multipliée à celle du pied ; ub : palier d'usure rangé dans le bleu
-    const US = r.us[s.bio], uv = US ? US.vq : 0, AG = r.agr && vr >= 1 ? r.agr : null;
+    const US = r.us[s.bio], uv = US ? US.vq : 0, AGR = auBois(s.bio) ? r.agb : r.agr, AG = AGR && vr >= 1 ? AGR : null;
     const [cl0, cl1, clp] = CLAIR[quality], pMin = lig ? 1 : Math.max(H < .12 ? CLAIR_TAPIS[quality] : clp, Math.min(1, CLAIR_MIN / Math.max(1, s.inst.length)));
     // ligneux : le matériau de la flore lit lui-même l'usure (feuillage gris-brun et clairsemé, bois intact) ; le matériau de secours, non : simple teinte
     const pal = lig && s.F.mat.userData ? s.F.mat.userData.usure | 0 : 0;
@@ -580,7 +590,7 @@
         else { tr = (1 - ul * .3) * (1 + j * .55); tg = (1 - ul * .3) * (1 - j * .14); tb = (1 - ul * .3) * (1 - j * .6); ky *= 1 - ul * .24; }
         it.ky = ky; it.ub = ub;
       } else { tr = tg = tb = 1; ub = 0; }
-      it.af = 1; if (AG !== null && AG.pied(s.bio, it)) { const q = AG.PL; it.af = q.k; k *= q.k; ky *= q.k; it.ky = ky; it.kl = k; tr *= q.r; tg *= q.g; tb *= q.b; if (cultive && q.sol && s.F.mat.userData && s.F.mat.userData.cultures) ub = 4; } // plante prise dans une parcelle : plus petite, teintée ; ni retirée ni déplacée
+      it.af = 1; if (AG !== null && AG.pied(s.bio, it, s)) { const q = AG.PL; it.af = q.k; k *= q.k; ky *= q.k; it.ky = ky; it.kl = k; tr *= q.r; tg *= q.g; tb *= q.b; if (cultive && q.sol && s.F.mat.userData && s.F.mat.userData.cultures) ub = 4; } // plante prise dans une parcelle : plus petite, teintée ; ni retirée ni déplacée
       const dx = it.x - cam.x, dy = it.y - cam.y, dz = it.z - cam.z, dd = dx * dx + dy * dy + dz * dz;
       if (pMin < 1 && dd > cl0 * cl0) { // herbacée lointaine : son rang (fixe) décide si elle s'efface
         const pa = 1 - (1 - pMin) * lisse(cl0, cl1, Math.sqrt(dd)), f = clamp((pa - (i * .618034) % 1) / .08 + 1 - (1 - pa) / (1 - pMin) , 0, 1); it.vu = f; if (f <= .02) { it.vu = 0; continue; }
@@ -1015,7 +1025,7 @@
         // géométries propres à ce monde : anneaux, pollen et rayons, pluie, essaim et halo (les matériaux sont laissés : leurs programmes resservent)
         [R.hoverRing, R.selRing, R.ambiance && R.ambiance.objet, R.signes && R.signes.objet].forEach(o => { if (o) o.traverse(m => { if (m.geometry) m.geometry.dispose(); }); });
         for (const b in R.herbes) R.herbes[b].im.forEach(im => im.dispose());
-        if (R.agr) { R.agr.liberer(); R.agr = null; }
+        if (R.agr) { R.agr.liberer(); R.agr = null; } if (R.agb) { R.agb.liberer(); R.agb = null; }
         delete worlds[old];
       }
     }
@@ -1041,7 +1051,7 @@
     rendu.definirQualite(quality); ciel.ombres(R && !R.geo.ile ? 12.5 : 21, 0, 0); ciel.qualite();
     if (quality === 0) for (const k in worlds) worlds[k].eau.sansReflet();
     reglerModeles(); allegerFaune();
-    for (const k in worlds) { const r = worlds[k]; r.terrain.qualite(quality); monterOmbres(r); if (r.agr) r.agr.qualite(quality); for (const s of r.liste) if (s.prox) { if (quality) s.prox.geometry = modeleReflet(s); else { r.grp.remove(s.prox); s.prox.dispose(); s.prox = null; } }
+    for (const k in worlds) { const r = worlds[k]; r.terrain.qualite(quality); monterOmbres(r); if (r.agr) r.agr.qualite(quality); if (r.agb) r.agb.qualite(quality); for (const s of r.liste) if (s.prox) { if (quality) s.prox.geometry = modeleReflet(s); else { r.grp.remove(s.prox); s.prox.dispose(); s.prox = null; } }
       r.lodPos.set(1e9, 0, 0); if (r.ambiance) r.ambiance.objet.visible = quality > 0; }
     scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
     demande(6);
@@ -1128,6 +1138,7 @@
     if (majAvant(r, dt)) actif = true;
     if (majUsure(r, dt)) actif = true;
     if ((r.agr || cultive) && majPratiques(r, dt)) actif = true;
+    if (boisVu && majBois(r, dt)) actif = true;
     if (dev) actif = true;
     // niveaux de détail : réévalués quand la caméra a bougé
     let lod = false;
@@ -1182,7 +1193,7 @@
     const hr = r.hoverRing, sr = r.selRing;
     if (hov && hov.sp && hov.sp.kind === 'plante') {
       r.hk = RM ? 1 : r.hIt === hov.it ? Math.min(1, (r.hk || 0) + dt * 8) : 0; r.hIt = hov.it; if (r.hk < 1) actif = true;
-      const it = hov.it, k = (it.k || it.sc) * (r.agr && it.af || 1) * (1 + .1 * easeOut(r.hk)), m = it.m, e = r.surb.matrix.elements;
+      const it = hov.it, k = (it.k || it.sc) * ((r.agr || r.agb) && it.af || 1) * (1 + .1 * easeOut(r.hk)), m = it.m, e = r.surb.matrix.elements;
       e[0] = m[0] * k; e[1] = m[1] * k; e[2] = m[2] * k; e[4] = m[3] * k; e[5] = m[4] * k; e[6] = m[5] * k; e[8] = m[6] * k; e[9] = m[7] * k; e[10] = m[8] * k; e[12] = it.x; e[13] = it.y; e[14] = it.z;
       r.surb.geometry = hov.sp.F.g[quality === 0 ? 1 : 0]; r.surb.material = hov.sp.F.matHL; r.surb.matrixWorldNeedsUpdate = true; r.surb.visible = true;
       if (Flore.usureSurvol) Flore.usureSurvol.value = usurePied(r, hov.sp, it);
@@ -1275,7 +1286,7 @@
         usure: () => ({ cible: JSON.parse(JSON.stringify(USURE)), monde: JSON.parse(JSON.stringify(R.us)), transition: !!R.usSale }),
         // portée des modèles détaillés, en unités : ligneux proches, herbacées proches (part de leur distance maximale), fonte des ligneux lointains
         portees: () => ({ lig: PORTEE.lig, herbe: PORTEE.herbe, loin: PORTEE.loin * D_LOIN[quality], fonte: Flore.fonte ? Flore.fonte.value.toArray() : null }),
-        agraire: () => R.agr ? R.agr.etat() : null,
+        agraire: () => R.agr ? R.agr.etat() : null, bois: () => R.agb ? R.agb.etat() : null,
         cadence: () => ({ pleine, vif: clock.elapsedTime < vifT, besoin }),
         // position à l'écran d'un pied ou d'un animal (essais de survol et de clic)
         ecran(id, i) {
@@ -1356,12 +1367,12 @@
     // etat = { sol, vegetation, eau, net } ; chaque valeur va de 0 (bon) à 1 (mauvais), une valeur absente vaut 0 ; eau = nombre, ou { vert, trouble }.
     // Le moteur garde l'état : il vaut pour la parcelle et pour le milieu visité, maintenant ou plus tard. net : sans transition.
     usure(milieu, etat) { return definirUsure(milieu, etat); },
-    // ---- pratiques agricoles : friche, prairie, mare ----
+    // ---- pratiques agricoles : friche, prairie, mare ; bocage, forêt, ripisylve ----
     // pratique(milieu, etat) : etat = { methode, emprise: 0..1, saison: 0..3, betail: 0..1, amenagements: [ids], net }, ou null pour effacer.
     // Vrai si le milieu peut porter une pratique. Remplace tout l'état ; gardé par le moteur pour la parcelle et le milieu visité (docs/moteur.md).
     pratique(milieu, etat) { return definirPratique(milieu, etat); },
-    // geste(milieu, nom) : 'labour', 'semis', 'moisson' (friche), 'fauche' (prairie), 'curage' (mare) ; s'arrête seul. Vrai si l'animation part.
-    geste(milieu, nom) { const ok = !!R.agr && !oro && R.agr.geste(milieu, nom); if (ok) demande(6); return ok; },
+    // geste(milieu, nom) : 'labour', 'semis', 'moisson' (friche), 'fauche' (prairie), 'curage' (mare), 'coupe' (bocage, foret, ripisylve), 'plessage' (bocage), 'plantation' (foret), 'effacement' (ripisylve) ; s'arrête seul. Vrai si l'animation part.
+    geste(milieu, nom) { const a = auBois(milieu) ? R.agb : R.agr, ok = !!a && !oro && a.geste(milieu, nom); if (ok) demande(6); return ok; },
     // ---- signes du jeu ----
     saison(i, net) { saisonC = i; if (net) u.uSaison.value.set(+(i === 0), +(i === 1), +(i === 2), +(i === 3)); demande(6); },
     pluie(sec) { for (const k in worlds) if (worlds[k].signes) worlds[k].signes.pleuvoir(sec); demande(6); },

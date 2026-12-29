@@ -19,7 +19,7 @@
     const aire = (x1 - x0) * (z1 - z0), dens = K.q === 2 ? 1 : K.q === 1 ? .7 : .35;
     const tire = () => { let x, z, i = 0; do { x = mix(x0, x1, r()); z = mix(z0, z1, r()); } while (!dedans(x, z) && ++i < 30); return [x, z]; };
     // --- pollen et insectes : un seul nuage de points ---
-    const NPo = Math.round(clamp(aire * .65, 60, 460) * dens), NI = Math.round(clamp(aire * .06, 6, 44) * dens), N = NPo + NI;
+    const NPo = Math.round(clamp(aire * .65, 60, 860) * dens), NI = Math.round(clamp(aire * .06, 6, 80) * dens), N = NPo + NI;
     const p = new Float32Array(N * 3), s = new Float32Array(N * 2);
     for (let i = 0; i < N; i++) { const q = tire(), ins = i >= NPo; p[i * 3] = q[0]; p[i * 3 + 1] = sol(q[0], q[1]) + (ins ? .5 + r() * 1.6 : .25 + Math.pow(r(), 1.7) * 4.2); p[i * 3 + 2] = q[1]; s[i * 2] = r(); s[i * 2 + 1] = ins ? 1 : 0; }
     const gp = new T.BufferGeometry(); gp.setAttribute('position', new T.BufferAttribute(p, 3)); gp.setAttribute('aG', new T.BufferAttribute(s, 2));
@@ -55,7 +55,7 @@
     const sd = G.u.uSoleilDir.value, L = [], src = o.sources || [];
     const depuis = (x, y, z, w) => { const len = Math.min(13, (y - sol(x, z) + .2) / Math.max(.2, sd.y)) * (.75 + r() * .25); L.push([x, y, z, len, w, r()]); };
     src.forEach(q => { for (let i = 0; i < (K.q === 0 ? 2 : 5); i++) depuis(q.x + (r() - .5) * 2.4, (q.y || 4) + r() * 1.5, q.z + (r() - .5) * 2.4, .16 + r() * .4); });
-    const NR = src.length ? Math.round(6 * dens) : Math.round(clamp(aire * .03, 5, 20) * dens);
+    const NR = src.length ? Math.round(6 * dens) : Math.round(clamp(aire * .03, 5, 32) * dens);
     for (let i = 0; i < NR; i++) { const q = tire(); depuis(q[0], sol(q[0], q[1]) + 3.4 + r() * 2.6, q[1], .35 + r() * .8); }
     const NL = L.length, gr = new T.InstancedBufferGeometry();
     gr.setAttribute('position', new T.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, -.5, 1, 0, .5, 1, 0], 3)); gr.setIndex([0, 1, 2, 1, 3, 2]);

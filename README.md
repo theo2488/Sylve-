@@ -41,8 +41,9 @@ Sans configuration, la partie est enregistrée sur l'appareil (localStorage) tou
 1. Crée un projet gratuit sur [supabase.com](https://supabase.com).
 2. Dans **SQL Editor**, exécute dans l'ordre les cinq fichiers de `supabase/migrations/` (`001` à `005`), un par un. Ils créent les profils, les sauvegardes, les scores, les règles d'accès, le contrôle des scores et le classement.
 3. Dans **Authentication › URL Configuration**, mets l'adresse de ton site GitHub Pages en *Site URL* et dans les *Redirect URLs*.
-4. (Facultatif) Dans **Authentication › Providers**, active GitHub en suivant les instructions de Supabase.
-5. Dans **Project Settings › API**, copie l'**URL du projet** et la clé **anon public** dans `js/config.js`.
+4. Dans **Authentication › Email Templates**, ajoute le code au texte des deux modèles **Confirm sign up** et **Magic link or OTP** : `<p>Ton code de connexion : <strong>{{ .Token }}</strong></p>`. Le joueur saisit ce code dans le jeu et reste dans le même navigateur. Sans cette ligne, il peut encore coller l'adresse du lien.
+5. (Facultatif) Dans **Authentication › Providers**, active GitHub en suivant les instructions de Supabase. Le bouton n'apparaît dans le jeu que si GitHub est activé.
+6. Dans **Project Settings › API**, copie l'**URL du projet** et la clé **anon public** dans `js/config.js`.
 
 La clé `anon` est faite pour être publique : chaque joueur ne peut lire et écrire que ses propres données, grâce aux règles RLS. Ne mets **jamais** la clé `service_role` dans le dépôt.
 

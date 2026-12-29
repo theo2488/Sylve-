@@ -14,12 +14,30 @@ $('acctBtn').addEventListener('click', () => acctOpen());
 // affichage précédent est ignorée) ; syncEnCours : le bouton « Synchroniser maintenant » attend sa réponse.
 let acctProfil = null, acctTour = 0, syncEnCours = false;
 const pseudoForm = v => `<form id="pseudoForm" class="pseudo"><label for="pseudoIn">Pseudo au classement</label><div><input id="pseudoIn" maxlength="24" minlength="3" required pattern="[\\p{L}\\p{N} _.\\-]{3,24}" value="${esc(v)}" autocomplete="nickname"><button class="go alt" type="submit">Changer</button></div></form>`;
+// Connexion par e-mail, en deux temps : l'adresse, puis le code (ou le lien collé). L'adresse en attente est gardée une heure
+// pour cet onglet seulement : sur téléphone, aller lire ses e-mails peut suffire à recharger la page du jeu.
+// acctProv : fournisseurs activés sur le serveur ; tant qu'on ne le sait pas, aucun bouton n'est proposé.
+const LIEN_KEY = 'sylve-connexion', LIEN_MS = 3600000;
+let acctProv = [], lienMem = null, codeEnCours = false;
+function lienAttente() {
+  let a = lienMem;
+  if (!a) { try { a = JSON.parse(sessionStorage.getItem(LIEN_KEY)); } catch (e) { a = null; } }
+  return a && typeof a.email === 'string' && Date.now() - a.t < LIEN_MS ? a.email : '';
+}
+function lienPose(email) {
+  lienMem = email ? { email, t: Date.now() } : null;
+  try { if (email) sessionStorage.setItem(LIEN_KEY, JSON.stringify(lienMem)); else sessionStorage.removeItem(LIEN_KEY); } catch (e) { /* stockage refusé : gardé en mémoire */ }
+}
+const codeForm = () => `<form id="codeForm"><p class="note">Un e-mail est parti à <b>${esc(lienAttente())}</b>. Saisis le code qu’il contient. Pas de code ? Copie l’adresse du lien (appui long) et colle-la ici.</p>
+    <label for="acctCode">Code ou lien reçu</label><input id="acctCode" type="text" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required><button class="go" type="submit"${codeEnCours ? ' aria-disabled="true"' : ''}>${codeEnCours ? 'Connexion en cours…' : 'Me connecter'}</button></form>
+    <p class="note">Ouvrir le lien connecte le navigateur par défaut de ton appareil, pas forcément celui-ci.</p>
+    <button class="go alt" type="button" data-act="autre">Changer d’adresse ou renvoyer l’e-mail</button>`;
 function renderAcct() {
   const u = cloudOn && Cloud.user(), tour = ++acctTour;
   let h = '<h3>Compte</h3>';
   if (!cloudOn) h += `<p class="note">${!Cloud.enabled ? 'Les comptes ne sont pas disponibles sur cette version.' : cloudVu ? 'Connexion indisponible pour le moment.' : 'Connexion au compte en cours…'} Ta partie est gardée sur cet appareil.</p>`;
-  else if (!u) h += `<form id="acctForm"><label for="acctEmail">Ton adresse e-mail</label><input id="acctEmail" type="email" autocomplete="email" required placeholder="toi@exemple.fr"><button class="go" type="submit">Recevoir un lien de connexion</button></form>
-    <button class="go alt" type="button" data-prov="github">Continuer avec GitHub</button>`;
+  else if (!u) h += lienAttente() ? codeForm() : `<form id="acctForm"><label for="acctEmail">Ton adresse e-mail</label><input id="acctEmail" type="email" autocomplete="email" required placeholder="toi@exemple.fr"><button class="go" type="submit">Recevoir un e-mail de connexion</button></form>
+    ${acctProv.includes('github') ? '<button class="go alt" type="button" data-prov="github">Continuer avec GitHub</button>' : ''}`;
   else {
     const p = acctProfil && acctProfil.id === u.id ? acctProfil : null, n = scoreNote(null);
     h += `<p>Connecté<span id="acctQui">${p ? ' : <b>' + esc(p.pseudo) + '</b>' : ''}</span><br><small>${esc(u.email || '')}</small></p>
@@ -74,9 +92,23 @@ acct.addEventListener('submit', async e => {
     catch (err) { acctMsg = /duplicate|unique|23505/i.test(err.message || '') ? 'Ce pseudo est déjà pris.' : 'Pseudo refusé : 3 à 24 caractères.'; }
     announce(acctMsg); renderAcct(); return;
   }
+  if (e.target.id === 'codeForm') {
+    if (codeEnCours) return;
+    const v = $('acctCode').value;
+    codeEnCours = true; acctMsg = ''; const bt = e.target.querySelector('button'); bt.setAttribute('aria-disabled', 'true'); bt.textContent = 'Connexion en cours…';
+    let ok = false;
+    try { ok = await Cloud.loginCode(lienAttente(), v); if (!ok) acctMsg = 'Ce n’est ni un code ni un lien de connexion. Copie-le en entier depuis l’e-mail.'; }
+    catch (err) { acctMsg = err && err.status >= 400 && err.status < 500 && err.status !== 429 ? 'Code refusé : il a peut-être expiré ou déjà servi. Demande un nouvel e-mail.' : 'Le compte ne répond pas pour le moment. Réessaie dans un instant.'; }
+    codeEnCours = false;
+    if (ok) { lienPose(''); acctMsg = 'Tu es connecté sur ce navigateur.'; }
+    announce(acctMsg); renderAcct();
+    if (!ok && $('acctCode')) { $('acctCode').value = v; $('acctCode').focus({ preventScroll: true }); }
+    return;
+  }
   const email = $('acctEmail').value.trim(); if (!email) return;
-  try { await Cloud.loginEmail(email); acctMsg = 'Lien envoyé : ouvre ton e-mail pour te connecter.'; } catch (err) { acctMsg = 'Envoi impossible : ' + err.message; }
-  renderAcct();
+  try { await Cloud.loginEmail(email); lienPose(email); acctMsg = ''; announce('E-mail envoyé. Saisis le code reçu.'); }
+  catch (err) { acctMsg = err && err.status === 429 ? 'Trop de demandes à la suite. Attends une minute avant de réessayer.' : 'Envoi impossible pour le moment. Vérifie l’adresse et réessaie.'; console.warn('Sylve : envoi de l’e-mail', err); announce(acctMsg); }
+  renderAcct(); if ($('acctCode')) $('acctCode').focus({ preventScroll: true });
 });
 acct.addEventListener('click', async e => {
   const p = e.target.closest('[data-prov]'), b = e.target.closest('[data-act]');
@@ -92,6 +124,7 @@ acct.addEventListener('click', async e => {
     syncEnCours = false; acctMsg = ok ? 'Partie synchronisée.' : insec('La synchronisation n’a pas abouti : le compte ne répond pas. Ta partie reste enregistrée sur cet appareil.');
     announce(acctMsg); renderAcct(); repose();
   }
+  if (act === 'autre') { lienPose(''); acctMsg = ''; renderAcct(); $('acctEmail').focus({ preventScroll: true }); }
   if (act === 'out') { await Cloud.logout(); G.uid = null; acctMsg = ''; scoreOubli(); renderAcct(); }
   if (act === 'erase') {
     if (!eraseArm) { eraseArm = true; renderAcct(); repose(); setTimeout(() => { eraseArm = false; if (acct.classList.contains('on')) renderAcct(); }, 5000); return; }
@@ -197,6 +230,10 @@ function askChoice(cs, foreign) {
 let compteVu = null;
 async function cloudInit() {
   cloudOn = await Cloud.init(); cloudVu = true;
+  if (cloudOn && !Cloud.user()) {
+    if (Cloud.linkFailed()) { acctMsg = 'Ce lien de connexion a expiré ou a déjà servi. Demande un nouvel e-mail.'; toast('Connexion', acctMsg, 'Compte', () => acctOpen(true)); }
+    Cloud.providers().then(l => { acctProv = l; if (l.length && acct.classList.contains('on') && !Cloud.user() && !acct.contains(document.activeElement)) renderAcct(); });
+  }
   if (acct.classList.contains('on')) renderAcct();
   if (!cloudOn) return;
   compteVu = Cloud.user() ? Cloud.user().id : null;

@@ -37,6 +37,7 @@ jobs:
           npx playwright install --with-deps chromium
           node tests/navigateur.js
           node tests/sauvegarde.js
+          node tests/connexion.js
 
   deployer:
     needs: verifier

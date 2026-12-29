@@ -5,7 +5,9 @@
   const C = window.SYLVE_CONFIG || {};
   const enabled = !!(C.supabaseUrl && C.supabaseAnonKey);
   const SDK = 'vendor/supabase.js'; // copie locale de @supabase/supabase-js 2.49.10 (voir vendor/)
-  let sb = null, user = null;
+  let sb = null, user = null, lienRate = false;
+  // Retour d'un lien d'e-mail déjà utilisé ou expiré : le serveur le dit dans l'adresse. On le retient, puis on nettoie l'adresse.
+  if (enabled && /[#&]error(_code)?=/.test(location.hash)) { lienRate = true; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* rien */ } }
   const subs = [];
 
   const loadScript = src => new Promise((ok, ko) => {
@@ -28,11 +30,39 @@
       } catch (e) { console.warn('Sylve : connexion indisponible', e); return false; }
     },
     user: () => user,
+    linkFailed: () => lienRate,
+    // Fournisseurs externes réellement activés sur le serveur : un bouton vers un fournisseur éteint mène à une page d'erreur.
+    async providers() {
+      try {
+        const r = await fetch(C.supabaseUrl + '/auth/v1/settings', { headers: { apikey: C.supabaseAnonKey } });
+        const ext = r.ok ? (await r.json()).external : null;
+        return ext ? Object.keys(ext).filter(k => ext[k] === true) : [];
+      } catch (e) { return []; }
+    },
     onChange(f) { subs.push(f); },
     // Connexion par lien envoyé par e-mail (pas de mot de passe à gérer).
     async loginEmail(email) {
       const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: back() } });
       if (error) throw error;
+    },
+    // Fin de la connexion sans quitter le jeu : le code reçu par e-mail, ou l'adresse du lien collée telle quelle.
+    // Le lien, lui, ouvre le navigateur par défaut de l'appareil : s'il n'est pas celui du jeu, c'est l'autre qui se retrouve connecté.
+    // Rend faux si le texte n'est ni un code ni un lien ; lève l'erreur du serveur si le code est refusé.
+    async loginCode(email, texte) {
+      let t = String(texte || '').trim();
+      const code = t.replace(/[\s-]/g, '');
+      let q = null;
+      if (/^\d{6,10}$/.test(code)) q = { email, token: code, type: 'email' };
+      else {
+        try { t = decodeURIComponent(t); } catch (e) { /* adresse déjà lisible */ }
+        const m = t.match(/[?&]token(?:_hash)?=([A-Za-z0-9_-]{20,})/), ty = t.match(/[?&]type=(magiclink|signup|email)\b/);
+        if (m) q = { token_hash: m[1], type: ty ? ty[1] : 'email' };
+      }
+      if (!q) return false;
+      const { error } = await sb.auth.verifyOtp(q);
+      if (error) throw error;
+      lienRate = false;
+      return true;
     },
     // Fournisseur externe : 'github' ou 'google' (à activer dans Supabase > Authentication > Providers).
     async loginProvider(provider) {

@@ -38,7 +38,7 @@
       },
       // matière du sol de départ : teinte, terre nue, force des sillons ; w = poids (le bord de la parcelle se fond dans le pays)
       matiere(x, z, b) {
-        const n = fbm2(x * .5 + 9, z * .5 + 2, 3), n3 = fbm2(x * .9 + 31, z * .9 + 12, 3), w = lisse(.15, 1.5, -g.sdBox(x, z) + (n3 - .5) * 1.2);
+        const n = fbm2(x * .5 + 9, z * .5 + 2, 3), n3 = fbm2(x * .9 + 31, z * .9 + 12, 3), w = lisse(.15, 3.4, -g.sdBox(x, z) + (n3 - .5) * 5); // le bord de la terre abîmée est effrangé : la parcelle ne se découpe pas dans le pays
         let c, sol, lab = 0, p = 1;
         if (b === 'prairie') { c = [1.42, 1.2, 1]; sol = 1; lab = .8; }                       // champ labouré
         else if (b === 'mare') { const k = 1 - lisse(1.7, 3.1, g.dPond(x, z) + (n3 - .5) * 2.4); c = mixC([1.35, 1.12, .62], [1.75, 1.6, 1.32], k); sol = .12 + k * .9; }  // creux comblé, terre sèche
@@ -53,7 +53,7 @@
         return { c, sol, lab, w: w * p };
       },
       // herbe rase conservée avant les travaux : part des touffes et teinte
-      herbe: { prairie: [0, 0], mare: [.3, 1.25], bocage: [.42, .95], foret: [.3, .6], ripisylve: [.5, .35], tourbiere: [.1, .9], marais: [.55, .6], montagne: [.7, .12] }
+      herbe: { prairie: [0, .1], mare: [.3, 1.25], bocage: [.42, .95], foret: [.3, .6], ripisylve: [.5, .35], tourbiere: [.1, .9], marais: [.55, .6], montagne: [.7, .12] }
     };
     return A;
   };

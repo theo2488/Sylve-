@@ -67,7 +67,7 @@ Les milieux se rangent selon l'eau, du plus sec au plus salé :
 
 Dans le marais, les plantes suivent la hauteur : salicorne sur la vase basse, obione au bord des chenaux, lilas de mer au-dessus, scirpe côté eau douce.
 
-La parcelle mesure 42 × 31 unités (déc. 2026 ; 30 × 22 avant), soit deux fois plus de surface. Les plantes sont un quart plus grandes pour rester lisibles, mais **leur nombre ne change pas** : il règle la production. La caméra plonge un peu plus et se rapproche, pour que la parcelle occupe l'écran et que le pays reste un décor.
+La parcelle mesure 60 × 44 unités (29 déc. 2026 ; 42 × 31 avant, 30 × 22 au début), soit deux fois plus de surface qu'à l'étape précédente. Tout le plan grandit d'un bloc : agrandir la friche et la prairie plus que les autres aurait changé les arpents, donc les règles. Les champs gagnent autrement : chemin presque inchangé en largeur, haie tenue basse, caméra plus plongeante qui montre la prairie nord derrière elle. **Le nombre de plantes ne change pas** : il règle la production. Elles sont un peu plus grandes et poussent par taches propres à chaque espèce. La montagne grandit aussi en hauteur, et le massif du décor recule d'autant.
 
 C'est un paysage **composé** : une montagne et une tourbière à sphaignes à quelques pas d'une lagune ne se rencontrent guère ainsi. Le jeu rapproche des milieux réels, il ne décrit pas un site.
 
@@ -349,7 +349,7 @@ Trois autres fondations invisibles de la phase agraire. **Rien n'est affiché et
 - Absence : le domaine vit 25 % de la durée, plafonnée à 8 h, soit deux années agricoles au plus (`agrAbsence`, la règle `OFFLINE`). Le savoir « Dormance » n'allonge pas ce temps. Les garde-fous (rien ne franchit un seuil vers le bas, aucune situation n'avance, la mare ne se trouble pas) sont dans `domAvance`, qui reçoit pour cela le drapeau « absent ».
 - Au Renouveau, les trois champs sont conservés tels quels.
 
-**La carte des territoires.** `CARTE`, dans `js/economy.js`, donne pour les neuf milieux la surface en arpents (1 arpent = 10 unités carrées de carte), les quinze frontières avec leur longueur, et le graphe d'écoulement de surface, orienté et sans boucle.
+**La carte des territoires.** `CARTE`, dans `js/economy.js`, donne pour les neuf milieux la surface en arpents (1 arpent = 10 unités carrées de carte ; l'unité de carte suit l'échelle du plan, `G.UNITE` dans `terrain.js`, si bien qu'agrandir toute la parcelle ne change aucune de ces valeurs), les quinze frontières avec leur longueur, et le graphe d'écoulement de surface, orienté et sans boucle.
 
 - Ces valeurs sont mesurées sur la carte du moteur par `node tools/carte.js`, qui charge `js/moteur/noyau.js` et `terrain.js` sans navigateur et **sort en erreur** si une surface s'écarte de plus de 0,15 arpent ou une frontière de plus de 0,6 unité. Après une retouche voulue de la carte : `node tools/carte.js --mesure`, puis recopier.
 - La longueur d'une frontière est sa longueur vraie (comptage dans quatre directions, formule de Cauchy-Crofton, à 5 % près). L'audit de départ comptait les côtés des cellules d'une grille, ce qui allonge de 13 à 33 % selon l'orientation : les parts qui en découlent bougent de 5 points au plus.
@@ -357,17 +357,17 @@ Trois autres fondations invisibles de la phase agraire. **Rien n'est affiché et
 - Chaque sens d'écoulement déclare son fondement, que l'outil revérifie. Il y en a deux, et aucun n'est la pente du terrain à la frontière :
   - « relief » (mot gardé dans les données, `sur: 'relief'`) veut dire **altitude moyenne du milieu** : l'altitude moyenne du milieu d'amont dépasse celle du milieu d'aval, toutes deux mesurées sur toute leur surface ;
   - « eau » : sur le plateau, où l'altitude moyenne ne tranche pas, le milieu d'aval est en moyenne plus avancé vers l'étang.
-- **Arêtes dont la pente locale à la frontière est contraire au sens déclaré** (dénivelé relevé à 1,4 unité de part et d'autre de la frontière, colonne « Dénivelé local » de `node tools/carte.js`). Il y en a cinq sur quinze, pas trois :
+- **Arêtes dont la pente locale à la frontière est contraire au sens déclaré** (dénivelé relevé à 1,4 unité de carte de part et d'autre de la frontière, mesures du 29 décembre 2026 sur la grande parcelle, colonne « Dénivelé local » de `node tools/carte.js`). Il y en a cinq sur quinze, pas trois :
 
   | Arête | Fondée sur | Altitude moyenne (amont, aval) | Dénivelé local | Ce que cela veut dire |
   |---|---|---|---|---|
-  | friche → bocage | eau | −0,14, +0,12 | −0,15 | l'altitude moyenne et la pente locale disent l'inverse : la haie est sur une légère butte |
-  | friche → prairie | eau | −0,14, +0,19 | −0,02 | l'altitude moyenne dit l'inverse ; à la frontière, le terrain est presque plat |
-  | bocage → prairie | eau | +0,12, +0,19 | −0,15 | l'altitude moyenne et la pente locale disent l'inverse |
-  | prairie → ripisylve | altitude moyenne | +0,19, +0,04 | −0,08 | la prairie est plus haute en moyenne, mais la berge remonte à la frontière |
-  | ripisylve → marais | altitude moyenne | +0,04, −0,73 | −0,18 | idem : le marais est bien plus bas en moyenne, la frontière monte localement |
+  | friche → bocage | eau | +0,01, +0,13 | −0,17 | l'altitude moyenne et la pente locale disent l'inverse : la haie est sur une légère butte |
+  | friche → prairie | eau | +0,01, +0,31 | −0,03 | l'altitude moyenne dit l'inverse ; à la frontière, le terrain est presque plat |
+  | bocage → prairie | eau | +0,13, +0,31 | −0,19 | l'altitude moyenne et la pente locale disent l'inverse |
+  | prairie → ripisylve | altitude moyenne | +0,31, +0,29 | −0,17 | la prairie n'est plus haute que de 0,02 en moyenne, et la berge remonte à la frontière : arête à surveiller à la prochaine retouche du relief |
+  | prairie → tourbière | altitude moyenne | +0,31, −0,09 | −0,00 | la tourbière est plus basse en moyenne ; à la frontière, le terrain est plat |
 
-  S'y ajoute le trop-plein de la mare vers la ripisylve, posé par la conception sans frontière commune : la mare est plus basse en moyenne (−0,46) que la ripisylve (+0,04). Ces sens décrivent où va l'eau à l'échelle du pays (vers la rivière, puis l'étang), pas un ruissellement calculé sur le relief. **Les trois arêtes fondées sur l'eau, et d'abord friche → bocage, sont à confirmer par le propriétaire.**
+  S'y ajoute le trop-plein de la mare vers la ripisylve, posé par la conception sans frontière commune : la mare est plus basse en moyenne (−0,55) que la ripisylve (+0,29). Ces sens décrivent où va l'eau à l'échelle du pays (vers la rivière, puis l'étang), pas un ruissellement calculé sur le relief. **Les trois arêtes fondées sur l'eau, et d'abord friche → bocage, sont à confirmer par le propriétaire.**
 - La voie aérienne (`carteAir`) retombe sur les voisins directs de l'émetteur, au prorata des frontières, et pas au-delà.
 - `carteOrdre()` rend les milieux de l'amont vers l'aval ; `carteControle()` liste les incohérences (boucle, frontière sans sens, part au-dessus de 1).
 

@@ -8,13 +8,13 @@
   const u = G.u, RNG = G.outils.RNG, SORTIE = '\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}';
   G.signes = function (emprise) {
     const grp = new T.Group(); grp.name = 'signes';
-    // ----- pluie : 420 traits de deux sommets -----
-    const N = 420, P = new Float32Array(N * 6), K = new Float32Array(N * 4), r = RNG(41);
+    // ----- pluie : des traits de deux sommets, autant par unité de surface quelle que soit la taille du monde -----
+    const haut = 11 * Math.max(1, emprise.hm || 1), N = Math.round(emprise.ile ? 420 * emprise.unite * emprise.unite : 420), P = new Float32Array(N * 6), K = new Float32Array(N * 4), r = RNG(41);
     for (let i = 0; i < N; i++) { const x = (r() * 2 - 1) * emprise.W, z = (r() * 2 - 1) * emprise.DP, g = r(), v = .8 + r() * .5; P.set([x, 0, z, x, 1, z], i * 6); K.set([g, v, g, v], i * 4); }
     const gp = new T.BufferGeometry(); gp.setAttribute('position', new T.BufferAttribute(P, 3)); gp.setAttribute('aG', new T.BufferAttribute(K, 2));
     const pluie = new T.LineSegments(gp, new T.ShaderMaterial({
       transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uA: { value: 0 } },
-      vertexShader: 'attribute vec2 aG; uniform float uT; varying float vA; void main(){ float y = 11. * ( 1. - fract( aG.x + uT * aG.y * 1.5 ) ); vA = position.y; vec3 p = vec3( position.x + ( y + position.y * .5 ) * .07, y + position.y * .5, position.z ); gl_Position = projectionMatrix * modelViewMatrix * vec4( p, 1. ); }',
+      vertexShader: 'attribute vec2 aG; uniform float uT; varying float vA; void main(){ float y = ' + haut.toFixed(1) + ' * ( 1. - fract( aG.x + uT * aG.y * 1.5 ) ); vA = position.y; vec3 p = vec3( position.x + ( y + position.y * .5 ) * .07, y + position.y * .5, position.z ); gl_Position = projectionMatrix * modelViewMatrix * vec4( p, 1. ); }',
       fragmentShader: 'uniform float uA; varying float vA; void main(){ gl_FragColor = vec4( .82, .9, 1., uA * ( .25 + .75 * vA ) );' + SORTIE
     }));
     pluie.frustumCulled = false; pluie.visible = false; pluie.renderOrder = 7; grp.add(pluie);

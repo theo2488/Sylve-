@@ -68,16 +68,16 @@
     0: ['bleVert', 'legume', 'colza', 'semis', 'couvert', 'printemps'], 1: ['bleOr', 'legume', 'couvertB', 'mais', 'printemps', 'bleOr'],
     2: ['chaume', 'legume', 'couvert', 'bleOr', 'couvertB', 'chaume'], 3: ['couvert', 'legume', 'couvertB', 'couvert', 'bleVert', 'couvertB'] };
   function cultureFriche(S, u, v, x, z) {
-    if (S.m === 'trad') { const L = 12, i = Math.min(L - 1, Math.floor(u * L)), f = u * L - i; if (f < .1 || f > .9) return RG.terre; return RG[TRAD[S.s][Math.floor(i / 4)]]; } // lanières étroites, regroupées par sole
+    if (S.m === 'trad') { const L = S.grand ? 18 : 12, i = Math.min(L - 1, Math.floor(u * L)), f = u * L - i; if (f < .1 || f > .9) return RG.terre; return RG[TRAD[S.s][Math.floor(i / L * 3)]]; } // lanières étroites, regroupées par sole
     if (S.m === 'int') return RG[INTE[S.s][S.bloc(x, z, u)]];
-    const i = Math.min(5, Math.floor(u * 6)), f = u * 6 - i; return f > .86 && i < 5 ? RG.lisiere : RG[AGRO[S.s][i]];
+    const n = S.grand ? 9 : 6, i = Math.min(n - 1, Math.floor(u * n)), f = u * n - i; return f > .86 && i < n - 1 ? RG.lisiere : RG[AGRO[S.s][i % 6]];
   }
   function culturePrairie(S, u, v) {
     if (S.m === 'trad') {
       if (S.s < 2) return u > .76 ? RG.regain : S.s ? RG.foinMur : RG.foinJeune; // un quart laissé à la pâture avant la fauche
       return S.s === 2 ? (u < .16 ? RG.foinMur : RG.foinCoupe) : RG.regain;
     }
-    if (S.m === 'int') { const p = Math.floor(u * 10) % 2; if (S.s === 2 && u > .45) return p ? RG.herbeC : RG.herbeB; return p ? RG.herbeA : RG.herbeB; }
+    if (S.m === 'int') { const p = Math.floor(u * (S.grand ? 14 : 10)) % 2; if (S.s === 2 && u > .45) return p ? RG.herbeC : RG.herbeB; return p ? RG.herbeA : RG.herbeB; }
     if (u > .9) return RG.doree; // bande non fauchée
     const i = Math.min(3, Math.floor(u / .9 * 4)), n = (i - S.s + 4) % 4; return RG[['parcRas', 'parcHaut', 'parcHaut', 'parcMoyen'][n]]; // 0 : le troupeau y est ; 3 : il en sort
   }
@@ -238,8 +238,8 @@
     return bete(L);
   }
   const ESPECES = {
-    vache: { faire: vache, cou: { x: .38, y: .6, t: .25 }, bas: 1.12, taille: 1, max: 20, rayon: .62, pas: .3, foulee: 11, robes: ['#8a4022', '#7a3820', '#96502a', '#6b3020', '#4f2c20'] },
-    mouton: { faire: mouton, cou: { x: .24, y: .5, t: -9 }, bas: .95, taille: 1.05, max: 10, rayon: .36, pas: .26, foulee: 15, robes: ['#ffffff'] }
+    vache: { faire: vache, cou: { x: .38, y: .6, t: .25 }, bas: 1.12, taille: 1, max: 32, rayon: .62, pas: .3, foulee: 11, robes: ['#8a4022', '#7a3820', '#96502a', '#6b3020', '#4f2c20'] },
+    mouton: { faire: mouton, cou: { x: .24, y: .5, t: -9 }, bas: .95, taille: 1.05, max: 18, rayon: .36, pas: .26, foulee: 15, robes: ['#ffffff'] }
   };
 
   // ---------- engins : un seul maillage, des pièces mobiles repérées par leur rang (aOs) et des matrices en uniformes ----------
@@ -333,7 +333,7 @@
   // =====================================================================
   // r : le monde de scene3.js ; o : { qualite, grp } ; tout ce qui est créé ici est rendu par liberer()
   G.agraire = function (r, o) {
-    const g = r.geo, ile = g.ile, E = g.ech, W = g.W, DP = g.DP; let Q = o.qualite;
+    const g = r.geo, ile = g.ile, E = g.ech, UN = g.unite, CH = g.chemin, W = g.W, DP = g.DP; let Q = o.qualite;
     const sol = (x, z) => r.terrain.hauteur(x, z);
     materiaux();
     // ----- carte grossière du monde : milieu de chaque maille et distance à son bord -----
@@ -353,7 +353,7 @@
       return lerp(lerp(l(k), l(k + nz), a), lerp(l(k + 1), l(k + nz + 1), a), b);
     };
     // ----- repères de chaque milieu : centres des parcelles (la première est celle où travaille l'engin) -----
-    const CTR = ile ? { friche: [[13.2, 9.6, 1, 0]], prairie: [[-7.4, 12.6, 1.5, 0], [13.5, 1.4, 1.6, .35]] } : { friche: [[0, 0, 1, 0]], prairie: [[0, 0, 1, 0]] };
+    const CTR = ile ? { friche: [[13.2 * UN, 9.6 * UN, 1, 0]], prairie: [[-7.4 * UN, 12.6 * UN, 1.5, 0], [13.5 * UN, 1.4 * UN, 1.6, .35 * UN]] } : { friche: [[0, 0, 1, 0]], prairie: [[0, 0, 1, 0]] };
     const eloigne = (c, x, z) => { const u = (x - c[0]) * NX + (z - c[1]) * NZ, v = (x - c[0]) * DX + (z - c[1]) * DZ, a = Math.abs(u) / c[2], b = Math.abs(v); return Math.pow(a * a * a * a + b * b * b * b, .25) + c[3] * 6; }; // carré aux coins ronds
     const cle = (b, x, z) => { let q = 1e9; for (const c of CTR[b]) q = Math.min(q, eloigne(c, x, z)); return q; };
     const TRI = {}; // distances triées des mailles cultivables : l'emprise y lit son étendue
@@ -375,7 +375,7 @@
       if (!e) return null; const m = String(e.methode || '').split('-'), n01 = v => { v = +v; return v > 0 ? Math.min(1, v) : 0; };
       const am = Array.isArray(e.amenagements) ? e.amenagements : [], em = n01(e.emprise), ok = m[0] === b && METHODES.indexOf(m[1]) >= 0 && em > .01, seul = am.indexOf('bande') >= 0 || (b === 'mare' && am.indexOf('curage') >= 0);
       if (!ok && !seul) return null; // sans méthode, un aménagement se montre seul
-      return { b, m: ok ? m[1] : '', e: ok ? Math.min(1, em / PLEIN) : 1, /* étendue : 1 = tout ce qui est cultivable */ s: ((Math.floor(+e.saison) || 0) % 4 + 4) % 4, bet: n01(e.betail), ban: am.indexOf('bande') >= 0, cur: am.indexOf('curage') >= 0 && b === 'mare' };
+      return { b, m: ok ? m[1] : '', e: ok ? Math.min(1, em / PLEIN) : 1, /* étendue : 1 = tout ce qui est cultivable */ s: ((Math.floor(+e.saison) || 0) % 4 + 4) % 4, bet: n01(e.betail), grand: ile, ban: am.indexOf('bande') >= 0, cur: am.indexOf('curage') >= 0 && b === 'mare' };
     }
     function etendre(S) { // calcule l'étendue cultivée : au plus quatre cinquièmes du milieu
       const b = S.b, m = MIL.indexOf(b); S.clo = CLO; if (b === 'mare') return;
@@ -384,13 +384,15 @@
       let u0 = 1e9, u1 = -1e9, w0 = 1e9, w1 = -1e9; const c = CTR[b][0];
       for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const k = i * nz + j; if (id[k] !== m + 1 || di[k] < .4) continue; const x = -W + i * PAS, z = -DP + j * PAS; if (eloigne(c, x, z) > S.seuil) continue; const u = x * NX + z * NZ, v = x * DX + z * DZ; u0 = Math.min(u0, u); u1 = Math.max(u1, u); w0 = Math.min(w0, v); w1 = Math.max(w1, v); }
       S.u0 = u0; S.u1 = Math.max(u0 + 1, u1); S.w0 = w0; S.w1 = w1;
+      // champs : chaque parcelle du milieu, avec le milieu de sa longueur (v) et son étendue en travers des rangs ; une parcelle non atteinte par l'emprise n'y est pas
+      S.champs = CTR[b].map((c, n) => { if (!n) return { u0: S.u0, u1: S.u1, v: c[0] * DX + c[1] * DZ, c }; let a = 1e9, z = -1e9; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const k = i * nz + j; if (id[k] !== m + 1 || di[k] < .4) continue; const x = -W + i * PAS, y = -DP + j * PAS, e = eloigne(c, x, y); if (e > S.seuil || e > eloigne(CTR[b][0], x, y)) continue; const u = x * NX + y * NZ; a = Math.min(a, u); z = Math.max(z, u); } return z - a > 1.5 ? { u0: a, u1: z, v: c[0] * DX + c[1] * DZ, c } : null; }).filter(Boolean);
       if (b === 'friche') { const PA = g.PATH; S.bloc = ile ? (x, z) => { let i = 0; while (i < PA.length - 2 && z < PA[i + 1][1]) i++; const p = PA[i], q = PA[i + 1]; return x > lerp(p[0], q[0], clamp((z - p[1]) / (q[1] - p[1]), -1, 2)) ? 1 : 0; } : (x, z, u) => u > .56 ? 1 : 0; } // dans la parcelle, le chemin sépare les deux blocs
     }
     const DM = ile ? 3.78 : 5.8, CLO = ile ? 3.7 : 4.2; // mare : bord extérieur de la rive travaillée, place de la clôture (la visite a plus d'espace)
     const Z = { c: 0, m: 0 }; // culture et marge (positive dedans) en un point
     function point(S, x, z) {
       Z.c = 0; Z.m = -1; if (!S) return Z; const b = S.b;
-      if (b === 'mare') { const d = g.dPond(x, z); if (d < 2.2 || d > DM + .1) return Z; Z.c = cultureMare(S, angMare(x, z), d); Z.m = Math.min((d - 2.3) * E, (DM - d) * E, (g.dPath(x, z) - .62) * E, bord(2, x, z) + .3); return Z; }
+      if (b === 'mare') { const d = g.dPond(x, z); if (d < 2.2 || d > DM + .1) return Z; Z.c = cultureMare(S, angMare(x, z), d); Z.m = Math.min((d - 2.3) * E, (DM - d) * E, (g.dPath(x, z) - .62) * CH, bord(2, x, z) + .3); return Z; }
       const m = b === 'friche' ? 0 : 1; Z.m = Math.min(bord(m, x, z) - .22, S.seuil - cle(b, x, z)); if (Z.m < -.5) return Z;
       const u = x * NX + z * NZ, l = S.u1 - S.u0; let k = (u - S.u0) / l; if (k < 0 || k >= 1) k -= Math.floor(k); // la seconde parcelle reprend le même découpage
       Z.c = S.ban && u - S.u0 < 1.7 && k < .5 ? RG.bande : !S.m ? 0 : b === 'friche' ? cultureFriche(S, k, 0, x, z) : culturePrairie(S, k, 0); return Z;
@@ -398,10 +400,10 @@
     // ----- trajet de l'engin : quelques passes parallèles au cœur de la première parcelle -----
     const LARG = 2;
     function trajet(S) {
-      const c = CTR[S.b][0], L = [], dem = 1.4; let t = 0; const c0 = S.b === 'friche' && ile ? [9.6, 11.6] : c;
-      for (let i = 0; i < 8 && L.length < 4; i++) { // en friche, l'engin laisse de côté les soles en herbe ou sous couvert
+      const c = CTR[S.b][0], L = [], dem = 1.4; let t = 0; const c0 = S.b === 'friche' && ile ? [9.6 * UN, 11.6 * UN] : c, NP = ile ? 5 : 4, LP = 5 * UN;
+      for (let i = 0; i < 8 && L.length < NP; i++) { // en friche, l'engin laisse de côté les soles en herbe ou sous couvert
         const off = (i - (S.b === 'friche' && S.m !== 'int' ? 3.5 : 1.5)) * LARG, cx = c0[0] + NX * off, cz = c0[1] + NZ * off; let a = 0, b = 0; if (point(S, cx, cz).m < .1 || (S.b === 'friche' && LC[Z.c] && LC[Z.c].pat)) continue;
-        while (a > -5 && point(S, cx + DX * (a - .3), cz + DZ * (a - .3)).m > .1) a -= .3; while (b < 5 && point(S, cx + DX * (b + .3), cz + DZ * (b + .3)).m > .1) b += .3; if (b - a < 1.5) continue;
+        while (a > -LP && point(S, cx + DX * (a - .3), cz + DZ * (a - .3)).m > .1) a -= .3; while (b < LP && point(S, cx + DX * (b + .3), cz + DZ * (b + .3)).m > .1) b += .3; if (b - a < 1.5) continue;
         const pair = L.length % 2 === 0, p = { off, x: cx, z: cz, a: pair ? a : b, b: pair ? b : a, t0: t }; t += b - a; p.t1 = t; t += dem * 1.6; L.push(p);
       }
       if (!L.length) return null; const fin = L[L.length - 1].t1; L.forEach(p => { p.t0 /= fin; p.t1 /= fin; }); return { L, c: c0, long: fin };
@@ -437,42 +439,42 @@
       const b = S.b, F = FORMES, rn = RNG(907 + MIL.indexOf(b) * 31 + (ile ? 0 : 5)), J = P[b].J, peu = Q === 0;
       const uv = (u, v) => [u * NX + v * DX, u * NZ + v * DZ], ordo = (x, z) => ordre(S, J, x, z);
       // n points tirés dans les cultures voulues, à distance les uns des autres
-      const epars = (n, noms, ecart, f) => { const L = []; for (let t = 0; t < n * 60 && L.length < n; t++) { const p = uv(lerp(S.u0 - (S.u1 - S.u0), S.u1 + (S.u1 - S.u0), rn()), lerp(S.w0 - 12, S.w1 + 12, rn())); if (point(S, p[0], p[1]).m < .55 || noms.indexOf(NOMS[Z.c]) < 0 || L.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < ecart)) continue; L.push(p); f(p[0], p[1], L.length - 1); } };
+      const epars = (n, noms, ecart, f) => { const L = []; for (let t = 0; t < n * 90 && L.length < n; t++) { const p = uv(lerp(S.u0 - (S.u1 - S.u0), S.u1 + (S.u1 - S.u0), rn()), lerp(S.w0 - 12 * UN, S.w1 + 12 * UN, rn())); if (point(S, p[0], p[1]).m < .55 || noms.indexOf(NOMS[Z.c]) < 0 || L.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < ecart)) continue; L.push(p); f(p[0], p[1], L.length - 1); } };
       if (b === 'friche') {
-        const e = .15 + .85 * S.e;
+        const e = (.15 + .85 * S.e) * (ile ? 1.8 : 1); // sur la grande parcelle : davantage de gerbes et de bottes, pas de plus grosses
         if (S.m === 'trad' && S.s === 2) epars(Math.round((peu ? 7 : 12) * e), ['chaume'], 1, (x, z, i) => F.gerbe(D, 'g' + i, x, z, ordo(x, z)));
-        if (S.m === 'trad' && S.s === 3) epars(1, ['jachere'], 2, (x, z) => F.meule(D, 'm', x, z, 0));
+        if (S.m === 'trad' && S.s === 3) epars(ile ? 3 : 1, ['jachere'], 3, (x, z, i) => F.meule(D, 'm' + i, x, z, 0));
         if (S.m === 'int' && S.s === 2) epars(Math.round((peu ? 7 : 11) * e), ['chaume'], 1.5, (x, z, i) => F.botte(D, 'b' + i, x, z, ordo(x, z), i * 1.3));
         if (S.m === 'agro' && S.s === 2) epars(Math.round((peu ? 4 : 6) * e), ['chaume'], 1.5, (x, z, i) => F.botte(D, 'b' + i, x, z, ordo(x, z), i * 1.3));
       } else if (b === 'prairie') {
-        const c = CTR.prairie[0], cu = c[0] * NX + c[1] * NZ, cv = c[0] * DX + c[1] * DZ;
-        const bordure = (u, sens) => { let v = cv; while (Math.abs(v - cv) < 9 && point(S, ...uv(u, v + sens * .25)).m > .12) v += sens * .25; return v; };
+        let cv = S.champs[0].v; // milieu du champ en cours : clôtures et andains se posent champ par champ
+        const bordure = (u, sens) => { let v = cv; while (Math.abs(v - cv) < 9 * UN && point(S, ...uv(u, v + sens * .25)).m > .12) v += sens * .25; return v; };
         // une ligne de piquets dans la parcelle, le long des rangs
         const ligne = (cle, u, pas, h, col, un) => { const a = bordure(u, -1), z = bordure(u, 1); if (point(S, ...uv(u, cv)).m < .1 || z - a < 1) return; const n = Math.max(1, Math.round((z - a) / pas)), L = []; for (let i = 0; i <= n; i++) L.push(uv(u, lerp(a, z, i / n))); F.cloture(D, cle, L, 0, h, col, un); };
-        const lisi = (cle, sens, pas, h, col, un) => { const L = [], n = Math.round((S.u1 - S.u0 - .6) / pas); for (let i = 0; i <= n; i++) { const u = S.u0 + .3 + (S.u1 - S.u0 - .6) * i / n; if (point(S, ...uv(u, cv)).m < .05) { L.push(null); continue; } L.push(uv(u, bordure(u, sens))); } F.cloture(D, cle, L, 0, h, col, un); };
-        if (S.m === 'trad') {
-          lisi('cl', 1, 1.3);
-          if (S.s === 2) for (let i = 0, u = S.u0 + (S.u1 - S.u0) * .2; u < S.u1 - .4; u += 1.15, i++) { if (point(S, ...uv(u, cv)).m < .2) continue; const a = bordure(u, -1) + .3, z = bordure(u, 1) - .5; if (z - a > 1.2) F.andain(D, 'an' + i, ...uv(u, a), ...uv(u, z), ordo(...uv(u, (a + z) / 2))); }
-          if (S.s >= 2) epars(peu ? 2 : 3, ['foinCoupe', 'regain'], 2.4, (x, z, i) => F.meule(D, 'me' + i, x, z, .7));
-        } else if (S.m === 'int') {
+        const lisi = (cle, ch, sens, pas, h, col, un) => { const L = [], n = Math.round((ch.u1 - ch.u0 - .6) / pas); for (let i = 0; i <= n; i++) { const u = ch.u0 + .3 + (ch.u1 - ch.u0 - .6) * i / n; if (point(S, ...uv(u, cv)).m < .05) { L.push(null); continue; } L.push(uv(u, bordure(u, sens))); } F.cloture(D, cle, L, 0, h, col, un); };
+        if (S.m === 'trad') S.champs.forEach((ch, n) => {
+          cv = ch.v; lisi('cl' + n, ch, 1, peu ? 2.6 : 1.7);
+          if (S.s === 2) for (let i = n * 100, u = ch.u0 + (n ? .4 : (S.u1 - S.u0) * .2); u < ch.u1 - .4; u += ile ? 1.7 : 1.15, i++) { if (point(S, ...uv(u, cv)).m < .2) continue; const a = bordure(u, -1) + .3, z = bordure(u, 1) - .5; if (z - a > 1.2) F.andain(D, 'an' + i, ...uv(u, a), ...uv(u, z), ordo(...uv(u, (a + z) / 2))); }
+          if (S.s >= 2 && !n) epars(ile ? peu ? 4 : 7 : peu ? 2 : 3, ['foinCoupe', 'regain'], 2.4, (x, z, i) => F.meule(D, 'me' + i, x, z, .7));
+        }); else if (S.m === 'int') {
           const u = lerp(S.u0, S.u1, ile ? .22 : .2), a = bordure(u, -1); const p = uv(u, a + 1.1); if (S.e > .25 && point(S, p[0], p[1]).m > .2) F.silo(D, p[0], p[1], -ANG + PI / 2);
-          if (S.s >= 1) epars(peu ? 4 : 7, ['herbeA', 'herbeB', 'herbeC'], 1.3, (x, z, i) => { if (Math.hypot(x - p[0], z - p[1]) > 2.4) F.enrubannee(D, 'e' + i, x, z, .5, i * 1.1); });
+          if (S.s >= 1) epars(ile ? peu ? 7 : 13 : peu ? 4 : 7, ['herbeA', 'herbeB', 'herbeC'], 1.3, (x, z, i) => { if (Math.hypot(x - p[0], z - p[1]) > 2.4) F.enrubannee(D, 'e' + i, x, z, .5, i * 1.1); });
         } else if (S.m === 'agro') {
-          const l = S.u1 - S.u0; for (let i = 1; i <= 4; i++) ligne('p' + i, S.u0 + l * .9 * i / 4, peu ? 1.7 : 1.15, .6, C('#d9c49a'), true);
-          lisi('bo', 1, peu ? 1.7 : 1.15, .6, C('#d9c49a'), true);
-          const u = S.u0 + l * .95, col = ['#e9dcc0', '#7fa3b5', '#d9a648', '#e9dcc0', '#8fae7c']; let n = 0; for (let v = cv - 1.6; n < (peu ? 3 : 5) && v < cv + 4; v += .75) { const q = uv(u, v); if (point(S, q[0], q[1]).m > .15) F.ruche(D, 'r' + n, q[0], q[1], .5, C(col[n])), n++; }
+          const l = S.u1 - S.u0, pq = ile ? peu ? 3 : 1.8 : peu ? 1.7 : 1.15; S.champs.forEach((ch, n) => { cv = ch.v; for (let q = -3; q <= 3; q++) for (let i = 1; i <= 4; i++) { const u = S.u0 + l * (q + .9 * i / 4); if (u > ch.u0 + .4 && u < ch.u1 + (n ? -.4 : .01)) ligne('p' + n + ':' + q + ':' + i, u, pq, .6, C('#d9c49a'), true); }
+            lisi('bo' + n, ch, 1, pq, .6, C('#d9c49a'), true); }); cv = S.champs[0].v;
+          const u = S.u0 + l * .95, col = ['#e9dcc0', '#7fa3b5', '#d9a648', '#e9dcc0', '#8fae7c']; let n = 0; for (let v = cv - 1.6; n < (ile ? peu ? 5 : 8 : peu ? 3 : 5) && v < cv + (ile ? 7 : 4); v += .75) { const q = uv(u, v); if (point(S, q[0], q[1]).m > .15) F.ruche(D, 'r' + n, q[0], q[1], .5, C(col[n])), n++; }
         }
       } else {
         const rv = (a, d) => { const t = a * PI + 1.13; return [g.POND.x + Math.cos(t) * d * E * 1.25, g.POND.z + Math.sin(t) * d * E]; }, ax = a => -(a * PI + 1.13);
         if (S.m === 'trad') {
           const p = rv(.02, 2.22); F.thou(D, p[0], p[1], ax(.02) + PI);
-          const n = S.s === 2 ? 4 : 1; for (let i = 0; i < n; i++) { const q = rv(-.12 - (i % 2) * .05, 3.1 + (i > 1 ? .18 : 0)); F.caisse(D, 'c' + i, q[0], q[1], .4 + i * .5, 0); }
-        } else if (S.m === 'int') { [[.05, 1.25], [-.45, 1.1], [.5, 1.15]].slice(0, S.e < .4 ? 1 : S.e < .75 ? 2 : 3).forEach((q, i) => { const w = rv(q[0], q[1]); F.distributeur(D, 'd' + i, w[0], w[1]); }); }
+          const n = S.s === 2 ? 4 : 1; for (let i = 0; i < n; i++) { const q = rv(-.12 - (i % 2) * .05 / UN, 3.1 + (i > 1 ? .18 : 0)); F.caisse(D, 'c' + i, q[0], q[1], .4 + i * .5, 0); }
+        } else if (S.m === 'int') { [[.05, 1.25], [-.45, 1.1], [.5, 1.15], [-.85, 1.2]].slice(0, S.e < .4 ? 1 : S.e < .75 ? 2 : ile ? 4 : 3).forEach((q, i) => { const w = rv(q[0], q[1]); F.distributeur(D, 'd' + i, w[0], w[1]); }); }
         else if (S.m === 'agro') {
-          const L = [], n = peu ? 16 : 26, e = S.e; for (let i = 0; i <= n; i++) { const a = i / n * 2 - 1; if (Math.abs(a - .2) < .085 || Math.abs(a) > .2 + .8 * e) { L.push(null); continue; } const q = rv(a, CLO + .02); L.push(g.dPath(q[0], q[1]) < .55 ? null : q); } F.cloture(D, 'f', L, 0, .74, C('#c9a878'));
+          const L = [], n = ile ? peu ? 20 : 34 : peu ? 16 : 26, e = S.e; for (let i = 0; i <= n; i++) { const a = i / n * 2 - 1; if (Math.abs(a - .2) < .085 || Math.abs(a) > .2 + .8 * e) { L.push(null); continue; } const q = rv(a, CLO + .02); L.push(g.dPath(q[0], q[1]) < .55 ? null : q); } F.cloture(D, 'f', L, 0, .74, C('#c9a878'));
           [.115, .285].forEach((a, i) => F.cloture(D, 'ra' + i, [rv(a, CLO), rv(a, CLO - .5), rv(lerp(a, .2, .15), 2.65)], 0, .7, C('#c9a878')));
         }
-        if (S.cur) for (let i = 0; i < 4; i++) { const a = -.1 - i * .3 * S.e / 4, q = rv(a, 3.28); F.tas(D, 't' + i, q[0], q[1], .62 - (i % 2) * .14, .42 - (i % 2) * .1, C('#5e4836'), i / 5); }
+        if (S.cur) for (let i = 0, nt = ile ? 6 : 4; i < nt; i++) { const a = -.1 - i * .3 * S.e / nt, q = rv(a, 3.28); F.tas(D, 't' + i, q[0], q[1], .62 - (i % 2) * .14, .42 - (i % 2) * .1, C('#5e4836'), i / (nt + 1)); }
       }
     }
     function maillage(b, D) {
@@ -553,17 +555,20 @@
       if (HERD[nom]) return HERD[nom]; const D = ESPECES[nom], gm = D.faire(Q > 0), n = D.max * 2; // deux fois le plafond : un troupeau arrive pendant que l'autre s'en va
       const iA = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4), iR = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3); iA.setUsage(T.DynamicDrawUsage); gm.setAttribute('iA', iA); gm.setAttribute('iR', iR);
       const mt = M['b_' + nom] || (M['b_' + nom] = M.bete(D.cou)), im = new T.InstancedMesh(gm, mt.m, n); im.customDepthMaterial = mt.o; im.instanceMatrix.setUsage(T.DynamicDrawUsage); im.frustumCulled = false; im.castShadow = im.receiveShadow = true; im.layers.enable(2); im.count = 0; im.visible = false; r.grp.add(im);
-      return (HERD[nom] = { nom, D, im, iA, iR, L: [] });
+      const H = HERD[nom] = { nom, D, im, iA, iR, L: [], pres: gm, loin: null }; leger(H); return H;
     }
+    // De loin, tout le troupeau prend le modèle léger (celui de la qualité basse) : c'est ce qui permet d'avoir plus de bêtes pour le même budget.
+    function leger(H) { if (!ile || Q === 0) return; const g2 = H.loin = H.D.faire(false); g2.setAttribute('iA', H.iA); g2.setAttribute('iR', H.iR); }
     const MAXB = { friche: { trad: ['mouton', 9], int: ['mouton', 0], agro: ['mouton', 7] }, prairie: { trad: ['vache', 8], int: ['vache', 14], agro: ['vache', 10] }, mare: { trad: ['vache', 3], int: ['vache', 0], agro: ['vache', 5] } };
+    if (ile) for (const b in MAXB) for (const m in MAXB[b]) MAXB[b][m][1] = Math.round(MAXB[b][m][1] * (b === 'mare' ? 1.2 : Q ? 1.8 : 1.2)); // plus de bêtes sur la grande parcelle
     // une bête peut-elle se tenir ici ? zone : seulement dans les cultures à paître
     function libre(b, x, z, ray, zone, moi) {
-      const m = MIL.indexOf(b); if (g.sdBox(x, z) > -.7 || g.dPath(x, z) * E < .55 * E + ray) return false;
+      const m = MIL.indexOf(b); if (g.sdBox(x, z) > -.7 || g.dPath(x, z) * CH < .62 * CH + ray) return false;
       if (g.pond && g.dPond(x, z) < 2.85) return false; if (g.stream && g.dStream(x, z) < 1.5) return false; if ((ile || b === 'mare') && g.height(x, z) < WATER_Y + .16) return false;
       const p = P[b]; if (b === 'mare' ? g.dPond(x, z) > DM - .16 : bord(m, x, z) < .3) return false;
-      if (zone) { if (point(p.S, x, z).m < .1 && b !== 'mare') return false; if (b === 'mare' ? (p.S.m === 'agro' ? ile ? Math.abs(angMare(x, z) - .2) > .3 : Z.c !== RG.rive && Z.c !== RG.rampe : Z.c !== RG.rive) : !(LC[Z.c] && LC[Z.c].pat)) return false; if (p.S.b === 'prairie' && p.S.m === 'agro' && NOMS[Z.c] !== 'parcRas') return false; }
+      if (zone) { if (point(p.S, x, z).m < .1 && b !== 'mare') return false; if (b === 'mare' ? (p.S.m === 'agro' ? ile ? Math.abs(angMare(x, z) - .2) > .42 : Z.c !== RG.rive && Z.c !== RG.rampe : Z.c !== RG.rive) : !(LC[Z.c] && LC[Z.c].pat)) return false; if (p.S.b === 'prairie' && p.S.m === 'agro' && NOMS[Z.c] !== 'parcRas') return false; }
       const O = p.D ? p.D.obst : null; if (O) for (let i = 0; i < O.length; i += 3) if (Math.hypot(O[i] - x, O[i + 1] - z) < O[i + 2] + ray) return false;
-      for (const s of r.liste) { if (s.kind !== 'plante') continue; const ty = s.def.type; if (ty !== 'arbre' && ty !== 'arbuste') continue; for (const it of s.inst) { const dx = it.x - x, dz = it.z - z, d = ray + (ty === 'arbre' ? .5 : .75); if (dx * dx + dz * dz < d * d) return false; } }
+      for (const s of r.liste) { if (s.kind !== 'plante') continue; const ty = s.def.type; if (ty !== 'arbre' && ty !== 'arbuste') continue; for (const it of s.inst) { const dx = it.x - x, dz = it.z - z, d = ray + (ty === 'arbre' ? .7 : .8); if (dx * dx + dz * dz < d * d) return false; } }
       if (moi) for (const n in HERD) for (const q of HERD[n].L) if (q !== moi && !q.part) { const d = Math.hypot(q.x - x, q.z - z), e = Math.hypot(q.tx - x, q.tz - z); if (d < ray + q.ray || e < ray + q.ray) return false; }
       return true;
     }
@@ -573,14 +578,14 @@
       for (const n in HERD) for (const a of HERD[n].L) if (a.b === b && !a.part && (n !== nom || !but)) a.part = true;
       if (net) for (const n in HERD) HERD[n].L = HERD[n].L.filter(a => a.b !== b || !a.part);
       if (!but) { p.nb = 0; return; }
-      const H = cheptel(nom), D = H.D, rn = RNG(1301 + MIL.indexOf(b) * 77 + (ile ? 0 : 9)); let n = 0;
+      const H = cheptel(nom), D = H.D, rn = RNG(1301 + MIL.indexOf(b) * 77 + (ile ? 0 : 9)), CHA = S.champs || []; let n = 0, champ = CTR[b] && CTR[b][0];
       const trouve = a => { // un point libre dans la zone, tiré du hasard propre au milieu
-        for (let t = 0; t < 700; t++) { let x, z; if (b === 'mare') { const an = rn() * TAU, d = lerp(2.9, DM - .2, rn()) * E; x = g.POND.x + Math.cos(an) * d * 1.25; z = g.POND.z + Math.sin(an) * d; } else { x = lerp(-W, W, rn()); z = lerp(-DP, DP, rn()); } if (t < 500 && b === 'prairie' && ile && eloigne(CTR.prairie[0], x, z) > 7) continue; if (libre(b, x, z, D.rayon, true, a)) { a.tx = x; a.tz = z; return true; } } return false; };
+        for (let t = 0; t < (ile ? 1600 : 700); t++) { let x, z; if (b === 'mare') { const an = rn() * TAU, d = lerp(2.9, DM - .2, rn()) * E; x = g.POND.x + Math.cos(an) * d * 1.25; z = g.POND.z + Math.sin(an) * d; } else { x = lerp(-W, W, rn()); z = lerp(-DP, DP, rn()); } if (t < 1000 && b === 'prairie' && ile && eloigne(champ, x, z) > 7 * UN) continue; if (libre(b, x, z, D.rayon, true, a)) { a.tx = x; a.tz = z; return true; } } return false; };
       for (const a of H.L) if (a.b === b && !a.part) { // celles qui restent : en place si leur herbe est encore à paître, sinon elles y vont, ou s'effacent
         if (n >= but) { a.part = true; continue; } if (libre(b, a.x, a.z, D.rayon, true, a)) { a.tx = a.x; a.tz = a.z; n++; continue; }
         a.part = true; const k = trouve(a); a.part = false; if (!k) { a.part = true; continue; } if (net || !chemin(b, a.x, a.z, a.tx, a.tz, D.rayon, false)) { a.x = a.tx; a.z = a.tz; if (!net) a.k = 0; } else { a.et = 1; a.t = 40; } n++;
       }
-      while (n < but && H.L.length < D.max * 2) { const a = { b, x: 0, z: 0, tx: 1e6, tz: 1e6, cap: rn() * TAU, ray: D.rayon, k: net ? 1 : 0, part: false, et: 0, t: 2 + rn() * 9, te: 1, ph: rn() * 6, am: 0, gr: rn(), rn: RNG(Math.floor(rn() * 1e9)), ta: .92 + rn() * .16, robe: C(D.robes[Math.floor(rn() * D.robes.length)]), py: 0 }; if (!trouve(a)) break; a.x = a.tx; a.z = a.tz; a.te = a.gr < .7 ? 1 : 0; H.L.push(a); n++; }
+      while (n < but && H.L.length < D.max * 2) { const a = { b, x: 0, z: 0, tx: 1e6, tz: 1e6, cap: rn() * TAU, ray: D.rayon, k: net ? 1 : 0, part: false, et: 0, t: 2 + rn() * 9, te: 1, ph: rn() * 6, am: 0, gr: rn(), rn: RNG(Math.floor(rn() * 1e9)), ta: .92 + rn() * .16, robe: C(D.robes[Math.floor(rn() * D.robes.length)]), py: 0 }; if (CHA.length > 1) champ = CHA[n % 5 < 3 ? 0 : 1].c; /* deux bêtes sur cinq dans la prairie nord */ if (!trouve(a)) break; a.x = a.tx; a.z = a.tz; a.te = a.gr < .7 ? 1 : 0; H.L.push(a); n++; }
       if (net) H.L = H.L.filter(a => !a.part);
       p.nb = n; poserTroupe(0, true);
     }
@@ -610,7 +615,7 @@
     function poserTroupe(dt, fixe) {
       nBetes = 0;
       for (const nom in HERD) {
-        const H = HERD[nom], D = H.D, e = H.iA.array; let n = 0, vu = false;
+        const H = HERD[nom], D = H.D, e = H.iA.array, cam = r.lodPos; let n = 0, vu = false, dm = 1e9;
         for (let i = H.L.length - 1; i >= 0; i--) { const a = H.L[i]; if (a.part) { a.k -= dt * 1.6; if (a.k <= 0 || fixe && G.RM) H.L.splice(i, 1); } else if (a.k < 1) a.k = Math.min(1, a.k + dt * 1.6); }
         for (let i = 0; i < H.L.length; i++) {
           const a = H.L[i], geste = P[a.b].geste; if (dt > 0 && !a.part) vivre(a, H, dt);
@@ -620,7 +625,9 @@
           _q.setFromAxisAngle(_y, a.cap); _q2.setFromAxisAngle(_n.set(0, 0, 1), Math.atan2(y1 - y0, .8)); _q.multiply(_q2); _m.compose(_p.set(a.x, (y + (y0 + y1) / 2) / 2, a.z), _q, _s.set(s, s, s)); _m.toArray(H.im.instanceMatrix.array, n * 16);
           const o4 = n * 4, m = a.te > .9 ? Math.sin(a.ph + G.u.uTemps.value * 2.1 + a.gr * 9) * .035 : 0; e[o4] = (a.te + m) * D.bas; e[o4 + 1] = a.ph; e[o4 + 2] = a.am; e[o4 + 3] = a.gr; H.iR.array[n * 3] = a.robe[0]; H.iR.array[n * 3 + 1] = a.robe[1]; H.iR.array[n * 3 + 2] = a.robe[2]; n++;
           if (!r.sph[a.b] || r.sph[a.b].vu) vu = true;
+          const dx = a.x - cam.x, dy = y - cam.y, dz = a.z - cam.z; dm = Math.min(dm, dx * dx + dy * dy + dz * dz);
         }
+        if (H.loin) { const l = H.im.geometry === H.loin; if (l ? dm < 676 : dm > 784) H.im.geometry = l ? H.pres : H.loin; } // 26 et 28 unités
         H.im.count = n; H.im.visible = n > 0 && vu; H.vu = vu; nBetes += n; H.im.instanceMatrix.needsUpdate = H.iA.needsUpdate = H.iR.needsUpdate = true;
       }
     }
@@ -632,12 +639,12 @@
     function geste(b, nom) {
       const p = P[b], d = GESTES[nom]; if (!p || !p.S || !p.ouv || !d || OU[nom] !== b || G.RM || (!p.S.m && nom !== 'curage')) return false; if (d[1] >= 0 && !p.J) return false;
       if (p.geste) finGeste(b); if (p.f < 1) finFront(b);
-      const S = p.S, q = p.geste = { nom, genre: d[0], im: null, axe: null, t: 0, dur: d[1] < 0 ? 8 : clamp(p.J.long / 3.1, 5, 9), p: null, x: 0, z: 0, roule: 0, k: 0, vx: null, vz: 0 };
+      const S = p.S, q = p.geste = { nom, genre: d[0], im: null, axe: null, t: 0, dur: d[1] < 0 ? 8 : clamp(p.J.long / 3.1, 5, ile ? 12 : 9), p: null, x: 0, z: 0, roule: 0, k: 0, vx: null, vz: 0 };
       if (d[1] >= 0) { // on remontre la parcelle telle qu'elle était : elle change derrière l'engin
         const av = Object.assign({}, S, { s: d[1] }); p.S0 = av; peindre(b, av, 0); p.f = 0; p.fondu = 0; p.vit = 0; salir(b);
         if (p.im) { const a = p.im.geometry.attributes.aBase, D0 = new Decor(sol); semer(av, D0); let v = 0; for (let i = 0; i < a.count; i++) if (a.getW(i) < 0 && !D0.cles[p.D.cle[i]]) { a.setW(i, ordre(S, p.J, a.getX(i), a.getZ(i))); v = 1; } if (v) a.needsUpdate = true; }
       } else { const t = 1.13 - .16 * PI * Math.max(.5, S.e), d2 = (ile ? 3.45 : 3.7) * E; q.x = g.POND.x + Math.cos(t) * d2 * 1.25; q.z = g.POND.z + Math.sin(t) * d2; q.cap = Math.atan2(q.z - g.POND.z, g.POND.x - q.x);
-        decaler(b); p.S0 = S; p.f = 0; p.fondu = 1; p.vit = 0; if (p.im) { const B = p.im.geometry.attributes.aBase; let v = 0; for (let i = 0; i < B.count; i++) if (/^t\d/.test(p.D.cle[i])) { B.setW(i, .1 + .2 * +p.D.cle[i].slice(1)); v = 1; } else if (B.getW(i) >= 0) B.setW(i, -1); if (v) B.needsUpdate = true; } } // les tas de vase montent pendant le curage
+        decaler(b); p.S0 = S; p.f = 0; p.fondu = 1; p.vit = 0; if (p.im) { const B = p.im.geometry.attributes.aBase; let v = 0; for (let i = 0; i < B.count; i++) if (/^t\d/.test(p.D.cle[i])) { B.setW(i, .1 + (ile ? .14 : .2) * +p.D.cle[i].slice(1)); v = 1; } else if (B.getW(i) >= 0) B.setW(i, -1); if (v) B.needsUpdate = true; } } // les tas de vase montent pendant le curage
       vol = vol || K.volutes(18, 1.3, .8); if (vol && !vol.pose) { vol.pose = true; r.grp.add(vol.objet); }
       suivant(); return true;
     }
@@ -701,11 +708,11 @@
       // vrai tant qu'un milieu montre une pratique, ou finit d'en effacer une
       actif() { for (const b in P) if (P[b].S || P[b].f < 1 || P[b].veut) return true; for (const n in HERD) if (HERD[n].L.length) return true; return false; },
       afficher() { U.tAgr.value = tex; U.uAgrB.value.set(-W, -DP, 2 * W, 2 * DP); U.uAgrT.value.set(1 / tw, 1 / th); }, // les uniformes servent au monde affiché
-      qualite(q) { const av = Q; Q = q; if ((av === 0) === (q === 0)) return; for (const n in HERD) { const H = HERD[n], v = H.im.geometry, gm = H.D.faire(q > 0); gm.setAttribute('iA', H.iA); gm.setAttribute('iR', H.iR); H.im.geometry = gm; v.dispose(); } for (const b in P) if (P[b].S) appliquer(b, P[b].S, true); },
+      qualite(q) { const av = Q; Q = q; if ((av === 0) === (q === 0)) return; for (const n in HERD) { const H = HERD[n], gm = H.D.faire(q > 0); gm.setAttribute('iA', H.iA); gm.setAttribute('iR', H.iR); H.pres.dispose(); if (H.loin) H.loin.dispose(); H.loin = null; H.im.geometry = H.pres = gm; leger(H); } for (const b in P) if (P[b].S) appliquer(b, P[b].S, true); },
       etat() { const o = { betes: nBetes, milieux: {} }; for (const b in P) { const p = P[b]; o.milieux[b] = { methode: p.S && p.S.m ? b + '-' + p.S.m : null, part: +p.part.toFixed(3), front: p.f, geste: p.geste ? p.geste.nom : null, betail: p.nb || 0, objets: p.im ? p.im.geometry.index.count / 3 : 0 }; } return o; },
       liberer() {
         for (const b in P) { const p = P[b]; if (p.geste && p.geste.im) { objets.remove(p.geste.im); p.geste.im.geometry.dispose(); } p.geste = null; jeter(p.im); jeter(p.vieux); [p.mat, p.mat2, p.prof].forEach(m => { if (m) m.dispose(); }); }
-        for (const n in HERD) { r.grp.remove(HERD[n].im); HERD[n].im.geometry.dispose(); HERD[n].im.dispose(); delete HERD[n]; }
+        for (const n in HERD) { r.grp.remove(HERD[n].im); HERD[n].pres.dispose(); if (HERD[n].loin) HERD[n].loin.dispose(); HERD[n].im.dispose(); delete HERD[n]; }
         if (vol) { r.grp.remove(vol.objet); vol.liberer(); vol = null; } r.grp.remove(objets); tex.dispose(); if (U.tAgr.value === tex) U.tAgr.value = vide;
         for (const b in r.herbes) r.herbes[b].agr = null;
       }

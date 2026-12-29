@@ -13,23 +13,24 @@
   const cordon = (x, z, s) => { const t = long(x, z), c = 74 + 7 * Math.sin(t * .021); return Math.exp(-Math.pow((s - c) / 5.2, 2)) * (1 - Math.exp(-Math.pow((t - T_PASSE) / 7, 2))); };
   const large = (x, z, g) => g.rive(x, z) + (g.ile ? 0 : (-x * .9 - z * .43) * .38 * lisse(4, 40, g.sdBox(x, z)));
   // Le massif dont la montagne de la parcelle est le premier contrefort : il se soulève avec elle.
-  const massif = (x, z, d) => { const b = (a, c, r, h) => h * Math.exp(-((x - a) * (x - a) + (z - c) * (z - c)) / (r * r)), k = b(25, -26, 8, 11) + b(35, -39, 12, 23) + b(39, -18, 10, 13) + b(54, -49, 19, 33) + b(59, -15, 14, 17); return k < .02 ? 0 : k * lisse(0, 6, d) * (.62 + .8 * fbm2(x * .11 + 3, z * .11, 4)); };
+  // Il recule quand la parcelle grandit : son pied reste à la même distance du bord.
+  const massif = (x, z, d, g) => { if (g && g.ile) { x -= g.W - 21; z += g.DP - 15.4; } const b = (a, c, r, h) => h * Math.exp(-((x - a) * (x - a) + (z - c) * (z - c)) / (r * r)), k = b(25, -26, 8, 11) + b(35, -39, 12, 23) + b(39, -18, 10, 13) + b(54, -49, 19, 33) + b(59, -15, 14, 17); return k < .02 ? 0 : k * lisse(0, 6, d) * (.62 + .8 * fbm2(x * .11 + 3, z * .11, 4)); };
   const LAGUNE = {
     massif,
     arbres: 12000,
     relief(x, z, d, g) {
       const s = large(x, z, g), f = fbm2(x * .019 + 5, z * .019 + 9, 3), terre = 1 - lisse(-14, 6, s);
-      return massif(x, z, d) + cordon(x, z, s) * (5.4 + 2.6 * fbm2(x * .09, z * .09, 2)) + terre * lisse(5, 70, d) * (1 + 15 * f) + lisse(58, 165, -s) * (16 + 46 * f) + (fbm2(x * .07, z * .07, 2) - .5) * 1.6 * lisse(3, 18, d) * (1 - lisse(-2, 6, s));
+      return massif(x, z, d, g) + cordon(x, z, s) * (5.4 + 2.6 * fbm2(x * .09, z * .09, 2)) + terre * lisse(5, 70, d) * (1 + 15 * f) + lisse(58, 165, -s) * (16 + 46 * f) + (fbm2(x * .07, z * .07, 2) - .5) * 1.6 * lisse(3, 18, d) * (1 - lisse(-2, 6, s));
     },
     bois(x, z, h, d, g) {
       const s = large(x, z, g); if (s > 2) return s > 60 && h > 1.6 ? .10 : 0; // pins épars sur la dune, rien dans le marais
-      return clamp(lisse(.5, 2.5, massif(x, z, d)) * .5 + lisse(2.4, 7, h + (fbm2(x * .05 + 3, z * .05, 3) - .5) * 8) * 1.05 + (fbm2(x * .06 + 40, z * .06, 3) > .585 ? .55 : 0), 0, 1);
+      return clamp(lisse(.5, 2.5, massif(x, z, d, g)) * .5 + lisse(2.4, 7, h + (fbm2(x * .05 + 3, z * .05, 3) - .5) * 8) * 1.05 + (fbm2(x * .06 + 40, z * .06, 3) > .585 ? .55 : 0), 0, 1);
     },
     especes: (h, s, g, k) => s > 60 ? [0, 1] : k > 1.5 ? [.12, .88] : h > 13 ? [.05, .95] : h > 7 ? [.5, .5] : [.92, .08],
     teinte(x, z, h, g) {
       const s = large(x, z, g), k = fbm2(x * .03 + 8, z * .03, 3), pre = [lerp(1.35, 2.1, k), lerp(2.1, 2.35, k), lerp(.95, 1.0, k)], r = fbm2(x * .13 + 13, z * .13 + 5, 3);
       const mar = r > .56 ? [1.85, 1.3, 1.0] : [1.5, 1.7, 1.2], a = lisse(4.6, 6.6, s), sable = lisse(58, 66, s) * lisse(-.6, .5, h);
-      const roc = lisse(6.5, 11, massif(x, z, g.sdBox(x, z)) + (r - .5) * 6); // la roche garde sa couleur
+      const roc = lisse(6.5, 11, massif(x, z, g.sdBox(x, z), g) + (r - .5) * 6); // la roche garde sa couleur
       return pre.map((v, i) => lerp(lerp(lerp(v, mar[i], a), [3.9, 2.35, 2.9][i], sable), 1, roc));
     }
   };
@@ -70,12 +71,12 @@
     const data = new Uint8Array(TX * TX * 4), pas = 2 * R0 / TX;
     const rnd = RNG(77), arbres = [], occ = {};
     for (let k = 0, n = P.arbres * (q === 0 ? .6 : 1); k < 90000 && arbres.length < n; k++) {
-      const a = rnd() * 6.2832, r = 8 + Math.pow(rnd(), .72) * 205, x = Math.cos(a) * r, z = Math.sin(a) * r, d = sd(x, z); if (d < 2.2) continue;
-      const h = H(x, z); if (P === LAGUNE && P.massif(x, z, d) > 11 + rnd() * 4) continue; // limite des arbres
+      const a = rnd() * 6.2832, r = (geo.ile ? geo.DP : 8) + Math.pow(rnd(), .72) * 205, x = Math.cos(a) * r, z = Math.sin(a) * r, d = sd(x, z); if (d < 2.2) continue;
+      const h = H(x, z); if (P === LAGUNE && P.massif(x, z, d, geo) > 11 + rnd() * 4) continue; // limite des arbres
       const w = P.bois(x, z, h, d, geo); if (rnd() > w) continue;
       if (d < 5 || (d < 15 && x * vue.x + z * vue.z > 4)) continue; // rien de haut entre l'œil et la parcelle
       const cel = Math.round(x / 1.15) + ':' + Math.round(z / 1.15); if (occ[cel]) continue; occ[cel] = 1;
-      arbres.push({ x, y: h, z, e: rnd() < P.especes(h, large(x, z, geo), geo, P.massif ? P.massif(x, z, d) : 0)[0] ? 0 : 1, s: (.75 + rnd() * .6), c: .82 + rnd() * .36, m: rnd() < .5, k: P.massif ? P.massif(x, z, d) : 0 });
+      arbres.push({ x, y: h, z, e: rnd() < P.especes(h, large(x, z, geo), geo, P.massif ? P.massif(x, z, d, geo) : 0)[0] ? 0 : 1, s: (.75 + rnd() * .6), c: .82 + rnd() * .36, m: rnd() < .5, k: P.massif ? P.massif(x, z, d, geo) : 0 });
     }
     const ombre = new Float32Array(TX * TX).fill(1), S = G.u.uSoleilDir.value;
     for (const t of arbres) for (const [av, ray, f] of [[.4, 1.0, .62], [1.6, 1.0, .74]]) { // ombre portée peinte au sol, à l'opposé du soleil
@@ -84,7 +85,7 @@
     }
     for (let j = 0; j < TX; j++) for (let i = 0; i < TX; i++) {
       const x = -R0 + (i + .5) * pas, z = -R0 + (j + .5) * pas, k = (j * TX + i) * 4, d = sd(x, z); const h = H(x, z); if (d < -3) { data.fill(64, k, k + 3); data[k + 3] = clamp((h + 4) / 6, 0, 1) * 255; continue; }
-      const c = P.teinte(x, z, h, geo), b = lisse(-.6, 1.6, d), s = ombre[j * TX + i];
+      const c = P.teinte(x, z, h, geo), b = lisse(-.6, geo.ile ? 6 : 1.6, d), s = ombre[j * TX + i];
       for (let a = 0; a < 3; a++) data[k + a] = clamp(lerp(1, c[a], b) * s * .25, 0, 1) * 255;
       data[k + 3] = clamp((h + 4) / 6, 0, 1) * 255;
     }
@@ -99,15 +100,15 @@
         const an = Math.atan2(p.y, p.x), w = lisse(0, 60, e), dx = lerp(gx / L, Math.cos(an), w), dz = lerp(gz / L, Math.sin(an), w), x = p.x + dx * e, z = p.y + dz * e, h = H(x, z), v = Math.max(.12, e * .03);
         Po.set([x, h - (i === 0 ? .02 : 0), z], k * 3); Uv.set([x * .42, z * .42], k * 2);
         const nx = H(x - v, z) - H(x + v, z), nz = H(x, z - v) - H(x, z + v), nl = Math.hypot(nx, 2 * v, nz); N.set([nx / nl, 2 * v / nl, nz / nl], k * 3);
-        const m = geo.matiere(x, z, h), f = lisse(-.3, 2.2, e), pente = 1 - 2 * v / nl; // la teinte du milieu voisin se fond dans celle du pays
-        Co.set(m.c.map(c => lerp(c, 1, f)), k * 3); So.set([lerp(m.sol, .07 + lisse(.5, .62, fbm2(x * .2, z * .2, 3)) * .3 + (P === LAGUNE ? (1 - lisse(EAU - .1, EAU + .22, h)) * .9 : 0), f), Math.max(m.roche * (1 - f), lisse(.36, .52, pente) * (P.massif ? .55 + .45 * lisse(9, 16, P.massif(x, z, e)) : 1), P.massif ? lisse(11, 20, P.massif(x, z, e) + (fbm2(x * .3, z * .3, 3) - .5) * 9) : 0), Math.max(m.neige * (1 - f), P.massif ? lisse(15, 18, P.massif(x, z, e) + (fbm2(x * .35, z * .35, 3) - .5) * 6) * (1 - lisse(.45, .65, pente) * .6) : 0)], k * 3);
+        const m = geo.matiere(x, z, h), f = lisse(-.3, geo.ile ? 6.5 : 2.2, e), pente = 1 - 2 * v / nl; // la teinte du milieu voisin se fond dans celle du pays
+        Co.set(m.c.map(c => lerp(c, 1, f)), k * 3); So.set([lerp(m.sol, .07 + lisse(.5, .62, fbm2(x * .2, z * .2, 3)) * .3 + (P === LAGUNE ? (1 - lisse(EAU - .1, EAU + .22, h)) * .9 : 0), f), Math.max(m.roche * (1 - f), lisse(.36, .52, pente) * (P.massif ? .55 + .45 * lisse(9, 16, P.massif(x, z, e, geo)) : 1), P.massif ? lisse(11, 20, P.massif(x, z, e, geo) + (fbm2(x * .3, z * .3, 3) - .5) * 9) : 0), Math.max(m.neige * (1 - f), P.massif ? lisse(15, 18, P.massif(x, z, e, geo) + (fbm2(x * .35, z * .35, 3) - .5) * 6) * (1 - lisse(.45, .65, pente) * .6) : 0)], k * 3);
       }
     }
     // index rangé par secteurs (et non par anneaux), deux tours à la suite : on n'en dessine que l'arc visible, d'un seul tenant (voir champ()).
     // Version légère (qualité abaissée en cours de partie) : un secteur sur deux.
     const arcs = pasA => { const I = []; for (let t = 0; t < 2; t++) for (let j = pasA; j <= NA; j += pasA) for (let i = 1; i <= NR; i++) { const a = i * (NA + 1) + j, b = a - pasA, c = a - NA - 1, d = c - pasA; I.push(d, c, b, b, c, a); } return I; };
     const SEC = 16; // secteurs du tri : NA en est un multiple dans toutes les qualités
-    const Ma = new Float32Array(n); if (P.massif) for (let k = 0; k < n; k++) Ma[k] = P.massif(Po[k * 3], Po[k * 3 + 2], sd(Po[k * 3], Po[k * 3 + 2]));
+    const Ma = new Float32Array(n); if (P.massif) for (let k = 0; k < n; k++) Ma[k] = P.massif(Po[k * 3], Po[k * 3 + 2], sd(Po[k * 3], Po[k * 3 + 2]), geo);
     const g = new T.BufferGeometry(); g.setAttribute('aMassif', new T.BufferAttribute(Ma, 1)); g.setAttribute('position', new T.BufferAttribute(Po, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('color', new T.BufferAttribute(Co, 3)); g.setAttribute('uv', new T.BufferAttribute(Uv, 2)); g.setAttribute('aSol', new T.BufferAttribute(So, 3)); g.setIndex(arcs(1));
     const mat = o.materiauSol(G.textures(q), { carte, r: R0, massif: uMassif }); mat.side = T.DoubleSide;
     const sol = new T.Mesh(g, mat); sol.frustumCulled = false; sol.receiveShadow = true; grp.add(sol);
@@ -146,7 +147,7 @@
 
     // ----- herbe haute au bord de la parcelle : la lisière ne se voit pas -----
     const F = window.SylveFlore, hb = F.herbe(1), touffes = [];
-    for (let k = 0; k < 120000 && touffes.length < (q === 0 ? 1800 : 8000); k++) { const x = (rnd() - .5) * (2 * geo.W + 32), z = (rnd() - .5) * (2 * geo.DP + 32), d = sd(x, z); if (d < -.6 || d > 16 || rnd() > Math.exp(-Math.max(0, d) / 3.6)) continue; const h = H(x, z); if (h < EAU + .1 || (geo.rive(x, z) > 5 && rnd() > .35)) continue; touffes.push([x, h, z]); }
+    for (let k = 0; k < 120000 && touffes.length < (q === 0 ? 1800 : geo.ile && q === 2 ? 9000 : 8000); k++) { const x = (rnd() - .5) * (2 * geo.W + 32), z = (rnd() - .5) * (2 * geo.DP + 32), d = sd(x, z); if (d < -.6 || d > 16 || rnd() > Math.exp(-Math.max(0, d) / 3.6)) continue; const h = H(x, z); if (P.massif && P.massif(x, z, d, geo) > .25) continue; /* le massif ne se soulève qu'avec la montagne : une touffe y flotterait avant */ if (h < EAU + .1 || (geo.rive(x, z) > 5 && rnd() > .35)) continue; touffes.push([x, h, z]); }
     const im = new T.InstancedMesh(hb.geometrie, hb.materiau, touffes.length), M = new T.Matrix4(), Qt = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), W = new T.Vector3(), t0 = F.solTeinte('prairie'), col = new T.Color();
     touffes.forEach((p, i) => { const s = (.95 + rnd() * .7) * (1 - .35 * lisse(4, 15, sd(p[0], p[2]))); M.compose(V.set(p[0], p[1], p[2]), Qt.setFromEuler(E.set(0, rnd() * 6.28, 0)), W.set(s, s, s)); im.setMatrixAt(i, M); im.setColorAt(i, col.copy(F.solTeinte(geo.biomeAt(p[0], p[2]))).lerp(t0, lisse(0, 9, sd(p[0], p[2])) * (geo.rive(p[0], p[2]) > 5 ? 0 : 1)).multiplyScalar(.75 + rnd() * .45)); });
     im.frustumCulled = false; im.receiveShadow = true; grp.add(im);
@@ -204,7 +205,7 @@
           uSoleilDir: G.u.uSoleilDir, uTemps: G.u.uTemps, uNuit: G.u.uNuit, tH: { value: carte }, tF: { value: o.terrain.texH },
           uB: { value: new T.Vector4(bo.x0, bo.z0, bo.w, bo.d) }, uR: { value: R0 }, uEau: { value: EAU }, uFog: { value: .0036 },
           // usure de l'étang : uUsure = (verdissement, trouble) ; uUsC = centre (x, z) et rayon de la zone touchée, devant le marais
-          uUsure: { value: new T.Vector2() }, uUsC: { value: new T.Vector3(cm[0], cm[1], 13) }
+          uUsure: { value: new T.Vector2() }, uUsC: { value: new T.Vector3(cm[0], cm[1], 13 * geo.unite) }
         },
         vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4( position, 1. ); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
         fragmentShader: 'varying vec3 vW; uniform sampler2D tH; uniform sampler2D tF; uniform vec4 uB; uniform float uR; uniform float uEau; uniform float uFog;'

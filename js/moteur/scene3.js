@@ -240,11 +240,19 @@
     if (s.kind === 'plante') { s.F = floreDe(id); s.def = s.F.def; }
     return s;
   }
+  // Tailles sur la parcelle. La haie est tenue basse : depuis la vue d'ensemble, on voit la prairie derrière elle.
+  const TAILLE = { haie: 1.1, ligneux: 1.35, herbe: 1.45 };
+  // Massifs : sur la grande parcelle, les herbacées poussent par taches propres à chaque espèce, au lieu de se disperser en pieds isolés.
+  const enMassif = (r, id, b, test, essais) => {
+    if (!r.geo.ile) return spot(r, b, test, 0, essais);
+    let k = 0; for (let i = 0; i < id.length; i++) k = k * 7 + id.charCodeAt(i) & 255;
+    return spot(r, b, (x, z, h) => (test ? test(x, z, h) : h >= WATER_Y + .1) && fbm2(x * .24 + k, z * .24 + k * .37, 2) > .56, 0, 500) || spot(r, b, test, 0, essais);
+  };
   const _m4 = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _p = new T.Vector3(), _v = new T.Vector3();
   function ajoute(r, s, p) {
     const ty = s.def.type, rnd = r.rnd, ligneux = ty === 'arbre' || ty === 'arbuste';
     // la parcelle est vaste et vue de loin : ses plantes sont un peu plus grandes, sans qu'il y en ait davantage (leur nombre règle la production)
-    const sc = (ligneux ? lerp(.85, 1.15, rnd()) : .8 + rnd() * .45) * (r.geo.ile ? 1.25 : 1), incl = ty === 'arbre' ? .03 : ty === 'arbuste' ? .05 : ty === 'flottante' || s.id === 'lierre' ? 0 : .11;
+    const sc = (ligneux ? lerp(.85, 1.15, rnd()) : .8 + rnd() * .45) * (r.geo.ile ? TAILLE[s.bio === 'bocage' ? 'haie' : ligneux ? 'ligneux' : 'herbe'] : 1), incl = ty === 'arbre' ? .03 : ty === 'arbuste' ? .05 : ty === 'flottante' || s.id === 'lierre' ? 0 : .11;
     _e.set((rnd() - .5) * 2 * incl, p.yaw != null ? p.yaw : rnd() * 6.283, (rnd() - .5) * 2 * incl, 'YXZ'); _m4.makeRotationFromEuler(_e);
     const e = _m4.elements, k = .88 + rnd() * .24, d = Math.hypot(p.x, p.z), bt = birth(r, d);
     const it = { x: p.x, y: p.y, z: p.z, sc, k: 0, ky: 0, kl: 0, ub: 0, vu: 1, rg: r.terrain.avant ? r.terrain.avant.rang(p.x, p.z, s.bio) : 0, m: [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10]], tint: [k, k, k * (.94 + rnd() * .12)], d, bt, pl: -1 };
@@ -336,8 +344,8 @@
     const PL = r.place;
     const large = (b, test, d) => () => spot(r, b, test, d, 500) || spot(r, b, test, d * .6, 400) || spot(r, b, test, d * .3, 300) || spot(r, b, test);
     const sem = (id, n, placer) => { PL[id] = placer; const s = spOf(r, id); for (let i = 0; i < n; i++) { const p = placer(); if (p) ajoute(r, s, p); } };
-    if (has('friche')) { const f = () => spot(r, 'friche'); sem('polytric', N(26), f); sem('trefle', N(22), f); sem('pissenlit', N(22), f); sem('ortie', N(16), f); }
-    if (has('prairie')) { const f = () => spot(r, 'prairie'); sem('dactyle', N(26), f); sem('luzerne', N(18), f); sem('sauge', N(20), f); sem('marguerite', N(24), f); sem('coquelicot', N(26), f); }
+    if (has('friche')) { const f = id => () => enMassif(r, id, 'friche'); sem('polytric', N(26), f('polytric')); sem('trefle', N(22), f('trefle')); sem('pissenlit', N(22), f('pissenlit')); sem('ortie', N(16), f('ortie')); }
+    if (has('prairie')) { const f = id => () => enMassif(r, id, 'prairie'); sem('dactyle', N(26), f('dactyle')); sem('luzerne', N(18), f('luzerne')); sem('sauge', N(20), f('sauge')); sem('marguerite', N(24), f('marguerite')); sem('coquelicot', N(26), f('coquelicot')); }
     if (has('mare')) {
       const bank = (lo, hi) => () => spot(r, 'mare', (x, z) => { const d = g.dPond(x, z); return d > lo && d < hi; });
       sem('roseau', N(22), bank(2.3, 3.4)); sem('massette', N(14), bank(2.4, 3.3)); sem('iris', N(14), bank(2.6, 3.6));
@@ -373,22 +381,23 @@
       const tronc = floreDe('chene').def.rayonTronc || (Flore.simple ? .2 : .3);
       const ivy = () => { const oaks = spOf(r, 'chene').inst; if (!oaks.length) return null; const o = oaks[Math.floor(rnd() * oaks.length)], a = rnd() * 6.283, d = tronc * o.sc + rr(.12, .5), x = o.x + Math.cos(a) * d, z = o.z + Math.sin(a) * d; return { x, y: g.height(x, z), z }; };
       sem('lierre', N(20), ivy);
-      sem('ail', N(22), () => spot(r, 'foret', (x, z, h) => h > -.2 && clear(x, z)));
+      sem('ail', N(22), () => enMassif(r, 'ail', 'foret', (x, z, h) => h > -.2 && clear(x, z)));
     }
     if (has('ripisylve')) {
       const wet = (x, z, h) => g.dStream(x, z) > .75 && h > WATER_Y + .05 && (isle || g.dStream(x, z) < 4.5);
       sem('saule', N(4), large('ripisylve', wet, 1.4)); sem('aulne', N(4), large('ripisylve', wet, 1.3)); sem('peuplier', N(3), large('ripisylve', wet, 1.3));
-      sem('reine', N(16), () => spot(r, 'ripisylve', wet));
+      sem('reine', N(16), () => enMassif(r, 'reine', 'ripisylve', wet));
     }
     if (has('montagne')) {
-      sem('sapin', N(9), large('montagne', (x, z, h) => h > .6 && h < 3.9, 1.1));
-      sem('myrtille', N(5), large('montagne', (x, z, h) => h > .2 && h < 1.6, .8));
-      sem('gentiane', N(12), () => spot(r, 'montagne', (x, z, h) => h > 1.3 && h < 2.8));
-      sem('arnica', N(14), () => spot(r, 'montagne', (x, z, h) => h > 1.2 && h < 2.7));
+      const hm = g.hm; // étages de la montagne, à son échelle
+      sem('sapin', N(9), large('montagne', (x, z, h) => h > .6 * hm && h < 3.9 * hm, 1.1 * hm));
+      sem('myrtille', N(5), large('montagne', (x, z, h) => h > .2 * hm && h < 1.6 * hm, .8));
+      sem('gentiane', N(12), () => spot(r, 'montagne', (x, z, h) => h > 1.3 * hm && h < 2.8 * hm));
+      sem('arnica', N(14), () => spot(r, 'montagne', (x, z, h) => h > 1.2 * hm && h < 2.7 * hm));
     }
     if (has('tourbiere')) {
-      const peat = () => spot(r, 'tourbiere', (x, z, h) => h > WATER_Y);
-      sem('sphaigne', N(26), peat); sem('linaigrette', N(22), peat); sem('canneberge', N(12), peat); sem('drosera', N(12), peat);
+      const peat = id => () => enMassif(r, id, 'tourbiere', (x, z, h) => h > WATER_Y);
+      sem('sphaigne', N(26), peat('sphaigne')); sem('linaigrette', N(22), peat('linaigrette')); sem('canneberge', N(12), peat('canneberge')); sem('drosera', N(12), peat('drosera'));
     }
     if (has('marais')) { // étagement par la salinité et l'inondation : scirpe côté terre, salicorne côté eau
       const ou = (r0, r1, h0, h1, c) => () => spot(r, 'marais', (x, z, h) => { const s = g.rive(x, z); return s > r0 && s < r1 && h > h0 && h < h1 && (!c || g.dChenal(x, z) < c); }) || spot(r, 'marais', (x, z, h) => h > G.EAU + .03);
@@ -400,7 +409,7 @@
   }
 
   // ---------- herbe de fond : touffes instanciées par milieu, denses seulement près de la caméra ----------
-  const HERBE_N = { ile: [13000, 26000, 40000], milieu: [5000, 9000, 14000] };
+  const HERBE_N = { ile: [16000, 32000, 50000], milieu: [5000, 9000, 14000] };
   function semerHerbe(r) {
     const g = r.geo, isle = g.ile, total = (isle ? HERBE_N.ile : HERBE_N.milieu)[quality], rnd = RNG(isle ? 77 : 170 + r.mode.length * 7), hb = herbeDeFond();
     const L = {}, jaune = [1.35, 1.2, .72];
@@ -411,14 +420,14 @@
       const h = g.height(x, z); if (h < WATER_Y + .04 && g.rive(x, z) < 5) continue;
       const b = g.biomeAt(x, z), dp = g.dPath(x, z); if (dp < .42) continue;
       let dens = 1, s = 1, sy = 1, ton = fbm2(x * .35 + 50, z * .35 + 9, 3);
-      if (b === 'friche') { const nu = lisse(.38, .62, fbm2(x * .45 + 20, z * .45 + 4, 3)); dens = .8 - nu * .66; s = .62 + rnd() * .35; sy = .8 + rnd() * .5; ton = clamp(ton * 1.3 - .25 + nu * .3, 0, 1); }
+      if (b === 'friche') { const nu = lisse(.38, .62, fbm2(x * .45 + 20, z * .45 + 4, 3)); dens = isle ? .95 - nu * .5 : .8 - nu * .66; s = .62 + rnd() * .35; sy = .8 + rnd() * .5; ton = clamp(ton * 1.3 - .25 + nu * .3, 0, 1); }
       else if (b === 'prairie') { s = .95 + rnd() * .5; sy = 1 + rnd() * .55; }
       else if (b === 'mare') { const pr = 1 - lisse(WATER_Y + .1, WATER_Y + .7, h); s = 1 + rnd() * .45 + pr * .3; sy = 1.1 + rnd() * .5; if (h < WATER_Y + .1) dens = .45; }
       else if (b === 'foret') { dens = .5; s = .7 + rnd() * .4; sy = .8 + rnd() * .4; }
       else if (b === 'ripisylve') { dens = g.dStream(x, z) < .75 ? .25 : .95; s = .95 + rnd() * .45; sy = 1 + rnd() * .5; }
       else if (b === 'tourbiere') { dens = .32; s = .7 + rnd() * .4; sy = 1 + rnd() * .6; }
       else if (b === 'marais') { dens = h < G.EAU + .1 ? 0 : isle ? .36 : .2; s = .62 + rnd() * .4; sy = .8 + rnd() * .5; }
-      else if (b === 'montagne') { if (h > 2.4 || g.matiere(x, z, h).roche > .3) { if (!isle) continue; s = -1; } dens = s < 0 ? .8 : .8 - lisse(1.2, 2.4, h) * .4; s = (.6 + rnd() * .35) * s; sy = .7 + rnd() * .4; }
+      else if (b === 'montagne') { if (h > 2.4 * g.hm || g.matiere(x, z, h).roche > .3) { if (!isle) continue; s = -1; } dens = s < 0 ? .8 : .8 - lisse(1.2, 2.4, h / g.hm) * .4; s = (.6 + rnd() * .35) * s; sy = .7 + rnd() * .4; }
       else { dens = .9; s = .9 + rnd() * .4; }
       if (dp < .7) dens *= .4;
       dens *= lerp(.3, 1, lisse(.2, 3, -g.sdBox(x, z))); // l'herbe s'éclaircit au bord : la parcelle se fond dans le pays
@@ -446,7 +455,7 @@
       }
       // terres abîmées : une part des touffes, jaunie, y pousse déjà ; elle verdit et suit le sol pendant la restauration
       const av = isle && b !== 'friche' && r.terrain.avant, hv = av && av.herbe[b], garde = new Uint8Array(m), dy = new Float32Array(m), dm = new Float32Array(m), rg = new Float32Array(m);
-      if (isle) for (let i = 0; i < m; i++) { const o = i * 11, x = A[o], z = A[o + 2]; dm[i] = g.mtDelta(x, z); if (hv) { garde[i] = A[o + 6] < 0 ? 2 : (i * .754877) % 1 < hv[0] ? 1 : 0; dy[i] = av.dh(x, z, b); rg[i] = av.rang(x, z, b); } }
+      if (isle) for (let i = 0; i < m; i++) { const o = i * 11, x = A[o], z = A[o + 2]; dm[i] = g.mtDelta(x, z); if (hv) { garde[i] = A[o + 6] < 0 ? 2 : (i * .754877) % 1 < hv[0] ? 1 : 0; if (!garde[i] && g.sdBox(x, z) > -4) { const m = av.matiere(x, z, b); if (m && m.w < .5) garde[i] = 1; } /* au bord, l'herbe du pays déborde sur la terre abîmée */ dy[i] = av.dh(x, z, b); rg[i] = av.rang(x, z, b); } }
       const mk = (l, cap) => { const im = new T.InstancedMesh(hb.g[l], hb.mat[l], Math.max(1, cap)); im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(Math.max(1, cap) * 3), 3); im.instanceMatrix.setUsage(T.DynamicDrawUsage); im.count = 0; im.visible = false; im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; r.grp.add(im); return im; };
       const moy = [0, 0, 0]; for (let i = 0; i < m * 3; i++) moy[i % 3] += col[i] / Math.max(1, m); // teinte moyenne du milieu : l'herbe usée s'y ramène
       r.herbes[b] = { moy, pl: null, garde, dy, dm, rg, sec: hv ? hv[1] : 0, n: m, carres, M0, col, im: [mk(0, m), mk(1, m)], sale: true, montre: [false, false] };
@@ -464,7 +473,7 @@
     im.instanceMatrix.updateRange.count = n * 16; im.instanceColor.updateRange.count = n * 3; im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true;
   };
   // budgets de triangles de l'herbe (lointain, proche) et distances de détail selon la qualité
-  const HERBE_TRI = [[36000, 0], [70000, 77000], [110000, 130000]];
+  const HERBE_TRI = [[32500, 0], [61000, 77000], [130000, 130000]];
   const D_HERBE = [0, 10, 14], D_PLANTE = { arbre: [0, 14, 19], arbuste: [0, 12, 17], herbe: [0, 9, 13], flottante: [0, 20, 28] }, MAX0 = { arbre: 14, arbuste: 18, herbe: 60, flottante: 95 };
   // ---------- portée des niveaux de détail : les pieds les plus proches d'abord, dans la limite d'un budget de triangles ----------
   // D_PLANTE et D_LOIN sont les distances les plus grandes ; quand trop de pieds s'y trouvent, la portée se resserre autour de la caméra.
@@ -493,9 +502,9 @@
   }
   // Herbacées lointaines, quand elles sont nombreuses : une part des pieds s'efface en rétrécissant, les autres s'élargissent d'autant.
   // Ils comptent toujours, et on peut toujours les viser. [début, fin, part gardée] ; jamais moins de CLAIR_MIN pieds par espèce.
-  const CLAIR = [[15, 34, .32], [21, 42, .6], [28, 50, .8]], CLAIR_MIN = 36, CLAIR_TAPIS = [.68, .85, .95]; // tapis (nénuphars, sphaigne, canneberge) : ils couvrent leur milieu, on en garde davantage
+  const CLAIR = [[15, 38, .34], [21, 48, .6], [28, 60, .8]], CLAIR_MIN = 36, CLAIR_TAPIS = [.68, .85, .95]; // tapis (nénuphars, sphaigne, canneberge) : ils couvrent leur milieu, on en garde davantage
   // au loin les touffes passent sous le pixel : on en garde une part, un peu élargie, pour la même couverture
-  const ECLAIRCIE = [[16, 34, .5], [20, 38, .55], [22, 42, .6]];
+  const ECLAIRCIE = [[18, 40, .5], [22, 46, .56], [26, 52, .7]];
   function majHerbe(r, cam, force) {
     const hb = HB, base = Math.min(1, HERBE_TRI[quality][0] / hb.tris[1] / Math.max(1, r.herbeN)), [e0d, e1d, pMin] = ECLAIRCIE[quality];
     let reste = Math.floor(HERBE_TRI[quality][1] / hb.tris[0]); const dn = D_HERBE[quality], dn2 = dn * dn;
@@ -643,9 +652,9 @@
   function poserAnimaux(r) {
     const g = r.geo, isle = g.ile, has = b => isle || g.mode === b, sol = (x, z) => g.height(x, z);
     if (has('prairie')) {
-      const mc = isle ? { x: 1.4, z: -2.8 } : { x: 0, z: 0 };
+      const mc = isle ? { x: 1.4 * g.unite, z: -2.8 * g.unite } : { x: 0, z: 0 };
       animal(r, 'machaon', mc.x, sol(mc.x, mc.z), mc.z, null, 1);
-      for (let b = 0; b < (isle ? 2 : 3); b++) { const c = isle ? { x: -4.2 + b * 7, z: -3.6 + b * 2.2 } : { x: -3 + b * 3, z: -2 + b * 2 }; animal(r, 'bourdon', c.x, sol(c.x, c.z), c.z, null, 2 + b); }
+      for (let b = 0; b < (isle ? 2 : 3); b++) { const c = isle ? { x: (-4.2 + b * 7) * g.unite, z: (-3.6 + b * 2.2) * g.unite } : { x: -3 + b * 3, z: -2 + b * 2 }; animal(r, 'bourdon', c.x, sol(c.x, c.z), c.z, null, 2 + b); }
     }
     if (has('mare')) {
       animal(r, 'libellule', g.POND.x, WATER_Y, g.POND.z, null, 5);
@@ -667,7 +676,7 @@
     perche('pic', 'foret', 'hetre'); pose('cerf', 'foret', (x, z, h) => h > -.2 && Math.hypot(x - g.clear.x, z - g.clear.z) < 3.2 && Math.hypot(x - g.clear.x, z - g.clear.z) > 1.1);
     perche('martin', 'ripisylve', 'saule'); pose('calopteryx', 'ripisylve', (x, z) => g.dStream(x, z) < 1.1);
     pose('pelodyte', 'marais', (x, z, h) => g.rive(x, z) < 8.5 && h > -.36); pose('avocette', 'marais', (x, z, h) => h > -.56 && h < -.38); pose('leste', 'marais', (x, z, h) => g.rive(x, z) < 9 && h > -.4);
-    pose('rousse', 'tourbiere'); pose('nacre', 'tourbiere'); pose('chamois', 'montagne', (x, z, h) => h > 1 && h < 2.6); pose('apollon', 'montagne', (x, z, h) => h > .8 && h < 2.4);
+    pose('rousse', 'tourbiere'); pose('nacre', 'tourbiere'); pose('chamois', 'montagne', (x, z, h) => h > g.hm && h < 2.6 * g.hm); pose('apollon', 'montagne', (x, z, h) => h > .8 * g.hm && h < 2.4 * g.hm);
   }
 
   // ---------- terres abîmées : l'état de départ des milieux fermés, puis leur restauration ----------
@@ -704,7 +713,7 @@
     for (const b in pts) {
       const bb = r.bbox[b] = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 };
       pts[b].forEach(p => { bb.x0 = Math.min(bb.x0, p.x); bb.x1 = Math.max(bb.x1, p.x); bb.z0 = Math.min(bb.z0, p.z); bb.z1 = Math.max(bb.z1, p.z); });
-      const haut = b === 'montagne' ? 3.5 : 1.5;
+      const haut = b === 'montagne' ? 3.5 * g.hm : 1.5;
       r.sph[b] = { c: new T.Vector3((bb.x0 + bb.x1) / 2, haut, (bb.z0 + bb.z1) / 2), r: Math.hypot(bb.x1 - bb.x0, bb.z1 - bb.z0) / 2 + 5 + haut, vu: true };
     }
   }
@@ -748,7 +757,7 @@
     return h;
   }
   function toucheSol(o, d) {
-    const g = R.geo, haut = 9.6, bas = -1.6;
+    const g = R.geo, haut = 9.6 * g.hm, bas = -1.6;
     if (d.y >= 0 && o.y > haut) return null;
     let t = d.y < 0 && o.y > haut ? (haut - o.y) / d.y : 0, tp = t;
     const fin = Math.min(260, d.y < 0 ? (bas - o.y) / d.y : 260);
@@ -812,7 +821,7 @@
       if (h && h.sp) { h.sp.glowT = 1; if (h.sp.kind === 'animal') h.it.ht = 1; }
       renderer.domElement.style.cursor = h ? 'pointer' : 'grab'; demande();
     }
-    if (h) { const a = anchorOf(h); R.hoverRing.position.set(a.x, Math.max(a.y || 0, h.biome ? -9 : WATER_Y) + .04, a.z); R.hoverRing.userData.r = h.biome ? 1.7 : h.sp.kind === 'animal' ? Math.max(.4, h.it.rc * 1.1) : Math.max(.3, (h.sp.def.emprise || .25) * h.it.sc * 1.35); }
+    if (h) { const a = anchorOf(h); R.hoverRing.position.set(a.x, Math.max(a.y || 0, h.biome ? -9 : WATER_Y) + .04, a.z); R.hoverRing.userData.r = h.biome ? 1.7 * R.geo.unite : h.sp.kind === 'animal' ? Math.max(.4, h.it.rc * 1.1) : Math.max(.3, (h.sp.def.emprise || .25) * h.it.sc * 1.35); }
     if (cb.hover) cb.hover(h ? (h.biome ? { id: h.biome, kind: 'biome', locked: h.locked } : { id: h.sp.id, kind: h.sp.kind }) : null, cx, cy);
   }
   function onMove(e) { pend = e; }
@@ -823,7 +832,7 @@
     const h = hitAt(e.clientX, e.clientY);
     if (!h) return;
     const a = anchorOf(h), p = { x: a.x, y: a.y || 0, z: a.z };
-    select(p, h.biome ? 2.6 : h.sp.kind === 'animal' ? 1 : Math.max(.5, (h.sp.def.emprise || .3) * 2.2));
+    select(p, h.biome ? 2.6 * R.geo.unite : h.sp.kind === 'animal' ? 1 : Math.max(.5, (h.sp.def.emprise || .3) * 2.2));
     if (cb.pick) cb.pick(h.biome ? { id: h.biome, kind: 'biome', locked: h.locked } : { id: h.sp.id, kind: h.sp.kind });
     const t = new T.Vector3(p.x, p.y + .5, p.z);
     flyTo(controls.target.clone().lerp(t, .35), camera.position.distanceTo(controls.target), null, .9);
@@ -855,20 +864,22 @@
   }
   const homeT = () => {
     const bb = frameBox();
-    const haut = camera.aspect < .8, V = haut ? PORTRAIT : LARGE, k = haut ? 5.5 : bb ? lerp(2.2, -2.5, clamp((bb.x1 - bb.x0 - 15) / 26, 0, 1)) : 0; // on vise un peu plus loin : la parcelle descend et remplit le bas de l'écran
-    if (bb) return new T.Vector3((bb.x0 + bb.x1) / 2 - V.x * k, bb.mt ? 1 : .2, (bb.z0 + bb.z1) / 2 - V.z * k);
+    // ampleur : 0 au début de la partie, 1 quand toute la parcelle est ouverte. On vise alors plus près de la caméra : les champs montent dans l'image, l'étang y prend moins de place.
+    const haut = camera.aspect < .8, V = haut ? PORTRAIT : LARGE, ampleur = bb ? clamp((bb.x1 - bb.x0 - 21) / 37, 0, 1) : 0, k = haut ? lerp(1, -5, ampleur) : bb ? lerp(2.2, -6, ampleur) : 0, dx = haut ? 3 * ampleur : 0;
+    if (bb) return new T.Vector3((bb.x0 + bb.x1) / 2 - V.x * k + dx, bb.mt ? 1 : .2, (bb.z0 + bb.z1) / 2 - V.z * k);
     return new T.Vector3(0, R.geo.mode === 'montagne' ? 1.6 : .3, 0);
   };
   // Écran en hauteur (téléphone tenu droit) : on regarde l'île dans sa longueur et on recule juste assez pour que sa largeur tienne.
-  const PAYSAGE = new T.Vector3(.40, .36, .84).normalize(), PORTRAIT = new T.Vector3(.52, .50, .69).normalize(), LARGE = new T.Vector3(.40, .47, .80).normalize(); // LARGE : la parcelle vue d'un écran large, un peu plus en plongée
+  const PAYSAGE = new T.Vector3(.40, .36, .84).normalize(), PORTRAIT = new T.Vector3(.46, .62, .68).normalize(), VISITE = new T.Vector3(.36, .62, .76).normalize(), LARGE = new T.Vector3(.36, .60, .80).normalize(); // LARGE : la parcelle vue d'un écran large, un peu plus en plongée
   const homeDist = () => {
     const bb = frameBox(), el = renderer.domElement.parentElement, vrai = (el.clientWidth - insetPx) / (el.clientHeight || 1), asp = Math.max(.5, vrai);
-    homeDir.copy(vrai < .8 && R.geo.ile ? PORTRAIT : R.geo.ile ? LARGE : PAYSAGE);
+    homeDir.copy(vrai < .8 ? R.geo.ile ? PORTRAIT : VISITE : R.geo.ile ? LARGE : PAYSAGE);
     if (vrai < .8 && bb) {
       const c = homeT(), dr = new T.Vector3(homeDir.z, 0, -homeDir.x).normalize(), v = new T.Vector3(), k = Math.tan(camera.fov * Math.PI / 360) * vrai; let D = 15;
       for (const x of [bb.x0, bb.x1]) for (const z of [bb.z0, bb.z1]) { v.set(x, 0, z).sub(c); D = Math.max(D, v.dot(homeDir) + Math.abs(v.dot(dr)) / k); }
-      return clamp(D * .52, 15, 60); // le décor continue : inutile de montrer toute la largeur
+      return clamp(D * .52, 15, 80); // le décor continue : inutile de montrer toute la largeur
     }
+    if (vrai < .8 && !R.geo.ile) return R.geo.home * 1.65; // visite, téléphone tenu droit : on s'approche, les bords débordent un peu et le milieu remplit la place libre
     if (bb) { const w = bb.x1 - bb.x0 + 3, d = bb.z1 - bb.z0 + 3, need = Math.max(w / Math.min(asp, 1.8), d * 1.2) * .77 + 2; return clamp(need, 14, R.geo.home * Math.max(1, 1.55 / asp)); }
     return R.geo.home * Math.max(1, 1.55 / asp);
   };
@@ -881,7 +892,8 @@
   }
   function applyInset() {
     const el = renderer.domElement.parentElement, w = el.clientWidth, h = el.clientHeight;
-    if (insetCur > .5) camera.setViewOffset(w + insetCur, h, insetCur, 0, w, h); else camera.clearViewOffset();
+    const dy = w / h < .8 ? Math.round(h * .14) : 0; // téléphone tenu droit : le haut de l'écran est pris par les bandeaux, l'image descend d'autant
+    if (insetCur > .5 || dy) camera.setViewOffset(w + insetCur, h, insetCur, -dy, w, h); else camera.clearViewOffset();
     if (R) R.lodPos.set(1e9, 0, 0);
   }
   function resize() {
@@ -927,12 +939,14 @@
     // Écran en hauteur : chaque pose recule de 70 % pour que le massif tienne dans la largeur.
     flight = null;
     const haut = camera.aspect < .8, P = [camera.position.clone()], Q = [controls.target.clone()];
-    const cle = (px, py, pz, tx, ty, tz) => { const q = new T.Vector3(tx, ty, tz), p = new T.Vector3(px, py, pz); if (haut) { p.sub(q).multiplyScalar(1.7).add(q); p.y = Math.max(p.y, py + 1.5); } P.push(p); Q.push(q); };
-    cle(-10, 4.2, 19, 2, .8, -2);
-    cle(8, 2.6, 18.5, MT.x - 1, 3, MT.z);
-    cle(MT.x - 11, 5.5, MT.z + 16, MT.x, 3.4, MT.z);
-    cle(MT.x - 2, 9, MT.z + 21, MT.x, 3.8, MT.z);
-    cle(MT.x + 9, 11.5, MT.z + 20, MT.x - 1, 3.2, MT.z);
+    const eU = r.geo.unite, cle = (px, py, pz, tx, ty, tz) => { const q = new T.Vector3(tx, ty, tz).multiplyScalar(eU), p = new T.Vector3(px, py, pz).multiplyScalar(eU); // poses écrites en unités de carte
+      if (haut) { p.sub(q).multiplyScalar(1.7).add(q); p.y = Math.max(p.y, py + 1.5); } P.push(p); Q.push(q); };
+    cle(-10, 5.2, 19, 2, .8, -2);
+    const mx = MT.x / eU, mz = MT.z / eU;
+    cle(8, 4.4, 18.5, mx - 1, 3, mz);
+    cle(mx - 11, 5.5, mz + 16, mx, 3.4, mz);
+    cle(mx - 2, 9, mz + 21, mx, 3.8, mz);
+    cle(mx + 9, 11.5, mz + 20, mx - 1, 3.2, mz);
     oro.rail = { p: new T.CatmullRomCurve3(P), q: new T.CatmullRomCurve3(Q), P, Q };
   }
   function endOrogeny() {
@@ -1028,7 +1042,7 @@
     R = r; scene.add(R.grp); if (!r.geo.ile) semerPratiques(r);
     R.introT = 0; R.sel = null; R.lodPos.set(1e9, 0, 0);
     R.liste.forEach(s => { if (s.kind !== 'plante') return; s.animFin = 0; s.inst.forEach(it => { it.bt = 1.1 + it.d * .045; s.animFin = Math.max(s.animFin, it.bt + .8); }); s.sale = true; });
-    ciel.ombres(R.geo.ile ? 21 : 12.5, 0, 0);
+    cadrerOmbres(true);
     if (ravageC) this_ravage(ravageC);
     intro(false); demande(6);
   }
@@ -1038,7 +1052,7 @@
   function reglerModeles() { for (const id in FL) for (const g of FL[id].g) if (g.userData.bas) g.setDrawRange(0, quality === 0 ? g.userData.bas : Infinity); }
   function appliquerQualite(q) {
     quality = clamp(q, 0, rendu.qMax);
-    rendu.definirQualite(quality); ciel.ombres(R && !R.geo.ile ? 12.5 : 21, 0, 0); ciel.qualite();
+    rendu.definirQualite(quality); cadrerOmbres(true); ciel.qualite();
     if (quality === 0) for (const k in worlds) worlds[k].eau.sansReflet();
     reglerModeles(); allegerFaune();
     for (const k in worlds) { const r = worlds[k]; r.terrain.qualite(quality); monterOmbres(r); if (r.agr) r.agr.qualite(quality); for (const s of r.liste) if (s.prox) { if (quality) s.prox.geometry = modeleReflet(s); else { r.grp.remove(s.prox); s.prox.dispose(); s.prox = null; } }
@@ -1093,7 +1107,7 @@
       actif = true;
     }
     { const g = r.geo, bb = frameBox(); if (bb && !flight) { const kb = RM ? 1 : Math.min(1, dt * 7); controls.target.x += (clamp(controls.target.x, bb.x0 - 3, bb.x1 + 3) - controls.target.x) * kb; controls.target.z += (clamp(controls.target.z, bb.z0 - 3, bb.z1 + 3) - controls.target.z) * kb; controls.maxDistance = homeDist() * 1.35; } else if (!bb) { controls.target.x = clamp(controls.target.x, -g.W, g.W); controls.target.z = clamp(controls.target.z, -g.DP, g.DP); controls.maxDistance = 60; } }
-    controls.target.y = clamp(controls.target.y, -1, 6);
+    controls.target.y = clamp(controls.target.y, -1, 8);
     const enOro = oro && r === worlds.ile;
     controls.enabled = !flight && !enOro; controls.enableDamping = !RM;
     controls.update();
@@ -1164,7 +1178,7 @@
     const gi = (night ? .5 : .32) * (RM ? 1 : .8 + .2 * Math.sin(t * 6));
     for (const it of r.animaux) {
       const s = it.sp, bv = r.bvis[s.bio], vb = !bv ? 1 : RM ? (bv.t ? 1 : 0) : pousseY(clamp(bv.v * 4 - 3, 0, 1));
-      it.o.visible = vb > .005 && (!it.variante || it.ht > 0 || it.vu2 > temps || it.o.position.distanceToSquared(camL) < 676); if (!it.o.visible) continue; // les déclinaisons, petites, ne sont dessinées qu'à moins de 26 unités
+      it.o.visible = vb > .005 && (!it.variante || it.ht > 0 || it.vu2 > temps || it.o.position.distanceToSquared(camL) < 900); if (!it.o.visible) continue; // les déclinaisons, petites, ne sont dessinées qu'à moins de 30 unités
       const om = it.o.position.distanceToSquared(camL) < 484; // au-delà de 22 unités, l'ombre d'un animal ne se voit plus
       if (om !== it.om) { it.om = om; it.ombre.forEach(m => { if (om) m.layers.enable(2); else m.layers.disable(2); }); }
       if (RM) it.hv = it.ht; else { it.hvv += (it.ht - it.hv) * 200 * dt; it.hvv *= Math.pow(.0009, dt); it.hv += it.hvv * dt; }
@@ -1228,8 +1242,19 @@
   function images(ombres, refl) {
     const r = R;
     if (ombres && quality > 0) { ombresSales = false; [r.works && r.works.ch.objet, oro && oro.fx.objet].forEach(o => { if (o) o.traverse(m => { if (m.castShadow) m.layers.enable(2); }); }); }
-    if (ombres) champOmbres(r, true);
+    if (ombres) { cadrerOmbres(false); champOmbres(r, true); }
     rendu.rendre(scene, camera, { ombres, apresOmbres: () => champOmbres(r, false), reflet: refl ? rd => r.eau.reflet(rd, scene, camera, quality) : null });
+  }
+  // Carte d'ombres : toute la parcelle depuis la vue d'ensemble, une zone plus serrée (donc plus nette) autour du point regardé quand la caméra
+  // est proche. Le centre avance par pas d'un texel (ciel.ombres) : le bord des ombres ne frémit pas pendant un déplacement.
+  let ombR = 0;
+  function cadrerOmbres(tout) {
+    if (!R || !controls || !R.geo.ile) { ombR = R && !R.geo.ile ? 12.5 : 31; if (tout) ciel.ombres(ombR, 0, 0); return; }
+    const g = R.geo, d = camera.position.distanceTo(controls.target), c = controls.target, pres = d < (ombR === 21 ? 25 : 22) && !oro, ray = pres ? 21 : 31;
+    if (!tout && ray === ombR && !pres) return; ombR = ray;
+    // la zone utile s'étend devant la caméra : on la centre un peu au-delà du point regardé
+    const k = pres ? 4 / Math.max(1, Math.hypot(c.x - camera.position.x, c.z - camera.position.z)) : 0;
+    ciel.ombres(ray, pres ? clamp(c.x + (c.x - camera.position.x) * k, -g.W + 8, g.W - 8) : 0, pres ? clamp(c.z + (c.z - camera.position.z) * k, -g.DP + 8, g.DP - 8) : 0);
   }
   // La passe d'ombres se fait avec une caméra qui ne voit rien : ces maillages doivent alors être triés par elle, et jamais ensuite.
   function champOmbres(r, oui) { for (const k in r.ombres) r.ombres[k].im.frustumCulled = oui; if (r.terrain.rochersS) r.terrain.rochersS.frustumCulled = oui; }
@@ -1243,14 +1268,14 @@
       const qp = G.params.get('q'); if (qp !== null && qp !== '' && !isNaN(+qp)) { qFixe = true; quality = clamp(Math.round(+qp), 0, rendu.qMax); rendu.definirQualite(quality); }
       scene = new T.Scene();
       camera = new T.PerspectiveCamera(42, 1.5, .1, 800);
-      ciel = G.ciel.creer(scene, rendu); ciel.ombres(21, 0, 0);
+      ciel = G.ciel.creer(scene, rendu); 
       fauneFine = quality > 0; brancher();
       
       const r = worlds.ile = makeWorld('ile');
       (unlocked || []).forEach(b => { if (r.bvis[b]) { r.bvis[b].t = 1; r.bvis[b].v = 1; } });
       r.eau.pondK = r.eau.pondT = r.bvis.mare.t; r.eau.streamK = r.eau.streamT = r.bvis.ripisylve.t; r.eau.peatK = r.eau.peatT = r.bvis.tourbiere.t;
       R = r; for (const b in r.bvis) { const k = r.bvis[b].t; r.avant[b] = { c: k, h: k }; if (!k) regleAvant(r, b, true); }
-      setMountain(r.bvis.montagne.t ? 1 : 0);
+      setMountain(r.bvis.montagne.t ? 1 : 0); cadrerOmbres(true);
       scene.add(r.grp);
       ciel.definirNuit(false, true);
       controls = new T.OrbitControls(camera, canvas);
@@ -1310,7 +1335,7 @@
     flyToBiome(id) {
       if (R.mode !== 'ile') return;
       const c = CENTERS[id]; if (!c) return;
-      flyTo(new T.Vector3(c[0], id === 'montagne' ? 2.5 : 0, c[1]), 15, null, 1.5); select({ x: c[0], y: R.terrain.hauteur(c[0], c[1]), z: c[1] }, 2.6);
+      flyTo(new T.Vector3(c[0], id === 'montagne' ? 2.5 * R.geo.hm : 0, c[1]), 15 * R.geo.unite, null, 1.5); select({ x: c[0], y: R.terrain.hauteur(c[0], c[1]), z: c[1] }, 2.6 * R.geo.unite);
     },
     focus(id) {
       const s = R.species[id]; if (!s || !s.inst.length || locked(s.bio)) return false;

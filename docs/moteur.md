@@ -42,7 +42,7 @@ Pages d'essai : `essais/flore.html` (présentoir des plantes), `essais/effets.ht
 
 **Vocabulaire** : dans le code, le monde principal garde l'identifiant interne `'ile'`. Il désigne la parcelle dans son paysage. `terrain.rive(x, z)` donne l'avancée vers l'étang : 0 au centre, 6 à l'entrée du marais, 11 en eau libre.
 
-**Échelle** : le plan de la parcelle est dessiné en unités de plan, puis agrandi par `G.ECH` (1,4) dans `terrain.js`. `dPond`, `dStream`, `dPath`, `dChenal` et `rive` rendent des distances de plan ; les coordonnées et `sdBox` sont en unités du monde. Tout objet posé à une place fixe multiplie donc ses coordonnées par `G.ECH`. Ne jamais changer le nombre de plants semés : `SylveScene.counts()` alimente l'économie.
+**Échelle** : le plan de la parcelle est dessiné en unités de plan, puis agrandi par `G.ECH` (2) dans `terrain.js`. Voir « Grande parcelle ». `dPond`, `dStream`, `dPath`, `dChenal` et `rive` rendent des distances de plan ; les coordonnées et `sdBox` sont en unités du monde. Tout objet posé à une place fixe multiplie donc ses coordonnées par `G.ECH`. Ne jamais changer le nombre de plants semés : `SylveScene.counts()` alimente l'économie.
 
 ## Contrat de la flore
 
@@ -125,6 +125,27 @@ Principe : **les milieux fermés n'affichent aucune plante, les modèles restent
 - **Animations (26 décembre 2026)** : ouverture d'un milieu étalée depuis le chantier (`ouvre(v, rang)` dans `scene3.js`, rang donné par `avant.rang`), pousse en hauteur puis en largeur, plants qui meurent en s'affaissant (`s.mourants`), vent à rafales (`uVent` modulé dans la boucle, bandes dans `flore.js`), vols de caméra en orbite que le joueur peut interrompre, crépuscule de trois secondes. Chantier : `api.dureeFin` donne la durée du retrait. Orogenèse : `secousse(force, dx, dz)`, rappel `temps` à chaque image, étapes dans `SylveGfx.effets.etapesOrogenese`.
 - **Mesurer** : `SylveGfx.debug.mesurer()` dans la console donne triangles et appels par passe.
 - **Signes** (`js/moteur/signes.js`) : pluie, essaim, halo ; invisibles, donc gratuits, hors de leur moment. Façade : `SylveScene.saison(i, net)`, `vague(id, force)`, `pluie(s)`, `ravage(id | null)`, `halo(id, rareté)`. Uniformes ajoutés : `uSaison`, `uOnde`, `uOndeC`, `uPluie`.
+
+## Grande parcelle (29 décembre 2026)
+
+`G.ECH` passe de 1,4 à 2 : 60 × 44 unités, surface doublée. **Les règles ne changent pas** : `CARTE` (js/economy.js) est en unités de carte, et `tools/carte.js` divise ses mesures par `G.UNITE` (`ECH` / 1,4).
+
+- **Ce que `geo` donne en plus** : `unite` (rapport à l'ancienne échelle : pour une distance ou une place écrite en dur), `hm` (hauteur de la montagne ; tous les seuils d'altitude s'y rapportent), `chemin` (échelle propre de `dPath`, 1,6 : le chemin s'élargit moins que le plan). Les trois valent 1 dans la visite d'un milieu.
+- **Décor** : le massif recule avec le bord de la parcelle ; toujours appeler `massif(x, z, d, g)` avec `g`. La teinte du milieu voisin se fond dans le pays sur 6 unités, et la terre abîmée s'effrange au bord.
+- **Plantes** : tailles dans `TAILLE` (haie 1,1 ; ligneux 1,35 ; herbacées 1,45) ; herbacées par taches (`enMassif`), avec repli sur un tirage simple pour que `counts()` ne bouge pas. Herbe de fond : 16 000, 32 000, 50 000 touffes selon la qualité ; le sol enherbé prend une part de leur vert (`VERT`, terrain.js).
+- **Ombres** (`cadrerOmbres`) : rayon 31 depuis la vue d'ensemble, 21 autour du point regardé quand la caméra est à moins de 22 unités ; centre calé sur la grille des texels.
+- **Caméra** : vue d'accueil à 34 degrés de plongée, qui vise plus près quand toute la parcelle est ouverte. Téléphone tenu droit : l'image descend de 14 % de la hauteur (`applyInset`), le haut étant pris par les bandeaux ; les visites se cadrent de plus près (`VISITE`).
+- **Prairie** : son centre (chantier, vol, vague de lumière) est au nord de la haie, dans le champ, et non plus sur le chemin.
+- **Agricole** : plus de lanières, de bandes, d'objets et de bêtes, à la même taille ; clôtures et andains posés champ par champ (`S.champs`) ; deux bêtes sur cinq dans la prairie nord ; troupeau en modèle léger au-delà de 28 unités.
+
+Mesures (80 pieds achetés par plante, neuf milieux, sans pratique ; avant = 8dfe59c) :
+
+| Vue d'ensemble | Avant | Après |
+|---|---:|---:|
+| Qualité 2, 1280 × 720 | 359 725 / 119 | 313 968 / 107 |
+| Qualité 1, 1280 × 720 | 262 764 / 114 | environ 240 000 / 107 |
+| Qualité 0, 1280 × 720 | 117 504 / 96 | environ 108 000 / 91 |
+| Qualité 1, 390 × 780 | 216 627 / 107 | 214 988 / 106 |
 
 ## Allègement (29 décembre 2026)
 
@@ -214,15 +235,15 @@ SylveScene.geste(milieu, nom)       // -> true si l'animation part ; elle s'arr�
 - **Saisons** : le sol et l'herbe cultivés écrivent un alpha au-delà de 1 (les herbacées reçoivent 4 en plus dans le bleu de leur teinte, relu par `flore.js`) ; la composition (`rendu.js`, variante `AGRAIRE`) y pose moins d'ocre en automne et moins de neige en hiver.
 - **Transition** : 1,5 s ; pendant un geste, le front suit l'engin (`trajet`, `ordre`). Les objets sortent de terre quand le front les atteint.
 
-**Bétail.** Un maillage instancié par espèce pour tout le monde affiché (vaches ; moutons), plafonné à 14 vaches et 9 moutons par milieu ; le nombre suit `betail` et l'emprise. Cou et pattes sont pliés dans le shader (`aM`, `iA`), les taches calculées dans le pixel. Les bêtes broutent, lèvent la tête et font quelques pas ; elles évitent l'eau, le chemin, les ligneux, les objets et leurs voisines, et s'effacent un instant devant l'engin. Hasard privé. Leur mouvement suit la cadence d'ambiance : `maj` ne rend vrai que pendant un front ou un geste. En « moins d'animations », pose fixe.
+**Bétail.** Un maillage instancié par espèce pour tout le monde affiché (vaches ; moutons), plafonné à 14 vaches et 9 moutons par milieu en visite (25 et 16 sur la parcelle ; 17 et 11 en qualité 0) ; le nombre suit `betail` et l'emprise. Cou et pattes sont pliés dans le shader (`aM`, `iA`), les taches calculées dans le pixel. Les bêtes broutent, lèvent la tête et font quelques pas ; elles évitent l'eau, le chemin, les ligneux, les objets et leurs voisines, et s'effacent un instant devant l'engin. Hasard privé. Leur mouvement suit la cadence d'ambiance : `maj` ne rend vrai que pendant un front ou un geste. En « moins d'animations », pose fixe.
 
 **Coût** : à `null` ou jamais appelée, rien n'est créé, aucune variante n'est posée, et l'image est identique pixel pour pixel. Ajouts mesurés, neuf milieux, 80 pieds achetés par plante, bande et curage compris :
 
 | Qualité | Triangles ajoutés, au pire | Appels ajoutés, au pire |
 |---|---:|---:|
-| 0 (et WebGL 1) | 5 204 | 5 |
-| 1 | 22 700 | 15 |
-| 2 | 21 856 | 15 |
+| 0 (et WebGL 1) | 5 934 | 6 |
+| 1 | 23 586 | 12 |
+| 2 | 21 759 | 12 |
 
 La première pratique posée fait compiler les variantes du sol, des herbacées et de la composition, puis les matériaux des objets et du bétail : à faire sous l'écran de chargement (`net: true`) quand la partie en porte déjà une. Une variante de plus de `CULT` ou une nouvelle méthode ne coûte rien en triangles.
 

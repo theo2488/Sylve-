@@ -27,6 +27,7 @@
   function orogenese(o) {
     const ce = o.centre || { x: 0, z: 0 }, y0 = ce.y || 0, PROF = o.profondeur == null ? -9.5 : o.profondeur;
     const objet = new T.Group(); objet.name = 'effets:orogenese'; objet.position.set(ce.x, 0, ce.z);
+    const ECH = o.geo && o.geo.unite || 1; objet.scale.setScalar(ECH); // plaques, plis et poussière suivent l'échelle de la montagne
     const r = RNG(404);
     // --- les deux plaques : continentale (épaisse, ocre) et océanique (mince, sombre) ---
     function plaque(ep, teintes, dessus, graine) {
@@ -88,7 +89,7 @@
         '  else { c = vec3(-1.5 + sin(iA.x) * 2.2 + vie * cos(iA.x * 3.), uY.y + 1.8 + vie * 3.4, iA.y); taille = .9 + vie * 2.1; }',
         '  vec4 mc = modelMatrix * vec4(c, 1.);',
         '  vec3 dr = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), ht = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);',
-        '  vec3 w = mc.xyz + (dr * position.x + ht * position.y * .8) * taille;',
+        '  vec3 w = mc.xyz + (dr * position.x + ht * position.y * .8) * taille * ' + ECH.toFixed(3) + ';',
         '  vQ = position.xy; vP = vec3(sin(vie * 3.14159), iB.y, iB.x); vW = w;',
         '  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);',
         '}'].join('\n'),

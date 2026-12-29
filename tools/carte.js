@@ -46,6 +46,7 @@ function geographie() {
 // Cauchy-Crofton : la longueur vraie de la ligne, à 5 % près quelle que soit son orientation. Compter seulement les côtés des cellules
 // donne la longueur « en escalier », plus longue de 13 à 33 % selon l'orientation de la ligne : elle est affichée pour mémoire.
 function mesurer(g, pas) {
+  const U = g.unite || 1, recul = RECUL * U; pas *= U; // tout se mesure en unités de carte : agrandir le plan d'un bloc ne change aucune surface ni aucune frontière
   const nx = Math.round(2 * g.W / pas), nz = Math.round(2 * g.DP / pas), X = i => -g.W + (i + .5) * pas, Z = j => -g.DP + (j + .5) * pas;
   const noms = [], rang = {}, grille = new Int8Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
@@ -54,12 +55,12 @@ function mesurer(g, pas) {
     grille[j * nx + i] = k;
   }
   const M = {}; noms.forEach(b => { M[b] = { cellules: 0, alt: 0, rive: 0, n: 0 }; });
-  const saut = Math.max(1, Math.round(.2 / pas)); // altitude et avancée vers l'étang : un point tous les 0,2
+  const saut = Math.max(1, Math.round(.2 * U / pas)); // altitude et avancée vers l'étang : un point tous les 0,2
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const k = grille[j * nx + i]; if (k < 0) continue; const m = M[noms[k]]; m.cellules++;
     if (i % saut === 0 && j % saut === 0) { m.alt += g.height(X(i), Z(j)); m.rive += g.rive(X(i), Z(j)); m.n++; }
   }
-  const milieux = {}; noms.forEach(b => { const m = M[b]; milieux[b] = { surface: m.cellules * pas * pas, alt: m.alt / m.n, rive: m.rive / m.n }; });
+  const milieux = {}; noms.forEach(b => { const m = M[b]; milieux[b] = { surface: m.cellules * pas * pas / (U * U), alt: m.alt / m.n, rive: m.rive / m.n }; });
   const F = {}, cle = (a, b) => noms[a] < noms[b] ? noms[a] + '|' + noms[b] : noms[b] + '|' + noms[a];
   const paire = (a, b, cote, i, j, di, dj) => {
     if (a === b || a < 0 || b < 0) return; // le bord de la parcelle n'est pas une frontière entre milieux
@@ -74,11 +75,11 @@ function mesurer(g, pas) {
   }
   const frontieres = {};
   for (const c in F) {
-    const f = F[c], [A] = c.split('|'), r = { longueur: Math.PI / 8 * pas * (f.cotes + f.diagonales / Math.SQRT2), escalier: f.cotes * pas, denivele: null, plusHaut: null, avancee: null };
+    const f = F[c], [A] = c.split('|'), r = { longueur: Math.PI / 8 * pas / U * (f.cotes + f.diagonales / Math.SQRT2), escalier: f.cotes * pas / U, denivele: null, plusHaut: null, avancee: null };
     // dénivelé local : altitude à RECUL de la frontière côté A moins côté B (A : le premier milieu de la clé), là où les deux points restent dans leur milieu
-    let n = 0, dh = 0, haut = 0, dr = 0; const espace = Math.max(1, Math.round(.1 / pas));
+    let n = 0, dh = 0, haut = 0, dr = 0; const espace = Math.max(1, Math.round(.1 * U / pas));
     for (let q = 0; q < f.points.length; q += espace) {
-      const [i, j, di, dj, a, b] = f.points[q], xm = X(i) + di * pas / 2, zm = Z(j) + dj * pas / 2, xa = xm - di * RECUL, za = zm - dj * RECUL, xb = xm + di * RECUL, zb = zm + dj * RECUL;
+      const [i, j, di, dj, a, b] = f.points[q], xm = X(i) + di * pas / 2, zm = Z(j) + dj * pas / 2, xa = xm - di * recul, za = zm - dj * recul, xb = xm + di * recul, zb = zm + dj * recul;
       if (g.sdBox(xa, za) >= 0 || g.sdBox(xb, zb) >= 0 || g.biomeAt(xa, za) !== noms[a] || g.biomeAt(xb, zb) !== noms[b]) continue;
       const s = noms[a] === A ? 1 : -1, h = s * (g.height(xa, za) - g.height(xb, zb));
       n++; dh += h; if (h > 0) haut++; dr += s * (g.rive(xa, za) - g.rive(xb, zb));

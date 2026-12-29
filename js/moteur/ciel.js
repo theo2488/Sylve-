@@ -102,8 +102,12 @@
         ombres(rayon, cx, cz) { // cadre la carte d'ombres sur le monde affiché
           const q = rendu.qualite, n = q === 2 ? 2048 : 1024;
           if (sh.mapSize.x !== n) { sh.mapSize.set(n, n); if (sh.map) { sh.map.dispose(); sh.map = null; } }
-          Object.assign(sh.camera, { left: -rayon, right: rayon, top: rayon, bottom: -rayon, near: 5, far: 100 }); sh.camera.updateProjectionMatrix();
-          soleil.target.position.set(cx || 0, 0, cz || 0); C.centre = soleil.target.position;
+          Object.assign(sh.camera, { left: -rayon, right: rayon, top: rayon, bottom: -rayon, near: 5, far: 110 }); sh.camera.updateProjectionMatrix();
+          { // centre ramené sur la grille des texels, dans le plan de la lumière
+            const D = u.uSoleilDir.value, l = Math.hypot(D.x, D.z) || 1, ax = D.z / l, az = -D.x / l, bx = -D.x * D.y / l, by = l, bz = -D.z * D.y / l, t = 2 * rayon / n; // a, b : axes de la carte
+            cx = cx || 0; cz = cz || 0; const a = cx * ax + cz * az, b = cx * bx + cz * bz, da = Math.round(a / t) * t - a, db = Math.round(b / t) * t - b;
+            soleil.target.position.set(cx + ax * da + bx * db, by * db, cz + az * da + bz * db);
+          } C.centre = soleil.target.position;
           soleil.castShadow = q > 0; C.poser();
         },
         poser() { soleil.position.copy(u.uSoleilDir.value).multiplyScalar(45).add(soleil.target.position); soleil.target.updateMatrixWorld(); },

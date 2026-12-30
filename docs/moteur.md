@@ -456,3 +456,21 @@ SylveMythes[id] = {
 
 - **Qualité 0** : ni saison posée sur l'image, ni vague de lumière au sol ; dans la cinématique de Gaïa, les saisons ne se lisent alors que par le ciel et ce qui tombe (pétales, feuilles, neige).
 - **Essais** : `essais/mythes.html` (`?animal=dodo&k=0.5` pour un instant précis). `SylveGfx.mythes` : `etat()`, `allerA(k)`, `fige = true` pour arrêter le temps.
+
+## Kraken, Oiseau de feu, Vouivre (30 décembre 2026)
+
+Trois cinématiques du cadre `mythes.js`, une par fichier : `mythe-kraken.js` (marais, 18 s), `mythe-oiseaufeu.js` (bocage, 18 s), `mythe-vouivre.js` (ripisylve, 19,5 s). `mythe-kraken.js` se charge en premier : il porte aussi les outils communs aux corps souples, `SylveGfx.corpsSouple`.
+
+- **Chaîne et peau.** Une `chaine(n)` est une suite de repères le long d'une courbe ; `courber` la trace par sa courbure (bras du Kraken), `reperer` déduit les repères de points déjà posés. Une `Peau` est un seul maillage dont chaque sommet suit une chaîne (`tube`, `ruban`, `piece`) ; `poser()` recalcule positions et normales sur le processeur. Un animal = un appel de dessin, sans texture ni extension, donc le même en WebGL 1.
+- **Suivre le chemin parcouru.** La traîne de l'oiseau et le corps de la Vouivre repassent là où l'avant est passé : la place d'un point se lit sur la trajectoire, à la bonne distance en arrière. Rien n'est simulé ni accumulé, tout reste une fonction de `k`.
+- **Autres outils** : `semis` (gouttes et braises prévues d'avance, animées par une horloge), `lueurs` (halos ramenés vers la caméra pour passer devant ce qu'ils entourent, à la différence de `ctx.lueurs`), `nappe` (lumière posée sur le relief), `rail` (caméra et trajets). Les matières additives (`AJOUT`) ne touchent pas à l'alpha de l'image, qui sert aux cultures.
+- **Le creux du Kraken** est plus bas que la surface de l'étang, qui écrit sa profondeur. Le sommet du disque d'eau est donc ramené, le long du rayon de la caméra, sur le plan de l'étang : même place à l'écran, profondeur de la surface.
+- **Lieux** : l'oiseau se pose sur la plus haute cime de haie près du passage, et les pommes d'or viennent sur les buissons réellement plantés (`ctx.arbres`) ; la Vouivre suit la ligne d'eau de `eau.js` (même formule : à reporter si elle change).
+- **Qualité 0** : sans post-traitement, les additions de lumière saturent plus vite ; elles y sont réduites.
+- **Essai** : `essais/mythes-b.html` (`?mythe=kraken&k=0.5`).
+
+| Coût maximal en plus (triangles / appels, ombres comprises) | q2 | q1 | q0 |
+|---|---:|---:|---:|
+| Kraken | 33 007 / 6 | 16 823 / 6 | 6 094 / 6 |
+| Oiseau de feu | 14 522 / 6 | 7 626 / 6 | 3 498 / 6 |
+| Vouivre | 23 296 / 11 | 13 300 / 11 | 3 304 / 7 |

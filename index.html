@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="css/polices.css">
 <link rel="stylesheet" href="css/interface.css">
 <link rel="stylesheet" href="css/domaine.css">
+<link rel="stylesheet" href="css/deplacements.css">
 </head>
 <body>
 <div class="app">
@@ -87,6 +88,7 @@
 <div class="dbody" id="domB"></div>
 </aside>
 <div class="where pill" id="where"><button type="button" id="back">← Parcelle</button><h2 id="whereN">Mare</h2></div>
+<div class="suivi pill" id="suivi" role="group" aria-label="Suivi d’un animal" hidden><span>Suivi : <b id="suiviN"></b></span><button type="button" id="suiviNon">Arrêter</button></div>
 <div class="trans" id="trans" aria-hidden="true"><div><h2 id="transN"></h2><p id="transP"></p></div></div>
 <div class="story" id="story"><div class="stb"><h2 id="stYear">Aujourd'hui</h2><p id="stTxt" aria-live="polite"></p></div><button type="button" class="skip" id="skip">Passer</button></div>
 <p id="live" class="sr" aria-live="polite"></p>
@@ -120,6 +122,7 @@
 <script src="vendor/OrbitControls.js"></script>
 <script src="js/config.js"></script>
 <script src="js/data.js"></script>
+<script src="js/data-mobilite.js"></script>
 <script src="js/economy.js"></script>
 <script src="js/cloud.js"></script>
 <script src="js/moteur/noyau.js"></script>
@@ -141,6 +144,7 @@
 <script src="js/moteur/agraire.js"></script>
 <script src="js/moteur/agraire-eau.js"></script>
 <script src="js/moteur/hameau.js"></script>
+<script src="js/moteur/mobilite.js"></script>
 <script src="js/moteur/scene3.js"></script>
 <script src="js/jeu/etat.js"></script>
 <script src="js/jeu/fiches.js"></script>

@@ -215,6 +215,22 @@
 
   // ---------- matériaux (un jeu par espèce, pour que le socle puisse les mettre en évidence) ----------
   function matPoil(rug, bosse) { const t = texPoil(); return new T.MeshStandardMaterial({ vertexColors: true, roughness: rug == null ? .86 : rug, metalness: 0, map: t, bumpMap: Q ? t : null, bumpScale: bosse || .004 }); }
+  // Pattes d'un quadrupède ou d'un échassier : elles font corps avec le tronc ; la marche les plie dans le shader, sans maillage ni triangle de plus.
+  // U.uPas = (phase du pas, amplitude au sabot, repli vers l'arrière en vol) ; H = (hauteur de la hanche, départ du pli, levée du sabot)
+  function articuler(m, H) {
+    const U = m.userData.pattes = { uPas: { value: new T.Vector3() } }, h = H.map(v => v.toFixed(3));
+    const brancher = x => {
+      x.onBeforeCompile = sh => {
+        sh.uniforms.uPas = U.uPas;
+        sh.vertexShader = 'uniform vec3 uPas;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        { float hP = max( 0., ${h[0]} - position.y ), wP = 1. - smoothstep( ${h[1]}, ${h[0]}, position.y ), aP = uPas.x + ( position.x < 0. ? 3.1416 : 0. ) + ( position.z < 0. ? 0. : 1.5708 );
+          float kP = hP / ${h[0]} * wP; transformed.z += sin( aP ) * uPas.y * kP; transformed.y += max( 0., cos( aP ) ) * ${h[2]} * min( 1., uPas.y * 8. ) * kP;
+          float bP = uPas.z * 1.45 * wP; transformed.y += hP * ( 1. - cos( bP ) ); transformed.z -= hP * sin( bP ); }`);
+      };
+      x.customProgramCacheKey = () => 'faunePattes' + h.join();
+    };
+    brancher(m); const o = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); brancher(o); m.userData.ombre = o; return m;
+  }
   function matLisse(rug, vernis) {
     return Q === 0 ? new T.MeshStandardMaterial({ vertexColors: true, roughness: rug, metalness: .05 })
       : new T.MeshPhysicalMaterial({ vertexColors: true, roughness: rug, metalness: .08, clearcoat: vernis, clearcoatRoughness: .25 });
@@ -223,7 +239,7 @@
   // quadrilatère texturé (aile) : coins a, b, c, d et leurs uv
   function quadUV(P, U, I, a, b, c, d, ua, ub, uc, ud) { const n = P.length / 3; P.push(...a, ...b, ...c, ...d); U.push(...ua, ...ub, ...uc, ...ud); I.push(n, n + 1, n + 2, n, n + 2, n + 3); }
   function geoQuads(P, U, I) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g; }
-  function maille(g, m, ombre) { const o = new T.Mesh(g, m); o.castShadow = ombre !== false; o.receiveShadow = false; return o; }
+  function maille(g, m, ombre) { const o = new T.Mesh(g, m); if (m.userData.ombre) o.customDepthMaterial = m.userData.ombre; o.castShadow = ombre !== false; o.receiveShadow = false; return o; }
 
   // hauteur du sol sous un point local de l'objet, relative à l'origine de l'objet (0 sans fonction fournie)
   function solRel(objet, opt, lx, lz) {
@@ -436,7 +452,10 @@
     h.ell([0, 0, 0], [.027, .027, .034], (dx, dy, dz) => dy > .12 || (dz < -.3 && dy > -.7) ? no : bl, S(14), S(10));
     h.tube([[0, -.004, .028], [0, -.014, .07], [0, -.014, .115], [0, .004, .16]], [.0065, .0045, .003, .0014], 5, bec);
     [-1, 1].forEach(s => h.ell([s * .022, .004, .012], [.0045, .005, .005], C('#050506'), 6, 4));
-    return { corps: b.geo(), tete: h.geo(), mCorps: matPoil(.8, .0012) };
+    // une aile ouverte (côté +X), à plat, montrée en vol seulement
+    const a = new B(); a.grain = .04;
+    a.plat([[0, 0, .07], [.16, 0, .09], [.36, 0, .02], [.42, 0, -.06], [.24, 0, -.07], [.1, 0, -.11], [0, 0, -.1]], [bl, bl, no, no, bl, bl, bl]);
+    return { corps: b.geo(), tete: h.geo(), aile: a.geo(), mCorps: matPoil(.8, .0012), mPattes: articuler(matPoil(.8, .0012), [.29, .2, .03]) };
   };
 
   // ----- chevreuil -----
@@ -473,7 +492,7 @@
     // une oreille (côté +X), base à l'origine
     const o = new B(); o.grain = .05;
     o.loft([{ c: [0, 0, 0], rx: .012, ry: .014 }, { c: [.012, .045, 0], rx: .034, ry: .012 }, { c: [.02, .095, 0], rx: .026, ry: .008 }, { c: [.024, .13, 0], rx: .006, ry: .003 }], S(8), (k, sa) => sa > .3 ? rose : k > .8 ? sombre : roux, { ref: [1, 0, 0] });
-    return { corps, cou: c.geo(), tete: h.geo(), oreille: o.geo(), mCorps: matPoil(.88, .0035) };
+    return { corps, cou: c.geo(), tete: h.geo(), oreille: o.geo(), mCorps: matPoil(.88, .0035), mPattes: articuler(matPoil(.88, .0035), [.68, .42, .07]) };
   };
 
   function modele(id) { const k = VAR ? VAR.id : id; if (!cache[k]) { cache[k] = MODELES[id](); if (VAR && VAR.aile) cache[k].mAile = matAilePapillon(VAR.aile); if (VAR && VAR.tache) { const w = cache[k].mAile; w.color = new T.Color(VAR.tache); w.opacity = 1.6; w.emissive = new T.Color(.01, .02, .06); } if (VAR && VAR.bois) ajouteBois(cache[k], VAR.bois); } return cache[k]; }
@@ -557,7 +576,7 @@
     if (VAR) for (let i = 0; i < VAR.id.length; i++) g = (Math.imul(g, 31) + VAR.id.charCodeAt(i)) | 0;
     return {
       g, tt: hache(1, g) * 97, k: 0, fond: hache(2, g) < .5 ? REPOS : ACTIF, tF: 1 + hache(3, g) * 4, etat: REPOS,
-      h: 0, al: 0, alA: false, tAl: 0, ev: 0, uEv: 0, tEv: NaN, dEv: 0, rc: 0, rar: 0, rx: NaN, rz: NaN, nuit: 0, pluie: 0, obs: 0
+      h: 0, al: 0, alA: false, tAl: 0, ev: 0, uEv: 0, tEv: NaN, dEv: 0, rc: 0, rar: 0, rx: NaN, rz: NaN, nuit: 0, pluie: 0, obs: 0, voy: null
     };
   }
   const tir = E => hache(100 + E.k++, E.g);                     // tirage suivant de l'individu, de 0 à 1
@@ -599,6 +618,26 @@
   // cap vers le point d'alerte depuis (x, z), ou `defaut` s'il n'y en a pas
   const capAlerte = (E, x, z, defaut) => E.rx === E.rx && Math.hypot(E.rx - x, E.rz - z) > .02 ? Math.atan2(E.rx - x, E.rz - z) : defaut;
   const approche = E => E.ev === 1 && E.uEv < 1.5;   // premier temps de la rencontre : l'animal vient se montrer
+
+  // ----- voyage : l'animal va d'un lieu à un autre -----
+  // Pendant un voyage, c'est js/moteur/mobilite.js qui déplace `objet` ; l'animal reste à son origine et ne fait que l'allure du trajet.
+  // E.voy, objet partagé avec la scène : cap (repère local) et vit (allure de croisière) sont lus ; v (vitesse du moment, unités du monde par seconde) est écrit.
+  // f : 0 aux deux bouts du trajet, 1 au milieu ; eau : il nage ; attend : un obstacle passe devant lui ; monte : pente du vol.
+  // Chaque fabrique donne pret() (peut-il partir ?), depart() et arrivee(dy) (dy : hauteur au-dessus du nouvel appui, repère local).
+  const tient = E => (1 - E.al) * (1 - E.rc) * (E.voy.attend ? 0 : 1);
+  // marcheurs : peut-on poser le pied ici ? (arbres, eau, objets ; opt.libre est donné par la scène)
+  function passe(objet, opt, lx, lz) {
+    if (!opt || !opt.libre) return true;
+    const c = Math.cos(objet.rotation.y), s = Math.sin(objet.rotation.y), sc = objet.scale.x;
+    return opt.libre(objet.position.x + (lx * c + lz * s) * sc, objet.position.z + (-lx * s + lz * c) * sc);
+  }
+  // un pas de l'errance : refusé s'il mène dans un obstacle ; l'animal se tourne alors vers son point de pose
+  function pasLibre(objet, opt, s, pas, dt) {
+    s.bute = Math.max(0, (s.bute || 0) - dt); if (!(pas > 0)) return;
+    const x = s.x + Math.sin(s.cap) * pas, z = s.z + Math.cos(s.cap) * pas, k = .3 / (objet.scale.x || 1);
+    if (!passe(objet, opt, x + Math.sin(s.cap) * k, z + Math.cos(s.cap) * k) || !passe(objet, opt, x, z)) { s.bute = 2.2; if (x * x + z * z >= s.x * s.x + s.z * s.z || !passe(objet, opt, x, z)) return; }
+    s.x = x; s.z = z;
+  }
 
   // Appui : hauteur locale de la surface sous un point local. Un animal posé au-dessus du relief (sur l'eau, sur une feuille)
   // ne descend pas sous son niveau de pose ; avec `gue`, un animal posé sous la surface rendue (échassier dans l'eau) y reste.
@@ -690,6 +729,14 @@
         const x = Math.sin(a0) * d0, z = Math.cos(a0) * d0;
         corps.position.set(x, alt + sol(x, z), z); corps.rotation.set(-.2, capAlerte(E, x, z, .6), 0, 'YXZ'); ailes(E.obs ? .3 : .62); return;
       }
+      if (E.voy) {   // en voyage : vol battu et papillonnant, coupé de courts planés ; en alerte, surplace
+        const V = E.voy, mo = 1 - tient(E), plane = smooth(.25, .6, br(E, .7, 5)) * (1 - mo);
+        V.v = V.vit * (1 - mo) * (.8 + .3 * br(E, .5, 2));
+        s.cap = virer(s.cap, V.cap + br(E, .45, 6) * .5 * V.f, dt, 3.2).cap; s.rl = vers(s.rl, VIR.roulis * .5 * (1 - mo), dt, 5); s.pp = vers(s.pp, 0, dt, 6);
+        s.bat += dt * mix(mix(40, 9, plane), 7, mo); ailes(mix(mix(.42 + .82 * Math.sin(s.bat), .5, plane), s.ouv, s.pp));
+        corps.position.set(br(E, .6, 7) * .22 * V.f, (br(E, .8, 3) * .2 - Math.sin(s.bat) * .035 * (1 - plane)) * V.f, 0);
+        corps.rotation.set(-.24 - clamp(V.monte, -.6, .6) * .5, s.cap, s.rl, 'YXZ'); E.fond = ACTIF; return;
+      }
       P.caler(sol.bouge);
       const abri = E.pluie > .3 || E.nuit > .55, mo = Math.max(E.al, E.rc);
       basculer(E, dt, 4, 9, 7, 16);   // repos : posé ; actif : en vol
@@ -732,7 +779,8 @@
       corps.position.set(s.x, y, s.z);
       corps.rotation.set(mix(-.28 - monte * .25, -.06, s.pp), s.cap, s.rl, 'YXZ');
     }
-    return { objet, corps, rayonClic: .42, maj, materiaux: [m.mCorps, m.mAile], E };
+    const depart = () => { s.x = s.z = s.pose = 0; }, arrivee = dy => { sol.caler(); P.caler(true); s.x = s.z = 0; s.Y.x = s.py = dy; s.Y.v = 0; s.pose = 0; E.fond = ACTIF; E.tF = 1 + tir(E) * 3; };
+    return { objet, corps, rayonClic: .42, maj, materiaux: [m.mCorps, m.mAile], E, pret: () => true, depart, arrivee };
   };
 
   // Bourdon : de fleur en fleur (opt.cibles, ou cinq points tirés), approche qui ralentit, balancement en butinant.
@@ -750,6 +798,11 @@
     function partir(j) { s.sx = s.x; s.sy = s.y; s.sz = s.z; s.j = j; s.k = 0; const d = Math.hypot((j < 0 ? 0 : P.x[j]) - s.x, (j < 0 ? 0 : P.z[j]) - s.z); s.dur = .45 + d * 1.1; s.arc = .06 + d * .2; }
     function maj(t, dt, survol, ctx) {
       dt = Math.min(dt, .1); penser(E, t, dt, survol, ctx); sol.caler();
+      if (E.voy) {   // en voyage : vol droit et vrombissant, à peine balancé
+        const V = E.voy, k = tient(E); V.v = V.vit * k * (.92 + .12 * br(E, .6, 2)); s.cap = virer(s.cap, k > .5 ? V.cap : s.cap + .4, dt, 5).cap; s.w = vers(s.w, 1, dt, 5);
+        corps.position.set(br(E, .9, 4) * .12 * V.f, br(E, 1.1, 5) * .1 * V.f, 0); corps.rotation.set(.12 + .2 * (1 - k), s.cap, VIR.roulis * .25 + Math.sin(E.tt * 9) * .05, 'YXZ');
+        const w = mix(.1, .35 + .75 * Math.abs(Math.sin(t * 71 + s.ph)), s.w); aD.rotation.z = w; aG.rotation.z = -w; E.fond = ACTIF; return;
+      }
       if (P.caler(sol.bouge) || !s.ini) { s.i = Math.min(s.i, P.n - 1); s.j = Math.min(s.j, P.n - 1); s.k = 1; s.x = P.x[s.i]; s.z = P.z[s.i]; s.y = yRep(s.i); s.ini = true; }
       if (RM()) { const x = P.x[0], z = P.z[0]; corps.position.set(x, yRep(0), z); corps.rotation.set(E.obs ? .05 : .25, capAlerte(E, x, z, .8), 0, 'YXZ'); aD.rotation.z = E.obs ? .7 : .3; aG.rotation.z = -aD.rotation.z; return; }
       const abri = E.pluie > .3 || E.nuit > .55, mo = Math.max(E.h, E.rc), v = 1 - .92 * E.al, tt = E.tt;
@@ -781,7 +834,8 @@
       s.w = vers(s.w, abri && s.k >= 1 ? 0 : 1, dt, 4);
       const w = mix(.1, .35 + .75 * Math.abs(Math.sin(t * 71 + s.ph)), s.w); aD.rotation.z = w; aG.rotation.z = -w;
     }
-    return { objet, corps, rayonClic: .3, maj, materiaux: [m.mCorps, m.mAile], E };
+    const depart = () => { s.x = s.y = s.z = 0; }, arrivee = dy => { sol.caler(); P.caler(true); s.x = s.z = 0; s.y = dy; s.ini = true; s.i = 0; partir(Math.floor(tir(E) * P.n) % P.n); };
+    return { objet, corps, rayonClic: .3, maj, materiaux: [m.mCorps, m.mAile], E, pret: () => true, depart, arrivee };
   };
 
   // Libellules : trajets en arc d'un point de surplace à l'autre, inclinées dans la courbe ; le surplace dérive.
@@ -808,6 +862,10 @@
     function maj(t, dt, survol, ctx) {
       dt = Math.min(dt, .1); penser(E, t, dt, survol, ctx); sol.caler();
       if (RM()) { corps.position.set(.3, .5 + sol(.3, 0), 0); corps.rotation.set(E.obs ? -.2 : 0, capAlerte(E, .3, 0, .7), 0, 'YXZ'); battre(0, 0); return; }
+      if (E.voy) {   // en voyage : vol tendu, par élans
+        const V = E.voy, k = tient(E), c0 = s.cap; V.v = V.vit * k * (.85 + .35 * smooth(-.3, .5, br(E, .5, 2))); s.cap = virer(s.cap, V.cap, dt, 6).cap;
+        s.rl = vers(s.rl, inclinaison(c0, s.cap, dt, .2), dt, 9); corps.position.set(br(E, .7, 1) * .16 * V.f, br(E, .8, 3) * .14 * V.f, 0); corps.rotation.set(.1 * k - .2 * (1 - k), s.cap, s.rl, 'YXZ'); battre(t, .42); s.capH = s.cap; E.fond = ACTIF; return;
+      }
       P.caler(sol.bouge);
       if (sol.bouge) { s.y = s.dy = s.ay = sol(s.x, s.z) + .5; s.dx = s.ax = s.cx = s.x; s.dz = s.az = s.cz = s.z; s.tt = 9; }
       const mo = Math.max(E.h, E.rc);
@@ -837,7 +895,11 @@
       corps.rotation.set(.1 * vit - .22 * mo, s.cap, s.rl, 'YXZ');
       battre(t, .34 + .1 * vit);
     }
-    return { objet, corps, rayonClic: .45, maj, materiaux: [m.mCorps, m.mAile], E };
+    const depart = () => { s.x = s.y = s.z = 0; }, arrivee = dy => {
+      sol.caler(); P.caler(true); s.x = s.z = 0; s.y = dy; s.montre = false;
+      if (P.monde) { const i = P.proche; filer(P.x[i], P.y[i] + .18, P.z[i], .6, 1 + tir(E)); } else filer(.2, sol(.2, 0) + .4 + tir(E) * .3, 0, .6, 1 + tir(E));
+    };
+    return { objet, corps, rayonClic: .45, maj, materiaux: [m.mCorps, m.mAile], E, pret: () => s.tt > s.dur, depart, arrivee };
   };
 
   // Grenouilles : sauts entre des points tirés de la graine (ou les nénuphars de opt.cibles) ; la gorge bat au repos.
@@ -853,11 +915,25 @@
     const P = reperes(objet, opt, ech, E.g, 4, 1, (i, P, h) => { const a = (i / 3 + h(1) * .22 + hache(9, E.g)) * TAU, d = i ? .24 + h(2) * .3 : 0, n = P.n; P.x[n] = Math.sin(a) * d; P.z[n] = Math.cos(a) * d; P.y[n] = 0; }, false, 3);
     const s = { i: 0, j: 0, k: 1, att: 2 + hache(4, E.g) * 5, cap: hache(5, E.g) * TAU, capC: 0, dur: 1, haut: .2, pret: false, ph: hache(6, E.g) * TAU, vu: false };
     s.capC = s.cap;
-    const yRep = i => P.tire[i] ? sol(P.x[i], P.z[i]) : P.y[i];
+    const yRep = i => P.tire[i] ? sol(P.x[i], P.z[i]) : P.y[i], marcheur = !!(VAR && VAR.id === 'crapaud');
+    // en voyage : bonds séparés de pauses, ou marche pesante pour le crapaud ; dans l'eau, elle nage par poussées
+    function voyager(t, dt) {
+      const V = E.voy, libre = tient(E) > .5; let y = 0, sy = 1, tang = 0, det = 0, roul = 0; V.v = 0;
+      if (s.k < 1) { const a0 = saut(s.k).av; s.k = Math.min(1, s.k + dt / s.dur); saut(s.k); V.v = dt > 0 ? (SAUT.av - a0) * s.pasL / dt : 0; y = SAUT.h * s.haut; tang = SAUT.tang * .6; det = SAUT.det; sy = SAUT.sy; if (s.k >= 1) s.att = tir(E) < .22 ? entre(E, 1.6, 3.6) : entre(E, .2, .8); }
+      else if (V.eau) { s.nage = (s.nage || 0) + dt * 3.4; const p = Math.max(0, Math.sin(s.nage)); V.v = libre ? V.vit * (.45 + p) : 0; det = p * .9; y = -.05; }
+      else if (marcheur) { // quelques pas, une halte
+        s.att -= dt; if (s.att <= 0) { s.va = !s.va; s.att = s.va ? entre(E, 2.5, 6) : entre(E, 1.2, 3.2); }
+        s.am = vers(s.am || 0, s.va && libre ? 1 : 0, dt, 5); s.nage = (s.nage || 0) + dt * 6.5 * s.am; const p = Math.sin(s.nage); V.v = V.vit * s.am * (.65 + .7 * p * p); det = p * p * .28 * s.am; roul = p * .07 * s.am; y = Math.abs(p) * .012 * s.am;
+      } else { s.att -= libre ? dt : 0; if (s.att <= 0 && Math.abs(ecart(V.cap - s.cap)) < .5) { s.k = 0; s.pasL = V.vit * .85 * (.8 + .4 * tir(E)); s.dur = .72; s.haut = .1 + s.pasL * .3; } }
+      const l = TAILLE / Math.sqrt(sy); s.cap = virer(s.cap, V.cap, dt, marcheur ? 2 : 5).cap; s.yV = vers(s.yV || 0, y, dt, s.k < 1 ? 40 : 8);
+      corps.scale.set(l, TAILLE * sy, l); corps.position.set(0, s.yV, 0); corps.rotation.set(tang - E.al * .08, s.cap, roul, 'YXZ'); pivP.rotation.x = det * .9; pivP.scale.set(1, 1 - det * .25, 1 + det * .75);
+      for (let i = 0; i < 2; i++) sacs[i].scale.setScalar(.01); gorge.scale.setScalar(1); E.fond = V.v > 0 ? ACTIF : REPOS;
+    }
     function viser(j) { s.j = j; s.pret = true; if (j !== s.i) s.capC = Math.atan2(P.x[j] - P.x[s.i], P.z[j] - P.z[s.i]); }
     function bondir() { const d = Math.hypot(P.x[s.j] - P.x[s.i], P.z[s.j] - P.z[s.i]); s.k = 0; s.dur = .85 + d * .32; s.haut = .1 + d * .5; s.pret = false; }
     function maj(t, dt, survol, ctx) {
       dt = Math.min(dt, .1); penser(E, t, dt, survol, ctx); sol.caler();
+      if (E.voy && !RM()) { voyager(t, dt); return; }
       if (P.caler(sol.bouge)) { s.i = Math.min(s.i, P.n - 1); s.j = s.i; s.k = 1; s.pret = false; }
       if (RM()) {
         const x = P.x[0], z = P.z[0]; corps.position.set(x, yRep(0), z); corps.rotation.set(E.obs ? -.12 : 0, capAlerte(E, x, z, .4), 0, 'YXZ'); corps.scale.setScalar(TAILLE);
@@ -881,7 +957,7 @@
         if (approche(E) && !s.vu) { s.vu = true; viser(P.proche); bondir(); }   // rencontre : un bond vers le point de pose, ou sur place
         else if (E.ev !== 1) {
           s.att -= dt * (1 - E.al) * (1 + E.pluie * .6);
-          if (!s.pret && s.att < .6) viser(autre(E, P, s.i));
+          if (!s.pret && s.att < .6) { const j = autre(E, P, s.i); viser(passe(objet, opt, P.x[j], P.z[j]) ? j : s.i); }
           if (s.att <= 0) { if (s.j !== s.i) bondir(); else { s.att = 2; s.pret = false; } }
           if (E.alA) s.capC = capAlerte(E, x, z, s.capC);
         }
@@ -893,7 +969,8 @@
       corps.rotation.set(tang - mo * .12 - E.al * .08, s.cap, 0, 'YXZ');
       pivP.rotation.x = det * .9; pivP.scale.set(1, 1 - det * .25, 1 + det * .75);
     }
-    return { objet, corps, rayonClic: .36, maj, materiaux: [m.mCorps], E };
+    const depart = () => { s.k = 1; s.att = .3; s.va = false; s.am = s.yV = 0; }, arrivee = () => { sol.caler(); P.caler(true); s.i = s.j = 0; s.k = 1; s.pret = false; s.capC = s.cap; s.att = entre(E, 2, 6); };
+    return { objet, corps, rayonClic: .36, maj, materiaux: [m.mCorps], E, pret: () => s.k >= 1, depart, arrivee };
   };
 
   // Hérisson : il erre dans un petit rayon, pivote sur place avant de repartir, s'arrête pour flairer, suit la pente.
@@ -911,15 +988,15 @@
         tete.rotation.set(E.obs ? -.3 : 0, E.obs ? clamp(ecart(capAlerte(E, 0, 0, 0)), -.6, .6) : 0, 0); return;
       }
       basculer(E, dt, 1.6, 3.2, 4, 9);   // repos : il flaire ; actif : il trottine
-      const viens = approche(E) && Math.hypot(s.x, s.z) > .12, va = (E.fond === ACTIF && E.ev !== 1) || viens;
-      let capC = capErrance(E, s.x, s.z, s.cap, R, .09); if (E.alA) capC = capAlerte(E, s.x, s.z, s.cap);
+      const V = E.voy, viens = !V && approche(E) && Math.hypot(s.x, s.z) > .12, va = (E.fond === ACTIF && E.ev !== 1 && !(V && V.attend)) || viens;
+      let capC = V ? V.cap : s.bute > 0 ? Math.atan2(-s.x, -s.z) : capErrance(E, s.x, s.z, s.cap, R, .09); if (E.alA) capC = capAlerte(E, s.x, s.z, s.cap);
       const ec = Math.abs(ecart(capC - s.cap)), tourne = va || (E.alA && E.rx === E.rx);
       if (tourne) s.cap = virer(s.cap, capC, dt, 2.4).cap;
       // il n'avance que bien orienté : sinon il pivote sur place, puis repart
       s.m = vers(s.m, va ? (1 - E.al) * (1 - E.h) * smooth(.9, .3, ec) : 0, dt, 6);
-      const pas = .3 * s.m * dt; s.x += Math.sin(s.cap) * pas; s.z += Math.cos(s.cap) * pas;
+      if (V) V.v = V.vit * s.m; else pasLibre(objet, opt, s, .3 * s.m * dt, dt);
       const d = Math.hypot(s.x, s.z); if (d > R) { s.x *= R / d; s.z *= R / d; }
-      s.pas += dt * (13 * s.m + (tourne ? 7 * (1 - s.m) * smooth(.15, .5, ec) : 0));
+      s.pas += dt * ((V ? 17 : 13) * s.m + (tourne ? 7 * (1 - s.m) * smooth(.15, .5, ec) : 0));
       const sw = Math.sin(s.pas);
       p1.position.set(0, Math.max(0, sw) * .022, sw * .03); p2.position.set(0, Math.max(0, -sw) * .022, -sw * .03);
       // au survol : il se met en boule, piquants hérissés, museau rentré ; en alerte ou en rencontre : museau levé, il hume
@@ -932,17 +1009,23 @@
       corps.position.set(s.x, PEN.y + Math.abs(sw) * .008 * s.m, s.z);
       corps.rotation.set(s.tang, s.cap, sw * .03 * s.m, 'YXZ');
     }
-    return { objet, corps, rayonClic: .5, maj, materiaux: [m.mCorps], E };
+    return { objet, corps, rayonClic: .5, maj, materiaux: [m.mCorps], E, pret: () => true, depart() { s.x = s.z = 0; E.fond = ACTIF; E.tF = 3; }, arrivee() { sol.caler(); s.x = s.z = 0; E.fond = REPOS; E.tF = 2; } };
   };
 
   // Avocette : marche lente et bruitée ; elle ne fauche la vase du bec que lorsqu'elle avance, et suit le fond.
   FABRIQUES.avocette = function (opt) {
     const m = modele('avocette'), objet = new T.Group(), corps = new T.Group(), cou = new T.Group(); objet.add(corps);
-    corps.add(maille(m.corps, m.mCorps)); cou.position.set(0, .54, .15); cou.add(maille(m.tete, m.mCorps)); corps.add(cou);
+    corps.add(maille(m.corps, m.mPattes)); cou.position.set(0, .54, .15);
+    const PU = m.mPattes.userData.pattes.uPas.value, aD = new T.Group(), aG = new T.Group(); aG.scale.x = -1; aD.position.set(.05, .39, 0); aG.position.set(-.05, .39, 0); aD.add(maille(m.aile, m.mCorps)); aG.add(maille(m.aile, m.mCorps)); corps.add(aD, aG); aD.visible = aG.visible = false; let vole = 0; cou.add(maille(m.tete, m.mCorps)); corps.add(cou);
     const E = esprit(opt, 6), sol = appuis(objet, opt, true), R = .8;
     const s = { x: 0, z: 0, cap: hache(4, E.g) * TAU, capV: 0, m: 0, pas: hache(5, E.g) * 9, lk: 0 }; s.capV = s.cap;
     function maj(t, dt, survol, ctx) {
       dt = Math.min(dt, .1); penser(E, t, dt, survol, ctx); sol.caler();
+      if (E.voy && !RM()) {   // en voyage : vol battu, cou tendu, pattes repliées vers l'arrière
+        const V = E.voy; vole = V.f; V.v = V.vit; s.cap = s.capV = virer(s.cap, V.cap, dt, 2.6).cap; s.pas += dt * 13; const w = Math.sin(s.pas) * .75 + .12; aD.visible = aG.visible = true; aD.rotation.z = w; aG.rotation.z = -w;
+        PU.set(0, 0, smooth(0, .6, vole)); corps.position.set(0, -Math.sin(s.pas) * .03 * V.f, 0); corps.rotation.set(.1 * V.f - clamp(V.monte, -.6, .6) * .3, s.cap, VIR.roulis * .3, 'YXZ'); cou.rotation.set(.75 * smooth(0, .5, vole), 0, 0, 'YXZ'); E.fond = ACTIF; return;
+      }
+      if (aD.visible) { aD.visible = aG.visible = false; PU.set(0, 0, 0); }
       if (RM()) {
         corps.position.set(0, sol(0, 0), 0); corps.rotation.set(E.obs ? 0 : .12, .4, 0, 'YXZ');
         cou.rotation.set(E.obs ? -.1 : .35, E.obs ? clamp(ecart(capAlerte(E, 0, 0, 1.1) - .4), -1.4, 1.4) : 0, 0, 'YXZ'); return;
@@ -959,6 +1042,7 @@
       const mx = s.x - ox, mz = s.z - oz;
       s.capV = virer(s.capV, mx * mx + mz * mz > 1e-10 ? Math.atan2(mx, mz) : s.cap, dt, 4).cap;
       s.pas += dt * 3.2 * (.25 + .75 * s.m);
+      PU.set(s.pas * 1.5, .06 * s.m, 0);
       const k = s.m, f = Math.sin(s.pas), dresse = Math.max(E.al, E.rc);
       // tête : fauchage en marche ; sinon elle tourne la tête par à-coups lents, ou vers ce qui l'alerte
       const lkC = E.alA && E.rx === E.rx ? clamp(ecart(capAlerte(E, s.x, s.z, s.capV) - s.capV), -1.4, 1.4) : dresse > .5 ? .7 : Math.round(br(E, .3, 7) * 2.2) * .4;
@@ -967,7 +1051,7 @@
       corps.rotation.set(.34 * k, s.capV + f * .1 * k, 0, 'YXZ');
       cou.rotation.set(.5 * k - .1 * dresse, f * .5 * k + s.lk, 0, 'YXZ');
     }
-    return { objet, corps, rayonClic: .55, maj, materiaux: [m.mCorps], E };
+    return { objet, corps, rayonClic: .55, maj, materiaux: [m.mCorps, m.mPattes], E, pret: () => true, depart() { s.x = s.z = 0; }, arrivee() { sol.caler(); s.x = s.z = s.m = 0; E.fond = REPOS; E.tF = 2; } };
   };
 
   // Mésange et oiseaux perchés : plusieurs perchoirs (opt.cibles, ou trois points serrés autour du point de pose),
@@ -1001,6 +1085,12 @@
     }
     function maj(t, dt, survol, ctx) {
       dt = Math.min(dt, .1); penser(E, t, dt, survol, ctx); sol.caler();
+      if (E.voy && !RM()) {   // en voyage : vol onduleux, salves de battements puis ailes fermées
+        const V = E.voy, o = Math.sin(E.tt * 5.2), bat = V.f < .5 || o > -.35, c0 = s.cap; V.v = V.vit; s.cap = virer(s.cap, V.cap, dt, 5).cap; s.rl = vers(s.rl, inclinaison(c0, s.cap, dt, .12), dt, 8);
+        const w = Math.sin(t * 46) + .25; aD.visible = aG.visible = bat; aD.rotation.z = w; aG.rotation.z = -w;
+        tronc.position.set(0, 0, 0); tronc.scale.setScalar(1); tronc.rotation.x = s.pique = vers(s.pique, -.05 - clamp(V.monte, -.8, .8) * .5 + Math.cos(E.tt * 5.2) * .12 * V.f, dt, 10); tete.rotation.set(.1, 0, 0); queue.rotation.x = .25;
+        corps.position.set(0, (o + 1) * .13 * V.f, 0); corps.rotation.set(0, s.cap, s.rl, 'YXZ'); E.fond = ACTIF; return;
+      }
       if (P.caler(sol.bouge)) { s.i = Math.min(s.i, P.n - 1); s.j = s.i; s.vol = 1; }
       if (RM()) {
         corps.position.set(P.x[0], P.y[0], P.z[0]); corps.rotation.set(0, .5, 0); tronc.rotation.x = E.obs ? -.42 : -.3; tronc.position.set(0, .012, 0);
@@ -1048,13 +1138,13 @@
       // garde-fou : jamais sous la surface (les perchoirs sont en l'air, le relief ne compte qu'en dernier recours)
       corps.position.set(x, Math.max(y, solRel(objet, opt, x, z)), z); corps.rotation.set(0, s.cap, s.rl, 'YXZ');
     }
-    return { objet, corps, rayonClic: .34, maj, materiaux: [m.mCorps], E };
+    return { objet, corps, rayonClic: .34, maj, materiaux: [m.mCorps], E, pret: () => s.vol >= 1, depart() { s.vol = 1; }, arrivee() { sol.caler(); P.caler(true); s.i = s.j = 0; s.vol = 1; s.saut = .35; s.capC = s.cap; s.att = entre(E, 1, 2.5); } };
   };
 
   // Chevreuil, cerf, chamois : ils broutent, guettent, font quelques pas lents ; en alerte, tête haute et oreilles dressées.
   FABRIQUES.chevreuil = function (opt) {
     const m = modele('chevreuil'), objet = new T.Group(), corps = new T.Group(); objet.add(corps);
-    corps.add(maille(m.corps, m.mCorps));
+    corps.add(maille(m.corps, m.mPattes)); const PU = m.mPattes.userData.pattes.uPas.value;
     const cou = new T.Group(); cou.position.set(0, .785, .33); corps.add(cou); cou.add(maille(m.cou, m.mCorps));
     const tete = new T.Group(); tete.position.set(0, .42, .185); cou.add(tete); tete.add(maille(m.tete, m.mCorps)); if (m.bois) tete.add(maille(m.bois, m.mCorps));
     const oreilles = [-1, 1].map(sg => { const p = new T.Group(); p.position.set(sg * .04, .045, -.045); if (sg < 0) p.scale.x = -1; p.add(maille(m.oreille, m.mCorps)); tete.add(p); return p; });
@@ -1074,15 +1164,18 @@
         for (let i = 0; i < 2; i++) oreilles[i].rotation.set(E.obs ? 0 : -.2, 0, E.obs ? -.25 : -.5); return;
       }
       // repos : il broute, en avançant parfois d'un pas ; actif : il guette, tête haute, ou fait quelques pas
+      // en voyage : il marche, s'arrête pour guetter, et broute parfois en route
+      const V = E.voy; if (V) { if (basculer(E, dt, 1.8, 4.5, 6, 13)) s.mode = E.fond === REPOS ? (tir(E) < .7 ? 1 : 0) : 2; } else
       if (basculer(E, dt, 5, 11, 2.5, 5.5)) s.mode = E.fond === REPOS ? 0 : tir(E) < .55 ? 1 : 2;
-      const haut = Math.max(E.al, E.rc), viens = approche(E) && Math.hypot(s.x, s.z) > .15;
-      const capC = capErrance(E, s.x, s.z, s.cap, R, .05), ec = Math.abs(ecart(capC - s.cap));
-      const envie = viens ? 1 : E.ev === 1 ? 0 : s.mode === 2 ? 1 : s.mode === 0 ? .4 * smooth(.3, .55, br(E, .13, 6)) : 0;
-      if (envie > .05) s.cap = virer(s.cap, capC, dt, .9).cap;
+      const haut = Math.max(E.al, E.rc), viens = !V && approche(E) && Math.hypot(s.x, s.z) > .15;
+      const capC = V ? V.cap : s.bute > 0 ? Math.atan2(-s.x, -s.z) : capErrance(E, s.x, s.z, s.cap, R, .05), ec = Math.abs(ecart(capC - s.cap));
+      const envie = viens ? 1 : E.ev === 1 || (V && V.attend) ? 0 : V ? +(s.mode === 2) : s.mode === 2 ? 1 : s.mode === 0 ? .4 * smooth(.3, .55, br(E, .13, 6)) : 0;
+      if (envie > .05) s.cap = virer(s.cap, capC, dt, V ? 1.5 : .9).cap;
       s.m = vers(s.m, envie * (1 - E.al) * smooth(1, .35, ec), dt, 3);
-      const pas = .2 * s.m * dt; s.x += Math.sin(s.cap) * pas; s.z += Math.cos(s.cap) * pas;
+      if (V) V.v = V.vit * s.m; else pasLibre(objet, opt, s, .2 * s.m * dt, dt);
       const d = Math.hypot(s.x, s.z); if (d > R) { s.x *= R / d; s.z *= R / d; }
-      s.pas += dt * (5.5 * s.m + (envie > .05 ? 2.5 * (1 - s.m) * smooth(.2, .6, ec) : 0));
+      // la phase du pas suit la vitesse : le sabot posé ne glisse pas
+      const AMP = .24; s.pas += V ? dt * V.v / ech / AMP : dt * (.2 / .07 * s.m); PU.set(s.pas, (V ? AMP : .07) * s.m, 0);
       // encolure : museau au sol, mi-hauteur en marchant, haute pour guetter ; d'un coup en alerte
       const couC = haut > .15 ? -.06 : s.mode === 0 ? BAS : s.mode === 1 ? .1 : .5 + Math.sin(s.pas * 2) * .04;
       // regard : par à-coups en guettant ; vers le point d'alerte ; de côté pour se montrer
@@ -1097,12 +1190,12 @@
       const guet = s.mode === 1 ? .5 : 0, dr = Math.max(haut, guet);
       for (let i = 0; i < 2; i++) oreilles[i].rotation.set(-.25 + dr * .25 - E.pluie * .3 * (1 - haut), (i ? 1 : -1) * s.lacet.x * .25 * dr, -.55 + dr * .3 - Math.sin((i ? s.or1 : s.or0) * PI) * .5);
       // le corps suit la pente et se balance au pas
-      pente(sol, s.x, s.z, s.cap, .3); s.tang = vers(s.tang, clamp(PEN.tang * .7, -.3, .3), dt, 5);
+      pente(sol, s.x, s.z, s.cap, .3); s.tang = vers(s.tang, clamp(PEN.tang * .7, V ? -.6 : -.3, V ? .6 : .3), dt, 5);
       const sw = Math.sin(s.pas);
       corps.position.set(s.x, PEN.y + Math.abs(sw) * .012 * s.m + Math.sin(t * 1.6 + s.ph) * .003, s.z);
       corps.rotation.set(s.tang + Math.sin(s.pas * 2) * .008 * s.m, s.cap, sw * .022 * s.m, 'YXZ');
     }
-    return { objet, corps, rayonClic: .85, maj, materiaux: [m.mCorps], E };
+    return { objet, corps, rayonClic: .85, maj, materiaux: [m.mCorps, m.mPattes], E, pret: () => true, depart() { s.x = s.z = 0; E.fond = ACTIF; s.mode = 2; E.tF = 6; }, arrivee() { sol.caler(); s.x = s.z = 0; E.fond = REPOS; s.mode = 0; E.tF = 6; } };
   };
 
   // ---------- interface ----------
@@ -1126,7 +1219,14 @@
       try { a = FABRIQUES[v ? v.base : id](opt || null); } finally { VAR = null; }
       if (v && v.ech) a.objet.scale.setScalar(v.ech);
       a.objet.name = 'faune:' + id; a.objet.userData.animal = id;
-      const E = a.E; delete a.E;
+      const E = a.E, F = { pret: a.pret, depart: a.depart, arrivee: a.arrivee }; delete a.E; delete a.pret; delete a.depart; delete a.arrivee;
+      // voyages (mobilite.js) : l'objet est ramené sous le corps au départ, et le corps garde sa hauteur à l'arrivée ; rien ne saute.
+      a.pret = () => E.ev !== 1 && !E.alA && F.pret();
+      a.partir = voy => {
+        const o = a.objet, L = a.corps.position, c = Math.cos(o.rotation.y), s = Math.sin(o.rotation.y), sc = o.scale.x;
+        o.position.set(o.position.x + (L.x * c + L.z * s) * sc, o.position.y + L.y * sc, o.position.z + (-L.x * s + L.z * c) * sc); L.set(0, 0, 0); E.voy = voy; F.depart();
+      };
+      a.arriver = y => { const o = a.objet, sc = o.scale.x, dy = sc > 1e-3 ? (o.position.y - y) / sc : 0; o.position.y = y; E.voy = null; F.arrivee(dy); };
       a.evenement = (nom, valeur) => signaler(E, a.objet, nom, valeur);
       a.etat = () => NOMS[E.etat];
       a.maj(0, 0, 0);

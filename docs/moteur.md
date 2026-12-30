@@ -31,6 +31,7 @@ Style « naturaliste réaliste », lumière cinématographique claire et dorée.
 | `ciel.js`, `terrain.js`, `eau.js` | Ciel et lumière, relief et géographie, plans d'eau |
 | `decor.js` | Paysage autour de la parcelle : anneau de relief continu, carte peinte du pays, étang et mer, massif, arbres en silhouettes (photos des vrais modèles, 2 triangles chacun). `definirMontagne(k)` fait monter le massif |
 | `flore.js`, `faune.js` | Les 37 plantes, les 23 animaux |
+| `mobilite.js` | Déplacements des animaux entre milieux voisins : carte des passages, chemins, présence selon la saison, tracé au sol. Se charge avant `scene3.js` |
 | `effets.js` | Outils communs des mises en scène (`SylveGfx.effets`) et façade `SylveEffets` |
 | `avant.js` | Terres abîmées : relief, matière et objets de chaque milieu avant sa restauration |
 | `chantiers.js`, `orogenese.js`, `ambiance.js` | Une mise en scène chacun ; se chargent après `effets.js` et s'y inscrivent |
@@ -107,7 +108,7 @@ window.SylveEffets = {
   - `'alerte'`, valeur = `{ x, z }` en repère monde (facultative) : il regarde vers ce point 1,8 à 3,2 s, puis reprend. Sans effet pendant une rencontre.
 - **Domaine** : les animaux qui volent restent à 2,5 unités au plus de leur point de pose, ceux qui marchent ou sautent à 1,2 au plus.
 - **Mouvement réduit** (`prefers-reduced-motion`, `init({ mouvementReduit })` ou `SylveGfx.RM`) : pose fixe, aucun déplacement ; pendant un évènement ou un survol, simple pose d'observation (la durée se compte alors sur `t`, puisque `dt` vaut 0).
-- **Coût** : aucune allocation dans `maj` ; les animations n'ajoutent ni maillage ni triangle. Les pattes de l'avocette et des cervidés font corps avec le tronc : la marche se lit par le balancement du corps.
+- **Coût** : aucune allocation dans `maj` ; les animations n'ajoutent ni maillage ni triangle. Les pattes de l'avocette et des cervidés font corps avec le tronc ; un shader les plie au rythme du pas.
 - **Socle commun** (en tête des comportements de `faune.js`) : `bruit1` (bruit 1D lissé tiré de la graine), `ressort` (amorti critique), `virer(cap, cible, dt, vitesse)` (nouveau cap et roulis proportionnel à la vitesse de virage, dans l'objet partagé `VIR`), `saut(k)` (tassement, étirement, écrasement, dans `SAUT`), `pente` (deux lectures du sol), `esprit` / `penser` / `basculer` / `signaler` (états et évènements), `reperes` (cibles ou points tirés).
 - **Secours** (`secours.js`) : même signature de `creer(id, opt)`, phase tirée de la graine ; pas d'évènements.
 
@@ -342,3 +343,27 @@ Coût mesuré, neuf milieux, 80 pieds par plante, vue d'accueil 1280 × 720, omb
 
 - **Naissance de la montagne** (`releverMontagne`, `terrain.js`) : à chaque pas, seuls les sommets que la montagne déplace sont recalculés et repeints, usure comprise, avec les normales autour d'eux. Le résultat est celui de `relever()`, sommet pour sommet ; `relever()` reste utilisé pour la restauration des milieux. L'usure du versant est suivie à chaque pas plutôt qu'à la fin : la couleur ne saute pas.
 - **Mise en culture à vue** (`filePratiques`, `scene3.js`) : `SylveScene.pratique` sans `net` met le milieu en file. Quatre familles de shaders sont d'abord préparées, une toutes les trois images (sol, plantes, herbe, composition ; sans culture, l'image ne change pas), puis un milieu est posé par image. La transition commence donc une douzaine d'images plus tard la première fois. `geste` fait passer son milieu tout de suite ; un changement de monde vide la file. `net` et « moins d'animations » posent tout d'un coup, comme avant. `SylveGfx.debug.agraire()` peut donc rendre `null` pendant quelques images après un appel.
+
+## Déplacements des animaux : `mobilite.js` (30 décembre 2026)
+
+Principe : **chaque animal va là où ses mœurs le mènent, et rien d'autre ne change.** Ni l'économie, ni les rencontres, ni le classement ne lisent ce module. Les données (trajets, saisons, présence, sources) sont dans `js/data-mobilite.js`. Sans ce fichier, ou avec la faune de secours, `r.mob` vaut `null` et les animaux restent à leur point de pose.
+
+```js
+SylveScene.suivre(id)          // la caméra accompagne l'animal ; suivre(null) arrête. Faux s'il est caché. Rappel : callbacks.suivi(id | null, motif)
+SylveScene.suivi()             // identifiant de l'animal suivi, ou null
+SylveScene.deplacement(id)     // { milieu, vers, etat, visible, presence } ou null
+SylveScene.avanceeSaison(f)    // f() : avancée de la saison, 0 à 1 ; règle la migration de fin d'hiver des amphibiens
+```
+
+- **Vie d'un animal** : `sejour` (il vit autour de son point de pose, comme avant), `route`, puis `sejour` ailleurs ; hors saison, `entre` (il disparaît au pied d'une plante, ou dans l'eau), `cache`, `sort`. Le lieu suivant et son chemin sont cherchés pendant le séjour, six secondes avant le départ.
+- **Choix** : trajets du milieu présent, de la saison, vers un milieu ouvert, pondérés par `part`, par l'heure et par l'usure du milieu visé (jusqu'à 85 % de passages en moins). Le ciel du jeu suit le thème clair ou sombre de l'appareil, il n'alterne pas : un animal du jour qui vole ne voyage pas la nuit, un marcheur de la nuit voyage aussi le jour, mais trois fois moins.
+- **Carte des passages** : mailles de 0,4 unité, lues seulement quand un chemin les touche. Obstacles : eau (sauf amphibiens), troncs (`TRONCS`, à reporter si `flore.js` change), rochers, objets des champs, milieux fermés. À éviter : cultures hautes, arbres serrés, chemin. Préférés : lisières, et la haie pour le hérisson. Le relevé est refait, une espèce par image, quand une plante, un milieu ou une pratique change.
+- **Chemins** : A* étalé (60 mailles ou 0,5 ms par image), lissé, puis écarté des troncs. Un trajet sans passage est abandonné après trois essais, jusqu'au prochain relevé. En vol : altitude au-dessus du relief et de la végétation, pente bornée.
+- **Contrat avec `faune.js`** : `a.pret()`, `a.partir(voy)`, `a.arriver(y)`. Entre les deux, `mobilite.js` déplace `objet` ; l'animal reste à son origine, joue l'allure du trajet et écrit sa vitesse dans `voy.v`. `opt.libre(x, z)` refuse les pas d'errance qui mèneraient dans un obstacle. Les pattes des cervidés et de l'avocette se plient dans le shader (`articuler`).
+- **Rencontre d'un animal caché** : il sort de son abri, se montre, puis y retourne.
+- **Suivi** : tout geste sur l'image, ou une touche hors d'un bouton, l'arrête. L'herbe de fond se couche autour d'un petit marcheur suivi (`ecarterHerbe`).
+- **Visite d'un milieu** : mêmes déplacements, sans sortir du milieu. **« Moins d'animations »** : aucun trajet ; l'animal change de lieu au changement de saison.
+- **Coût** (neuf milieux, 80 pieds par plante) : aucun triangle ni appel au repos ; tracé du suivi : 1 appel, 254 triangles au plus ; ailes de l'avocette en vol : 2 appels.
+- **Essais** : `node tests/mobilite.js` (`DUREE=1200` pour vingt minutes par cas) ; `r.mob.essai` donne la carte et les chemins.
+
+**Limites** : aucun gué ni pont : un cervidé passe de la forêt à la prairie par le pied de la montagne, donc seulement quand elle est ouverte. Une forêt très plantée (80 pieds de chaque arbre) se ferme aux marcheurs. Les petites déclinaisons restent invisibles au-delà de 30 unités, sauf l'animal suivi. L'avocette reste en vue en automne : ses migrations se lisent dans la fiche.

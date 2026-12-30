@@ -549,6 +549,7 @@
   const CLAIR = [[15, 38, .34], [21, 48, .6], [28, 60, .8]].map(a => [a[0] * UL, a[1] * UL, a[2]]), CLAIR_MIN = 36, CLAIR_TAPIS = [.68, .85, .95]; // tapis (nénuphars, sphaigne, canneberge) : ils couvrent leur milieu, on en garde davantage
   // au loin les touffes passent sous le pixel : on en garde une part, un peu élargie, pour la même couverture
   const ECLAIRCIE = [[18, 40, .5], [22, 46, .56], [26, 52, .7]].map(a => [a[0] * UL, a[1] * UL, a[2]]);
+  const ECART = { r: 0, x: 1e9, z: 0 };
   function majHerbe(r, cam, force) {
     const hb = HB, base = Math.min(1, HERBE_TRI[quality][0] / hb.tris[1] / Math.max(1, r.herbeN)), [e0d, e1d, pMin] = ECLAIRCIE[quality];
     let reste = Math.floor(HERBE_TRI[quality][1] / hb.tris[0]); const dn = D_HERBE[quality], dn2 = dn * dn;
@@ -580,6 +581,7 @@
             kh = 1 - .42 * lisse(0, .6, dl); ul = uv > 0 ? usLocale(uv, H.pl[i]) : 0;
           }
           const cu = ag !== null && AG.touffe(b, ag, i, col); if (cu) { if (LU.k <= .01) continue; kl *= LU.k; kh *= LU.ky / LU.k; }
+          if (ECART.r > 0) { const ex = M0[o + 12] - ECART.x, ez = M0[o + 14] - ECART.z, ed = ex * ex + ez * ez; if (ed < 2.6) kh *= .2 + .8 * lisse(.5, 2.6, ed); } // l'herbe s'ouvre autour d'un petit animal suivi
           const e = pres ? e0 : e1, c = pres ? c0 : c1, w = (pres ? n0 : n1), p = w * 16, k = (pres ? vk : vk * gr) * kl, ky = (pres ? vk : vk * Math.sqrt(gr)) * kl * kh;
           for (let j = 0; j < 12; j++) e[p + j] = M0[o + j] * (j > 3 && j < 8 ? ky : k);
           e[p + 3] = e[p + 7] = e[p + 11] = 0; e[p + 12] = M0[o + 12]; e[p + 13] = M0[o + 13] + (fh < 1 ? H.dy[i] * (1 - r.terrain.front(fh, H.rg[i])) : 0) - H.dm[i] * (1 - tk); e[p + 14] = M0[o + 14]; e[p + 15] = 1;
@@ -655,10 +657,10 @@
 
   // ---------- animaux ----------
   const VOLANTS = { machaon: 1, paon: 1, azure: 1, nacre: 1, apollon: 1, bourdon: 1 }, SAUTEURS = { grenouille: 1 }, PERCHEURS = { mesange: 1, rougegorge: 1, chardonneret: 1, pic: 1, martin: 1 };
-  function ciblesPour(r, id, x, z) {
+  function ciblesPour(r, id, x, z, b) { // b : le milieu où l'animal se trouve (à défaut, le sien)
     const genre = VOLANTS[id] ? 'herbe' : SAUTEURS[id] ? 'flottante' : PERCHEURS[id] ? 'ligneux' : null, L = []; if (!genre) return L;
     for (const sp of r.liste) {
-      if (sp.kind !== 'plante' || sp.bio !== BIO[id]) continue;
+      if (sp.kind !== 'plante' || sp.bio !== (b || BIO[id])) continue;
       const ty = sp.def.type, lig = ty === 'arbre' || ty === 'arbuste'; if (genre === 'ligneux' ? !lig : ty !== genre) continue;
       for (const it of sp.inst) { const d = Math.hypot(it.x - x, it.z - z); if (d < (lig ? 1.6 : ty === 'flottante' ? 1.1 : 1.9)) L.push({ x: it.x, y: it.y + (ty === 'flottante' ? .03 : sp.def.hauteur * it.sc * (lig ? .92 : .85)), z: it.z, d }); }
     }
@@ -693,6 +695,29 @@
     for (const k in worlds) for (const it of worlds[k].animaux) incarner(worlds[k], it);
     vieux.forEach(x => x.dispose());
   }
+  // Déplacements entre milieux voisins (mobilite.js) ; sans ce module ou sans données, chaque animal reste autour de son point de pose.
+  let partSaison = () => null;
+  function mobiliser(r) { r.mob = null; if (!G.mobilite || !D.mobilite || Faune === fauneS) return; try { r.mob = G.mobilite(r, { faune: D.mobilite, usure: b => { const c = USURE[b]; return c ? Math.max(c.sol, c.veg) : 0; }, cibles: (id, x, z, b) => ciblesPour(r, id, x, z, b), saison: () => saisonC, part: () => partSaison() }); r.mob.surFin(m => { finSuivi(m); }); } catch (e) { avert('les déplacements des animaux', e); r.mob = null; } }
+  function majMobilite(r, dt) { if (r.mob) try { r.mob.maj(dt, CTX); } catch (e) { avert('les déplacements des animaux', e); r.mob = null; } }
+  // Suivi d'un animal par la caméra. PISTE : { it, t } ; t = temps restant (cadrage d'une rencontre), ou Infinity quand le joueur a demandé à le suivre.
+  let PISTE = null, piA = 0;
+  const lieuDe = (it, v) => { it.corps.getWorldPosition(v); v.y += .3; return v; };
+  function finSuivi(motif) { const joueur = PISTE && PISTE.t === Infinity; PISTE = null; if (joueur) { if (R.sel && R.sel.it) R.sel = null; if (cb.suivi) cb.suivi(null, motif || 'geste'); } }
+  function lacher(motif) { if (!PISTE) return; if (PISTE.t === Infinity && R.mob && R.mob.suivi()) R.mob.suivre(null, motif); else finSuivi(motif); }
+  // Un animal suivi, bas sur pattes, disparaîtrait dans l'herbe : les touffes se couchent autour de lui et devant la caméra. Relu tous les 0,2 unité, dans son milieu seulement.
+  function ecarterHerbe(it) {
+    const oui = !!it && it.rc < .6 && it.mob && it.mob.F.k < 4; if (!oui && !ECART.r) return; const h = R.herbes, sale = (x, z) => { if (!R.geo.ile) { for (const b in h) h[b].sale = true; return; } for (const q of [[0, 0], [1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]]) { const b = R.geo.biomeAt(x + q[0], z + q[1]); if (h[b]) h[b].sale = true; } };
+    if (!oui) { ECART.r = 0; sale(ECART.x, ECART.z); ECART.x = 1e9; return; }
+    lieuDe(it, _v); const dx = camera.position.x - _v.x, dz = camera.position.z - _v.z, l = Math.hypot(dx, dz) || 1, x = _v.x + dx / l * .5, z = _v.z + dz / l * .5;
+    if (Math.hypot(x - ECART.x, z - ECART.z) < .2) return; if (ECART.x < 1e8) sale(ECART.x, ECART.z); ECART.r = 1; ECART.x = x; ECART.z = z; sale(x, z);
+  }
+  function majPiste(dt) {
+    ecarterHerbe(PISTE && PISTE.it);
+    const P = PISTE; if (!P) { piA = 0; return; } if (R.animaux.indexOf(P.it) < 0) { PISTE = null; return; } if ((P.t -= dt) <= 0) { PISTE = null; return; }
+    lieuDe(P.it, _v); if (flight) { flight.q1.copy(_v); return; }
+    piA = Math.min(1, piA + dt * .8); const k = G.RM ? 1 : 1 - Math.exp(-dt * 3.2 * piA), c = controls.target; _p.set(c.x, c.y, c.z).lerp(_v, k).sub(c); c.add(_p); camera.position.add(_p); // la caméra garde son angle et sa distance
+  }
+
   function poserAnimaux(r) {
     const g = r.geo, isle = g.ile, has = b => isle || g.mode === b, sol = (x, z) => g.height(x, z);
     if (has('prairie')) {
@@ -778,7 +803,7 @@
     r.terrain = G.terrain.creer(g, { qualite: quality, rnd }); r.grp.add(r.terrain.objet);
     r.eau = G.eau.creer(g, r.terrain, { qualite: quality }); r.grp.add(r.eau.objet);
     D.biomes.forEach(b => { r.bvis[b.id] = { v: isle ? 0 : 1, t: isle ? 0 : 1, delay: 0 }; });
-    semerPlantes(r); semerHerbe(r); poserAnimaux(r); zoner(r);
+    semerPlantes(r); semerHerbe(r); poserAnimaux(r); zoner(r); mobiliser(r);
     r.hoverRing = anneau(new T.Color(1.9, 1.7, 1.2), .88); r.selRing = anneau(new T.Color(1.9, 1.9, 1.9), .9); r.grp.add(r.hoverRing, r.selRing);
     r.surb = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial()); r.surb.visible = false; r.surb.matrixAutoUpdate = false; r.surb.frustumCulled = false; r.grp.add(r.surb);
     const sol = (x, z) => Math.max(r.terrain.hauteur(x, z), WATER_Y);
@@ -841,6 +866,7 @@
           for (let k = 0; k < n; k++) { const t = sphere(o, d, it.x, it.y + (n > 1 ? lerp(y0, y1, k / (n - 1)) : (y0 + y1) / 2), it.z, rad); if (t >= 0 && t < tBest) { tBest = t; best = { sp: s, it, idx: i }; } }
         }
       } else if (visOf(R, s.bio) > .5) for (const it of s.inst) {
+        if (it.kc < .4) continue; // caché dans son abri
         it.corps.getWorldPosition(_v).sub(R.grp.position);
         const dist = _v.distanceTo(o), t = sphere(o, d, _v.x, _v.y, _v.z, Math.max(it.rc * it.o.scale.x / it.s0, Math.min(.6, dist * px * 13)));
         if (t >= 0 && t < tBest) { tBest = t; best = { sp: s, it }; }
@@ -876,6 +902,8 @@
     retour.t -= dt; if (retour.t > 0) { demande(1); return; }
     const v = retour.v; retour = null; const d = v.p.clone().sub(v.q); select(null); flyTo(v.q, d.length(), d, 2.4);
   }
+  // un geste qui reprend la main sur la caméra : tout ce qui touche l'image, et les touches du clavier hors des boutons et de la lecture d'une fiche
+  const gesteDeScene = e => e.type === 'keydown' ? !/^(Tab|Shift|Control|Alt|Meta)$/.test(e.key) && !(e.target.closest && e.target.closest('button,a,summary,.fiche')) || e.key === 'Escape' : e.target === renderer.domElement;
   function onMove(e) { pend = e; }
   function onDown(e) { down = { x: e.clientX, y: e.clientY }; dernGeste = clock.elapsedTime; if (flight && !oro && R.introT > 3 && !G.RM) { flight = null; controls.enabled = true; } } // un geste reprend la main sur un vol de caméra
   function onUp(e) {
@@ -884,7 +912,7 @@
     const h = hitAt(e.clientX, e.clientY);
     if (!h) return;
     const a = anchorOf(h), p = { x: a.x, y: a.y || 0, z: a.z };
-    select(p, h.biome ? 2.6 * R.geo.unite : h.sp.kind === 'animal' ? 1 : Math.max(.5, (h.sp.def.emprise || .3) * 2.2));
+    select(p, h.biome ? 2.6 * R.geo.unite : h.sp.kind === 'animal' ? 1 : Math.max(.5, (h.sp.def.emprise || .3) * 2.2)); if (h.sp && h.sp.kind === 'animal') R.sel.it = h.it;
     if (cb.pick) cb.pick(h.biome ? { id: h.biome, kind: 'biome', locked: h.locked } : { id: h.sp.id, kind: h.sp.kind });
     const t = new T.Vector3(p.x, p.y + .5, p.z);
     flyTo(controls.target.clone().lerp(t, .35), camera.position.distanceTo(controls.target), null, .9);
@@ -898,7 +926,7 @@
 
   // ---------- caméra ----------
   function flyTo(target, dist, dir, dur) {
-    const tg = target.clone(); retour = null; // tout autre vol remplace le retour prévu
+    const tg = target.clone(); retour = null; lacher('vol'); // tout autre vol remplace le retour prévu et le suivi d'un animal
     const d = (dir ? dir.clone() : camera.position.clone().sub(controls.target)).normalize();
     const pos = tg.clone().addScaledVector(d, dist);
     demande(4);
@@ -1076,12 +1104,13 @@
   function enterWorld(mode) {
     if (R && R.mode === mode) return;
     if (hov) setHover(null);
+    lacher('monde');
     if (R) {
       viderFile(R);
       scene.remove(R.grp);
       const old = R.mode;
       if (old !== 'ile') { // on ne garde en mémoire que l'île ; un milieu se reconstruit à la visite suivante
-        R.terrain.liberer(); R.eau.liberer(); if (R.decor) R.decor.liberer();
+        if (R.mob) R.mob.liberer(); R.terrain.liberer(); R.eau.liberer(); if (R.decor) R.decor.liberer();
         R.liste.forEach(s => libere(R, s)); for (const k in R.ombres) R.ombres[k].im.dispose();
         // géométries propres à ce monde : anneaux, pollen et rayons, pluie, essaim et halo (les matériaux sont laissés : leurs programmes resservent)
         [R.hoverRing, R.selRing, R.ambiance && R.ambiance.objet, R.signes && R.signes.objet].forEach(o => { if (o) o.traverse(m => { if (m.geometry) m.geometry.dispose(); }); });
@@ -1174,9 +1203,9 @@
       if (flight.t >= 1) flight = null;
       actif = true;
     }
-    { const g = r.geo, bb = frameBox(); if (bb && !flight) { const kb = RM ? 1 : Math.min(1, dt * 7); controls.target.x += (clamp(controls.target.x, bb.x0 - 3, bb.x1 + 3) - controls.target.x) * kb; controls.target.z += (clamp(controls.target.z, bb.z0 - 3, bb.z1 + 3) - controls.target.z) * kb; controls.maxDistance = homeDist() * 1.35; } else if (!bb) { controls.target.x = clamp(controls.target.x, -g.W, g.W); controls.target.z = clamp(controls.target.z, -g.DP, g.DP); controls.maxDistance = 60; } }
+    { const g = r.geo, bb = frameBox(); if (PISTE) { /* la caméra suit un animal : pas de rappel vers la parcelle */ } else if (bb && !flight) { const kb = RM ? 1 : Math.min(1, dt * 7); controls.target.x += (clamp(controls.target.x, bb.x0 - 3, bb.x1 + 3) - controls.target.x) * kb; controls.target.z += (clamp(controls.target.z, bb.z0 - 3, bb.z1 + 3) - controls.target.z) * kb; controls.maxDistance = homeDist() * 1.35; } else if (!bb) { controls.target.x = clamp(controls.target.x, -g.W, g.W); controls.target.z = clamp(controls.target.z, -g.DP, g.DP); controls.maxDistance = 60; } }
     controls.target.y = clamp(controls.target.y, -1, 8);
-    majRetour(dt);
+    majRetour(dt); majPiste(dt);
     const enOro = oro && r === worlds.ile;
     controls.enabled = !flight && !enOro; controls.enableDamping = !RM;
     controls.update();
@@ -1247,14 +1276,15 @@
 
     // animaux
     CTX.nuit = u.uNuit.value; CTX.pluie = u.uPluie ? u.uPluie.value : 0;
+    majMobilite(r, dt);
     const gi = (night ? .5 : .32) * (RM ? 1 : .8 + .2 * Math.sin(t * 6));
     for (const it of r.animaux) {
       const s = it.sp, bv = r.bvis[s.bio], vb = !bv ? 1 : RM ? (bv.t ? 1 : 0) : pousseY(clamp(bv.v * 4 - 3, 0, 1));
-      it.o.visible = vb > .005 && (!it.variante || it.ht > 0 || it.vu2 > temps || it.o.position.distanceToSquared(camL) < 900); if (!it.o.visible) continue; // les déclinaisons, petites, ne sont dessinées qu'à moins de 30 unités
+      const kc = it.kc == null ? 1 : it.kc; it.o.visible = vb * kc > .005 && (!it.variante || it.ht > 0 || it.vu2 > temps || PISTE && PISTE.it === it || it.o.position.distanceToSquared(camL) < 900); if (!it.o.visible) continue; // les déclinaisons, petites, ne sont dessinées qu'à moins de 30 unités
       const om = it.o.position.distanceToSquared(camL) < 484; // au-delà de 22 unités, l'ombre d'un animal ne se voit plus
       if (om !== it.om) { it.om = om; it.ombre.forEach(m => { if (om) m.layers.enable(2); else m.layers.disable(2); }); }
       if (RM) it.hv = it.ht; else { it.hvv += (it.ht - it.hv) * 200 * dt; it.hvv *= Math.pow(.0009, dt); it.hv += it.hvv * dt; }
-      it.o.scale.setScalar(it.s0 * grow(r, 1.1) * vb * (1 + .25 * it.hv));
+      it.o.scale.setScalar(it.s0 * grow(r, 1.1) * vb * kc * (1 + .25 * it.hv));
       try { it.a.maj(t, RM ? 0 : dt, clamp(it.hv, 0, 1), CTX); } catch (e) { /* rien */ }
     }
     for (const s of r.liste) {
@@ -1278,6 +1308,7 @@
     { const c = hov ? 1 : 0, n = RM ? c : ha.value + (c - ha.value) * Math.min(1, dt * 10); if (Math.abs(n - ha.value) > .002) actif = true; ha.value = Math.abs(c - n) < .003 ? c : n; hr.visible = ha.value > .01; }
     { const c = r.sel ? 1 : 0, n = RM ? c : sa.value + (c - sa.value) * Math.min(1, dt * 8); if (Math.abs(n - sa.value) > .002) actif = true; sa.value = Math.abs(c - n) < .003 ? c : n; sr.visible = sa.value > .01; }
     hr.scale.setScalar((hr.userData.r || 1) * (RM ? 1 : 1 + Math.sin(t * 5) * .06));
+    if (r.sel && r.sel.it) { const a = anchorOf({ sp: r.sel.it.sp, it: r.sel.it }); sr.position.set(a.x, a.y + .05, a.z); } // l'anneau suit l'animal
     if (r.sel) sr.scale.setScalar(r.sel.size * .78 * (RM ? 1 : 1 + Math.sin(t * 3) * .08));
 
     if (r.signes && r.signes.maj(dt)) actif = true;
@@ -1358,7 +1389,7 @@
       new ResizeObserver(resize).observe(canvas.parentElement);
       G.surRM(() => demande(6));
       intro(true);
-      for (const n of ['pointerdown', 'touchstart', 'wheel', 'keydown']) window.addEventListener(n, () => { retour = null; }, { capture: true, passive: true });
+      for (const n of ['pointerdown', 'touchstart', 'wheel', 'keydown']) window.addEventListener(n, e => { retour = null; if (PISTE && gesteDeScene(e)) lacher('geste'); }, { capture: true, passive: true });
       canvas.addEventListener('pointermove', onMove);
       canvas.addEventListener('pointerdown', onDown);
       canvas.addEventListener('pointerup', onUp);
@@ -1416,14 +1447,28 @@
     focus(id) {
       const s = R.species[id]; if (!s || !s.inst.length || locked(s.bio)) return false;
       vueAvant = retour ? retour.v : vueActuelle(); retour = null;
-      let p = s.inst[0];
+      let p = s.inst[0]; const bete = s.kind === 'animal' ? p : null; if (bete && R.mob) R.mob.montrer(bete);
       if (s.kind === 'animal') { p.corps.getWorldPosition(_v).sub(R.grp.position); p = { x: _v.x, y: surface(_v.x, _v.z), z: _v.z }; }
       const ligneux = s.kind === 'plante' && (s.def.type === 'arbre' || s.def.type === 'arbuste');
       flyTo(new T.Vector3(p.x, (p.y || 0) + .6, p.z), s.kind === 'animal' ? 7 : 9, homeDir, 1.4);
-      select({ x: p.x, y: p.y || 0, z: p.z }, ligneux ? Math.max(1.2, s.def.emprise * 2.2) : 1);
+      select({ x: p.x, y: p.y || 0, z: p.z }, ligneux ? Math.max(1.2, s.def.emprise * 2.2) : 1); if (bete) { R.sel.it = bete; if (R.mob) PISTE = { it: bete, t: 9 }; }
       s.glowT = 1; setTimeout(() => { if (!hov || hov.sp !== s) s.glowT = 0; demande(); }, 1600);
       return true;
     },
+    // ---- déplacements des animaux ---- (contrat dans docs/moteur.md)
+    // suivre(id) : la caméra accompagne l'animal jusqu'au premier geste ; suivre(null) l'arrête. Faux s'il n'est pas visible. Rappel : callbacks.suivi(id ou null, motif).
+    suivre(id) {
+      if (!id) { lacher('bouton'); return false; } const s = R.species[id]; if (!R.mob || !s || s.kind !== 'animal' || locked(s.bio) || oro) return false;
+      const L = s.inst.filter(i => i.mob), it = L.find(i => i.mob.etat === 'route') || L.find(i => i.mob.kc > .5); if (!it) return false;
+      const d = controls.minDistance = Math.min(controls.minDistance, it.rc > .7 ? 7 : 5), dist = clamp(camera.position.distanceTo(controls.target), d, it.rc > .7 ? 10 : 6.5); lieuDe(it, _v);
+      const dir = camera.position.clone().sub(controls.target).normalize(); dir.y = Math.max(dir.y, it.rc > .7 ? .6 : it.mob.F.k < 4 ? 1.05 : .7); // un peu en plongée : ni l'herbe ni les arbres ne le cachent
+      flyTo(_v.clone(), dist, dir, 1.4); if (!R.mob.suivre(it)) return false; PISTE = { it, t: Infinity }; select(null); /* le tracé au sol suffit : l'anneau voilerait l'animal */ if (cb.suivi) cb.suivi(id, 'depart'); demande(6); return true;
+    },
+    suivi() { return PISTE && PISTE.t === Infinity ? PISTE.it.sp.id : null; },
+    // où est l'animal : { milieu, vers, etat, visible, presence } ; null si les déplacements ne sont pas chargés
+    deplacement(id) { const s = R.species[id], it = s && s.inst && (PISTE && PISTE.it.sp === s ? PISTE.it : s.inst.find(i => i.kc > .5) || s.inst[0]); return it && R.mob ? R.mob.etat(it) : null; },
+    // f() rend l'avancée de la saison, de 0 à 1 (null si elle est inconnue) : elle règle la migration de fin d'hiver
+    avanceeSaison(f) { partSaison = f; },
     home() { flyTo(homeT(), homeDist(), homeDir, 1.4); select(null); controls.autoRotate = false; },
     quality() { return quality; },
     setView(v) {
@@ -1469,7 +1514,7 @@
     // un changement de niveau se bâtit ou se défait à vue. saison et nuit absentes : celles du ciel. Contrat complet dans docs/moteur.md.
     hameau(etat) { return definirHameau(etat); },
     // ---- signes du jeu ----
-    saison(i, net) { saisonC = i; if (HAM && HAM.saison == null && worlds.ile.ham) worlds.ile.ham.definir(hameauDe(), !!net); if (net) u.uSaison.value.set(+(i === 0), +(i === 1), +(i === 2), +(i === 3)); demande(6); },
+    saison(i, net) { saisonC = i; if (net && R.mob && R.introT < 1) R.mob.installer(); if (HAM && HAM.saison == null && worlds.ile.ham) worlds.ile.ham.definir(hameauDe(), !!net); if (net) u.uSaison.value.set(+(i === 0), +(i === 1), +(i === 2), +(i === 3)); demande(6); },
     pluie(sec) { for (const k in worlds) if (worlds[k].signes) worlds[k].signes.pleuvoir(sec); demande(6); },
     vague(id, force) {
       const s = R.species[id]; if (!s || !s.inst.length) return; let x = 0, z = 0; s.inst.forEach(i => { x += i.x; z += i.z; });
@@ -1485,6 +1530,7 @@
       const s = R.species[id], it = s && s.inst[0]; if (!it) return; it.vu2 = temps + 20;
       if (vueAvant && vueAvant.m === R.mode) retour = { v: vueAvant, t: ATTENTE }; vueAvant = null; // le jeu vient de cadrer l'animal (focus) : retour après quelques secondes
       if (it.a && it.a.evenement) { try { it.a.evenement('rencontre', rarete || 0); } catch (e) { /* rien */ } }
+      if (R.mob) R.mob.montrer(it);
       const p = anchorOf({ sp: s, it }), c = [[1, .85, .5], [.6, 1, .4], [.4, .75, 1], [.8, .55, 1], [1, .6, .35]][rarete || 0];
       if (R.signes) R.signes.eclairer(p, new T.Color(c[0], c[1], c[2]), .5 + .35 * (rarete || 0));
       if (rarete >= 1) { u.uOnde.value.set(p.x, p.z, 0, .5 + .35 * rarete); u.uOndeC.value.setRGB(c[0] * 1.4, c[1] * 1.2, c[2] * 1.2); }

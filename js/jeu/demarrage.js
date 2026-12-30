@@ -11,7 +11,9 @@ function start() {
   if (innerWidth > 1100) shopOpen(true);
   let flat = !window.THREE || !THREE.OrbitControls;
   if (!flat) {
-    try { SylveScene.init($('scene'), { hover: onHover, pick: h => { toggleList(false); openFiche(h.id); } }, [...unlocked]); }
+    try { SylveScene.init($('scene'), { hover: onHover, pick: h => { toggleList(false); openFiche(h.id); }, suivi: onSuivi }, [...unlocked]);
+      // la migration du crapaud commence à la fin de l'hiver
+      SylveScene.avanceeSaison(() => G.agr.accueil ? agrHorloge(G.agr.h).part : G.time % SEASON_T / SEASON_T); }
     catch (err) { console.error(err); flat = true; }
   }
   // Sans 3D (WebGL absent ou bibliothèque non chargée), le jeu reste entièrement jouable.
@@ -34,7 +36,7 @@ function start() {
   setTimeout(() => $('load').classList.add('off'), 250);
   setTimeout(() => { $('load').hidden = true; }, 250 + MOUV.t4 * 2); // retiré aussi de l'arbre d'accessibilité
   if (flat) setTimeout(() => toast('Mode sans 3D', "Ton navigateur n'affiche pas la 3D : la pépinière, les chantiers, l'herbier, la liste et le hameau restent jouables.", 'Compris', null), 900);
-  lancerHorloge(); lancerSauvegarde();
+  lancerHorloge(); lancerSauvegarde(); lancerSuivi();
   cloudInit();
 }
 start();

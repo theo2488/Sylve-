@@ -35,6 +35,21 @@ for (const f of liste('js/jeu')) for (const m of lire(f).matchAll(/^(?:async )?(
 const envois = liste('js/jeu').flatMap(f => [...lire(f).matchAll(/scene3\(\s*['"]usure['"]|SylveScene\s*\.\s*usure\s*\(|SylveScene\s*\[\s*['"]usure['"]\s*\]/g)].map(() => f));
 if (envois.length !== 1 || envois[0] !== 'js/jeu/aleas.js') ko('Aspect des milieux : un seul appel à usure est attendu, dans usureEnvoi() (js/jeu/aleas.js) ; trouvé : ' + (envois.join(', ') || 'aucun'));
 
+// 4 ter. mobilités des animaux : fichier chargé juste après js/data.js, une fiche par animal, trajets entre voisins de la carte seulement,
+// jamais pendant une saison « absent », un motif pour chaque saison qui n'est pas « actif », un lien pour chaque fait affiché
+{
+  if (jeu.indexOf('js/data-mobilite.js') !== jeu.indexOf('js/data.js') + 1) ko('js/data-mobilite.js doit suivre js/data.js dans index.html');
+  const w = { window: {} }; w.window.window = w.window; for (const f of ['js/data.js', 'js/data-mobilite.js', 'js/economy.js']) require('vm').runInNewContext(lire(f), w, { filename: f });
+  const S = w.window.SYLVE, F = w.window.SYLVE_ECO.CARTE.frontieres, M = S.mobilite, voisins = (a, b) => F.some(x => x[0] === a && x[1] === b || x[0] === b && x[1] === a);
+  for (const a of S.animaux) if (!M[a.id]) ko('Mobilité absente : ' + a.id);
+  for (const id in M) {
+    const m = M[id]; if (!S.animaux.some(a => a.id === id)) ko('Mobilité d’un animal inconnu : ' + id);
+    for (const t of m.trajets) { if (!voisins(t.de, t.vers)) ko(`Mobilité de ${id} : ${t.de} et ${t.vers} ne se touchent pas`); for (const s of t.saison) if (m.presence[s] === 'absent') ko(`Mobilité de ${id} : trajet pendant une saison où il est absent (${s})`); }
+    for (const s of [0, 1, 2, 3]) if (m.presence[s] !== 'actif' && !m.raison[s]) ko(`Mobilité de ${id} : motif absent pour la saison ${s}`);
+    for (const f of m.faits) if (f.relu !== 'non' && !/^https:\/\//.test(f.lien)) ko(`Mobilité de ${id} : fait affiché sans lien`);
+  }
+}
+
 // 5. seule la clé publique (rôle « anon ») peut être dans le dépôt
 for (const f of scripts.filter(f => f !== 'tools/verifier.js')) for (const m of lire(f).matchAll(/eyJ[\w-]+\.(eyJ[\w-]+)\.[\w-]+/g)) if (JSON.parse(Buffer.from(m[1], 'base64url')).role !== 'anon') ko('Clé secrète dans ' + f);
 

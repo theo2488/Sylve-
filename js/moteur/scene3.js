@@ -532,7 +532,7 @@
     const tf = Math.tan(camera.fov * Math.PI / 360), demi = Math.atan(tf * Math.hypot(1, camera.aspect)), c1 = Math.cos(demi + .17), c0 = Math.cos(demi + .6), V = r.lodDir; // demi-angle du champ, en diagonale
     const pese = (s, D, D0, t, cout) => { // ajoute à t le coût des pieds situés entre D0 et D
       for (let i = 0; i < s.inst.length; i++) {
-        const it = s.inst[i], dx = it.x - cam.x, dy = it.y - cam.y, dz = it.z - cam.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d >= D || d < D0) continue;
+        const it = s.inst[i], dx = it.x - cam.x, dy = it.y - cam.y, dz = it.z - cam.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d >= D || d < D0 || it.ec === 1) continue;
         const w = d < 3 ? 1 : clamp(((dx * V.x + dy * V.y + dz * V.z) / d - c0) / (c1 - c0), 0, 1); if (w > 0) t[Math.floor(d / D * TR)] += cout * w;
       }
     };
@@ -625,6 +625,7 @@
     for (let i = 0; i < s.inst.length; i++) {
       const it = s.inst[i], xn = G.RM ? 1 : (r.introT - it.bt) / .9, xo = vr >= 1 ? 1 : ouvre(v, it.rg); let ky = it.sc * pousseY(xn) * pousseY(xo), k = it.sc * pousseL(xn) * pousseL(xo); it.k = it.ky = ky; it.kl = k; it.ub = 0; it.vu = 1;
       if (ky <= .002) continue;
+      if (it.ec) { const q = 1 - it.ec; it.ky = ky *= q; it.kl = k *= q; if (q <= .02) { it.ky = 0; continue; } } // pied écarté pour la durée d'une cinématique (mythes.js)
       if (uv > 0) { // plante usée : ternie, brunie, un peu affaissée ; aucun pied n'est retiré ni déplacé
         if (it.pl < 0) it.pl = plageUs(it.x, it.z);
         const ul = usLocale(uv, it.pl), j = lisse(.25, 1, ul);
@@ -876,8 +877,8 @@
     retour.t -= dt; if (retour.t > 0) { demande(1); return; }
     const v = retour.v; retour = null; const d = v.p.clone().sub(v.q); select(null); flyTo(v.q, d.length(), d, 2.4);
   }
-  function onMove(e) { pend = e; }
-  function onDown(e) { down = { x: e.clientX, y: e.clientY }; dernGeste = clock.elapsedTime; if (flight && !oro && R.introT > 3 && !G.RM) { flight = null; controls.enabled = true; } } // un geste reprend la main sur un vol de caméra
+  function onMove(e) { if (!mythes || !mythes.actif) pend = e; }
+  function onDown(e) { if (mythes && mythes.actif) return; down = { x: e.clientX, y: e.clientY }; dernGeste = clock.elapsedTime; if (flight && !oro && R.introT > 3 && !G.RM) { flight = null; controls.enabled = true; } } // un geste reprend la main sur un vol de caméra
   function onUp(e) {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) { down = null; return; }
     down = null;
@@ -982,7 +983,7 @@
   }
 
   // ---------- cinématique : la naissance de la montagne ----------
-  let oro = null;
+  let oro = null, mythes = null; // mythes : cadre des cinématiques des animaux mythiques (mythes.js)
   const BEATS = (G.effets && G.effets.etapesOrogenese) || [0, 2.6, 8, 12.5, 17, 21]; // la table est dans orogenese.js ; les nombres ne servent que si les effets manquent
   function startOrogeny(cbs) {
     const r = worlds.ile, MT = r.geo.MT;
@@ -1075,6 +1076,7 @@
   // ---------- changement de monde ----------
   function enterWorld(mode) {
     if (R && R.mode === mode) return;
+    if (mythes) mythes.stop();
     if (hov) setHover(null);
     if (R) {
       viderFile(R);
@@ -1122,7 +1124,7 @@
   // Un cran remonté puis reperdu double l'attente avant le prochain essai : un appareil trop juste ne fait pas la navette.
   const ECHELLES = [1, .82, .67], FLUIDE = .0178, AUTO = { lent: 0, bon: 0, attente: 10, depuis: 1e9, qHaut: null, essaisQ: 0 };
   function autoQuality(raw) {
-    if (qFixe) return;
+    if (qFixe || (mythes && mythes.actif)) return;
     perfT += raw; if (perfT < 4) return; // laisse passer le chargement
     perfS += raw; perfN++;
     if (perfS < 2) return;
@@ -1157,6 +1159,7 @@
   }
   function avance(dt, raw) {
     const RM = G.RM, r = R;
+    if (mythes) mythes.rendre();
     if (!RM) { temps += dt; u.uTemps.value = temps; }
     const t = temps;
     r.introT += dt; frameN++;
@@ -1178,9 +1181,10 @@
     controls.target.y = clamp(controls.target.y, -1, 8);
     majRetour(dt);
     const enOro = oro && r === worlds.ile;
-    controls.enabled = !flight && !enOro; controls.enableDamping = !RM;
+    controls.enabled = !flight && !enOro && !(mythes && mythes.actif); controls.enableDamping = !RM;
     controls.update();
     if (enOro) { stepOrogeny(t, Math.min(raw, .25)); actif = true; }
+    if (mythes && mythes.actif) { mythes.vue(Math.min(raw, .25)); actif = true; }
     camera.updateMatrixWorld();
     const bougeCam = camAv.distanceToSquared(camera.position) > 1e-7 || cibAv.distanceToSquared(controls.target) > 1e-7;
     if (bougeCam) { actif = true; camAv.copy(camera.position); cibAv.copy(controls.target); }
@@ -1292,6 +1296,7 @@
       const f = (1 + .26 * Math.sin(t * .13) + .16 * Math.sin(t * .31 + 1.3)) * (1 + .8 * CTX.pluie) * (1 - .3 * CTX.nuit) * 1.06, a = .34 + .22 * Math.sin(t * .047);
       u.uVent.value.set(Math.cos(a) * f, Math.sin(a) * f);
     }
+    if (mythes) mythes.lumiere();
     if (!simule && pleine && raw < .1) autoQuality(raw); // jugée seulement sur des images réellement dessinées à pleine cadence ; un retour d'onglet ne compte pas
     if (actif || pend || down) vifT = clock.elapsedTime + 1.2;
     if (actif || !RM) besoin = Math.max(besoin, 1);
@@ -1392,6 +1397,10 @@
           const m = JSON.parse(JSON.stringify(rendu.mesures)); m.qualite = quality; m.herbe = R.herbeN; return m;
         }, pas(sec) { simule = true; for (let i = 0, n = Math.round(sec / .05); i < n; i++) avance(.05, .05); simule = false; demande(6); }, touche: (x, y) => { const h = hitAt(x, y); return h ? (h.biome ? { biome: h.biome, locked: h.locked } : { id: h.sp.id, kind: h.sp.kind }) : null; }
       };
+      if (G.mythesCadre) mythes = G.mythes = G.mythesCadre({ scene, camera, controls, ciel, rendu, monde: () => R,
+        // les ligneux debout, avec le rayon de leur tronc : la mise en scène passe entre eux
+        arbres: () => R.liste.filter(s => s.kind === 'plante' && (s.def.type === 'arbre' || s.def.type === 'arbuste') && !locked(s.bio)).flatMap(s => s.inst.map(i => ({ it: i, x: i.x, y: i.y, z: i.z, h: s.def.hauteur * i.sc, r: s.def.type === 'arbre' ? (s.def.rayonTronc || .2) * i.sc : (s.def.emprise || .5) * i.sc * .8 }))),
+        apres() { R.lodPos.set(1e9, 0, 0); ombresSales = true; cadrerOmbres(true); demande(6); } });
       frame();
     },
     // nombre d'objets par espèce sur l'île (base de la production)
@@ -1439,9 +1448,13 @@
       if (w && w.b === b && !w.ending) { w.ending = true; if (w.ch.fin) { try { w.ch.fin(); } catch (e) { /* rien */ } } }
       this.unlock(b, R.mode === 'ile');
     },
-    orogeny(cbs) { if (oro || R.mode !== 'ile') return false; startOrogeny(cbs); return true; },
+    orogeny(cbs) { if (oro || (mythes && mythes.actif) || R.mode !== 'ile') return false; startOrogeny(cbs); return true; },
     oroTime() { return oro ? oro.t : null; },
     skipOrogeny() { if (oro) endOrogeny(); },
+    // ---- cinématiques des animaux mythiques ----
+    // mythe(id, { net, fin }) : vrai si la cinématique part ; mytheStop() l'arrête et rend tout. Contrat complet dans docs/moteur.md.
+    mythe(id, o) { if (!mythes || oro || R.mode !== 'ile') return false; pend = down = null; setHover(null); return mythes.lancer(id, o); },
+    mytheStop() { return !!mythes && mythes.stop(); },
     setInset(px) { if (px === insetPx) return; insetPx = px; demande(); },
     addPlant(id) {
       const ok = addIn(worlds.ile, id), m = R.mode;

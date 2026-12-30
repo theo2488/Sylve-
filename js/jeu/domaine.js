@@ -215,5 +215,13 @@ function pratiqueEnvoi(tout, net) {
     pratiqueVue[b] = cle; const g = muet ? '' : pratiqueGeste(b, av ? JSON.parse(av) : null, e); if (g) gestes.push([b, g]);
     if (e) e.net = !!net; scene3('pratique', b, e);
   }
+  hameauEnvoi(net);
   for (const [b, g] of gestes) scene3('geste', b, g); // toujours après l'envoi du nouvel état : le geste part de l'ancien aspect et découvre le nouveau
+}
+
+// ---------- hameau visible : le seul point d'envoi vers SylveScene.hameau (mêmes moments que les pratiques) ----------
+let hameauVu = '';
+function hameauEnvoi(net) {
+  const d = domD(), e = d ? { niveau: d.niv, saison: agrHorloge(G.agr.h).rang, vitalite: Math.round(d.vit * 10) / 10, sommeil: d.dort > 1 } : { niveau: 0 }, cle = JSON.stringify(e);
+  if (cle === hameauVu || (!hameauVu && !d)) return; hameauVu = cle; e.net = !!net; scene3('hameau', e);
 }

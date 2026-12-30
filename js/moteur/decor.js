@@ -34,6 +34,19 @@
       return pre.map((v, i) => lerp(lerp(lerp(v, mar[i], a), [3.9, 2.35, 2.9][i], sable), 1, roc));
     }
   };
+  // ---------- le pays habité, autour de la parcelle : chemins, champs, haies et arbres isolés ----------
+  // Tout est peint dans la carte du pays ou ajouté aux arbres lointains (deux triangles chacun) : aucun appel de dessin de plus.
+  // Chemins : le premier longe la parcelle là où le hameau viendra s'installer (hameau.js suit le même tracé), les autres partent dans la plaine.
+  const campagne = g => {
+    const s = g.PATH[0], dx = g.POND.x - 2.6 * g.ech, dz = g.DP + 5;
+    const L = [[[s[0] - .6, s[1] - .5], [s[0] + .6, s[1] + 1.4], [s[0] - .6, g.DP + 1.8], [20.4 + dx, dz - 1.4], [15 + dx, dz - .1], [8 + dx, dz + .3], [2 + dx, dz + .2], [-4 + dx, dz + .7], [-10 + dx, dz + .85], [-15 + dx, dz + 1.3], [-20 + dx, dz + 4], [-23 + dx, dz + 12], [-19 + dx, dz + 28], [-12 + dx, dz + 52], [-14 + dx, dz + 90]],
+      [[s[0] + .2, g.DP + 1], [s[0] + 7, g.DP + 5], [s[0] + 19, g.DP + 6], [s[0] + 38, g.DP + 13], [s[0] + 62, g.DP + 9], [s[0] + 100, g.DP + 22]],
+      [[s[0] + 19, g.DP + 6], [s[0] + 22, g.DP - 8], [s[0] + 29, g.DP - 20], [s[0] + 44, g.DP - 28]]];
+    return L.map(p => new T.CatmullRomCurve3(p.map(q => new T.Vector3(q[0], 0, q[1]))).getSpacedPoints(p.length * 6).map(v => [v.x, v.z]));
+  };
+  // champs : un quadrillage tourné, aux lignes ondulées ; [rang du champ, distance à la limite la plus proche]
+  const CHA = [0, 0], champDe = (x, z) => { const a = x * .94 + z * .34 + 5 * Math.sin(z * .045), b = (z * .94 - x * .34) + 6 * Math.sin(x * .037 + 1), i = Math.floor(a / 18), q = b / 24 + (i & 1) * .45, j = Math.floor(q), u = a / 18 - i, v = q - j; CHA[0] = G.outils.h2(i + 90, j + 40); CHA[1] = Math.min(Math.min(u, 1 - u) * 18, Math.min(v, 1 - v) * 24); return CHA; };
+  const CULTURES = [[1, 1, 1], [1.4, .98, .9], [.72, .88, .9], [1.75, 1.08, .92], [1.08, 1.12, .98], [1.15, .8, .85]]; // teinte de chaque champ, multipliée à celle du pré : foin, herbe drue, chaume clair, regain, labour voilé
   // Autour des milieux visités de près : une campagne vallonnée et boisée.
   const CAMPAGNE = {
     arbres: 5200,
@@ -78,6 +91,16 @@
       const cel = Math.round(x / 1.15) + ':' + Math.round(z / 1.15); if (occ[cel]) continue; occ[cel] = 1;
       arbres.push({ x, y: h, z, e: rnd() < P.especes(h, large(x, z, geo), geo, P.massif ? P.massif(x, z, d, geo) : 0)[0] ? 0 : 1, s: (.75 + rnd() * .6), c: .82 + rnd() * .36, m: rnd() < .5, k: P.massif ? P.massif(x, z, d, geo) : 0 });
     }
+    // haies au bord des champs et arbres isolés : hasard à part, le tirage ci-dessus et celui de la lisière ne changent pas
+    const VO = geo.ile ? campagne(geo) : null, dVoie = (x, z) => { let m = 1e9; for (const L of VO) m = Math.min(m, geo.dLine(L, x, z)); return m; };
+    if (VO) {
+      const rh = RNG(505), plus = [], ok = (x, z, d, bas) => d > 5 && (bas ? d > 9 : !(d < 18 && x * vue.x + z * vue.z > 4)) && !(Math.abs(x + 2) < 25 && z > 0 && z < geo.DP + 16) && large(x, z, geo) < -1 && P.massif(x, z, d, geo) < .3 && dVoie(x, z) > 1.8, pose = (x, z, s, e) => { const cel = Math.round(x / 1.15) + ':' + Math.round(z / 1.15); if (occ[cel]) return; occ[cel] = 1; plus.push({ x, y: H(x, z), z, e: e || 0, s, c: .8 + rh() * .3, m: rh() < .5, k: P.massif(x, z, sd(x, z), geo) }); };
+      for (let i = -65; i <= 65; i++) for (let j = -65; j <= 65; j++) { // une maille de 1,8 unité : on y plante si elle est sur une limite de champ
+        const x = i * 1.8 + (rh() - .5) * .7, z = j * 1.8 + (rh() - .5) * .7, t = rh(), u = rh(), q = champDe(x, z), h = q[0], b = q[1], d = sd(x, z); const haut = b >= .95 || t < .1; if (d > 85 || !ok(x, z, d, !haut)) continue;
+        if (b < .95 && fbm2(x * .05 + 60, z * .05, 2) > .44) { if (t < .95) pose(x, z, haut ? .85 + u * .35 : .42 + u * .26); } else if (b > 4 && t < .003 + .006 * h) pose(x, z, .95 + u * .35);
+      }
+      arbres.unshift(...plus);
+    }
     const ombre = new Float32Array(TX * TX).fill(1), S = G.u.uSoleilDir.value;
     for (const t of arbres) for (const [av, ray, f] of [[.4, 1.0, .62], [1.6, 1.0, .74]]) { // ombre portée peinte au sol, à l'opposé du soleil
       const cx = (t.x - S.x * av + R0) / pas, cz = (t.z - S.z * av + R0) / pas, rr = ray * t.s / pas + .6;
@@ -85,7 +108,12 @@
     }
     for (let j = 0; j < TX; j++) for (let i = 0; i < TX; i++) {
       const x = -R0 + (i + .5) * pas, z = -R0 + (j + .5) * pas, k = (j * TX + i) * 4, d = sd(x, z); const h = H(x, z); if (d < -3) { data.fill(64, k, k + 3); data[k + 3] = clamp((h + 4) / 6, 0, 1) * 255; continue; }
-      const c = P.teinte(x, z, h, geo), b = lisse(-.6, geo.ile ? 6 : 1.6, d), s = ombre[j * TX + i];
+      let c = P.teinte(x, z, h, geo), b = lisse(-.6, geo.ile ? 6 : 1.6, d); const s = ombre[j * TX + i];
+      if (VO && d < 115 && large(x, z, geo) < 7) {
+        const q = champDe(x, z), k = lisse(5, 14, d) * lisse(115, 80, d) * lisse(0, -6, large(x, z, geo)) * lisse(1.5, .1, P.massif(x, z, d, geo)), t = CULTURES[Math.floor(q[0] * 6) % 6], bo = lisse(.4, 1.3, q[1]);
+        c = c.map((v, a) => v * lerp(1, lerp([.8, .86, .8][a], t[a], bo) * (1 + .05 * Math.sin((x * .94 + z * .34) * 1.9)), k)); // limite d'herbe haute, puis la teinte du champ et ses passages
+        if (d > -1) { const w = dVoie(x, z), kv = lisse(1.15, .35, w + (fbm2(x * .5, z * .5, 2) - .5) * .5); if (kv > 0) { c = c.map((v, a) => lerp(lerp(1, v, b), [2.5, 1.72, 1.5][a], kv * .75)); b = 1; } }
+      }
       for (let a = 0; a < 3; a++) data[k + a] = clamp(lerp(1, c[a], b) * s * .25, 0, 1) * 255;
       data[k + 3] = clamp((h + 4) / 6, 0, 1) * 255;
     }
@@ -120,7 +148,7 @@
     arbres.sort((a, b) => a.sec - b.sec || a.x * a.x + a.z * a.z - b.x * b.x - b.z * b.z).forEach((t, i) => { A.set([t.x, t.y - .06, t.z, ph.tailles[t.e] * t.s], i * 4); B.set([t.e / ph.n, t.c, t.m ? 1 : 0, t.k], i * 4); });
     gA.setAttribute('position', new T.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, -.5, 1, 0, .5, 1, 0], 3)); gA.setIndex([0, 1, 2, 2, 1, 3]);
     // les arbres sont rangés par secteurs, du plus proche au plus lointain dans chacun ; champ() recopie ceux des secteurs visibles en tête des tableaux
-    const bA = new T.InstancedBufferAttribute(new Float32Array(A.length), 4), bB = new T.InstancedBufferAttribute(new Float32Array(B.length), 4); bA.setUsage(T.DynamicDrawUsage); bB.setUsage(T.DynamicDrawUsage);
+    const bA = new T.InstancedBufferAttribute(new Float32Array(A.length + 48), 4), bB = new T.InstancedBufferAttribute(new Float32Array(B.length + 48), 4); /* douze places de plus : les vergers du hameau */ bA.setUsage(T.DynamicDrawUsage); bB.setUsage(T.DynamicDrawUsage);
     gA.setAttribute('aA', bA); gA.setAttribute('aB', bB); gA.instanceCount = 0;
     const mA = new T.ShaderMaterial({
       fog: true, uniforms: Object.assign(T.UniformsUtils.clone(T.UniformsLib.fog), { tP: { value: ph.rt.texture }, uN: { value: 1 / ph.n }, uMassif, uNuit: G.u.uNuit }), side: T.DoubleSide,
@@ -147,7 +175,7 @@
 
     // ----- herbe haute au bord de la parcelle : la lisière ne se voit pas -----
     const F = window.SylveFlore, hb = F.herbe(1), touffes = [];
-    for (let k = 0; k < 120000 && touffes.length < (q === 0 ? 1800 : geo.ile && q === 2 ? 9000 : 8000); k++) { const x = (rnd() - .5) * (2 * geo.W + 32), z = (rnd() - .5) * (2 * geo.DP + 32), d = sd(x, z); if (d < -.6 || d > 16 || rnd() > Math.exp(-Math.max(0, d) / 3.6)) continue; const h = H(x, z); if (P.massif && P.massif(x, z, d, geo) > .25) continue; /* le massif ne se soulève qu'avec la montagne : une touffe y flotterait avant */ if (h < EAU + .1 || (geo.rive(x, z) > 5 && rnd() > .35)) continue; touffes.push([x, h, z]); }
+    for (let k = 0; k < 120000 && touffes.length < (q === 0 ? 1800 : geo.ile && q === 2 ? 9000 : 8000); k++) { const x = (rnd() - .5) * (2 * geo.W + 32), z = (rnd() - .5) * (2 * geo.DP + 32), d = sd(x, z); if (d < -.6 || d > 16 || rnd() > Math.exp(-Math.max(0, d) / 3.6)) continue; if (VO && dVoie(x, z) < .62) continue; const h = H(x, z); if (P.massif && P.massif(x, z, d, geo) > .25) continue; /* le massif ne se soulève qu'avec la montagne : une touffe y flotterait avant */ if (h < EAU + .1 || (geo.rive(x, z) > 5 && rnd() > .35)) continue; touffes.push([x, h, z]); }
     const im = new T.InstancedMesh(hb.geometrie, hb.materiau, touffes.length), M = new T.Matrix4(), Qt = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), W = new T.Vector3(), t0 = F.solTeinte('prairie'), col = new T.Color();
     touffes.forEach((p, i) => { const s = (.95 + rnd() * .7) * (1 - .35 * lisse(4, 15, sd(p[0], p[2]))); M.compose(V.set(p[0], p[1], p[2]), Qt.setFromEuler(E.set(0, rnd() * 6.28, 0)), W.set(s, s, s)); im.setMatrixAt(i, M); im.setColorAt(i, col.copy(F.solTeinte(geo.biomeAt(p[0], p[2]))).lerp(t0, lisse(0, 9, sd(p[0], p[2])) * (geo.rive(p[0], p[2]) > 5 ? 0 : 1)).multiplyScalar(.75 + rnd() * .45)); });
     im.frustumCulled = false; im.receiveShadow = true; grp.add(im);
@@ -173,6 +201,7 @@
       L.forEach((b, i) => { if (b[1] >= b[0]) SA.set([(b[0] + b[1]) / 2, (b[2] + b[3]) / 2, (b[4] + b[5]) / 2, Math.hypot(b[1] - b[0], b[3] - b[2], b[5] - b[4]) / 2 + 3], i * 4); }); }
     const couronne = Int32Array.from(arbres, t => t.sec * 8 + Math.min(7, Math.floor(Math.hypot(t.x, t.z) / 28))), vuA = new Uint8Array(SEC * 8);
     const vu = (V, o, dans, cam) => { const dx = V[o] - cam.x, dy = V[o + 1] - cam.y, dz = V[o + 2] - cam.z; return dans(V[o], V[o + 1], V[o + 2], V[o + 3], dx * dx + dy * dy + dz * dz); };
+    let nivH = 0, nivT = null, couv = null, verger = []; // hameau : niveau affiché, niveau à partir duquel chaque touffe s'efface, arbres
     let leger = false; const LISIERE = [[14, 30, .36], [20, 38, .5], [22, 42, .55]]; // par qualité : début, fin, part gardée au loin
     function champ(dans, cam, qual) { // dans(x, y, z, rayon, d2) : vrai si la sphère touche le champ, marge comprise
       const bas = qual === 0 && q > 0;
@@ -185,10 +214,12 @@
       for (let i = 0; i < SEC * 8; i++) { const o = i * 4; vuA[i] = SA[o + 3] > 0 && vu(SA, o, dans, cam) ? 1 : 0; }
       let n = 0; const a = bA.array, b = bB.array, lim = leger ? .6 : 1; // qualité abaissée : les mêmes 60 % d'arbres qu'un démarrage en qualité 0
       for (let i = 0; i < arbres.length; i++) if (vuA[couronne[i]] && rangA[i] < lim) { const o = i * 4, w = n++ * 4; for (let j = 0; j < 4; j++) { a[w + j] = A[o + j]; b[w + j] = B[o + j]; } }
+      for (const t of verger) if (t[0] <= nivH) { const w = n++ * 4; a[w] = t[1]; a[w + 1] = H(t[1], t[2]) - .05; a[w + 2] = t[2]; a[w + 3] = ph.tailles[0] * t[3]; b[w] = 0; b[w + 1] = .9 + (t[1] * .37 % 1) * .2; b[w + 2] = t[0] & 1; b[w + 3] = 0; }
       gA.instanceCount = n; bois.visible = n > 0; if (n) { bA.updateRange.count = bB.updateRange.count = n * 4; bA.needsUpdate = bB.needsUpdate = true; }
       // touffes de la lisière
       let m = 0; const e = im.instanceMatrix.array, c = im.instanceColor.array, nt = leger ? Math.min(nT, 1800) : nT, E3 = LISIERE[qual], d0 = E3[0], d1 = E3[1], pm = E3[2];
       for (let i = 0; i < nt; i++) {
+        if (nivH && nivT[i] && nivT[i] <= nivH) continue;
         const o = i * 16, x = M0[o + 12], y = M0[o + 13], z = M0[o + 14], dx = x - cam.x, dy = y - cam.y, dz = z - cam.z, d = dx * dx + dy * dy + dz * dz; if (!dans(x, y + .3, z, .7, d)) continue;
         const pa = d > d0 * d0 ? 1 - (1 - pm) * lisse(d0, d1, Math.sqrt(d)) : 1, f = pa < 1 ? clamp((pa - (i * .618034) % 1) / .08 + (pa - pm) / (1 - pm), 0, 1) : 1; if (f <= .02) continue;
         const k = f * Math.pow(pa, -.4), w = m++, p = w * 16; for (let j = 0; j < 12; j++) e[p + j] = M0[o + j] * k; e[p + 12] = x; e[p + 13] = y; e[p + 14] = z; e[p + 15] = 1; for (let j = 0; j < 3; j++) c[w * 3 + j] = C0[i * 3 + j];
@@ -228,7 +259,7 @@
               corps = mix( corps, vec3( .33, .245, .135 ) * ( 1. - uNuit * .8 ), us.y * .94 );
               F *= 1. - max( us.x * .8, us.y * .93 );
             #endif
-            vec3 c = mix( corps, ciel( normalize( R ), 0. ), F ) + mix( vec3( 1., .86, .62 ), vec3( .6, .7, 1. ), uNuit ) * pow( max( dot( R, uSoleilDir ), 0. ), 260. ) * mix( 9., 3., uNuit );
+            vec3 c = mix( corps, ciel( normalize( R ), 0. ), F ) + mix( vec3( 1., .86, .62 ), vec3( .6, .7, 1. ), uNuit ) * ( 1. - exp( - pow( max( dot( R, uSoleilDir ), 0. ), 300. ) * mix( 5., 3., uNuit ) ) ) * mix( .3 + .55 * smoothstep( .58, .92, a ), 1., uNuit ); // éclat plafonné : un miroitement doré, jamais une nappe blanche
             c = mix( c, vec3( .95, .93, .88 ) * ( 1. - uNuit * .8 ), ( 1. - smoothstep( .02, .13, prof + ( a - .7 ) * .1 ) ) * ( .3 + .12 * houle ) );
             c = mix( cielBase( normalize( vec3( -V.x, .015, -V.z ) ) ), c, exp( -uFog * uFog * D * D * .8 ) );
             #ifdef USURE
@@ -244,7 +275,10 @@
       w.name = 'etang'; w.position.y = EAU; w.frustumCulled = false; w.renderOrder = 1; grp.add(w);
     }
     return {
-      objet: grp, arbres: arbres.length, champ, definirMontagne(k) { uMassif.value = k; },
+      objet: grp, arbres: arbres.length, champ,
+      // place au hameau : couvre(x, z) rend le niveau à partir duquel un lieu est occupé (0 : jamais) ; arbres : [niveau, x, z, taille]
+      hameau(couvre, niveau, arb) { nivH = niveau; verger = arb.slice(0, 12); if (couvre && couv !== couvre) { couv = couvre; nivT = Uint8Array.from(touffes, p => couvre(p[0], p[2])); } },
+      definirMontagne(k) { uMassif.value = k; },
       // usure de l'étang, devant le marais : verdissement et trouble (deux uniformes)
       usure(vert, trouble) {
         const e = grp.getObjectByName('etang'); // absent hors de la parcelle et de la visite du marais : rien à faire

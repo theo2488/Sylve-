@@ -205,21 +205,63 @@
   function definirPratique(b, etat) {
     if (!G.agraire || G.agraire.MILIEUX.indexOf(b) < 0) return false;
     if (etat) PRAT[b] = { methode: etat.methode, emprise: etat.emprise, saison: etat.saison, betail: etat.betail, amenagements: (etat.amenagements || []).slice() }; else delete PRAT[b];
-    for (const k in worlds) { const r = worlds[k]; if ((r.geo.ile || r.mode === b) && (r.agr || etat)) { const a = agraireDe(r); if (a) a.definir(b, PRAT[b] || null, !!(etat && etat.net) || r !== R); } }
+    for (const k in worlds) { const r = worlds[k]; if ((r.geo.ile || r.mode === b) && (r.agr || etat || r.agrFile)) { if (r === R && !G.RM && !(etat && etat.net)) { const F = r.agrFile || (r.agrFile = []); if (F.indexOf(b) < 0) F.push(b); continue; } /* à vue : un milieu par image, voir filePratiques */ const a = agraireDe(r); if (a) a.definir(b, PRAT[b] || null, !!(etat && etat.net) || r !== R); } }
     demande(6); return true;
   }
   function semerPratiques(r) { for (const b in PRAT) if (r.geo.ile || r.mode === b) { const a = agraireDe(r); if (a) a.definir(b, PRAT[b], true); } }
+  // Une pratique posée à vue coûte cher : relevé des milieux, texture repeinte, objets, et la première fois quatre familles de shaders à compiler.
+  // Tout est étalé : les variantes d'abord, une toutes les US_PAUSE images (sans culture elles ne changent pas l'image), puis un milieu par image.
+  const EAUX = ['tourbiere', 'marais', 'montagne']; // agraire-eau.js
+  let amorceC = 0, amorceN = 0; // étape en cours (0 : aucune) et images d'attente
+  function filePratiques(r) { // vrai tant que rien n'est encore à montrer
+    const F = r.agrFile, oui = true;
+    if (!cultive) {
+      if (amorceN-- > 0) return true;
+      const e = amorceC++; amorceN = US_PAUSE - 1;
+      if (e === 0) { // le sol n'est compilé qu'une fois : un milieu d'eau passe en premier s'il y en a un, avec sa propre variante
+        const i = F.findIndex(q => EAUX.indexOf(q) >= 0); if (i > 0) F.unshift(F.splice(i, 1)[0]);
+        if (i >= 0) G.outils.variante(r.terrain.dessus.material, 'AGREAU', oui); r.terrain.cultures(oui); return true;
+      }
+      if (e === 1) { for (const id in FL) culturesDe(FL[id], oui); return true; }
+      if (e === 2) { if (HB) for (const m of HB.mat) if (m.userData.cultures) G.outils.variante(m, 'AGRAIRE', oui); return true; }
+      if (e === 3) { rendu.cultures(oui); return true; }
+    }
+    const b = F.shift(); if (!F.length) r.agrFile = null; const a = agraireDe(r); if (a) a.definir(b, PRAT[b] || null, false); return false;
+  }
+  // un geste ou un changement de monde n'attend pas la file : le milieu demandé (ou tous) passe tout de suite
+  function viderFile(r, b) { const F = r.agrFile; if (!F) return; for (const q of F.slice()) if (!b || q === b) { F.splice(F.indexOf(q), 1); const a = agraireDe(r); if (a) a.definir(q, PRAT[q] || null, !b); } if (!F.length) r.agrFile = null; }
   let cultive = false; // variantes « cultures » du sol et de la composition en place
-  function culturesDe(F) { if (F.mat.userData && F.mat.userData.cultures) for (const m of [F.mat, F.matHL, F.matGlow]) G.outils.variante(m, 'AGRAIRE', cultive); }
+  function culturesDe(F, oui) { if (F.mat.userData && F.mat.userData.cultures) for (const m of [F.mat, F.matHL, F.matGlow]) G.outils.variante(m, 'AGRAIRE', oui || cultive); }
   function majPratiques(r, dt) {
+    if (r.agrFile && filePratiques(r)) return true;
     const a = r.agr, oui = !!a && a.actif();
     if (a && !oui) { a.maj(0); r.agr = null; a.liberer(); for (const s of r.liste) s.sale = true; for (const b in r.herbes) r.herbes[b].sale = true; demande(); }
-    if (oui !== cultive) { cultive = oui; r.terrain.cultures(oui); for (const id in FL) culturesDe(FL[id]); if (HB) for (const m of HB.mat) if (m.userData.cultures) G.outils.variante(m, 'AGRAIRE', oui); }
+    if (oui !== cultive || amorceC) { cultive = oui; amorceC = amorceN = 0; r.terrain.cultures(oui); for (const id in FL) culturesDe(FL[id]); if (HB) for (const m of HB.mat) if (m.userData.cultures) G.outils.variante(m, 'AGRAIRE', oui); }
     rendu.cultures(oui); // sans effet si rien ne change ; la qualité a pu créer la composition entre-temps
     if (!oui) return false;
     a.afficher(); const bouge = a.maj(dt), q = a.sales();
     if (q) for (const b in q) { if (r.herbes[b]) r.herbes[b].sale = true; for (const s of r.liste) if (s.kind === 'plante' && s.bio === b) s.sale = true; }
     return bouge;
+  }
+
+  // ---------- le hameau, dans la plaine au bord de la parcelle (hameau.js) ----------
+  // HAM : l'état demandé par le jeu. r.ham n'existe que sur la parcelle, et seulement tant qu'il y a quelque chose à montrer.
+  let HAM = null;
+  function definirHameau(etat) {
+    if (!G.hameau || !worlds.ile) return false;
+    const e = etat || {}, n01 = (v, d) => v == null || isNaN(+v) ? d : clamp(+v, 0, 1), niveau = clamp(Math.floor(+e.niveau) || 0, 0, 6), avant = HAM ? HAM.niveau : 0, r = worlds.ile, net = !!e.net || G.RM || R !== r;
+    HAM = { niveau, saison: e.saison == null ? null : ((Math.floor(+e.saison) || 0) % 4 + 4) % 4, nuit: n01(e.nuit === true ? 1 : e.nuit, null), vitalite: n01(e.vitalite, 1), sommeil: !!e.sommeil };
+    if (!r.ham && niveau) { try { r.ham = G.hameau(r, { qualite: quality }); } catch (x) { avert('le hameau', x); return false; } }
+    if (r.ham) { r.ham.definir(hameauDe(), net); if (net) rangerHameau(r); }
+    // le cadrage d'accueil fait place au hameau : repris si la caméra est encore en train d'arriver
+    if (R === r && !avant !== !niveau) { if (r.introT < .5 && flight) intro(true); if (r.ham || !niveau) ombR = 0; }
+    demande(6); return true;
+  }
+  const hameauDe = () => ({ niveau: HAM.niveau, saison: HAM.saison == null ? saisonC : HAM.saison, nuit: HAM.nuit == null ? u.uNuit.value : HAM.nuit, vitalite: HAM.vitalite, sommeil: HAM.sommeil });
+  function rangerHameau(r) { if (r.ham && r.ham.vide()) { r.ham.liberer(); r.ham = null; r.lodPos.set(1e9, 0, 0); } }
+  function majHameau(r, dt) {
+    const h = r.ham, s = h.sphere, dx = s.x - camL.x, dy = s.y - camL.y, dz = s.z - camL.z; h.visible(dansLeChamp(s.x, s.y, s.z, s.r, dx * dx + dy * dy + dz * dz));
+    const ch = h.maj(dt, HAM.nuit == null ? u.uNuit.value : HAM.nuit); if (ch) ombresSales = true; rangerHameau(r); return ch;
   }
 
   // ---------- placement (règles de buildPlants et spot de l'ancien moteur) ----------
@@ -824,6 +866,14 @@
     if (h) { const a = anchorOf(h); R.hoverRing.position.set(a.x, Math.max(a.y || 0, h.biome ? -9 : WATER_Y) + .04, a.z); R.hoverRing.userData.r = h.biome ? 1.7 * R.geo.unite : h.sp.kind === 'animal' ? Math.max(.4, h.it.rc * 1.1) : Math.max(.3, (h.sp.def.emprise || .25) * h.it.sc * 1.35); }
     if (cb.hover) cb.hover(h ? (h.biome ? { id: h.biome, kind: 'biome', locked: h.locked } : { id: h.sp.id, kind: h.sp.kind }) : null, cx, cy);
   }
+  // Après une observation, la caméra revient d'elle-même là où elle était. Tout geste du joueur (souris, doigt, molette, clavier) l'annule.
+  let retour = null, vueAvant = null; const ATTENTE = 5;
+  const vueActuelle = () => { const p = camera.position.clone(), q = controls.target.clone(); if (flight) { const F = flight, d = Math.exp(F.l1), a = F.a0 + F.da, c = Math.cos(F.e1); q.copy(F.q1); p.set(q.x + Math.sin(a) * c * d, q.y + Math.sin(F.e1) * d, q.z + Math.cos(a) * c * d); } return { p, q, m: R.mode }; };
+  function majRetour(dt) {
+    if (!retour || flight || oro) return; if (retour.v.m !== R.mode) { retour = null; return; }
+    retour.t -= dt; if (retour.t > 0) { demande(1); return; }
+    const v = retour.v; retour = null; const d = v.p.clone().sub(v.q); select(null); flyTo(v.q, d.length(), d, 2.4);
+  }
   function onMove(e) { pend = e; }
   function onDown(e) { down = { x: e.clientX, y: e.clientY }; dernGeste = clock.elapsedTime; if (flight && !oro && R.introT > 3 && !G.RM) { flight = null; controls.enabled = true; } } // un geste reprend la main sur un vol de caméra
   function onUp(e) {
@@ -846,7 +896,7 @@
 
   // ---------- caméra ----------
   function flyTo(target, dist, dir, dur) {
-    const tg = target.clone();
+    const tg = target.clone(); retour = null; // tout autre vol remplace le retour prévu
     const d = (dir ? dir.clone() : camera.position.clone().sub(controls.target)).normalize();
     const pos = tg.clone().addScaledVector(d, dist);
     demande(4);
@@ -862,16 +912,20 @@
     if (!any) return null;
     bb.mt = mt; return bb;
   }
+  const HAM_VUE = [[-3, 6, 1.08], [-5, 5, 1.25]], parHameau = () => !!(R.geo.ile && R.ham && HAM && HAM.niveau); // [décalage x, décalage z, recul], écran large puis écran en hauteur
+  const friche = bb => bb ? clamp((bb.x0 + 2) / 11, 0, 1) : 0; // 1 quand seule la friche, à l'opposé du hameau, est ouverte : on recule et on décale davantage
   const homeT = () => {
     const bb = frameBox();
     // ampleur : 0 au début de la partie, 1 quand toute la parcelle est ouverte. On vise alors plus près de la caméra : les champs montent dans l'image, l'étang y prend moins de place.
     const haut = camera.aspect < .8, V = haut ? PORTRAIT : LARGE, ampleur = bb ? clamp((bb.x1 - bb.x0 - 21) / 37, 0, 1) : 0, k = haut ? lerp(1, -5, ampleur) : bb ? lerp(2.2, -6, ampleur) : 0, dx = haut ? 3 * ampleur : 0;
-    if (bb) return new T.Vector3((bb.x0 + bb.x1) / 2 - V.x * k + dx, bb.mt ? 1 : .2, (bb.z0 + bb.z1) / 2 - V.z * k);
+    const h = parHameau() ? haut ? HAM_VUE[1] : HAM_VUE[0] : null; // le hameau, devant la parcelle, entre dans l'image
+    if (bb) return new T.Vector3((bb.x0 + bb.x1) / 2 - V.x * k + dx + (h ? h[0] - 8 * friche(bb) : 0), bb.mt ? 1 : .2, (bb.z0 + bb.z1) / 2 - V.z * k + (h ? h[1] : 0));
     return new T.Vector3(0, R.geo.mode === 'montagne' ? 1.6 : .3, 0);
   };
   // Écran en hauteur (téléphone tenu droit) : on regarde l'île dans sa longueur et on recule juste assez pour que sa largeur tienne.
   const PAYSAGE = new T.Vector3(.40, .36, .84).normalize(), PORTRAIT = new T.Vector3(.46, .62, .68).normalize(), VISITE = new T.Vector3(.36, .62, .76).normalize(), LARGE = new T.Vector3(.36, .60, .80).normalize(); // LARGE : la parcelle vue d'un écran large, un peu plus en plongée
-  const homeDist = () => {
+  const homeDist = () => homeDist0() * (parHameau() ? HAM_VUE[+(camera.aspect < .8)][2] * (1 + (camera.aspect < .8 ? .05 : .3) * friche(frameBox())) : 1);
+  const homeDist0 = () => {
     const bb = frameBox(), el = renderer.domElement.parentElement, vrai = (el.clientWidth - insetPx) / (el.clientHeight || 1), asp = Math.max(.5, vrai);
     homeDir.copy(vrai < .8 ? R.geo.ile ? PORTRAIT : VISITE : R.geo.ile ? LARGE : PAYSAGE);
     if (vrai < .8 && bb) {
@@ -941,10 +995,10 @@
     const haut = camera.aspect < .8, P = [camera.position.clone()], Q = [controls.target.clone()];
     const eU = r.geo.unite, cle = (px, py, pz, tx, ty, tz) => { const q = new T.Vector3(tx, ty, tz).multiplyScalar(eU), p = new T.Vector3(px, py, pz).multiplyScalar(eU); // poses écrites en unités de carte
       if (haut) { p.sub(q).multiplyScalar(1.7).add(q); p.y = Math.max(p.y, py + 1.5); } P.push(p); Q.push(q); };
-    cle(-10, 5.2, 19, 2, .8, -2);
+    cle(-10, 6, 19, 2, .8, -2);
     const mx = MT.x / eU, mz = MT.z / eU;
-    cle(8, 4.4, 18.5, mx - 1, 3, mz);
-    cle(mx - 11, 5.5, mz + 16, mx, 3.4, mz);
+    cle(8, 7.4, 18.5, mx - 1, 2.4, mz); // assez haut pour voir le pied du massif par-dessus la haie
+    cle(mx - 11, 7.6, mz + 16, mx, 3, mz);
     cle(mx - 2, 9, mz + 21, mx, 3.8, mz);
     cle(mx + 9, 11.5, mz + 20, mx - 1, 3.2, mz);
     oro.rail = { p: new T.CatmullRomCurve3(P), q: new T.CatmullRomCurve3(Q), P, Q };
@@ -1021,6 +1075,7 @@
     if (R && R.mode === mode) return;
     if (hov) setHover(null);
     if (R) {
+      viderFile(R);
       scene.remove(R.grp);
       const old = R.mode;
       if (old !== 'ile') { // on ne garde en mémoire que l'île ; un milieu se reconstruit à la visite suivante
@@ -1055,7 +1110,7 @@
     rendu.definirQualite(quality); cadrerOmbres(true); ciel.qualite();
     if (quality === 0) for (const k in worlds) worlds[k].eau.sansReflet();
     reglerModeles(); allegerFaune();
-    for (const k in worlds) { const r = worlds[k]; r.terrain.qualite(quality); monterOmbres(r); if (r.agr) r.agr.qualite(quality); for (const s of r.liste) if (s.prox) { if (quality) s.prox.geometry = modeleReflet(s); else { r.grp.remove(s.prox); s.prox.dispose(); s.prox = null; } }
+    for (const k in worlds) { const r = worlds[k]; r.terrain.qualite(quality); monterOmbres(r); if (r.agr) r.agr.qualite(quality); if (r.ham) r.ham.qualite(quality); for (const s of r.liste) if (s.prox) { if (quality) s.prox.geometry = modeleReflet(s); else { r.grp.remove(s.prox); s.prox.dispose(); s.prox = null; } }
       r.lodPos.set(1e9, 0, 0); if (r.ambiance) r.ambiance.objet.visible = quality > 0; }
     scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
     demande(6);
@@ -1108,6 +1163,7 @@
     }
     { const g = r.geo, bb = frameBox(); if (bb && !flight) { const kb = RM ? 1 : Math.min(1, dt * 7); controls.target.x += (clamp(controls.target.x, bb.x0 - 3, bb.x1 + 3) - controls.target.x) * kb; controls.target.z += (clamp(controls.target.z, bb.z0 - 3, bb.z1 + 3) - controls.target.z) * kb; controls.maxDistance = homeDist() * 1.35; } else if (!bb) { controls.target.x = clamp(controls.target.x, -g.W, g.W); controls.target.z = clamp(controls.target.z, -g.DP, g.DP); controls.maxDistance = 60; } }
     controls.target.y = clamp(controls.target.y, -1, 8);
+    majRetour(dt);
     const enOro = oro && r === worlds.ile;
     controls.enabled = !flight && !enOro; controls.enableDamping = !RM;
     controls.update();
@@ -1141,7 +1197,8 @@
     }
     if (majAvant(r, dt)) actif = true;
     if (majUsure(r, dt)) actif = true;
-    if ((r.agr || cultive) && majPratiques(r, dt)) actif = true;
+    if ((r.agr || cultive || r.agrFile || amorceC) && majPratiques(r, dt)) actif = true;
+    if (r.ham && majHameau(r, dt)) actif = true;
     if (dev) actif = true;
     // niveaux de détail : réévalués quand la caméra a bougé
     let lod = false;
@@ -1252,6 +1309,7 @@
     if (!R || !controls || !R.geo.ile) { ombR = R && !R.geo.ile ? 12.5 : 31; if (tout) ciel.ombres(ombR, 0, 0); return; }
     const g = R.geo, d = camera.position.distanceTo(controls.target), c = controls.target, pres = d < (ombR === 21 ? 25 : 22) && !oro, ray = pres ? 21 : 31;
     if (!tout && ray === ombR && !pres) return; ombR = ray;
+    if (!pres && parHameau()) { ciel.ombres(35, -.5, 5); return; } // le hameau est devant la parcelle : le cadre s'élargit jusqu'à lui
     // la zone utile s'étend devant la caméra : on la centre un peu au-delà du point regardé
     const k = pres ? 4 / Math.max(1, Math.hypot(c.x - camera.position.x, c.z - camera.position.z)) : 0;
     ciel.ombres(ray, pres ? clamp(c.x + (c.x - camera.position.x) * k, -g.W + 8, g.W - 8) : 0, pres ? clamp(c.z + (c.z - camera.position.z) * k, -g.DP + 8, g.DP - 8) : 0);
@@ -1285,6 +1343,7 @@
       new ResizeObserver(resize).observe(canvas.parentElement);
       G.surRM(() => demande(6));
       intro(true);
+      for (const n of ['pointerdown', 'touchstart', 'wheel', 'keydown']) window.addEventListener(n, () => { retour = null; }, { capture: true, passive: true });
       canvas.addEventListener('pointermove', onMove);
       canvas.addEventListener('pointerdown', onDown);
       canvas.addEventListener('pointerup', onUp);
@@ -1301,6 +1360,7 @@
         // portée des modèles détaillés, en unités : ligneux proches, herbacées proches (part de leur distance maximale), fonte des ligneux lointains
         portees: () => ({ lig: PORTEE.lig, herbe: PORTEE.herbe, loin: PORTEE.loin * D_LOIN[quality], fonte: Flore.fonte ? Flore.fonte.value.toArray() : null }),
         agraire: () => R.agr ? R.agr.etat() : null,
+        hameau: () => worlds.ile.ham ? worlds.ile.ham.etat() : null,
         cadence: () => ({ pleine, vif: clock.elapsedTime < vifT, besoin }),
         // position à l'écran d'un pied ou d'un animal (essais de survol et de clic)
         ecran(id, i) {
@@ -1339,6 +1399,7 @@
     },
     focus(id) {
       const s = R.species[id]; if (!s || !s.inst.length || locked(s.bio)) return false;
+      vueAvant = retour ? retour.v : vueActuelle(); retour = null;
       let p = s.inst[0];
       if (s.kind === 'animal') { p.corps.getWorldPosition(_v).sub(R.grp.position); p = { x: _v.x, y: surface(_v.x, _v.z), z: _v.z }; }
       const ligneux = s.kind === 'plante' && (s.def.type === 'arbre' || s.def.type === 'arbuste');
@@ -1386,9 +1447,13 @@
     // Vrai si le milieu peut porter une pratique. Remplace tout l'état ; gardé par le moteur pour la parcelle et le milieu visité (docs/moteur.md).
     pratique(milieu, etat) { return definirPratique(milieu, etat); },
     // geste(milieu, nom) : 'labour', 'semis', 'moisson' (friche), 'fauche' (prairie), 'curage' (mare) ; s'arrête seul. Vrai si l'animation part.
-    geste(milieu, nom) { const ok = !!R.agr && !oro && R.agr.geste(milieu, nom); if (ok) demande(6); return ok; },
+    geste(milieu, nom) { viderFile(R, milieu); const ok = !!R.agr && !oro && R.agr.geste(milieu, nom); if (ok) demande(6); return ok; },
+    // ---- le hameau ----
+    // hameau({ niveau: 0..3 (6 au plus), saison: 0..3, nuit: 0..1, vitalite: 0..1, sommeil, net }) : le village au bord de la parcelle. Remplace tout l'état ;
+    // un changement de niveau se bâtit ou se défait à vue. saison et nuit absentes : celles du ciel. Contrat complet dans docs/moteur.md.
+    hameau(etat) { return definirHameau(etat); },
     // ---- signes du jeu ----
-    saison(i, net) { saisonC = i; if (net) u.uSaison.value.set(+(i === 0), +(i === 1), +(i === 2), +(i === 3)); demande(6); },
+    saison(i, net) { saisonC = i; if (HAM && HAM.saison == null && worlds.ile.ham) worlds.ile.ham.definir(hameauDe(), !!net); if (net) u.uSaison.value.set(+(i === 0), +(i === 1), +(i === 2), +(i === 3)); demande(6); },
     pluie(sec) { for (const k in worlds) if (worlds[k].signes) worlds[k].signes.pleuvoir(sec); demande(6); },
     vague(id, force) {
       const s = R.species[id]; if (!s || !s.inst.length) return; let x = 0, z = 0; s.inst.forEach(i => { x += i.x; z += i.z; });
@@ -1402,6 +1467,7 @@
     // entrée en scène d'un animal : colonne de lumière et vague, plus fortes quand il est rare
     halo(id, rarete) {
       const s = R.species[id], it = s && s.inst[0]; if (!it) return; it.vu2 = temps + 20;
+      if (vueAvant && vueAvant.m === R.mode) retour = { v: vueAvant, t: ATTENTE }; vueAvant = null; // le jeu vient de cadrer l'animal (focus) : retour après quelques secondes
       if (it.a && it.a.evenement) { try { it.a.evenement('rencontre', rarete || 0); } catch (e) { /* rien */ } }
       const p = anchorOf({ sp: s, it }), c = [[1, .85, .5], [.6, 1, .4], [.4, .75, 1], [.8, .55, 1], [1, .6, .35]][rarete || 0];
       if (R.signes) R.signes.eclairer(p, new T.Color(c[0], c[1], c[2]), .5 + .35 * (rarete || 0));

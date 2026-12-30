@@ -40,9 +40,11 @@ Style « naturaliste réaliste », lumière cinématographique claire et dorée.
 | `agraire.js` | Pratiques agricoles de la friche, de la prairie et de la mare : motif des cultures, objets, bétail, engins (`SylveScene.pratique`, `SylveScene.geste`) |
 | `agraire-eau.js` | Pratiques agricoles de la tourbière, du marais saumâtre et de la montagne ; se charge après `agraire.js`, dont il enveloppe la façade |
 | `hameau.js` | Le hameau au bord du chemin, devant la parcelle : maisons, grange, puits, potagers, habitants, fumée (`SylveScene.hameau`) |
+| `mythes.js` | Cadre des cinématiques des animaux mythiques (`SylveScene.mythe`), aides communes : corps à squelette, particules, foudre, rubans. Voir « Cinématiques des animaux mythiques » |
+| `mythe-<id>.js` | Un animal mythique chacun ; se chargent après `mythes.js` et s'inscrivent dans `SylveMythes` |
 | `scene3.js` | Placement, caméra, sélection, boucle, et la façade `SylveScene` utilisée par le jeu |
 
-Pages d'essai : `essais/flore.html` (présentoir des plantes), `essais/effets.html` (animaux, chantiers, orogenèse) et `essais/etats.html` (états des milieux : un curseur par milieu et par composante, les trois qualités, « moins d'animations », la saison, la visite d'un milieu, les mesures), et `essais/pratiques.html` (pratiques agricoles : méthode, emprise, saison, bétail, aménagements, usure, gestes) avec sa sœur `essais/pratiques-eau.html` (tourbière, marais, montagne), et `essais/hameau.html` (niveau, saison, nuit, sommeil, vitalité). Elles ne sont pas mises en ligne.
+Pages d'essai : `essais/flore.html` (présentoir des plantes), `essais/effets.html` (animaux, chantiers, orogenèse) et `essais/etats.html` (états des milieux : un curseur par milieu et par composante, les trois qualités, « moins d'animations », la saison, la visite d'un milieu, les mesures), et `essais/pratiques.html` (pratiques agricoles : méthode, emprise, saison, bétail, aménagements, usure, gestes) avec sa sœur `essais/pratiques-eau.html` (tourbière, marais, montagne), et `essais/hameau.html` (niveau, saison, nuit, sommeil, vitalité), et `essais/mythes.html` (cinématiques des animaux mythiques). Elles ne sont pas mises en ligne.
 
 **Vocabulaire** : dans le code, le monde principal garde l'identifiant interne `'ile'`. Il désigne la parcelle dans son paysage. `terrain.rive(x, z)` donne l'avancée vers l'étang : 0 au centre, 6 à l'entrée du marais, 11 en eau libre.
 
@@ -386,3 +388,71 @@ SylveScene.saison(i, net, part)   // i : 0 printemps à 3 hiver ; net : sans tra
 - **Nouvelle espèce** : une ligne dans `ESPECES`, sinon ses attributs manquent et elle s'affiche noire. Fleurs et fruits sont reconnus au nom de leur cellule (`PIECES`) ; une fleur faite de plusieurs pièces s'entoure de `g.debut(2)` et `g.fin()`.
 - **Limites** : les papillons gardent leurs points de pose d'été ; la rivière ne gèle pas ; le niveau de la mare ne baisse pas l'été.
 - Essais : `SylveGfx.saisons.mois()` donne la date affichée.
+
+## Cinématiques des animaux mythiques (30 décembre 2026)
+
+Sept animaux mythiques ont chacun une cinématique de 12 à 20 s. Le cadre est dans `js/moteur/mythes.js`, chaque animal dans son fichier `js/moteur/mythe-<id>.js`. **Hors cinématique, rien n'existe** : ni objet, ni matériau, ni appel de dessin.
+
+```js
+SylveScene.mythe(id, { net, fin })   // -> true si la cinématique part ; false sinon (id inconnu, visite d'un milieu, orogenèse ou autre cinématique en cours)
+SylveScene.mytheStop()               // -> true si une cinématique tournait ; tout est rendu et libéré avant le retour
+// net : true = la caméra ne voyage pas, coupe franche à l'arrivée et au départ
+// fin({ id, passe }) : appelé une seule fois, après la libération ; passe = true si la cinématique a été interrompue (mytheStop, Échap, changement de monde)
+```
+
+**Un animal**, enregistré au chargement du fichier (sans rien créer) :
+
+```js
+window.SylveMythes = window.SylveMythes || {};
+SylveMythes[id] = {
+  duree,                 // secondes, de 12 à 20
+  milieu,                // 'foret', 'friche', 'prairie', 'montagne', 'marais', ...
+  image,                 // facultatif : k de l'image fixe des mouvements réduits (0,5 par défaut)
+  entree, sortie,        // facultatifs : durée du voyage de la caméra depuis la vue du joueur, puis vers elle (1,8 s et 2 s)
+  sansFaune,             // facultatif : true = les animaux du jeu ne sont pas dessinés pendant la scène
+  creer(ctx) {           // tout se crée ici, à la demande
+    return {
+      objet,             // Object3D ajouté par le cadre au repère de la parcelle
+      maj(t, k, dt),     // t en secondes, k = t / duree, de 0 à 1
+      camera(k),         // -> { pos, cible, fov } : Vector3, [x, y, z] ou { x, y, z } ; fov facultatif (42 degrés)
+      lumiere(k),        // -> { teinte, force, ciel, ... } ou null, voir ci-dessous
+      ecarte(p),         // facultatif : vrai pour un arbre ou un arbuste de ctx.arbres qui gênerait la scène ; il rentre en terre le temps de la cinématique
+      liberer()          // facultatif : ce que le cadre ne peut pas trouver seul
+    };
+  }
+};
+```
+
+- **Fonction de `k` seulement.** `maj`, `camera` et `lumiere` donnent la même image pour le même `k`, quel que soit le chemin suivi : c'est ce qui rend possibles l'image fixe, les essais (`SylveGfx.mythes.allerA(k)`) et l'interruption à tout moment. Pas de `Math.random` : `ctx.hasard`.
+- **Libération** : le cadre parcourt `objet` et libère géométries, matériaux, textures et squelettes. Une ressource partagée avec le jeu se marque `userData.partage = true` sur le maillage.
+- **Lumière** : `teinte` = multiplicateur [r, v, b] de la couleur du soleil ; `force` = multiplicateur de son intensité ; `ciel` = un nombre (nuit de 0 à 1), une couleur, ou `{ nuit, bas, haut, voile, halo, brume }` : `bas` et `haut` sont les couleurs linéaires de l'horizon et du zénith, `voile` leur part (0 = ciel du jeu), `halo` la lueur autour du soleil ou de la lune, `brume` le multiplicateur de la densité de brume. S'y ajoutent, tous facultatifs : `ambiance` (multiplicateur de la lumière d'ambiance), `dir` [x, y, z] (direction du soleil), `pluie` (0 à 1), `saison` [printemps, été, automne, hiver], `onde` `{ x, z, k, force, couleur }` (vague de lumière sur le sol, qualités 1 et 2). Le cadre fond le tout à l'entrée et à la sortie.
+- **`ctx`** : `G`, `T`, `geo`, `scene` (groupe de la cinématique), `centre` [x, z] du milieu, `q` et `qualite` (0 à 2), `RM`, `portrait` (écran en hauteur), `hasard` (générateur à graine), `sol(x, z)` (relief), `hauteur(x, z)` (relief ou eau), `arbres` (pieds ligneux affichés : `{ x, y, z, r, h }`), `libre(x, z, liste)` (distance au tronc le plus proche, parmi `liste` ou tous), `clairsemer(liste, ecart)` (sous-ensemble espacé), et les aides ci-dessous.
+
+| Aide | Ce qu'elle rend | Appels |
+|---|---|---:|
+| `particules([{ p, v, t0, vie, taille, c, add, forme, g, tour }])` | bouffées, lueurs, plumes, pétales ; tout est calculé dans le shader depuis `t` ; `.maj(t)` | 1 |
+| `onde([{ p, dir, t0, vie, r0, r1, c, ep }])` | anneaux qui s'ouvrent dans l'air | 1 |
+| `eclairs([{ de, vers, t0, vie, large, c, branches, pousse }])` | foudre et branches de lumière | 1 |
+| `trainees([{ pts, large, c, t0, duree, vie }])` | rubans de lumière posés sur le sol | 1 |
+| `lueurs(n)` | n halos déplaçables : `.poser(i, x, y, z, taille, r, v, b)` | 1 |
+| `floraison([{ x, z, t0, t1, taille, c, genre }])` | plantes qui sortent de terre et s'ouvrent | 1 |
+| `ombre()` | tache d'ombre au sol, en qualité 0 seulement (ailleurs, vraies ombres) | 1 ou 0 |
+| `corps()` | sculpture d'un animal : os, tubes, pelage ; un seul maillage à squelette ; `.patte()` pose un pied à une place donnée | 1 et 1 d'ombre |
+| `chemin(points)`, `pas(...)`, `courbe(cles)` | trajet mesuré, appuis au sol sans glissement, valeurs clés lissées | 0 |
+
+- **Caméra et lumière rendues** : à chaque image, le cadre rend d'abord les vraies valeurs (caméra, cible, champ, soleil, brume, uniformes), laisse le moteur faire son travail, puis pose les siennes par-dessus. Rien n'est donc à « restaurer » : couper la cinématique, c'est cesser de poser. `mytheStop` peut être appelé à tout moment, même depuis `maj`.
+- **Pieds écartés** (`it.ec`, `scene3.js`) : une partie peut compter 80 pieds achetés par espèce ; en forêt, la scène serait alors cachée. `ecarte` n'agit que sur le dessin : `counts()`, les places et les tailles ne changent pas.
+- **Mouvements réduits** : une image fixe composée (`image`), sans voyage de caméra, affichée la moitié de la durée (6 s au moins), passable.
+- **Qualité automatique** : suspendue pendant la cinématique, pour qu'elle ne laisse pas une définition plus basse.
+- **Écran en hauteur** : le cadre élargit le champ et recule la caméra (30 %) ; un animal qui compose lui-même son plan met `portrait: true` dans l'objet rendu par `camera`.
+- **Budget, toutes passes comprises** : 40 000 triangles et 12 appels en qualité 2, la moitié des triangles en qualité 1, le quart en qualité 0. Mesuré (triangles / appels, maximum relevé) :
+
+  | Animal | Durée | Qualité 2 | Qualité 1 | Qualité 0 |
+  |---|---:|---:|---:|---:|
+  | Bête du Gévaudan | 18 s | 26 479 / 7 | 14 752 / 7 | 2 981 / 6 |
+  | Dodo | 18 s | 34 093 / 8 | 18 677 / 8 | 6 824 / 7 |
+  | Taureau blanc | 18 s | 39 410 / 9 | 19 779 / 9 | 8 479 / 8 |
+  | Gaïa | 19,5 s | 34 938 / 6 | 14 886 / 6 | 7 506 / 6 |
+
+- **Qualité 0** : ni saison posée sur l'image, ni vague de lumière au sol ; dans la cinématique de Gaïa, les saisons ne se lisent alors que par le ciel et ce qui tombe (pétales, feuilles, neige).
+- **Essais** : `essais/mythes.html` (`?animal=dodo&k=0.5` pour un instant précis). `SylveGfx.mythes` : `etat()`, `allerA(k)`, `fige = true` pour arrêter le temps.

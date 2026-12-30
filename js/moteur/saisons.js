@@ -141,7 +141,7 @@
     });
     tampon.needsUpdate = true;
   }
-  let mois = moisDe(0, .5), cible = mois, depart = mois, tt = 1, etat = 0;
+  let mois = moisDe(0, .5), cible = mois, depart = mois, tt = 1, etat = 0, pose = null; // pose : mois montré par une cinématique
   function appliquer() {
     remplir(mois); const froid = cle(FROID, mois);
     NOMS.forEach((b, i) => { const M = MILIEUX[b], s = cle(M.s, mois); uSaiSol.value[i].set(s[0], s[1], s[2], M.n * froid); });
@@ -165,6 +165,16 @@
     maj(dt) {
       if (tt < 1) { tt = G.RM ? 1 : Math.min(1, tt + dt / DUREE); mois = tt >= 1 ? (cible = mod(cible)) : depart + (cible - depart) * lisse(0, 1, tt); appliquer(); etat = 0; return 2; }
       const e = etat; etat = 0; return e;
+    },
+    // Saison montrée le temps d'une cinématique, sans toucher à la date du jeu. w : poids [printemps, été, automne, hiver] ; k : force, 0 à 1 ;
+    // poser(null) rend la vraie saison. Le mois montré est la moyenne des saisons pesées, prise sur le cercle de l'année.
+    poser(w, k) {
+      let m = mois;
+      if (w && k > 0) {
+        let x = 0, y = 0; for (let i = 0; i < 4; i++) { const a = moisDe(i) / 12 * Math.PI * 2; x += w[i] * Math.cos(a); y += w[i] * Math.sin(a); }
+        if (Math.hypot(x, y) > .05) { let d = mod(Math.atan2(y, x) / (Math.PI * 2) * 12) - mod(mois); if (d > 6) d -= 12; if (d < -6) d += 12; m = mois + d * k; }
+      }
+      if (m === pose || (pose === null && m === mois)) return; const av = mois; mois = m; try { appliquer(); } finally { mois = av; } pose = m === av ? null : m; etat = 1;
     },
     rang: k => RANG[k],
     usure(lignes, v) { let ch = false; for (const k of lignes) if ((USE[k] || 0) !== v) { USE[k] = v; ch = true; } if (ch) remplir(mois); },

@@ -62,3 +62,9 @@
 .idebats{margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--line)}.idebats h3{font-family:var(--ui);font-size:1rem;color:var(--gold);margin-bottom:.5rem}
 .idees .srcs{margin:0 0 .75rem}
 @media(min-width:1000px){#vTree.idee .idees{grid-column:1/-1;max-width:none;display:grid;grid-template-columns:minmax(0,1fr) 24rem;gap:0 1.75rem;align-items:start}.ideesIntro,.idebats{grid-column:1/-1;max-width:56rem}.iinfo{margin-top:1rem}}
+/* Récit lisible sur une image claire comme sur une image sombre : un voile doux derrière le texte (les bandes noires sont ::before et ::after de .story). */
+.story .stb::before{content:'';position:absolute;inset:-3rem -50vw -2rem;background:radial-gradient(closest-side,rgba(8,14,11,.78),rgba(8,14,11,.5) 55%,rgba(8,14,11,0));z-index:-1;pointer-events:none}
+#stYear,#stTxt{text-shadow:0 1px 2px #08100c,0 0 .75rem #08100c}
+/* Écrans bas : la fenêtre défile depuis le titre, et un long message passe son bouton dessous. */
+@media(max-height:480px){.mecran[open]{max-height:calc(100dvh - 1.25rem);overflow:auto;align-content:start}.mecran h2{font-size:1.5rem;margin-top:.25rem}}
+@media(max-height:480px) and (orientation:landscape){.toast.long{flex-wrap:wrap}.toast.long>div{flex:1 1 100%}}

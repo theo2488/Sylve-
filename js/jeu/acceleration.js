@@ -21,7 +21,7 @@ function accCommence() {
 function accAnnonce() {
   if (document.querySelector('dialog[open]') || document.body.classList.contains('cine')) { setTimeout(accAnnonce, 500); return; }
   const la = accEnCours(), A = ACCT.annonce; $('accT').innerHTML = (la ? A.debut : A.attente).map(t => `<p>${esc(accTexte(t))}</p>`).join('');
-  $('accVoir').hidden = false; $('accEcran').showModal(); $('accVoir').focus();
+  $('accVoir').hidden = false; $('accEcran').showModal(); $('accEcran').scrollTop = 0; $('accVoir').focus();
 }
 // Les nombres des textes viennent des règles : {min}, {max}, {saisons}, {terres}.
 const accTexte = t => t.replace('{min}', fr(ACC_ECO.paliers[0])).replace('{max}', fr(ACC_ECO.paliers[ACC_ECO.paliers.length - 1])).replace('{saisons}', fr(accChemin()));

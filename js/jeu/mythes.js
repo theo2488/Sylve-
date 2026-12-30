@@ -73,7 +73,7 @@ function mytheEcran() {
   const J = mytheJoue, M = MYT[J.id]; J.ecran = true;
   $('mytheDessin').innerHTML = mytheDessin(J.id); $('mytheN').textContent = M.nom; $('mytheO').textContent = M.origine;
   $('mytheT').innerHTML = M.recit.map(t => `<p>${esc(t)}</p>`).join(''); $('mytheOk').textContent = J.revoir ? 'Fermer' : 'Continuer';
-  $('mytheEcran').showModal(); $('mytheOk').focus();
+  $('mytheEcran').showModal(); $('mytheEcran').scrollTop = 0; $('mytheOk').focus();
 }
 $('mytheOk').addEventListener('click', () => mythePasser());
 $('mytheEcran').addEventListener('cancel', e => { e.preventDefault(); mythePasser(); });

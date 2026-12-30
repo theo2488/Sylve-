@@ -193,7 +193,7 @@ function domUiControle(debut) {
   domUiPastille(R); domUiBouton();
 }
 function domUiPastille(R) {
-  const S = R.accueilli && R.sommeil === 'non' ? R.situations.length : 0, a = domUi.attention[0], s = !a && S ? domSituations().sort((x, y) => y.avancement - x.avancement)[0] : null, n = domUi.attention.length + S; // en sommeil, les situations sont en pause
+  const S = R.accueilli && (R.sommeil === 'non' || R.sommeil === 'bientot') ? R.situations.length : 0, a = domUi.attention[0], s = !a && S ? domSituations().sort((x, y) => y.avancement - x.avancement)[0] : null, n = domUi.attention.length + S; // en sommeil, les situations sont en pause
   if (!a && !s) { notifier('domAlBtn', null); return; }
   $('domAlBtn').textContent = (a ? domUiAlerteTitre(a) + (a.maintenant ? `, sève ${domUiFois(a.facteur)}` : `, ${domUiDuree(a.dans)}`) : (s.etat ? `Mare : ${s.palierNom}` : `${s.nom} : ${s.palierNom}`)) + (n > 1 ? ` · et ${n - 1} autre${n > 2 ? 's' : ''} alerte${n > 2 ? 's' : ''}` : '');
   notifier('domAlBtn', (a ? a.id + a.maintenant : s.id + (s.etat || s.palier)) + '/' + n);

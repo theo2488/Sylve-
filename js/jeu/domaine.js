@@ -33,7 +33,7 @@ function domEvenements(L, absent) {
   const D0 = domD(), pas = Math.floor(G.agr.h / DOMX.pas); if (!D0 || pas === domVuPas) return;
   domVuPas = pas; const g = ECO.domGrandeurs(G.agr, domCtx()), avant = domEtats; domEtats = domEtats || {};
   // Changement d'état nommé : annoncé quand le seuil est dépassé d'un point, pour qu'une valeur posée sur un seuil ne clignote pas.
-  if (!D0.dort) { const couv = domCouv(); for (const c of ['domaine.appro', 'domaine.etat']) g[c] = domMontre(g[c], couv); }
+  if (D0.dort < 2) { const couv = domCouv(); for (const c of ['domaine.appro', 'domaine.etat']) g[c] = domMontre(g[c], couv); }
   for (const c in g) {
     if (!/\.etat$|^mare\.(terre|azote)$|^domaine\./.test(c) || (c[0] !== 'd' && !isOpen(c.split('.')[0]))) { delete domEtats[c]; continue; }
     const n = ECO.domRang(g[c]), a = domEtats[c]; if (a == null) { domEtats[c] = n; continue; }
@@ -78,8 +78,8 @@ function domMilieu(b) {
 // Un territoire : tout le milieu, plus ses réglages, les cartes de méthode, le rendement ligne par ligne et les aménagements.
 function domTerritoire(b) {
   const m = domMilieu(b), d = domD(); if (!m || !m.travaille) return null;
-  const t = d.terres[b], C = domCtx(), T = ECO.domTravail(d, C, G.agr.h), r = isOpen(b) && d.dort === 0 ? ECO.domRendement(d, b, G.agr.h, T) : null, F = r && DOMX.familles[DOMX.methodes[t.met].fam];
-  return Object.assign(m, { methode: t.met || null, crans: t.cr, jachere: t.ja || 0, cransMax: DOMX.crans[b], jacherePossible: b === DOMX.jachere.b, travailles: T.cre[b], repos: d.dort !== 0 || !isOpen(b),
+  const t = d.terres[b], C = domCtx(), T = ECO.domTravail(d, C, G.agr.h), r = isOpen(b) && d.dort < 2 ? ECO.domRendement(d, b, G.agr.h, T) : null, F = r && DOMX.familles[DOMX.methodes[t.met].fam];
+  return Object.assign(m, { methode: t.met || null, crans: t.cr, jachere: t.ja || 0, cransMax: DOMX.crans[b], jacherePossible: b === DOMX.jachere.b, travailles: T.cre[b], repos: d.dort > 1 || !isOpen(b),
     methodes: Object.keys(DOMX.methodes).filter(k => DOMX.methodes[k].b === b).map(k => { const x = DOMX.methodes[k]; return Object.assign({ id: k, famille: x.fam, familleNom: DOMT.familles[x.fam].nom, bras: x.bras, produit: x.produit, terroir: !!x.terroir, savoir: x.savoir || null, ouverte: !x.savoir || d.sav.includes(x.savoir), active: t.met === k }, DOMT.methodes[k]); }),
     // la somme bornée (de 0,25 à 1,6) que la fiche peut montrer telle quelle : milieu et montée en régime sont des parts (+0,18 = +18 %)
     rendement: r ? { produit: DOMT.produits[r.produit], lignes: [{ nom: 'Milieu', part: r.milieu }].concat(F.regime[0] < 1 ? [{ nom: 'Montée en régime', part: r.regime }] : []), brut: r.brut, charges: r.charges, net: r.net, terroir: r.terroir, algues: r.algues < 1, an: r.an } : null,
@@ -102,7 +102,7 @@ function domCauses(cle) {
     if (k === 'culturel' && H.terroirs) R.push({ nom: 'Produits de terroir', v: Math.min(DOMX.paysage.terroirMax, DOMX.paysage.terroir * H.terroirs), unite: 'points' }); return R;
   }
   if (!d.mil[b]) return [];
-  if (k === 'recolte') { const r = d.terres[b] && d.dort === 0 && isOpen(b) ? ECO.domRendement(d, b, A.h, T) : null; return r ? [{ nom: 'Rendement brut par arpent', v: r.brut, unite: 'vivres' }, { nom: 'dont l’état du milieu', v: r.milieu, unite: 'part' }, { nom: 'dont la montée en régime', v: r.regime, unite: 'part' }, { nom: 'Charges par arpent', v: -r.charges, unite: 'vivres' }, { nom: 'Part cultivée, en cinquièmes du milieu', v: T.cre[b], unite: 'facteur' }] : []; }
+  if (k === 'recolte') { const r = d.terres[b] && d.dort < 2 && isOpen(b) ? ECO.domRendement(d, b, A.h, T) : null; return r ? [{ nom: 'Rendement brut par arpent', v: r.brut, unite: 'vivres' }, { nom: 'dont l’état du milieu', v: r.milieu, unite: 'part' }, { nom: 'dont la montée en régime', v: r.regime, unite: 'part' }, { nom: 'Charges par arpent', v: -r.charges, unite: 'vivres' }, { nom: 'Part cultivée, en cinquièmes du milieu', v: T.cre[b], unite: 'facteur' }] : []; }
   if (k === 'terre') return flux(d.mil[b].te > d.mil[b].ph ? 'te' : 'ph'); if (k === 'azote') return b === 'mare' ? flux('az') : [];
   if (k === 'etat') { const m = d.mil[b]; return [['sol', m.sol], ['aux', m.aux], ['eau', m.eau]].map(x => ({ nom: DOMT.jauges[x[0]].nom, v: x[1], unite: 'points' })).concat([{ nom: DOMT.jauges.terre.nom, v: 100 - Math.max(m.ph, m.te), unite: 'points' }], b === 'mare' ? [{ nom: DOMT.jauges.azote.nom, v: 100 - m.az, unite: 'points' }] : []).sort((x, y) => x.v - y.v); }
   const c = ECO.domCibles(A, C, b, T)[k]; return c ? tri(Object.keys(c).filter(n => n !== 'cible').map(n => ({ nom: n === 'socle' && k === 'pay' ? 'Base' : N0[n], v: c[n], unite: 'points' }))) : [];
@@ -132,7 +132,7 @@ const domAlguesEtat = () => domD() ? ECO.domAlgues(G.agr, domCtx()) : null;
 const domRouvre = () => G.agr.accueil ? [] : DOMX.terres.filter(b => !isOpen(b) && G.agr.mem[b]);
 // Le changement le plus simple pour une situation : un cran de moins en amont (algues), ou un cran de plus (greniers). [] si rien n'aide.
 function domPropositions(id) {
-  const d = domD(), C = domCtx(), L = [], T = ECO.domTravail(d, C, G.agr.h); if (!d || d.dort) return L;
+  const d = domD(), C = domCtx(), L = [], T = ECO.domTravail(d, C, G.agr.h); if (!d || d.dort > 1) return L;
   if (id === 'algues') { const P = {}; for (const x of ECO.domCausesCharge(G.agr, C, 'mare', 'ph')) if (d.terres[x.de] && d.terres[x.de].cr > 0 && x.voie !== 'vase') P[x.de] = (P[x.de] || 0) + x.part; for (const b of Object.keys(P).sort((x, y) => P[y] - P[x]).slice(0, 2)) L.push({ b, crans: d.terres[b].cr - 1, part: P[b], texte: `${bName(b)} : une part de moins` }); return L; }
   const base = ECO.domHameau(d, C, G.agr.h, T).total;
   for (const b of DOMX.terres) { const t = d.terres[b]; if (!t.met || t.cr + (t.ja || 0) >= DOMX.crans[b] || !isOpen(b)) continue; const r = ECO.domApercu(G.agr, C, { t: 'regler', b, cr: t.cr + 1 }, 0), g = r.ok ? r.apres.vivres - base : 0; if (g > .5) L.push({ b, crans: t.cr + 1, gain: g, texte: `${bName(b)} : une part de plus` }); }
@@ -196,8 +196,9 @@ const domAcheter = id => domFaire({ t: 'savoir', id });
 // aménagement est posé. Envoyé au démarrage, quand l'état change et à chaque entrée ou retour de visite (appelé par usureEnvoi(), js/jeu/aleas.js).
 function pratiqueCompose(b) {
   const d = domD(), t = d && d.dort < 2 && isOpen(b) ? d.terres[b] : null; if (!t) return null;
-  const m = d.dort === 0 && t.cr ? DOMX.methodes[t.met] : null, am = (t.ban ? ['bande'] : []).concat(G.agr.h < t.cur ? ['curage'] : []); if (!m && !am.length) return null;
-  return { methode: m ? t.met : null, emprise: m ? Math.round(t.cr * DOMX.part * 100) / 100 : 0, saison: agrHorloge(G.agr.h).rang, betail: m ? Math.round(m.betail * t.cr / DOMX.crans[b] * 100) / 100 : 0, amenagements: am };
+  const H = agrHorloge(G.agr.h), vue = b !== 'mare' && H.rang === 1 && H.part >= .5 ? 2 : H.rang; // la moisson et le foin tombent à la mi-été : le décor passe alors aux champs récoltés
+  const m = t.cr ? DOMX.methodes[t.met] : null, am = (t.ban ? ['bande'] : []).concat(G.agr.h < t.cur ? ['curage'] : []); if (!m && !am.length) return null;
+  return { methode: m ? t.met : null, emprise: m ? Math.round(t.cr * DOMX.part * 100) / 100 : 0, saison: vue, betail: m && H.rang !== 3 ? /* l'hiver, le troupeau est à l'étable */ Math.round(m.betail * t.cr / DOMX.crans[b] * 100) / 100 : 0, amenagements: am };
 }
 let pratiqueVue = {}, pratiqueMuet = false; // pratiqueMuet : du temps vient de passer sans le joueur, le prochain envoi ne joue aucun geste
 // Le geste d'engin qui accompagne un changement, ou '' : semis au printemps et moisson à l'automne sur la friche, fauche à l'automne sur la prairie
@@ -206,7 +207,7 @@ function pratiqueGeste(b, av, e) {
   if (!av || !e) return '';
   if (b === 'mare') return e.amenagements.includes('curage') && !av.amenagements.includes('curage') ? 'curage' : '';
   if (!e.methode || av.methode !== e.methode || av.saison === e.saison) return '';
-  return b === 'friche' ? ['semis', '', 'moisson', ''][e.saison] : b === 'prairie' && e.saison === 2 && e.methode !== 'prairie-agro' ? 'fauche' : '';
+  return b === 'friche' ? ['semis', '', 'moisson', ''][e.saison] : b === 'prairie' && (e.saison === 2 && e.methode !== 'prairie-agro' || e.saison === 1 && e.methode === 'prairie-int') ? 'fauche' : '';
 }
 function pratiqueEnvoi(tout, net) {
   const muet = tout || net || pratiqueMuet || RMq.matches || document.hidden, gestes = []; pratiqueMuet = false;

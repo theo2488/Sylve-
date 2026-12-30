@@ -260,7 +260,7 @@ window.SYLVE.domaine = {
     agro: { nom: 'Agroécologique', d: 'Une récolte moyenne à bonne et moins d’achats. Elle demande un savoir, deux années de montée en régime et un milieu en bon état.' }
   },
   jauges: {
-    sol: { nom: 'Sol vivant', d: 'Ce que le sol porte de vie et de matière organique. Il descend en deux années et remonte en huit.' },
+    sol: { nom: 'Sol vivant', d: 'Ce que le sol porte de vie et de matière organique. Dans le jeu, il baisse en quelques années et met bien plus longtemps à remonter.' },
     aux: { nom: 'Petite faune utile', d: 'Butineurs et ennemis naturels des ravageurs. Les terres laissées sauvages, ici et chez les voisins, la soutiennent.' },
     eau: { nom: 'Eau', d: 'La quantité d’eau que garde le milieu.' },
     pay: { nom: 'Paysage', d: 'Ce que le lieu offre au regard. Un usage léger et varié le fait monter.' },
@@ -284,15 +284,18 @@ window.SYLVE.domaine = {
     'friche-int': { nom: 'Rotation courte, engrais et traitements', d: 'Peu de cultures, des engrais et des produits de traitement. Elle nourrit beaucoup de monde avec peu de bras.', faits: [
       { t: 'En France, les actifs agricoles sont passés de 6,2 millions en 1955 à 970 000 en 2010 ; la production a presque doublé entre 1946 et 1974.', src: 'ministère de l’Agriculture, Centre d’études et de prospective', lien: 'https://agriculture.gouv.fr/sites/default/files/cep_document_de_travail_11_la_population_paysanne_reperes_historiques0609.pdf', preuve: 'synthese' },
       { t: 'En 2020, sur 145 kg d’azote apportés par hectare, 93 sont repartis dans les récoltes.', src: 'Insee, 2024', lien: 'https://www.insee.fr/fr/statistiques/7728891', preuve: 'synthese' },
-      { t: 'Même dans les systèmes à forts intrants, les services du sol en azote et en eau expliquent en moyenne environ la moitié de la production, de 29 à 71 % selon les cas.', src: 'INRAE, étude EFESE', lien: 'https://www.inrae.fr/sites/default/files/pdf/etude-efese-resume-en-anglais-1.pdf', preuve: 'synthese' }] },
+      { t: 'Même dans les systèmes à forts intrants, les services du sol en azote et en eau expliquent en moyenne environ la moitié de la production, de 29 à 71 % selon les cas.', src: 'INRAE, étude EFESE', lien: 'https://www.inrae.fr/sites/default/files/pdf/etude-efese-resume-en-anglais-1.pdf', preuve: 'synthese' }],
+      sansSource: 'Dans le jeu, l’écart entre une bonne et une mauvaise terre est réduit pour l’intensif.' },
     'friche-agro': { nom: 'Rotation longue et légumineuses', d: 'Des cultures plus nombreuses, des légumineuses, un couvert en hiver. Elle récolte un peu moins, mais demande moins d’achats.', faits: [
       { t: 'Le bio produit en moyenne 19 % de moins ; l’écart tombe à 8 ou 9 % avec des rotations longues ou des cultures associées.', src: 'Ponisio et al., 2015', lien: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4286047', preuve: 'synthese' },
       { t: 'Après une légumineuse, le blé gagne 6,5 quintaux avec 40 kg d’azote en moins.', src: 'DRAAF Grand Est, 2021', lien: 'https://draaf.grand-est.agriculture.gouv.fr/IMG/pdf/gazote_4-202110-interet_economique_des_legumineuses_sur_la_culture_suivante.pdf', preuve: 'etude' },
-      { t: 'Un couvert d’hiver réduit en général de plus de moitié le nitrate de l’eau drainée. Il peut augmenter un peu le protoxyde d’azote.', src: 'INRA, 2012', lien: 'https://reseau-eau.educagri.fr/files/fichierRessource1_Etude_CIPAN-8pages_juin12.pdf', preuve: 'synthese' }] },
+      { t: 'Un couvert d’hiver réduit en général de plus de moitié le nitrate de l’eau drainée. Il peut augmenter un peu le protoxyde d’azote.', src: 'INRA, 2012', lien: 'https://reseau-eau.educagri.fr/files/fichierRessource1_Etude_CIPAN-8pages_juin12.pdf', preuve: 'synthese' }],
+      sansSource: 'Dans le jeu, l’écart entre une bonne et une mauvaise terre est accentué pour l’agroécologie.' },
     'prairie-trad': { nom: 'Foin de fauche tardive', d: 'Une seule coupe après la floraison, un petit troupeau, un fromage fait avec le lait de vaches nourries au foin.', faits: [
       { t: 'La fauche tardive se fait vers le 15 juillet, en une seule coupe de 1 à 5 tonnes de matière sèche par hectare.', src: 'Agrobio Bretagne, 2023', lien: 'https://www.agrobio-bretagne.org/voy_content/uploads/2023/12/5_Fiche-tech_fauche-tardive.pdf', preuve: 'source' },
       { t: 'Repousser la première fauche du printemps à l’été enrichit la prairie en plantes et en invertébrés ; la repousser à l’automne appauvrit la flore.', src: 'Humbert et al., 2012', lien: 'https://boris.unibe.ch/16610/1/2047-2382-1-9.pdf', preuve: 'synthese' },
-      { t: 'Le cahier des charges du Comté interdit l’ensilage et limite le troupeau à 1,3 unité de gros bétail par hectare.', src: 'DRAAF Bourgogne-Franche-Comté', lien: 'https://draaf.bourgogne-franche-comte.agriculture.gouv.fr/IMG/pdf/FicheAOPComte_cle81fe31.pdf', preuve: 'source' }] },
+      { t: 'Le cahier des charges du Comté interdit l’ensilage et limite le troupeau à 1,3 unité de gros bétail par hectare.', src: 'DRAAF Bourgogne-Franche-Comté', lien: 'https://draaf.bourgogne-franche-comte.agriculture.gouv.fr/IMG/pdf/FicheAOPComte_cle81fe31.pdf', preuve: 'source' }],
+      sansSource: 'Le rapport de rendement entre les trois méthodes de prairie est une valeur de jeu. Le fromage y est compté comme du lait.' },
     'prairie-int': { nom: 'Ensilage et forte charge', d: 'Une herbe semée et fertilisée, coupée tôt et souvent, pour un grand troupeau.', faits: [
       { t: 'L’agriculture émet 94 à 96 % de l’ammoniac français ; les déjections des bovins en bâtiment et les engrais en sont les premiers postes.', src: 'Insee et Citepa, 2024', lien: 'https://www.insee.fr/fr/statistiques/7728879', preuve: 'synthese' },
       { t: 'Une faucheuse rotative à conditionneur tue ou blesse environ 69 % des chenilles, une barre de coupe environ 20 %.', src: 'Humbert et al., 2010', lien: 'https://www.conservationevidence.com/individual-study/2762', preuve: 'etude' }],
@@ -300,11 +303,13 @@ window.SYLVE.domaine = {
     'prairie-agro': { nom: 'Pâturage tournant', d: 'Le troupeau change souvent de parcelle, sur une prairie à nombreuses espèces qu’on laisse vieillir.', faits: [
       { t: 'Une prairie qu’on laisse vieillir donne environ 7 tonnes de matière sèche par hectare, soit 75 à 80 % d’une prairie jeune.', src: 'Réseau Civam, 2020', lien: 'https://civam.org/wp-content/uploads/2020/12/Civam_PqComment_VieillirPrairie.pdf', preuve: 'source' },
       { t: 'Les élevages laitiers herbagers du Grand Ouest produisent 34 % de moins par travailleur, avec une efficacité économique supérieure de 37 %.', src: 'Sénat, rapport r25-699', lien: 'https://www.senat.fr/rap/r25-699/r25-6994.html', preuve: 'synthese' },
-      { t: 'Un suivi encore préliminaire ne trouve pas de différence significative de stockage de carbone sous pâturage tournant.', src: 'Réussir, projet Pâturond', lien: 'https://www.reussir.fr/paturage-adaptatif-multipaddock-les-eleveurs-notent-plus-de-resilience-en-ete', preuve: 'etude' }] },
-    'mare-trad': { nom: 'Étang à carpes', d: 'Peu de poissons, nourris par l’étang, pêchés à l’automne.', faits: [
+      { t: 'Un suivi encore préliminaire ne trouve pas de différence significative de stockage de carbone sous pâturage tournant.', src: 'Réussir, projet Pâturond', lien: 'https://www.reussir.fr/paturage-adaptatif-multipaddock-les-eleveurs-notent-plus-de-resilience-en-ete', preuve: 'etude' }],
+      sansSource: 'Dans le jeu, l’écart entre une bonne et une mauvaise terre est accentué pour l’agroécologie. Le rapport de rendement entre les trois méthodes de prairie est une valeur de jeu.' },
+    'mare-trad': { nom: 'Étang à carpes', d: 'Peu de poissons, nourris par l’étang, pêchés à l’automne. Dans le jeu, la mare tient lieu d’étang.', faits: [
       { t: 'Dans la Dombes, environ 1 200 étangs alternent trois à cinq ans en eau et un an à sec, cultivé.', src: 'fiche du patrimoine culturel immatériel, Dombes', lien: 'https://www.culture.gouv.fr/Media/Thematiques/Patrimoine-culturel-immateriel/Files/Fiches-inventaire-du-PCI/La-peche-aux-poissons-d-eau-douce-des-etangs-de-la-Dombes', preuve: 'source' },
       { t: 'En Brenne, un étang donne environ 150 kg de poisson par hectare et par an, contre 50 dans les années 1930.', src: 'fiche du patrimoine culturel immatériel, Brenne', lien: 'https://www.culture.gouv.fr/Media/Thematiques/Patrimoine-culturel-immateriel/Files/Fiches-inventaire-du-PCI/les-savoirs-savoir-faire-et-pratiques-sociales-lies-a-la-pisciculture-dans-les-etangs-de-la-brenne', preuve: 'source' },
-      { t: 'Dans la plupart des mares, les poissons sont défavorables aux autres espèces.', src: 'note nationale « mares »', lien: 'https://draaf.grand-est.agriculture.gouv.fr/IMG/pdf/note_nationale_biodiversite_mares.pdf', preuve: 'source' }] },
+      { t: 'Dans la plupart des mares, les poissons sont défavorables aux autres espèces.', src: 'note nationale « mares »', lien: 'https://draaf.grand-est.agriculture.gouv.fr/IMG/pdf/note_nationale_biodiversite_mares.pdf', preuve: 'source' }],
+      sansSource: 'Le rendement de cette méthode dans le jeu est une valeur de jeu.' },
     'mare-int': { nom: 'Pisciculture nourrie', d: 'Beaucoup de poissons, nourris par des apports. Elle donne plus avec moins de bras.', faits: [
       { t: 'Dans de petites retenues agricoles d’Amérique du Nord, le méthane fait en moyenne 74 % des émissions et augmente avec l’azote dissous.', src: 'Webb et al., 2019', lien: 'https://bg.copernicus.org/articles/16/4211/2019/', preuve: 'etude' }],
       sansSource: 'Le rendement et les apports de cette méthode n’ont pas de source chiffrée dans les notes : ce sont des valeurs de jeu.' }
@@ -317,7 +322,7 @@ window.SYLVE.domaine = {
     bande: { nom: 'Bande enherbée', d: 'Une bande d’herbe au bas de la parcelle.', regle: 'Dans le jeu, elle retient à peu près la moitié de la terre qui quitte le territoire. Une partie de l’eau la contourne, et elle ne retient pas le phosphore dissous.', faits: [
       { t: 'Dans des essais français sur des parcelles courtes et favorables, une bande de 6 mètres a retenu 89 % des particules, une bande de 12 mètres 84 %.', src: 'Benoit et al., 2003', lien: 'https://temis.documentation.developpement-durable.gouv.fr/docs/Temis/0086/Temis-0086355/23194.pdf', preuve: 'etude' },
       { t: 'Pour le phosphore dissous, les résultats vont d’une bande qui en relâche à une bande qui en retient 95 %.', src: 'Dorioz et al., 2006', lien: 'https://uvm.edu/dwang/papers/Dorioz2006.pdf', preuve: 'synthese' }] },
-    curage: { nom: 'Curage par tiers', d: 'On retire un tiers de la vase, à l’automne. Le reste sert de refuge.', regle: 'Dans le jeu, il enlève un tiers du phosphore gardé par la vase.', faits: [
+    curage: { nom: 'Curage par tiers', d: 'On retire un tiers de la vase, à l’automne. Le reste sert de refuge.', regle: 'Dans le jeu, il enlève un tiers du phosphore gardé par la vase et peut se refaire chaque automne. En vrai, on attend cinq à dix ans.', faits: [
       { t: 'Une mare d’un mètre de fond se cure tous les cinq à dix ans, en automne, sur les deux tiers au plus.', src: 'note nationale « mares »', lien: 'https://draaf.grand-est.agriculture.gouv.fr/IMG/pdf/note_nationale_biodiversite_mares.pdf', preuve: 'source' }] }
   },
   savoirs: {
@@ -325,10 +330,10 @@ window.SYLVE.domaine = {
     paturage: { nom: 'Pâturage tournant', d: 'Ouvre le pâturage tournant sur la prairie.' }
   },
   situations: {
-    algues: { nom: 'Des algues dans la mare', d: 'Trop d’engrais et de terre arrivent dans la mare : les algues prennent le dessus.', paliers: ['à surveiller', 'installées', 'sérieuses', 'graves'],
+    algues: { nom: 'Des algues dans la mare', d: 'La mare reçoit trop de phosphore : engrais et terre venus des champs, ou nourriture donnée aux poissons. Les algues prennent le dessus.', paliers: ['à surveiller', 'installées', 'sérieuses', 'graves'],
       etats: {
-        charge: { nom: 'les algues prennent le dessus', d: 'Trop d’engrais et de terre arrivent dans la mare : les algues prennent le dessus.' },
-        guerison: { nom: 'en voie de guérison', d: 'La mare reçoit moins. L’eau n’est pas encore claire : réduis encore d’une part cultivée, ou cure la vase.' }
+        charge: { nom: 'les algues prennent le dessus', d: 'La mare reçoit trop de phosphore : engrais et terre venus des champs, ou nourriture donnée aux poissons. Les algues prennent le dessus.' },
+        guerison: { nom: 'en voie de guérison', d: 'La mare reçoit moins. L’eau n’est pas encore claire : réduis encore d’une part cultivée. Curer la vase aide peu tant que la mare reçoit trop.' }
       },
       reussite: 'La mare reçoit moins qu’avant, et les algues ont reculé. C’est réussi.',
       sortie: 'L’eau redevient claire quand la charge descend plus bas que le seuil où elle s’est troublée.',

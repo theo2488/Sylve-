@@ -63,8 +63,8 @@
 
   // ---------- quelle culture en un point ? u : en travers des rangs, de 0 à 1 sur la largeur cultivée ; v : le long, en unités ----------
   const TRAD = { // trois soles : céréale d'hiver, céréale de printemps, jachère pâturée
-    0: ['bleVert', 'semis', 'jachere'], 1: ['bleOr', 'printemps', 'jachere'], 2: ['chaume', 'bleOr', 'jachere'], 3: ['semis', 'terre', 'jachere'] };
-  const INTE = { 0: ['bleVert', 'semis'], 1: ['bleOr', 'mais'], 2: ['chaume', 'terre'], 3: ['terre', 'terre'] };
+    0: ['bleVert', 'semis', 'jachere'], 1: ['bleOr', 'printemps', 'jachere'], 2: ['chaume', 'chaume', 'jachere'], 3: ['semis', 'terre', 'jachere'] };
+  const INTE = { 0: ['bleVert', 'semis'], 1: ['bleOr', 'mais'], 2: ['chaume', 'mais'], 3: ['terre', 'terre'] };
   const AGRO = {
     0: ['bleVert', 'legume', 'colza', 'semis', 'couvert', 'printemps'], 1: ['bleOr', 'legume', 'couvertB', 'mais', 'printemps', 'bleOr'],
     2: ['chaume', 'legume', 'couvert', 'bleOr', 'couvertB', 'chaume'], 3: ['couvert', 'legume', 'couvertB', 'couvert', 'bleVert', 'couvertB'] };

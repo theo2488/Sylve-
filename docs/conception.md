@@ -403,7 +403,7 @@ Le cœur de la phase agraire ; son interface est décrite dans la section suivan
 | Horloge en sommeil | arrêtée | continue | elle porte la saison affichée |
 | Aléa des mauvaises années, climat | présents | absents | version 2 |
 
-**Sommeil.** Les terres se reposent tout de suite ; les bonus tombent à la fin de l'année en cours ; le réveil prend effet à la saison suivante, vitalité à zéro. On ne gagne donc rien à alterner autour d'un Renouveau.
+**Sommeil.** Il commence à la fin de l'année en cours : jusque-là, tout continue, et l'annuler ne rapporte rien. Ensuite les terres se reposent et les bonus tombent ; le réveil prend effet à la saison suivante, vitalité à zéro. On ne gagne donc rien à alterner autour d'un Renouveau.
 
 **Absence.** Deux années au plus, mêmes règles. Aucune jauge, aucune charge, aucun état de milieu, aucun pilier ne descend d'un état nommé ; le grenier garde au moins une saison de besoins (s'il l'avait).
 

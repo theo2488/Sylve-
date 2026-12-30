@@ -471,7 +471,7 @@
   const domPire = (m, b) => b === 'mare' ? Math.max(m.az, m.ph, m.te) : Math.max(m.ph, m.te);
   // État d'un milieu, de 0 à 100 : moitié la plus basse de ses quatre notes, moitié leur moyenne.
   const domEtatMilieu = (m, b) => { const q = 100 - domPire(m, b); return .5 * Math.min(m.sol, m.aux, m.eau, q) + .125 * (m.sol + m.aux + m.eau + q); };
-  const domActif = D => D.dort === 0;
+  const domActif = D => D.dort < 2; // une mise en sommeil demandée (1) ne prend effet qu'à la fin de l'année : on ne gagne rien à la demander puis à l'annuler
   const domTerre = (D, b, C) => domActif(D) && (!C || !C.ouverts || C.ouverts.indexOf(b) >= 0) ? D.terres[b] : null; // null : la terre est au repos
   // Travail : bras disponibles, demandés par saison, et crans réellement travaillés (un cran sans bras ne produit rien, n'émet rien, n'entretient rien).
   function domTravail(D, C, h) {

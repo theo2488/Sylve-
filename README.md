@@ -128,7 +128,7 @@ Quand le hameau devient un village (niveau 3), le jeu peut inviter le joueur à 
 enquete: 'https://adresse-du-questionnaire'
 ```
 
-Tant qu'elle est vide ou invalide, rien ne s'affiche. L'annonce promet un questionnaire anonyme de 5 à 8 minutes : règle le questionnaire en conséquence, sans collecte de l'adresse IP ni de l'e-mail. Le jeu n'ajoute rien à l'adresse et ne sait pas ce qui a été répondu. Essai : `node tests/enquete.js`.
+Tant qu'elle est vide ou invalide, rien ne s'affiche. L'annonce promet un questionnaire anonyme de 7 minutes : règle le questionnaire en conséquence, sans collecte de l'adresse IP ni de l'e-mail. Le jeu n'ajoute rien à l'adresse et ne sait pas ce qui a été répondu. Essai : `node tests/enquete.js`.
 
 ## Structure
 

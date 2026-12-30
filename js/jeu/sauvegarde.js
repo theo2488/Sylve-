@@ -67,13 +67,13 @@ function migrate(s) {
   n.mode = MODES[s.mode] ? s.mode : 'equilibre';
   n.tipT = Math.min(TIP.time, fin(s.tipT, 0)); n.tipA = Math.min(3, Math.floor(fin(s.tipA, 0)));
   for (const b in s.deg || {}) if (ORDER.includes(b)) n.deg[b] = { left: s.deg[b] && Number.isFinite(s.deg[b].left) && s.deg[b].left >= 0 ? s.deg[b].left : null };
-  n.agr = agrMigre(s.agr, n);
+  n.agr = agrMigre(s.agr, n, fin(s.t, 0));
   n.plus = savePlus(s);
   n.t = fin(s.t, 0);
   return n;
 }
 // Bilan écologique : remet les compteurs et la mémoire dans la forme attendue (n : la partie déjà contrôlée).
-function agrMigre(a, n) {
+function agrMigre(a, n, quand) {
   const r = agrNeuf(), fin = (x, d) => Number.isFinite(+x) && +x >= 0 ? +x : d, note = x => Math.min(100, fin(x, 0));
   for (const b of n.unl) r.m[b] = agrVide();
   if (!a || typeof a !== 'object') {
@@ -99,6 +99,10 @@ function agrMigre(a, n) {
   if (r.accueil || saveObjet(a.dom)) {
     try { r.dom = window.SYLVE_ECO.domRepare(a.dom, r.mem, n.mode, r.h); }
     catch (e) { console.warn('Sylve : domaine illisible, il repart de zéro ; le reste de la partie est gardé.', e); r.dom = window.SYLVE_ECO.domRepare(null, r.mem, n.mode, r.h); }
+    // Avant le 1er janvier 2027, une année couverte mais peu variée n'était pas comptée, sans que l'écran le dise. Une partie enregistrée
+    // avec cette règle retrouve l’année perdue à l’ouverture (quand : date d’enregistrement).
+    const D = r.dom, der = D && D.bil[D.bil.length - 1];
+    if (der && !D.plein && D.dort < 2 && der.ok && der.niv === D.niv && der.co >= DOMX.plein && !D.si.greniers && quand < Date.UTC(2027, 0, 1)) D.plein = 1;
   }
   return r;
 }

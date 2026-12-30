@@ -18,7 +18,7 @@
   const worlds = {}, extra = {};
   let R = null;
   let flight = null, dernGeste = -9, night = false, insetPx = 0, insetCur = 0;
-  let frameN = 0, lastHit = 0, veiled = false, quality = 2, qFixe = false, perfT = 0, perfN = 0, perfS = 0, besoin = 6, temps = 0;
+  let brume0 = 0, frameN = 0, lastHit = 0, veiled = false, quality = 2, qFixe = false, perfT = 0, perfN = 0, perfS = 0, besoin = 6, temps = 0;
   const homeDir = new T.Vector3(.5, .62, .78).normalize();
   const demande = n => { besoin = Math.max(besoin, n || 3); };
 
@@ -520,7 +520,9 @@
   // ---------- portée des niveaux de détail : les pieds les plus proches d'abord, dans la limite d'un budget de triangles ----------
   // D_PLANTE et D_LOIN sont les distances les plus grandes ; quand trop de pieds s'y trouvent, la portée se resserre autour de la caméra.
   // Les pieds hors du champ ne pèsent rien dans ce compte ; leur poids croît peu à peu à l'approche du bord, pour que rien ne saute quand on tourne.
-  const D_LOIN = [16, 24, 32], PROCHE_LIG = [0, 38000, 58000], PROCHE_HERBE = [0, 24000, 44000], LOIN_LIG = [18000, 42000, 66000];
+  // Les distances où un modèle se simplifie suivent la taille de la parcelle (UL) : à cadrage égal, le détail reste le même qu'avant l'agrandissement.
+  const UL = (G.ECH || 1.4) / 1.4, D_LOIN = [16 * UL, 24 * UL, 32 * Math.min(UL, 1.25)], // en qualité 2, un peu moins loin : le total reste sous celui de l'ancienne carte
+     PROCHE_LIG = [0, 38000, 58000], PROCHE_HERBE = [0, 24000, 44000], LOIN_LIG = [18000, 42000, 56000];
   const TR = 64, T0L = new Float32Array(TR), T0H = new Float32Array(TR), T1L = new Float32Array(TR), PORTEE = { lig: 1, herbe: 1, loin: 1 };
   function part(t, budget) { // part de la distance maximale (0 à 1) à laquelle le budget est épuisé
     let s = 0; for (let i = 0; i < TR; i++) { if (s + t[i] > budget) return (i + (budget - s) / t[i]) / TR; s += t[i]; } return 1;
@@ -544,9 +546,9 @@
   }
   // Herbacées lointaines, quand elles sont nombreuses : une part des pieds s'efface en rétrécissant, les autres s'élargissent d'autant.
   // Ils comptent toujours, et on peut toujours les viser. [début, fin, part gardée] ; jamais moins de CLAIR_MIN pieds par espèce.
-  const CLAIR = [[15, 38, .34], [21, 48, .6], [28, 60, .8]], CLAIR_MIN = 36, CLAIR_TAPIS = [.68, .85, .95]; // tapis (nénuphars, sphaigne, canneberge) : ils couvrent leur milieu, on en garde davantage
+  const CLAIR = [[15, 38, .34], [21, 48, .6], [28, 60, .8]].map(a => [a[0] * UL, a[1] * UL, a[2]]), CLAIR_MIN = 36, CLAIR_TAPIS = [.68, .85, .95]; // tapis (nénuphars, sphaigne, canneberge) : ils couvrent leur milieu, on en garde davantage
   // au loin les touffes passent sous le pixel : on en garde une part, un peu élargie, pour la même couverture
-  const ECLAIRCIE = [[18, 40, .5], [22, 46, .56], [26, 52, .7]];
+  const ECLAIRCIE = [[18, 40, .5], [22, 46, .56], [26, 52, .7]].map(a => [a[0] * UL, a[1] * UL, a[2]]);
   function majHerbe(r, cam, force) {
     const hb = HB, base = Math.min(1, HERBE_TRI[quality][0] / hb.tris[1] / Math.max(1, r.herbeN)), [e0d, e1d, pMin] = ECLAIRCIE[quality];
     let reste = Math.floor(HERBE_TRI[quality][1] / hb.tris[0]); const dn = D_HERBE[quality], dn2 = dn * dn;
@@ -1115,19 +1117,30 @@
     scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
     demande(6);
   }
-  // Qualité automatique : si l'image met plus de 22 ms en moyenne, on réduit d'abord la définition, puis le niveau de qualité (jamais l'inverse).
-  const ECHELLES = [1, .82, .67];
+  // Qualité automatique. Si l'image met plus de 22 ms en moyenne pendant deux mesures de suite (un à-coup isolé ne compte pas), on réduit
+  // d'abord la définition, puis le niveau de qualité. Quand l'image redevient fluide assez longtemps, on remonte d'un cran, dans l'ordre inverse.
+  // Un cran remonté puis reperdu double l'attente avant le prochain essai : un appareil trop juste ne fait pas la navette.
+  const ECHELLES = [1, .82, .67], FLUIDE = .0178, AUTO = { lent: 0, bon: 0, attente: 10, depuis: 1e9, qHaut: null, essaisQ: 0 };
   function autoQuality(raw) {
     if (qFixe) return;
     perfT += raw; if (perfT < 4) return; // laisse passer le chargement
     perfS += raw; perfN++;
     if (perfS < 2) return;
-    const avg = perfS / perfN; perfS = 0; perfN = 0;
-    if (avg <= .022) return;
+    const avg = perfS / perfN, dure = perfS; perfS = 0; perfN = 0; AUTO.depuis += dure; if (AUTO.qHaut === null) AUTO.qHaut = quality;
     const i = ECHELLES.indexOf(rendu.echelle());
-    if (i < ECHELLES.length - 1) { rendu.echelle(ECHELLES[i + 1]); perfT = 3; demande(6); return; }
-    if (quality === 0) return;
-    rendu.echelle(quality === 2 ? .82 : 1); perfT = 2; appliquerQualite(quality - 1);
+    if (avg > .022) {
+      AUTO.bon = 0; if (++AUTO.lent < 2) return;
+      AUTO.lent = 0; if (AUTO.depuis < 20) AUTO.attente = Math.min(600, AUTO.attente * 2);
+      AUTO.depuis = 1e9;
+      if (i < ECHELLES.length - 1) { rendu.echelle(ECHELLES[i + 1]); perfT = 3; demande(6); return; }
+      if (quality === 0) return;
+      rendu.echelle(quality === 2 ? .82 : 1); perfT = 2; appliquerQualite(quality - 1); return;
+    }
+    AUTO.lent = 0; if (avg > FLUIDE) { AUTO.bon = 0; return; }
+    AUTO.bon += dure; if (AUTO.bon < AUTO.attente) return;
+    AUTO.bon = 0;
+    if (i > 0) { rendu.echelle(ECHELLES[i - 1]); AUTO.depuis = 0; perfT = 3; demande(6); }
+    else if (quality < AUTO.qHaut && AUTO.essaisQ < 1) { AUTO.essaisQ++; rendu.echelle(ECHELLES[ECHELLES.length - 1]); AUTO.depuis = 0; perfT = 2; appliquerQualite(quality + 1); } // changer de qualité recompile les matières : un seul essai
   }
 
   // ---------- boucle ----------
@@ -1204,6 +1217,8 @@
     let lod = false;
     camera.getWorldDirection(camDir);
     _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(_pv);
+    // La brume de distance s'allège quand la caméra recule : au dézoom, surtout au téléphone tenu droit, elle posait un voile gris sur toute la parcelle.
+    if (scene.fog) { if (!brume0) brume0 = scene.fog.density; scene.fog.density = brume0 * Math.min(1, 46 / Math.max(1, camera.position.distanceTo(controls.target))); }
     const ecartCam = camL.distanceToSquared(r.lodPos);
     // la dernière condition : une fois la caméra posée, les listes sont refaites pour sa place exacte
     if (ecartCam > .36 || camDir.dot(r.lodDir) < .9984 || (!bougeCam && r.introT > 1.7 && (ecartCam > 1e-5 || camDir.distanceToSquared(r.lodDir) > 1e-7))) { r.lodPos.copy(camL); r.lodDir.copy(camDir); lod = true; }
@@ -1352,6 +1367,7 @@
       // mesures et accès pour les essais
       G.debug = {
         monde: () => R, mondes: worlds, rendu, camera: () => camera, controls: () => controls, scene: () => scene,
+        auto(ms, secondes) { qFixe = false; perfT = 9; for (let t = 0; t < secondes; t += ms / 1000) autoQuality(ms / 1000); return [quality, rendu.echelle(), AUTO.attente]; }, // pour les essais : joue une cadence donnée
         qualite(q) { qFixe = true; rendu.echelle(1); appliquerQualite(q); }, lots: () => ({ flore: Flore !== floreS, faune: Faune !== fauneS, effets: Effets !== effetsS, secours: { flore: !!floreS, faune: !!fauneS, effets: !!effetsS } }),
         vue(px, py, pz, tx, ty, tz) { flight = null; camera.position.set(px, py, pz); controls.target.set(tx, ty, tz); controls.update(); demande(6); },
         mesures: () => JSON.parse(JSON.stringify(rendu.mesures)),

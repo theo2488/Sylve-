@@ -70,7 +70,7 @@ function celebrer(niveau, el) {
 // ---------- HUD ----------
 function draw() {
   const r = rates();
-  compter('vS', G.seve, big, r.S); $('rS').textContent = '+' + num(r.S * 60) + '/min';
+  compter('vS', G.seve, big, r.S); $('rS').textContent = '+' + num(r.S * 60) + '/min'; mytheRappel();
   compter('vA', G.rec, big, r.A); $('rA').textContent = '+' + num(r.A * 60) + '/min';
   compter('vR', r.R, v => fr(Math.round(v)) + ' %', null); $('rR').textContent = 'stabilité';
   compter('vC', G.emerv, big, r.C); $('rC').textContent = '+' + num(r.C * 60) + '/min';
@@ -110,7 +110,7 @@ function projState(b) {
   if (ORDER.find(x => !isOpen(x)) !== b) return 'wait';
   return G.total >= projSeuil(b) ? 'ready' : 'hidden';
 }
-const projDur = b => PROJ[b].dur * (has('succession') ? SKILL.succession : 1) * (saison().proj || 1);
+const projDur = b => PROJ[b].dur * (has('succession') ? SKILL.succession : 1) * (saison().proj || 1) * idee('chantier');
 const canStart = b => projState(b) === 'ready'; // un chantier ne coûte rien : il suffit d'avoir récolté assez de sève depuis le début
 // le message reste tant qu'on le survole ou qu'il a le focus (WCAG 2.2.1)
 function toastHide() { clearTimeout(toast.t); toast.t = setTimeout(() => { const t = $('toast'); if (t.matches(':hover,:focus-within')) toastHide(); else t.classList.remove('on'); }, 12000); }

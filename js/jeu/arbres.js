@@ -58,7 +58,7 @@ function buildTree() {
   h += `<button class="node core got" type="button" style="left:50%;top:92%" data-n="terreau" aria-pressed="${treeSel === 'terreau'}" aria-label="Terreau, profondeur ${G.terreau}"><span class="rond"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-8M12 13c-4 0-7-3-7-7 4 0 7 3 7 7zM12 11c0-4 3-6 6-6 0 4-3 6-6 6z" fill="#1f3326" stroke="#1f3326" stroke-width="1.6" stroke-linecap="round"/></svg></span></button>`;
   $('tree').innerHTML = svg + h;
   if (!treeSel) { treeSel = treePremier() || 'terreau'; const b = $('tree').querySelector(`[data-n="${treeSel}"]`); if (b) b.setAttribute('aria-pressed', 'true'); }
-  info(treeSel); drawRenew(); drawHumusTab();
+  info(treeSel); drawRenew(); drawHumusTab(); buildIdees();
 }
 const manque = c => `Il manque ${fr(c - G.humus)} Humus`;
 function info(id) {
@@ -104,8 +104,9 @@ const palierDe = x => PALIERS.reduce((m, p, i) => x >= p[1] ? i : m, 0), PAR_PAL
 let treeTab = 'savoirs', rankData = null, rankAt = 0;
 function setTreeTab(k) {
   treeTab = k; $('treeTabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tt === k));
-  $('vTree').classList.toggle('rang', k === 'rang');
-  $('hTree').textContent = k === 'rang' ? 'Arbre des naturalistes' : 'Arbre des savoirs';
+  $('vTree').classList.toggle('rang', k === 'rang'); $('vTree').classList.toggle('idee', !!D.idees[k]);
+  $('hTree').textContent = k === 'rang' ? 'Arbre des naturalistes' : D.idees[k] ? D.idees[k].nom : 'Arbre des savoirs';
+  if (D.idees[k]) buildIdees(); // arbres d'idées (js/jeu/arbres-idees.js)
   if (k === 'rang') drawRank(true);
 }
 $('treeTabs').addEventListener('click', e => { const b = e.target.closest('[data-tt]'); if (b) setTreeTab(b.dataset.tt); });

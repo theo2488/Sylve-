@@ -37,7 +37,10 @@ const verbe = (b, singulier, pluriel) => milieuPluriel(b) ? pluriel : singulier;
 const { TIER, PROJ, yieldS, level, nextMile, MILES, AF, CAP, HUMUS_BONUS, RENEW_AT, humusFor, cover, DOM, SEASONS, SEASON_T, seasonAt, GOALS, goalSet, goalHumus, TREE_IDS, PIVOT_IDS, terreauCost, TERREAU, NODE_COST, PIVOT_COST, SKILL, OFFLINE, PEST, MODES, TIP, DEATH_EVERY, AGR, agrEquilibre, agrNote, agrAn, agrProvisoire, agrMemoire, agrHorloge, agrBorne, agrSousPas, agrAbsence, agrTic, agrAnnee, agrAccueil, agrPays } = window.SYLVE_ECO;
 const has = id => G.nodes.includes(id);
 // prix et pénalité, une fois appliqués les savoirs acquis
-const costOf = (o, k) => Math.ceil(window.SYLVE_ECO.costOf(o, k) * (has('pepiniere') ? SKILL.pepiniere : 1));
+const costOf = (o, k) => Math.ceil(window.SYLVE_ECO.costOf(o, k) * (has('pepiniere') ? SKILL.pepiniere : 1) * idee('prix'));
+// effet des idées appliquées à la parcelle (multiplicateur : 1 sans idée), et ensemble des effets de chaque arbre (null sans idée)
+const ideesParcelle = () => window.SYLVE_ECO.ideesEffets(G.mythes.idees, 'gevaudan'), ideesHameau = () => window.SYLVE_ECO.ideesEffets(G.mythes.idees, 'oiseaufeu');
+const idee = k => { const e = ideesParcelle(); return e && e[k] || 1; };
 const penalty = q => window.SYLVE_ECO.penalty(q - (has('seuils') ? SKILL.seuils : 0));
 // force d'un palier et rendement des pieds présents au départ, que deux savoirs améliorent
 const msNow = () => has('resilience') ? SKILL.palier : window.SYLVE_ECO.MS;
@@ -60,15 +63,19 @@ const costN = (o, n) => { let c = 0; for (let i = 0; i < n; i++) c += costOf(o, 
 // jamais remis à zéro ensuite), h0 (valeur de h à l'accueil : au-dessus de 0, la première année agricole a commencé en cours de route).
 // Domaine : dom, null avant l'accueil, puis l'état décrit devant domNeuf() (js/economy.js). Il traverse les Renouveaux tel quel. La façade qui le lit
 // et qui agit dessus est js/jeu/domaine.js.
+// acc : null, ou la grande accélération imposée par le Kraken (ACC, js/economy.js ; js/jeu/acceleration.js). Au premier niveau de agr : un code plus ancien la garde dans son bagage.
 // plus : null, ou le « bagage » d'une sauvegarde écrite par une version plus récente du jeu, { v, haut, agr } : les champs que ce code
 // ne connaît pas, gardés tels quels et réécrits à chaque enregistrement (voir migrate(), js/jeu/sauvegarde.js).
 const AGR_ESP = {}; D.biomes.forEach(b => { AGR_ESP[b.id] = D.plantes.filter(p => p.biome === b.id).map(p => p.id); });
 const agrVide = () => ({ ouv: 0, eq: 0, pest: 0, basc: 0 });
-const agrNeuf = () => ({ v: 1, t: 0, cyc: 0, dur: 0, m: { friche: agrVide() }, mem: {}, pays: null, accueil: 0, h: 0, h0: 0, dom: null });
+const agrNeuf = () => ({ v: 1, t: 0, cyc: 0, dur: 0, m: { friche: agrVide() }, mem: {}, pays: null, accueil: 0, h: 0, h0: 0, dom: null, acc: null });
+// Animaux mythiques (js/jeu/mythes.js) et idées (js/jeu/arbres-idees.js). vus : nombre de rencontres par mythique ; att : celui qui attend d'être vu
+// (il attend aussi longtemps qu'il faut) ; idees : { idée étudiée: { on (appliquée : 1), t (temps de jeu enregistré, G.agr.t, du dernier changement) } }. Tout traverse le Renouveau.
+const mythesNeuf = () => ({ vus: {}, att: null, idees: {} });
 // total : sève récoltée pendant ce cycle ; life : pendant les cycles précédents (le classement additionne les deux).
 const fresh = () => ({ seve: 0, rec: 0, emerv: 0, total: 0, bought: {}, unl: ['friche'], proj: null, seen: [], time: 0, enc: null,
   life: 0, humus: 0, humusAll: 0, terreau: 0, gifts: {}, obj: { s: 0, done: [], obs: 0, sorties: 0 }, nodes: [], runs: 0, pest: null, pestT: 0, rainT: 0, read: [], uid: null, fast: false,
-  mode: 'equilibre', tipT: 0, tipA: 0, deg: {}, agr: agrNeuf(), plus: null });
+  mode: 'equilibre', tipT: 0, tipA: 0, deg: {}, agr: agrNeuf(), mythes: mythesNeuf(), plus: null });
 const mode = () => MODES[G.mode] || MODES.equilibre;
 let G = fresh();
 const newEnc = () => ({ next: 150, pending: null, pity: 0, seen: {}, buffs: [], outings: 0, coll: 0 });
@@ -81,7 +88,7 @@ const objs = () => D.plantes.concat(D.animaux).filter(o => isOpen(o.biome));
 // Ici, seulement la description de la partie en cours sous la forme neutre que ces fonctions attendent.
 const PROD_CAT = window.SYLVE_ECO.prodCatalogue(D.plantes, D.animaux);
 const prodEtat = () => ({ milieux: [...unlocked], presents: counts, achetes: G.bought, savoirs: G.nodes, ravageur: G.pest ? G.pest.id : null, degrades: G.deg, effets: buffMap(),
-  saison: saison().id, humus: G.humusAll, terreau: G.terreau, collection: G.enc.coll, animauxVus: Object.keys(G.enc.seen).length });
+  saison: saison().id, humus: G.humusAll, terreau: G.terreau, collection: G.enc.coll, animauxVus: Object.keys(G.enc.seen).length, mythes: window.SYLVE_ECO.mytheBonus(G.mythes.vus) });
 // la diversité, avec en plus ce que l'interface en montre : le stade et la jauge
 function prodStade(h) {
   const max = h.max, stage = max > DOM[2] ? ['Diversité dégradée', '#ff7a5c'] : max > DOM[1] ? ['Diversité sous stress', '#f5a94a'] : max > DOM[0] ? ['Diversité à surveiller', '#f2d34a'] : ['Diversité bonne', '#8fd05a'];
@@ -89,18 +96,23 @@ function prodStade(h) {
 }
 function health() { return prodStade(window.SYLVE_ECO.prodSante(PROD_CAT, { milieux: [...unlocked], presents: counts, savoirs: G.nodes })); }
 // Le contexte que les règles du domaine attendent (js/economy.js) : milieux ouverts, mode, et ce que le joueur peut dépenser.
-const domCtx = absent => ({ ouverts: [...unlocked], mode: G.mode, absent: !!absent, humus: G.humus, recoltes: G.rec });
+const domCtx = absent => ({ ouverts: [...unlocked], mode: G.mode, absent: !!absent, humus: G.humus, recoltes: G.rec, idees: ideesHameau(), acc: G.agr.acc });
 // Facteurs par milieu de la phase agraire, en troisième argument de production(). null tant que le hameau n'est pas accueilli ou quand le domaine dort :
 // le calcul est alors celui d'avant, au bit près.
 const domFacteurs = () => G.agr.dom ? window.SYLVE_ECO.domFacteurs(G.agr, { ouverts: [...unlocked], mode: G.mode }) : null;
+// Les mêmes, multipliés par les idées appliquées (sans idée : l'objet du domaine tel quel, donc le même calcul).
+function prodFacteursJeu() {
+  const base = domFacteurs(), P = ideesParcelle(), H = base ? ideesHameau() : null; if (!P && !H) return base; // domaine en sommeil : les idées du hameau aussi
+  return window.SYLVE_ECO.ideesFacteurs(base, P, H, [...unlocked], health(), id => byId[id].biome);
+}
 function rates() {
-  const p = window.SYLVE_ECO.production(PROD_CAT, prodEtat(), domFacteurs());
+  const p = window.SYLVE_ECO.production(PROD_CAT, prodEtat(), prodFacteursJeu());
   return { S: p.S, A: p.A, C: p.C, R: p.R, h: prodStade(p.h), perm: p.perm };
 }
 
 // Le détail par espèce de la production en cours (option « detail » de production()) : ce que lisent la fiche d'une espèce et le
 // « Meilleur choix » de la pépinière. Plus lent que rates() : à ne pas appeler à chaque pas de l'horloge.
-function prodDetail() { return window.SYLVE_ECO.production(PROD_CAT, prodEtat(), domFacteurs(), { detail: true }).parEspece; }
+function prodDetail() { return window.SYLVE_ECO.production(PROD_CAT, prodEtat(), prodFacteursJeu(), { detail: true }).parEspece; }
 
 function radar(o, size) {
   const c = size / 2, r = c - (size > 100 ? 24 : 8), k = ['S', 'A', 'R', 'C'], ang = [-90, 0, 90, 180].map(a => a * Math.PI / 180);

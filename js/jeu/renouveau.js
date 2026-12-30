@@ -35,7 +35,7 @@ function renew() {
   Object.assign(n, {
     life: G.life + G.total, humus: G.humus + gain, humusAll: G.humusAll + gain, terreau: G.terreau, nodes: G.nodes, runs: G.runs + 1,
     enc: Object.assign(newEnc(), { seen: G.enc.seen, coll: G.enc.coll, pity: G.enc.pity }), read: G.read, uid: G.uid, fast: G.fast,
-    rec: has('greniers') ? G.rec : 0, emerv: 0, mode: G.mode, agr: agrBilan(), plus: G.plus, unl: ['friche'].concat(domMilieuxGardes())
+    rec: has('greniers') ? G.rec : 0, emerv: 0, mode: G.mode, agr: agrBilan(), mythes: G.mythes, plus: G.plus, unl: ['friche'].concat(domMilieuxGardes())
   });
   noSave = true;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(Object.assign(n, { v: SAVE_V, t: Date.now() }))); } catch (e) { /* rien */ }
@@ -95,7 +95,7 @@ function agrAvance(d, absent) {
 function agrAccueillir() {
   if (G.agr.accueil) return;
   Object.assign(G.agr, agrAccueil(G.agr, G.time));
-  G.agr.dom = window.SYLVE_ECO.domNeuf(G.agr.mem, G.mode, G.agr.h);
+  G.agr.dom = window.SYLVE_ECO.domNeuf(G.agr.mem, G.mode, G.agr.h); accCommence(); // le Kraken a pu passer avant (js/jeu/acceleration.js)
 }
 // Note de chaque milieu ouvert, d'après l'état présent : null si le milieu n'est pas encore noté.
 function agrNotes() {
@@ -113,7 +113,7 @@ function agrBilan() {
   }
   n.t = A.t; n.dur = A.cyc;
   n.pays = agrPays(notes); // note du pays : rangée, ni affichée ni utilisée
-  n.accueil = A.accueil; n.h = A.h; n.h0 = A.h0; n.dom = A.dom; // l'horloge du domaine et le domaine traversent le Renouveau
+  n.accueil = A.accueil; n.h = A.h; n.h0 = A.h0; n.dom = A.dom; n.acc = A.acc; // l'horloge du domaine et le domaine traversent le Renouveau
   for (const b of domMilieuxGardes()) n.m[b] = agrVide();
   return n;
 }
@@ -199,7 +199,7 @@ function lancerHorloge() {
     const r = rates(); G.seve += r.S * dt; G.total += r.S * dt; G.rec += r.A * dt; G.emerv += r.C * dt;
     agrTick(dt, r.h); G.time += dt; seasonTick(); encTick(dt); pestTick(dt); tipTick(dt); rainTick(dt);
     stepProject(dt); draw();
-    if (++tick % 2 === 0) { drawShop(); drawEnc(); drawPest(); drawTip(); if (view === 'arbre') drawRenew(); domUiTic(); drawHumusTab(); goalTick(); domUiRenouvDit(); tutoTick(); }
+    if (++tick % 2 === 0) { drawShop(); drawEnc(); drawPest(); drawTip(); if (view === 'arbre') drawRenew(); domUiTic(); accTic(); drawHumusTab(); goalTick(); domUiRenouvDit(); tutoTick(); }
   }, MOUV.pas);
 
   // petites bulles de sève au-dessus des plantes

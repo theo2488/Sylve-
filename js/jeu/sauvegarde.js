@@ -4,7 +4,7 @@
 
 // ---------- sauvegarde locale ----------
 const SAVE_KEY = 'sylve-save-v1';
-const SAVE_V = 4; // 4 (29 déc. 2026) : le hameau peut être accueilli, agr.dom porte le domaine. Une partie en version 3 se lit telle quelle (agr.dom absent : null).
+const SAVE_V = 5; // 5 (30 déc. 2026) : animaux mythiques et arbres d'idées (mythes, au premier niveau : un code en version 4 le garde dans son bagage), et grande accélération (agr.acc, gardée de même). 4 (29 déc. 2026) : le hameau peut être accueilli, agr.dom porte le domaine. Une partie en version 3 se lit telle quelle (agr.dom absent : null).
 const snapshot = () => Object.assign({}, G, { v: SAVE_V, t: Date.now() });
 // ---------- sauvegarde d'une version plus récente (retour à un ancien code, onglet resté ouvert pendant une mise à jour) ----------
 // Une sauvegarde dont le numéro « v » dépasse SAVE_V a été écrite par un code plus récent que celui-ci. Elle est CHARGÉE, jamais mise de côté
@@ -60,7 +60,7 @@ function migrate(s) {
   n.enc.next = fin(e.next, n.enc.next); n.enc.pity = Math.floor(fin(e.pity, 0)); n.enc.outings = Math.floor(fin(e.outings, 0)); n.enc.coll = fin(e.coll, 0);
   if (e.seen && typeof e.seen === 'object' && !Array.isArray(e.seen)) for (const id in e.seen) { const k = Math.floor(fin(e.seen[id], 0)); if (byId[id] && byId[id].kind === 'animal' && k > 0) n.enc.seen[id] = k; }
   // effets temporaires : on ne garde que ceux qui courent encore (les périmés faisaient grossir la sauvegarde sans fin)
-  n.enc.buffs = (Array.isArray(e.buffs) ? e.buffs : []).filter(x => x && Array.isArray(x.b) && Number.isFinite(x.m) && x.m > 0 && Number.isFinite(x.until) && x.until > n.time).map(x => ({ b: x.b.filter(b => ORDER.includes(b)), m: x.m, until: x.until })).slice(-40);
+  n.enc.buffs = (Array.isArray(e.buffs) ? e.buffs : []).filter(x => x && Array.isArray(x.b) && Number.isFinite(x.m) && x.m > 0 && Number.isFinite(x.until) && x.until > n.time).map(x => Object.assign({ b: x.b.filter(b => ORDER.includes(b)), m: x.m, until: x.until }, x.my === 1 ? { my: 1 } : {})).slice(-40);
   const q = e.pending;
   if (q && typeof q === 'object' && byId[q.id] && byId[q.id].kind === 'animal' && Number.isInteger(q.r) && q.r >= 0 && q.r < RAR.length) n.enc.pending = { id: q.id, r: q.r };
   n.uid = typeof s.uid === 'string' ? s.uid : null; n.fast = !!s.fast;
@@ -68,9 +68,19 @@ function migrate(s) {
   n.tipT = Math.min(TIP.time, fin(s.tipT, 0)); n.tipA = Math.min(3, Math.floor(fin(s.tipA, 0)));
   for (const b in s.deg || {}) if (ORDER.includes(b)) n.deg[b] = { left: s.deg[b] && Number.isFinite(s.deg[b].left) && s.deg[b].left >= 0 ? s.deg[b].left : null };
   n.agr = agrMigre(s.agr, n);
+  n.mythes = mythesMigre(s.mythes);
   n.plus = savePlus(s);
   n.t = fin(s.t, 0);
   return n;
+}
+// Mythiques et idées : absents d'une sauvegarde plus ancienne, ils valent « rien vu, rien étudié ».
+function mythesMigre(x) {
+  const r = mythesNeuf(), E = window.SYLVE_ECO; if (!saveObjet(x)) return r; const fin = v => Number.isFinite(+v) && +v >= 0 ? +v : 0;
+  for (const id of E.MYTHE_IDS) if (saveObjet(x.vus) && fin(x.vus[id]) >= 1) r.vus[id] = Math.floor(fin(x.vus[id]));
+  if (E.MYTHE_IDS.includes(x.att)) r.att = x.att;
+  if (saveObjet(x.idees)) for (const id in x.idees) { const i = x.idees[id]; if (Object.prototype.hasOwnProperty.call(E.IDEES.idees, id) && saveObjet(i)) r.idees[id] = { on: i.on === 1 ? 1 : 0, t: fin(i.t) }; }
+  for (const a in E.IDEES.arbres) E.ideesActives(r.idees, a).slice(E.IDEES.max).forEach(id => { r.idees[id].on = 0; });
+  return r;
 }
 // Bilan écologique : remet les compteurs et la mémoire dans la forme attendue (n : la partie déjà contrôlée).
 function agrMigre(a, n) {
@@ -100,6 +110,9 @@ function agrMigre(a, n) {
     try { r.dom = window.SYLVE_ECO.domRepare(a.dom, r.mem, n.mode, r.h); }
     catch (e) { console.warn('Sylve : domaine illisible, il repart de zéro ; le reste de la partie est gardé.', e); r.dom = window.SYLVE_ECO.domRepare(null, r.mem, n.mode, r.h); }
   }
+  // La grande accélération : une terre changée par un code plus ancien, qui ne la connaît pas, est reprise ici.
+  r.acc = window.SYLVE_ECO.accRepare(a.acc);
+  if (r.acc && r.dom && r.accueil) { window.SYLVE_ECO.accDemarre(r.dom, r.acc, r.h); window.SYLVE_ECO.accImpose(r.dom, r.acc, r.h); }
   return r;
 }
 let lastSave = null;

@@ -38,7 +38,7 @@ $('biomes').addEventListener('click', e => {
 });
 $('homeBtn').addEventListener('click', () => { setView('parcelle'); if (SylveScene.current() !== 'ile') visit('ile'); else SylveScene.home(); closeFiche(); });
 addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return;
+  if (e.key !== 'Escape' || $('mytheEcran').open || $('accEcran').open) return; // ces fenêtres se ferment elles-mêmes
   if (document.body.classList.contains('cine')) { passerCine(); return; }
   if (acct.classList.contains('on')) { acctOpen(false); return; }
   if ($('biomes').classList.contains('on')) { bioPop(false); $('bioBtn').focus(); }

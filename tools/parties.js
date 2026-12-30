@@ -56,9 +56,9 @@ const ECARTS = { animauxHorsMilieu: true };
 // La saison d'une partie simulée : celle du cycle, ou celle du domaine une fois le hameau accueilli (comme saison() dans le jeu).
 const saisonDe = (G, S) => E.seasonAt(S.dom && S.dom.A.accueil ? S.dom.A.h : S.t - G.t0);
 function decrire(G, S) {
-  const effets = {}; G.buffs.forEach(x => { if (x.u > S.t) x.b.forEach(b => { effets[b] = (effets[b] || 1) * x.m; }); });
+  const effets = {}; let my = 0; G.buffs.forEach(x => { if (x.u > S.t) { if (x.my) my = x.m; else x.b.forEach(b => { effets[b] = (effets[b] || 1) * x.m; }); } }); if (my && !S.calme) E.mytheEffets(effets, my);
   return { milieux: G.open, presents: E.prodPresents(G.b, G.off), achetes: G.b, savoirs: [...S.nodes].filter(id => !SANS.has(id)), ravageur: G.pest ? G.pest.id : null,
-    degrades: G.deg ? { [G.deg.b]: true } : {}, effets, saison: saisonDe(G, S).id, humus: S.humusAll, terreau: S.terreau, collection: S.enc.coll, animauxVus: Object.keys(S.enc.seen).length };
+    degrades: G.deg ? { [G.deg.b]: true } : {}, effets, saison: saisonDe(G, S).id, humus: S.humusAll, terreau: S.terreau, collection: S.enc.coll, animauxVus: Object.keys(S.enc.seen).length, mythes: S.mythes ? E.mytheBonus(S.mythes) : 0 };
 }
 // Débits d'une partie simulée, sous les noms que ce fichier emploie (stab : Équilibre ; sh : parts ; n : couvert total ; div : bonus de diversité).
 function debitsPartie(G, S) {
@@ -129,12 +129,23 @@ function partie(P, graine, opt) {
     S.enc.pity = k >= 2 ? 0 : S.enc.pity + 1; return { id: p[Math.floor(R() * p.length)].id, k };
   }
   function observe(e) {
-    const f = ENC[e.id], c = calc(), g = c.S * RAR[e.k][3]; G.seve += g; G.total += g; J.renc++; G.obs++; J.premier.gainRenc = (J.premier.gainRenc || 0) + g;
+    const f = ENC[e.id], c = calc(), g = calme(c) * RAR[e.k][3]; G.seve += g; G.total += g; J.renc++; G.obs++; J.premier.gainRenc = (J.premier.gainRenc || 0) + g;
     if (f.b) G.buffs.push({ b: f.b, m: f.m, u: S.t + f.d * ((S.enc.seen[e.id] || 0) >= 5 ? 1.5 : 1) * (has('oeil') ? SK.bonusDuree : 1) }); if (f.emerv) G.emerv += c.C * f.emerv;
     if (f.seed) ORDER.filter(b => G.open.includes(b)).forEach(b => { const q = PL.filter(p => p.biome === b).sort((x, y) => own(x.id) - own(y.id))[0]; G.off[q.id] = (G.off[q.id] || 0) + f.seed; });
     if (!S.enc.seen[e.id]) { S.enc.coll += RAR[e.k][4]; decision(); } S.enc.seen[e.id] = (S.enc.seen[e.id] || 0) + 1; sale = true;
     if (!J.collec && Object.keys(S.enc.seen).length === AN.length) J.collec = { actif: S.t, jour: S.reel / 86400 };
   }
+  // Animaux mythiques : seulement avec opt.mythes (tools/mythes.js), avec leur propre suite de hasard. Sans l'option, la partie est celle d'avant.
+  const RM = opt.mythes ? rng(graine ^ 0x5bd1e995) : null; if (opt.mythes) { S.mythes = {}; J.mythes = []; J.mythePrets = {}; J.tirages = 0; }
+  function mythe() {
+    const p = E.prodSante(CAT, decrire(G, S)), c = { ouverts: G.open, saison: saisonDe(G, S).id, achats: G.b, vus: S.enc.seen, pluie: has('pluie') && S.t - G.t0 > SK.pluie[0] ? G.rain : null, sain: !G.pest && !G.deg, sante: p, mythes: S.mythes, milieuDe: id => BY[id].biome };
+    J.tirages++; for (const id of E.MYTHE_IDS) if (E.mythePret(id, c)) J.mythePrets[id] = (J.mythePrets[id] || 0) + 1;
+    const id = E.mytheTirage(c, RM()); if (!id) return false;
+    const x = E.mytheExplosion(id, calc().S * 60); S.mythes[id] = (S.mythes[id] || 0) + 1; G.buffs.push({ b: ORDER.slice(), m: x.m, u: S.t + x.d, my: 1 }); sale = true;
+    J.mythes.push({ id, t: S.t, reel: S.reel, premiere: S.mythes[id] === 1, m: x.m, d: x.d, limite: x.limite }); return true;
+  }
+  // la sève sans l'explosion en cours : ce que comptent les rencontres et l'absence (seveCalme() du jeu)
+  const calme = c => { if (!S.mythes || !G.buffs.some(x => x.my && x.u > S.t)) return c.S; S.calme = true; const s = debitsPartie(G, S).S; S.calme = false; return s; };
   const produit = dt => { const c = calc(); G.seve += c.S * dt; G.total += c.S * dt; G.rec += c.A * dt; G.emerv += c.C * dt; };
   function acheter(max) {
     let fait = 0;
@@ -187,8 +198,8 @@ function partie(P, graine, opt) {
       const dt = Math.min(10, P.tic, fin - S.t); agrPas(dt); produit(dt); if (S.dom) domPas(dt, false); S.t += dt; S.reel += dt; act += dt; if (opt.suivi) opt.suivi(S, G, calc, J); if (G.buffs.length || saisonDe(G, S) !== G.sai) { G.sai = saisonDe(G, S); sale = true; }
       if (G.proj) { const b = G.proj.b; G.proj.p += dt / (E.PROJ[b].dur * (has('succession') ? SK.succession : 1) * (saisonDe(G, S).proj || 1)); if (G.proj.p >= 1) ouvre(b); }
       // rencontres (elles attendent le clic)
-      if (!G.pend) { G.next -= dt; if (G.next <= 0) { G.next = (120 + R() * 120) * (has('floraison') ? SK.floraison : 1) * (saisonDe(G, S).enc || 1); const e = tirage(); if (e) { G.pend = e; } } }
-      if (has('pluie')) { G.rain += dt; if (G.rain >= SK.pluie[0]) { G.rain = 0; const c = calc(), g = c.S * (SK.pluie[2] - 1) * SK.pluie[1]; G.seve += g; G.total += g; } }
+      if (!G.pend) { G.next -= dt; if (G.next <= 0) { G.next = (120 + R() * 120) * (has('floraison') ? SK.floraison : 1) * (saisonDe(G, S).enc || 1); const e = RM && mythe() ? null : tirage(); if (e) { G.pend = e; } } }
+      if (has('pluie')) { G.rain += dt; if (G.rain >= SK.pluie[0]) { G.rain = 0; const c = calc(), g = calme(c) * (SK.pluie[2] - 1) * SK.pluie[1]; G.seve += g; G.total += g; } }
       if (M.pest) {
         const c = calc();
         if (G.pest) { J.pestT += dt; G.pest.left -= dt; if (M.death) { G.dead += dt; if (G.dead >= E.DEATH_EVERY && (G.b[G.pest.id] || 0) > 0) { G.dead = 0; G.b[G.pest.id]--; J.morts++; sale = true; } } if (G.pest.left <= 0 || c.sh[G.pest.id] < E.PEST.from - .05) { G.pest = null; sale = true; } }
@@ -214,7 +225,7 @@ function partie(P, graine, opt) {
       if (fini() && !J.fin) { J.fin = { actif: S.t, jour: S.reel / 86400, runs: S.runs }; if (!opt.continuer) { J.humusAll = S.humusAll; J.life = S.life + G.total; J.prod = calc().S * 60; J.t = S.t; return J; } }
     }
     // absence
-    const s0 = abs * 3600, [h, part] = has('dormance') ? SK.dormance : E.OFFLINE, s = Math.min(s0, h * 3600), c = calc(), g = c.S * s * part;
+    const s0 = abs * 3600, [h, part] = has('dormance') ? SK.dormance : E.OFFLINE, s = Math.min(s0, h * 3600), c = calc(), g = calme(c) * s * part;
     J.off = (J.off || 0) + g; G.seve += g; G.total += g; G.rec += c.A * s * part; G.emerv += c.C * s * part; S.reel += s0; if (G.proj) { G.proj.p = Math.min(1, G.proj.p + s / E.PROJ[G.proj.b].dur); if (G.proj.p >= 1) ouvre(G.proj.b); } if (G.pest) { G.pest = null; sale = true; }
     if (S.dom) domPas(E.agrAbsence(s0), true);
   }

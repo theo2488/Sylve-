@@ -56,7 +56,7 @@ function ficheBascule() {
       <p>Une espèce a occupé plus de ${fr(TIP.share * 100)}&nbsp;% de son couvert pendant ${fr(TIP.time / 60)}&nbsp;min de jeu${(sh[dom] || 0) > DOM[0] ? ` (aujourd’hui, ${esc(byId[dom].nom)}&nbsp;: ${fr(sh[dom] * 100)}&nbsp;%)` : ''}. Depuis, sa production de sève et de récoltes est divisée par deux, et son aspect est dégradé.</p>
       <button class="go" type="button" data-restore="${b}" aria-disabled="${!ok}">Restaurer : ${big(c)} récoltes</button>
       ${ok ? '' : `<p class="note warn">Récoltes insuffisantes : tu en as ${big(G.rec)}.</p>`}
-      <p class="note">Prix : ${fr(TIP.cure / 60)}&nbsp;min de récoltes au rythme du moment (il suit la saison et les ravageurs). Travaux : ${fr(tipDur())}&nbsp;s. Varier ses plantes évite qu’il bascule de nouveau.</p>`;
+      <p class="note">Prix : ${fr(TIP.cure * idee('soins') / 60)}&nbsp;min de récoltes au rythme du moment (il suit la saison et les ravageurs). Travaux : ${fr(tipDur())}&nbsp;s. Varier ses plantes évite qu’il bascule de nouveau.</p>`;
   }
   if (el.dataset.h === h) return;
   // le bouton est remplacé quand son prix change : le focus qu'il portait lui est rendu

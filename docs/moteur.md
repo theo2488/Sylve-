@@ -37,9 +37,10 @@ Style « naturaliste réaliste », lumière cinématographique claire et dorée.
 | `signes.js` | Pluie, essaim, halo |
 | `agraire.js` | Pratiques agricoles de la friche, de la prairie et de la mare : motif des cultures, objets, bétail, engins (`SylveScene.pratique`, `SylveScene.geste`) |
 | `agraire-eau.js` | Pratiques agricoles de la tourbière, du marais saumâtre et de la montagne ; se charge après `agraire.js`, dont il enveloppe la façade |
+| `hameau.js` | Le hameau au bord du chemin, devant la parcelle : maisons, grange, puits, potagers, habitants, fumée (`SylveScene.hameau`) |
 | `scene3.js` | Placement, caméra, sélection, boucle, et la façade `SylveScene` utilisée par le jeu |
 
-Pages d'essai : `essais/flore.html` (présentoir des plantes), `essais/effets.html` (animaux, chantiers, orogenèse) et `essais/etats.html` (états des milieux : un curseur par milieu et par composante, les trois qualités, « moins d'animations », la saison, la visite d'un milieu, les mesures), et `essais/pratiques.html` (pratiques agricoles : méthode, emprise, saison, bétail, aménagements, usure, gestes) avec sa sœur `essais/pratiques-eau.html` (tourbière, marais, montagne). Elles ne sont pas mises en ligne.
+Pages d'essai : `essais/flore.html` (présentoir des plantes), `essais/effets.html` (animaux, chantiers, orogenèse) et `essais/etats.html` (états des milieux : un curseur par milieu et par composante, les trois qualités, « moins d'animations », la saison, la visite d'un milieu, les mesures), et `essais/pratiques.html` (pratiques agricoles : méthode, emprise, saison, bétail, aménagements, usure, gestes) avec sa sœur `essais/pratiques-eau.html` (tourbière, marais, montagne), et `essais/hameau.html` (niveau, saison, nuit, sommeil, vitalité). Elles ne sont pas mises en ligne.
 
 **Vocabulaire** : dans le code, le monde principal garde l'identifiant interne `'ile'`. Il désigne la parcelle dans son paysage. `terrain.rive(x, z)` donne l'avancée vers l'étang : 0 au centre, 6 à l'entrée du marais, 11 en eau libre.
 
@@ -293,3 +294,50 @@ Coût mesuré, trois milieux ensemble, neuf milieux ouverts, 80 pieds par plante
 Un engin ajoute 1 appel en qualité 0 et 2 au-dessus. Sans pratique, l'image et les comptages sont identiques à ceux d'avant, y compris après une pratique posée puis effacée.
 
 **Limites** : un geste d'ici et un geste d'`agraire.js` peuvent jouer en même temps (deux engins). La marée ne monte pas pendant le repli. Les objets ne se reflètent pas dans la mare. `agraire-eau.js` dépend de `G.agraire.formes` (`vache`, `mouton`, `engin('pelle')`), de leurs attributs `aM` et `aOs`, et de `G.agraireSol`.
+
+## Le hameau : `SylveScene.hameau` (30 décembre 2026)
+
+Principe : **le joueur a accueilli des gens, il doit les voir.** Le hameau s'installe dans la plaine, devant la parcelle, le long du chemin qui en sort. Il est dehors : il ne prend la place d'aucun milieu ni d'aucune plante. Murs clairs, toits de tuile ou de chaume, sans région ni époque précises.
+
+```js
+SylveScene.hameau({ niveau, saison, nuit, vitalite, sommeil, net })   // -> true, ou false sans hameau.js
+//   niveau : 0 rien ; 1 : 2 maisons, un potager ; 2 : 5 maisons, une grange, un puits ; 3 : 9 maisons, un four, une place pavée ; 4 à 6 : 11, 14, 17 maisons (prévus, hors budget mesuré)
+//   saison : 0 à 3 (même ordre que SylveScene.saison) ; absente : celle du ciel. Elle règle la fumée (hiver, un peu l'automne et le printemps) et le monde dehors
+//   nuit : 0 à 1 ; absente : celle du ciel (à laisser absente en jeu)
+//   vitalite : 0 à 1 (1 par défaut) : fenêtres éclairées, fumée, habitants dehors, vert des potagers
+//   sommeil : true = volets tirés, presque plus de fumée ni de lumière, potagers fanés, un habitant au plus
+//   net : true = sans chantier (au chargement)
+```
+
+- **Mémoire** : chaque appel remplace tout l'état. Le moteur ne lit pas la partie. Un seul point d'envoi dans le jeu : `hameauEnvoi()` (`js/jeu/domaine.js`), aux mêmes moments que les pratiques. Sans 3D, `scene3('hameau', …)` ne fait rien.
+- **Changement de niveau** : chaque palier a son avancée (`uP[n]`, de 0 à 1), montée en 6,5 s et défaite en 2,4 s. Murs, puis toits, puis petites choses, derrière des échafaudages et un peu de poussière ; tout est calculé dans le shader. Un nouvel appel en cours de chantier repart de l'avancée du moment : rien ne saute. `maj` ne rend vrai que pendant un chantier ; le reste du temps, les habitants et la fumée suivent la cadence d'ambiance.
+- **Places** : le plan (`MAISONS`, `NOEUDS`, `CHEM`…) est donné autour d'un centre tiré de `geo.POND`, `geo.DP` et `geo.ech` ; le chemin part de `geo.PATH[0]`. Les distances entre maisons ne suivent pas `ECH`.
+- **Habitants** : 12 au plus au niveau 3 (7 en qualité 0), sur un petit graphe de chemins (`NOEUDS`, `LIENS`) : seuils, puits, potager, place, bord de la friche et de la prairie. Une façade qui tourne le dos au chemin est contournée (`tour`). La nuit et l'hiver, ils rentrent. Une maison déplacée demande de revérifier qu'aucun trajet ne la traverse.
+- **Dessin** : un maillage bâti (et son ombre), un pour les chemins et les cours, un maillage instancié d'habitants (et son ombre), un de fumée. L'index du bâti ne contient que les niveaux présents. Les arbres du verger sont pris dans ceux du décor (`decor.hameau`), qui efface aussi les touffes de la lisière sous les maisons.
+- **Caméra** : à partir du niveau 1, la vue d'accueil recule un peu et vise plus près (`HAM_VUE`, `scene3.js`), sur ordinateur comme sur téléphone, et le cadre des ombres s'élargit. Au niveau 0, le cadrage est celui d'avant.
+- **Niveau 0, ou jamais appelé** : rien n'est créé, image et coût identiques, y compris après un hameau posé puis retiré.
+- **« Moins d'animations »** : changement immédiat, habitants immobiles, fumée figée.
+- `SylveGfx.debug.hameau()` rend l'avancée des paliers, les habitants et les triangles.
+
+Coût mesuré, neuf milieux, 80 pieds par plante, vue d'accueil 1280 × 720, ombres comprises, au pire des saisons :
+
+| Qualité | Niveau 1 | Niveau 2 | Niveau 3 | Pendant le chantier du niveau 3 | Plafond fixé (niveau 3) |
+|---|---:|---:|---:|---:|---:|
+| 0 (et WebGL 1) | + 688 / 3 | + 1 479 / 3 | + 2 437 / 3 | + 3 188 / 3 | 2 500 / 3 |
+| 1 | + 2 180 / 6 | + 4 352 / 6 | + 7 546 / 6 | + 7 860 / 6 | 9 000 / 6 |
+| 2 | + 2 120 / 6 | + 4 072 / 6 | + 7 126 / 6 | + 7 508 / 6 | 9 000 / 6 |
+
+**Limites** : pas de fumée ni d'ombre en qualité 0 ; les habitants se croisent sans s'éviter ; le hameau ne se clique pas (le clic le traverse) ; les niveaux 4 à 6 sont dessinés mais pas réglés.
+
+### Le pays autour (même date)
+
+- **Champs, haies, chemins** (`campagne`, `champDe` dans `decor.js`) : peints dans la carte du pays ou ajoutés aux arbres lointains ; aucun appel de plus. Hasard à part : le reste du décor garde ses places. Le premier chemin est celui du hameau.
+- **Prairie intensive** : verts moins saturés, et un ourlet d'herbe haute, de largeur irrégulière, au bord de toute parcelle de prairie (`ourlet`, `agraire.js`). La seconde parcelle, derrière la haie, ne commence que quand la première, devant, est pleine.
+- **Reflet du soleil** : plafonné et brisé par les vagues (`decor.js`) ; ce n'est plus une nappe blanche.
+- **Après une observation** (`focus` puis `halo`), la caméra revient à sa vue d'avant au bout de 5 s ; un geste, une touche ou un autre vol l'annule. Sans transition en « moins d'animations ».
+- **Orogenèse** : les poses 1 à 3 du rail sont plus hautes, pour voir le pied du massif par-dessus la haie.
+
+### Étaler les à-coups (même date)
+
+- **Naissance de la montagne** (`releverMontagne`, `terrain.js`) : à chaque pas, seuls les sommets que la montagne déplace sont recalculés et repeints, usure comprise, avec les normales autour d'eux. Le résultat est celui de `relever()`, sommet pour sommet ; `relever()` reste utilisé pour la restauration des milieux. L'usure du versant est suivie à chaque pas plutôt qu'à la fin : la couleur ne saute pas.
+- **Mise en culture à vue** (`filePratiques`, `scene3.js`) : `SylveScene.pratique` sans `net` met le milieu en file. Quatre familles de shaders sont d'abord préparées, une toutes les trois images (sol, plantes, herbe, composition ; sans culture, l'image ne change pas), puis un milieu est posé par image. La transition commence donc une douzaine d'images plus tard la première fois. `geste` fait passer son milieu tout de suite ; un changement de monde vide la file. `net` et « moins d'animations » posent tout d'un coup, comme avant. `SylveGfx.debug.agraire()` peut donc rendre `null` pendant quelques images après un appel.

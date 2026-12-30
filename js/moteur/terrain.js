@@ -328,6 +328,9 @@
         const v = us[b] || 0, bi = BL.indexOf(b); if (bi < 0) return;
         let L = VB[b];
         if (!L) { let n = 0; for (let k = 0; k < nv; k++) if (Bi[k] === bi && Bf[k] > 0) n++; L = VB[b] = new Int32Array(n); n = 0; for (let k = 0; k < nv; k++) if (Bi[k] === bi && Bf[k] > 0) { L[n++] = k; Pl[k] = plage(P[k * 3], P[k * 3 + 2]); } }
+        user(L, v);
+      }
+      function user(L, v) { // repeint les sommets de L pour une usure v
         for (let i = 0; i < L.length; i++) {
           const k = L[i], j = k * 3;
           // les plages claires gagnent de proche en proche ; la roche, la neige et le fond de l'eau changent peu
@@ -339,20 +342,53 @@
           La[k] = LaB[k] > 0 ? LaB[k] : -lisse(.45, .95, w);
         }
       }
-      function relever() {
-        if (CoB) { Co.set(CoB); S.set(SB); La.set(LaB); } // on repart du sol sans usure
+      // La montagne seule monte ou descend : on ne traite que les sommets qu'elle déplace (et les normales autour), usure comprise ; le reste du sol
+      // garde ses couleurs. Même résultat que relever(), sommet pour sommet.
+      let toutSale = true, MO = null; // toutSale : un état a été posé sans repeindre (restaurer « net »), relever() doit passer avant
+      function preparerMontagne() {
+        const dm = new Uint8Array(nv), an = new Uint8Array(nv), tri = [], us0 = {}; for (const m of MTN) dm[m.k] = 1;
+        for (let i = 0; i < I.length; i += 3) if (dm[I[i]] || dm[I[i + 1]] || dm[I[i + 2]]) an[I[i]] = an[I[i + 1]] = an[I[i + 2]] = 1; // normales à refaire
+        for (let i = 0; i < I.length; i += 3) if (an[I[i]] || an[I[i + 1]] || an[I[i + 2]]) tri.push(I[i], I[i + 1], I[i + 2]);
+        for (const m of MTN) if (Bf[m.k] > 0) (us0[BL[Bi[m.k]]] = us0[BL[Bi[m.k]]] || []).push(m.k);
+        const no = []; for (let k = 0; k < nv; k++) if (an[k]) no.push(k);
+        MO = { an, tri: Uint32Array.from(tri), no: Uint32Array.from(no), us: us0, av: AV.filter(v => v.mt) };
+      }
+      function releverMontagne() {
+        if (toutSale || estLeger) { relever(); return; } if (!MO) preparerMontagne();
+        poserMontagne(); for (const v of MO.av) abimer(v);
+        if (CoB) {
+          for (const m of MTN) { const k = m.k, j = k * 3; for (let a = 0; a < 3; a++) { CoB[j + a] = Co[j + a]; SB[j + a] = S[j + a]; } La[k] = LaB[k]; }
+          for (const v of MO.av) LaB[v.k] = La[v.k] = labDe(v);
+          for (const b in us) if (us[b] > 0 && MO.us[b]) { if (!VB[b]) peindre(b); else user(MO.us[b], us[b]); }
+        }
+        const N = gT.attributes.normal.array, t = MO.tri, an = MO.an;
+        for (const k of MO.no) N[k * 3] = N[k * 3 + 1] = N[k * 3 + 2] = 0;
+        for (let i = 0; i < t.length; i += 3) {
+          const a = t[i] * 3, b = t[i + 1] * 3, c = t[i + 2] * 3, ux = P[c] - P[b], uy = P[c + 1] - P[b + 1], uz = P[c + 2] - P[b + 2], vx = P[a] - P[b], vy = P[a + 1] - P[b + 1], vz = P[a + 2] - P[b + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+          if (an[t[i]]) { N[a] += x; N[a + 1] += y; N[a + 2] += z; } if (an[t[i + 1]]) { N[b] += x; N[b + 1] += y; N[b + 2] += z; } if (an[t[i + 2]]) { N[c] += x; N[c + 1] += y; N[c + 2] += z; }
+        }
+        for (const k of MO.no) { const j = k * 3, l = Math.sqrt(N[j] * N[j] + N[j + 1] * N[j + 1] + N[j + 2] * N[j + 2]) || 1; N[j] /= l; N[j + 1] /= l; N[j + 2] /= l; }
+        for (const n of ['position', 'color', 'aSol', 'aLab', 'normal']) gT.attributes[n].needsUpdate = true;
+        poseRoches(mtK);
+      }
+      function poserMontagne() {
         const kc = clamp((mtK - .35) / .65, 0, 1);
         for (const m of MTN) {
           const j = m.k * 3; P[j + 1] = Y1[m.k] - m.d * (1 - mtK);
           for (let a = 0; a < 3; a++) { Co[j + a] = m.c0[a] + (m.c1[a] - m.c0[a]) * kc; S[j + a] = m.s0[a] + (m.s1[a] - m.s0[a]) * kc; }
         }
-        for (const v of AV) {
-          const e = etat[v.b], j = v.k * 3; if (!v.mt) { P[j + 1] = Y1[v.k]; for (let a = 0; a < 3; a++) { Co[j + a] = Co1[j + a]; S[j + a] = S1[j + a]; } }
-          if (!e) { La[v.k] = 0; continue; }
-          if (v.dh) P[j + 1] += v.dh * (1 - front(e.h, v.r));
-          const w = v.w * (1 - front(e.c, v.r)); La[v.k] = v.lab * (1 - front(e.c, v.r));
-          if (w > 0) { for (let a = 0; a < 3; a++) Co[j + a] += (v.c[a] - Co[j + a]) * w; S[j] += (v.sol - S[j]) * w; }
-        }
+      }
+      const labDe = v => { const e = etat[v.b]; return e ? v.lab * (1 - front(e.c, v.r)) : 0; };
+      function abimer(v) { // terre abîmée d'un sommet, par-dessus le sol restauré
+        const e = etat[v.b], j = v.k * 3; La[v.k] = labDe(v); if (!e) return;
+        if (v.dh) P[j + 1] += v.dh * (1 - front(e.h, v.r));
+        const w = v.w * (1 - front(e.c, v.r)); if (w > 0) { for (let a = 0; a < 3; a++) Co[j + a] += (v.c[a] - Co[j + a]) * w; S[j] += (v.sol - S[j]) * w; }
+      }
+      function relever() {
+        toutSale = false;
+        if (CoB) { Co.set(CoB); S.set(SB); La.set(LaB); } // on repart du sol sans usure
+        poserMontagne();
+        for (const v of AV) { const j = v.k * 3; if (!v.mt) { P[j + 1] = Y1[v.k]; for (let a = 0; a < 3; a++) { Co[j + a] = Co1[j + a]; S[j + a] = S1[j + a]; } } abimer(v); }
         if (CoB) { CoB.set(Co); SB.set(S); LaB.set(La); for (const b in us) if (us[b] > 0) peindre(b); }
         for (const n of ['position', 'color', 'aSol', 'aLab']) gT.attributes[n].needsUpdate = true;
         gT.computeVertexNormals(); poseRoches(mtK);
@@ -368,7 +404,7 @@
         // Restauration d'un milieu, de 0 (terre abîmée) à 1 (milieu vivant) : c = couleurs, h = relief. Renvoie vrai si le sol a changé.
         restaurer(b, c, h, net) {
           if (!av) return false; const e = etat[b] || (etat[b] = { c: 1, h: 1 }), q = v => v >= 1 ? 1 : Math.floor(v * 144) / 144; c = q(c); h = q(h);
-          if (e.c === c && e.h === h) return false; e.c = c; e.h = h; if (!net) relever(); return true;
+          if (e.c === c && e.h === h) return false; e.c = c; e.h = h; if (net) toutSale = true; else relever(); return true;
         },
         relever, front,
         // le motif des cultures est lu par le sol du monde affiché seulement
@@ -395,7 +431,7 @@
           if (use !== usee) { usee = use; solUses += use ? 1 : -1; G.outils.variante(mSol, 'USURE', solUses > 0); }
         },
         // relief de la montagne : 0 = plaine, 1 = montagne
-        definirMontagne(k) { if (!ile || !MTN.length) return; Tn.mtK = mtK = k; relever(); },
+        definirMontagne(k) { if (!ile || !MTN.length) return; Tn.mtK = mtK = k; releverMontagne(); },
         liberer() { gT.dispose(); secondaires.forEach(a => { a.dispose(); }); texH.dispose(); rochers.dispose(); if (rochersS) rochersS.dispose(); if (usee) { usee = false; solUses--; G.outils.variante(mSol, 'USURE', solUses > 0); } }
       };
       return Tn;

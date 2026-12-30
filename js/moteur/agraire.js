@@ -38,10 +38,11 @@
     foinJeune: def('#6f9a3e', 0, '#86bf48', 1.25, 1.1, 1, 0, .95, .1, { fl: FLEURS, pf: .14 }),
     foinMur: def('#a39a4c', 0, '#cdbb5e', 1.75, 1.15, 1, 0, 1, .15, { fl: FLEURS, pf: .22 }),
     foinCoupe: def('#c0b468', 0, '#cfc476', .36, .8, .8, 0, .42, .45, { pat: true }),
-    regain: def('#8db04c', 0, '#9cc858', .52, .95, 1, 0, .5, .35, { pat: true }),
-    herbeA: def('#4f9a34', 0, '#5cc23a', .55, 1.1, 1, .3, .42, .55, { pat: true }),
-    herbeB: def('#74b84a', 0, '#8edb58', .5, 1.1, 1, .3, .42, .55, { pat: true }),
-    herbeC: def('#a8bf62', 0, '#b9d574', .32, .9, 1, .3, .38, .55, { pat: true }),
+    regain: def('#7f9a4c', 0, '#8cac54', .52, .95, 1, 0, .5, .35, { pat: true }),
+    herbeA: def('#58713a', 0, '#66863f', .55, 1.1, 1, .3, .42, .55, { pat: true }),
+    herbeB: def('#6b7f44', 0, '#7b964b', .5, 1.1, 1, .3, .42, .55, { pat: true }),
+    herbeC: def('#8f9c5e', 0, '#9cab66', .32, .9, 1, .3, .38, .55, { pat: true }),
+    ourlet: def('#5d6d38', 0, '#77923f', 1.6, 1.25, 1, 0, 1, .05, { fl: FLEURS, pf: .08 }), // herbe haute laissée au bord : la parcelle ne finit pas d'un trait
     parcRas: def('#a3a955', 0, '#b7bf62', .34, .9, .9, 0, .5, .4, { pat: true }),
     parcMoyen: def('#76a844', 0, '#8cc750', .8, 1.05, 1, 0, .75, .2, { pat: true }),
     parcHaut: def('#588a38', 0, '#62a83e', 1.35, 1.1, 1, 0, 1, .05, { fl: FLEURS, pf: .16, pat: true }),
@@ -353,8 +354,8 @@
       return lerp(lerp(l(k), l(k + nz), a), lerp(l(k + 1), l(k + nz + 1), a), b);
     };
     // ----- repères de chaque milieu : centres des parcelles (la première est celle où travaille l'engin) -----
-    const CTR = ile ? { friche: [[13.2 * UN, 9.6 * UN, 1, 0]], prairie: [[-7.4 * UN, 12.6 * UN, 1.5, 0], [13.5 * UN, 1.4 * UN, 1.6, .35 * UN]] } : { friche: [[0, 0, 1, 0]], prairie: [[0, 0, 1, 0]] };
-    const eloigne = (c, x, z) => { const u = (x - c[0]) * NX + (z - c[1]) * NZ, v = (x - c[0]) * DX + (z - c[1]) * DZ, a = Math.abs(u) / c[2], b = Math.abs(v); return Math.pow(a * a * a * a + b * b * b * b, .25) + c[3] * 6; }; // carré aux coins ronds
+    const CTR = ile ? { friche: [[13.2 * UN, 9.6 * UN, 1, 0]], prairie: [[-5 * UN, 12.6 * UN, 1.7, 0], [13.5 * UN, 1.4 * UN, 1.6, 1.3 * UN]] } : { friche: [[0, 0, 1, 0]], prairie: [[0, 0, 1, 0]] };
+    const eloigne = (c, x, z) => { const u = (x - c[0]) * NX + (z - c[1]) * NZ, v = (x - c[0]) * DX + (z - c[1]) * DZ, a = Math.abs(u) / c[2], b = Math.abs(v); return Math.pow(a * a * a * a + b * b * b * b, .25) + c[3] * 6; }; // carré aux coins ronds ; c[3] : la seconde parcelle ne commence que lorsque la première est pleine
     const cle = (b, x, z) => { let q = 1e9; for (const c of CTR[b]) q = Math.min(q, eloigne(c, x, z)); return q; };
     const TRI = {}; // distances triées des mailles cultivables : l'emprise y lit son étendue
     const angMare = (x, z) => { const a = Math.atan2(z - g.POND.z, (x - g.POND.x) / 1.25) - 1.13; return Math.atan2(Math.sin(a), Math.cos(a)) / PI; }; // 0 : rive tournée vers la caméra d'accueil
@@ -381,6 +382,7 @@
       const b = S.b, m = MIL.indexOf(b); S.clo = CLO; if (b === 'mare') return;
       let L = TRI[b]; if (!L) { const v = []; let tot = 0; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const k = i * nz + j; if (id[k] === m + 1) { tot++; if (di[k] > .22) v.push(cle(b, -W + i * PAS, -DP + j * PAS)); } } v.sort((p, q) => p - q); L = TRI[b] = { v, tot }; }
       S.seuil = L.v[Math.max(0, Math.min(L.v.length - 1, Math.round(L.tot * PLEIN * S.e)))] + .01;
+      if (CTR[b][1]) { const d2 = CTR[b][1][3] * 6; let n = 0; for (const v of L.v) if (v >= d2 && v < S.seuil) n++; if (n && n < L.tot * .1) S.seuil = d2; } // une seule part : tout tient devant la haie, pas de lambeau derrière
       let u0 = 1e9, u1 = -1e9, w0 = 1e9, w1 = -1e9; const c = CTR[b][0];
       for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const k = i * nz + j; if (id[k] !== m + 1 || di[k] < .4) continue; const x = -W + i * PAS, z = -DP + j * PAS; if (eloigne(c, x, z) > S.seuil) continue; const u = x * NX + z * NZ, v = x * DX + z * DZ; u0 = Math.min(u0, u); u1 = Math.max(u1, u); w0 = Math.min(w0, v); w1 = Math.max(w1, v); }
       S.u0 = u0; S.u1 = Math.max(u0 + 1, u1); S.w0 = w0; S.w1 = w1;
@@ -395,6 +397,7 @@
       if (b === 'mare') { const d = g.dPond(x, z); if (d < 2.2 || d > DM + .1) return Z; Z.c = cultureMare(S, angMare(x, z), d); Z.m = Math.min((d - 2.3) * E, (DM - d) * E, (g.dPath(x, z) - .62) * CH, bord(2, x, z) + .3); return Z; }
       const m = b === 'friche' ? 0 : 1; Z.m = Math.min(bord(m, x, z) - .22, S.seuil - cle(b, x, z)); if (Z.m < -.5) return Z;
       const u = x * NX + z * NZ, l = S.u1 - S.u0; let k = (u - S.u0) / l; if (k < 0 || k >= 1) k -= Math.floor(k); // la seconde parcelle reprend le même découpage
+      if (m && S.m && (!S.ban || u - S.u0 >= 1.7) && Z.m < (S.m === 'int' ? .85 : .45) + (S.m === 'int' ? .4 : .22) * Math.sin(x * 1.9 + Math.sin(z * 1.3) * 1.4) + .12 * Math.sin(z * 3.7 + x)) { Z.c = RG.ourlet; return Z; }
       Z.c = S.ban && u - S.u0 < 1.7 && k < .5 ? RG.bande : !S.m ? 0 : b === 'friche' ? cultureFriche(S, k, 0, x, z) : culturePrairie(S, k, 0); return Z;
     }
     // ----- trajet de l'engin : quelques passes parallèles au cœur de la première parcelle -----

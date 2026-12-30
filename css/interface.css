@@ -421,7 +421,7 @@ body.flat #scene,body.flat #hint{display:none}
 @media(pointer:coarse){.toast{padding-bottom:1.125rem}.toast::after{content:'';position:absolute;left:50%;bottom:.375rem;width:2.5rem;height:3px;margin-left:-1.25rem;border-radius:3px;background:rgba(246,236,214,.4)}}
 #toastGo{margin-left:auto}
 @media(max-height:480px) and (orientation:landscape){.toast{top:7.25rem;left:auto;right:.625rem;max-width:21.5rem;transform:none}.toast h3{font-size:1.125rem}}
-@media(max-width:520px){.toast{padding:.5rem .75rem .875rem;gap:.625rem}.toast h3{font-size:1.125rem}.toast p{line-height:1.3}}
+@media(max-width:520px){.toast{padding:.5rem .75rem .875rem;gap:.625rem}.toast{flex-wrap:wrap}.toast>div{flex:1 1 9rem}.toast.long>div{flex-basis:100%}.toast h3{font-size:1.125rem}.toast p{line-height:1.3}}
 
 /* Récompenses (celebrer(), js/jeu/tableau.js) : 1 = anneau doré, 2 = liseré qui se trace, 3 = envol de feuilles. Transform et opacity seulement,
    sauf le tracé du liseré (stroke-dashoffset, sur un seul petit élément). La courbe à rebond leur est réservée. */

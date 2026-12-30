@@ -130,7 +130,7 @@ function toast(title, sub, label, fn, niveau) {
   toast.vu = performance.now();
   if (toastFile.length) { clearTimeout(toast.s); toast.s = setTimeout(toastSuite, TOAST_MIN); }
   const pose = () => {
-    $('toastN').textContent = title; $('toastP').textContent = sub; $('toastGo').textContent = label; toast.fn = fn;
+    $('toastN').textContent = title; $('toastP').textContent = sub; $('toastGo').textContent = label; toast.fn = fn; t.classList.toggle('long', String(title).length + String(sub || '').length > 70);
     t.classList.remove('change'); t.querySelectorAll('.lisere').forEach(x => x.remove());
     // petit écran, fiche ou pépinière ouverte en tiroir, herbier ou arbre affiché : le message se pose tout en haut, sur les ressources,
     // pas sur ce que le joueur lit

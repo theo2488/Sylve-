@@ -137,10 +137,11 @@ function partie(P, graine, opt) {
   }
   // Animaux mythiques : seulement avec opt.mythes (tools/mythes.js), avec leur propre suite de hasard. Sans l'option, la partie est celle d'avant.
   const RM = opt.mythes ? rng(graine ^ 0x5bd1e995) : null; if (opt.mythes) { S.mythes = {}; J.mythes = []; J.mythePrets = {}; J.tirages = 0; }
-  function mythe() {
+  function mythe() { // une recherche : la piste d'un mythique prêt, un jamais vu d'abord
+    const px = E.mythePrix(calc().C); if (G.emerv < px) return false;
     const p = E.prodSante(CAT, decrire(G, S)), c = { ouverts: G.open, saison: saisonDe(G, S).id, achats: G.b, vus: S.enc.seen, pluie: has('pluie') && S.t - G.t0 > SK.pluie[0] ? G.rain : null, sain: !G.pest && !G.deg, sante: p, mythes: S.mythes, milieuDe: id => BY[id].biome };
-    J.tirages++; for (const id of E.MYTHE_IDS) if (E.mythePret(id, c)) J.mythePrets[id] = (J.mythePrets[id] || 0) + 1;
-    const id = E.mytheTirage(c, RM()); if (!id) return false;
+    const L = E.MYTHE_IDS.filter(id => E.mythePret(id, c)), id = L.find(x => !S.mythes[x]) || L[0]; if (!id) return false;
+    G.emerv -= px; J.tirages++; J.mythePrets[id] = (J.mythePrets[id] || 0) + 1; if (!E.mytheCherche(id, c, RM())) return false;
     const x = E.mytheExplosion(id, calc().S * 60); S.mythes[id] = (S.mythes[id] || 0) + 1; G.buffs.push({ b: ORDER.slice(), m: x.m, u: S.t + x.d, my: 1 }); sale = true;
     J.mythes.push({ id, t: S.t, reel: S.reel, premiere: S.mythes[id] === 1, m: x.m, d: x.d, limite: x.limite }); return true;
   }
@@ -198,7 +199,8 @@ function partie(P, graine, opt) {
       const dt = Math.min(10, P.tic, fin - S.t); agrPas(dt); produit(dt); if (S.dom) domPas(dt, false); S.t += dt; S.reel += dt; act += dt; if (opt.suivi) opt.suivi(S, G, calc, J); if (G.buffs.length || saisonDe(G, S) !== G.sai) { G.sai = saisonDe(G, S); sale = true; }
       if (G.proj) { const b = G.proj.b; G.proj.p += dt / (E.PROJ[b].dur * (has('succession') ? SK.succession : 1) * (saisonDe(G, S).proj || 1)); if (G.proj.p >= 1) ouvre(b); }
       // rencontres (elles attendent le clic)
-      if (!G.pend) { G.next -= dt; if (G.next <= 0) { G.next = (120 + R() * 120) * (has('floraison') ? SK.floraison : 1) * (saisonDe(G, S).enc || 1); const e = RM && mythe() ? null : tirage(); if (e) { G.pend = e; } } }
+      if (!G.pend) { G.next -= dt; if (G.next <= 0) { G.next = (120 + R() * 120) * (has('floraison') ? SK.floraison : 1) * (saisonDe(G, S).enc || 1); const e = tirage(); if (e) { G.pend = e; } } }
+      if (RM && (S.piste = (S.piste || 0) + dt) >= E.MYTHES.pas) { S.piste = 0; mythe(); }
       if (has('pluie')) { G.rain += dt; if (G.rain >= SK.pluie[0]) { G.rain = 0; const c = calc(), g = calme(c) * (SK.pluie[2] - 1) * SK.pluie[1]; G.seve += g; G.total += g; } }
       if (M.pest) {
         const c = calc();

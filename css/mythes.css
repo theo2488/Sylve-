@@ -17,7 +17,9 @@
 .mcarte.vu{border:1px solid rgba(255,227,160,.55);background:linear-gradient(160deg,#3a2a4a,#263b2e 75%)}
 .mcarte h3{font-size:1.375rem;color:var(--ink)}
 .mcarte p{margin:.25rem 0 0}.mlieu{font-size:.8125rem;font-weight:700;color:var(--gold)}.mindice{font-size:.9375rem;font-style:italic;color:var(--ink2)}
-.mcarte .tag{margin-top:.625rem}
+.mcarte .tag{margin:.625rem .5rem 0 0}
+.mcarte .mpiste{font-size:.875rem;color:var(--ink)}.mcarte .mprev{font-size:.875rem;font-weight:700;color:#ffe3a0}
+.mcarte.traque{border:1px solid var(--gold)}.lead.mprix{font-weight:700;color:var(--ink)}
 
 /* fiche */
 .fbody>.mdessin{max-width:14rem;margin:.25rem auto .75rem}

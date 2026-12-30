@@ -38,7 +38,6 @@ function encTick(dt) {
   G.enc.next -= dt;
   if (G.enc.next > 0) return;
   G.enc.next = (120 + Math.random() * 120) * (has('floraison') ? SKILL.floraison : 1) * (saison().enc || 1) * idee('rencontre');
-  if (mytheVient()) return; // un animal mythique prend la place de la rencontre (js/jeu/mythes.js)
   const e = rollEnc(); if (!e) return;
   G.enc.pending = e; drawEnc();
   const o = byId[e.id], R0 = RAR[e.r];

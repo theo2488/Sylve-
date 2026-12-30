@@ -28,7 +28,7 @@
 <div class="chip" title="Sève : la ressource principale, produite par chaque plante"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4c6 7 8 10 8 14a8 8 0 0 1-16 0c0-4 2-7 8-14z" fill="#8fd05a"/></svg><div><span class="sr">Sève</span><b id="vS">0</b><small id="rS">+0/min</small><small class="mrappel" id="mytheR" hidden></small></div></div>
 <div class="chip" title="Récoltes : ce que la nature produit pour être prélevé"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 14h20l-3 12H9z" fill="#f5a94a"/><circle cx="12" cy="10" r="3.5" fill="#e8573a"/><circle cx="20" cy="9.5" r="3.7" fill="#8fd05a"/></svg><div><span class="sr">Récoltes</span><b id="vA">0</b><small id="rA">+0/min</small></div></div>
 <div class="chip" title="Équilibre : la stabilité du milieu, qui protège des perturbations"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4c5 6 7 9 7 13a7 7 0 0 1-14 0c0-4 2-7 7-13z" fill="#5cb6e2"/><path d="M8 28h16" stroke="#5cb6e2" stroke-width="2.6" stroke-linecap="round"/></svg><div><span class="sr">Équilibre</span><b id="vR">0 %</b><small id="rR">stabilité</small></div></div>
-<div class="chip" title="Émerveillement : attire les rencontres rares"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4l3 8.6L28 16l-9 3.4L16 28l-3-8.6L4 16l9-3.4z" fill="#bf9bec"/></svg><div><span class="sr">Émerveillement</span><b id="vC">0</b><small id="rC">+0/min</small></div></div>
+<div class="chip" title="Émerveillement : attire les rencontres rares"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4l3 8.6L28 16l-9 3.4L16 28l-3-8.6L4 16l9-3.4z" fill="#bf9bec"/></svg><div><span class="sr">Émerveillement</span><b id="vC">0</b><small id="rC">+0/min</small><small class="mrappel" id="pisteR" hidden>piste suivie</small></div></div>
 </div>
 <div class="pills"><div class="saison pill" id="saison"><i aria-hidden="true"></i><b id="saisonN"></b><span id="saisonD"></span></div><button type="button" class="domb" id="domBtn" aria-expanded="false" aria-controls="domaine" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l6-6 6 6v8H3z" fill="currentColor"/><path d="M14 9l3-3 5 5v9h-5v-9z" fill="currentColor" opacity=".7"/></svg><span id="domBtnT">Hameau</span></button><button type="button" class="rangeb" id="rangeBtn" data-etat="0" aria-label="Ranger les notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5h-15z" stroke-linejoin="round"/><path d="M10 21h4"/><path class="barre" d="M4 4l16 16"/></svg><span id="rangeN"></span></button><div class="alertes" id="alertes" role="group" aria-label="Alertes et rencontres"><button type="button" class="encb" id="encBtn" hidden></button><button type="button" class="encb pest" id="pestBtn" hidden></button><button type="button" class="encb pest" id="tipBtn" hidden></button><button type="button" class="encb pest" id="domAlBtn" hidden></button></div></div></div><span class="sr" id="encLive" aria-live="polite"></span>
 <div class="goal pill" id="next">
@@ -58,6 +58,7 @@
 <div class="hchips hesp" role="group" aria-label="Milieux" id="herbTabs"></div>
 <div class="hesp" id="herbList"></div>
 <p class="lead hmyt" id="mythesTxt"></p>
+<p class="lead hmyt mprix" id="mythesPrix"></p>
 <ul class="mliste hmyt" id="mythesListe"></ul>
 </section>
 

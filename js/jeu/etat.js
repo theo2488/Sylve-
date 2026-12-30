@@ -71,7 +71,8 @@ const agrVide = () => ({ ouv: 0, eq: 0, pest: 0, basc: 0 });
 const agrNeuf = () => ({ v: 1, t: 0, cyc: 0, dur: 0, m: { friche: agrVide() }, mem: {}, pays: null, accueil: 0, h: 0, h0: 0, dom: null, acc: null });
 // Animaux mythiques (js/jeu/mythes.js) et idées (js/jeu/arbres-idees.js). vus : nombre de rencontres par mythique ; att : celui qui attend d'être vu
 // (il attend aussi longtemps qu'il faut) ; idees : { idée étudiée: { on (appliquée : 1), t (temps de jeu enregistré, G.agr.t, du dernier changement) } }. Tout traverse le Renouveau.
-const mythesNeuf = () => ({ vus: {}, att: null, idees: {} });
+// piste : le mythique que l'on cherche, ou null ; q : nombre de recherches payées par mythique.
+const mythesNeuf = () => ({ vus: {}, att: null, piste: null, q: {}, idees: {} });
 // total : sève récoltée pendant ce cycle ; life : pendant les cycles précédents (le classement additionne les deux).
 const fresh = () => ({ seve: 0, rec: 0, emerv: 0, total: 0, bought: {}, unl: ['friche'], proj: null, seen: [], time: 0, enc: null,
   life: 0, humus: 0, humusAll: 0, terreau: 0, gifts: {}, obj: { s: 0, done: [], obs: 0, sorties: 0 }, nodes: [], runs: 0, pest: null, pestT: 0, rainT: 0, read: [], uid: null, fast: false,

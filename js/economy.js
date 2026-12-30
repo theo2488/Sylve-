@@ -876,7 +876,10 @@
   // ---------- Animaux mythiques (30 déc. 2026) ----------
   // Sept « boss de milieu », quasi introuvables. Textes, sources et indices : js/data-mythes.js ; le jeu : js/jeu/mythes.js ; mesures : node tools/mythes.js.
   // Tant qu'aucun n'a été vu, rien de ce bloc ne change le calcul (tools/parite.js le vérifie).
-  //   chance  : à chaque rencontre spontanée (jamais aux sorties, qui se paient), pour CHAQUE mythique dont les conditions sont réunies ;
+  // On ne tombe jamais dessus : on suit la piste d'un mythique, si on le veut, depuis l'herbier, et cela se paie en Émerveillement (mythePrix).
+  //   chance  : à chaque recherche, pour le mythique suivi, quand sa condition est réunie. Toujours sous la chance d'un légendaire (RAR) ;
+  //   pas     : secondes de jeu actif entre deux recherches. C'est lui qui rend un mythique rare : une réserve gagnée en absence ne se dépense pas d'un coup ;
+  //   prix    : [plancher, secondes d'Émerveillement produit] : le prix suit la parcelle, une recherche garde donc la même valeur toute la partie ;
   //   plafond : sève par minute que l'explosion ne dépasse pas à son départ. Le classement accepte 1e13 par minute entre deux envois : il reste
   //             la place des achats faits pendant l'explosion. Au-delà, l'explosion est moins forte et dure plus longtemps, jusqu'à dureeMax.
   //             Elle ne se cumule pas avec les autres effets temporaires (mytheEffets : le plus fort l'emporte), et ni les rencontres ni l'absence
@@ -886,7 +889,7 @@
   //             depuis la dernière pluie d'été ; sain : ni pullulation, ni milieu basculé ; part : plus forte part d'une espèce dans le milieu ;
   //             eff : diversité de la parcelle ; tous : les six autres mythiques ont été vus.
   const MYTHES = {
-    chance: 1 / 900, plafond: 3e12, dureeMax: 1200, mMin: 2,
+    chance: .001, pas: 60, prix: [100, 45], plafond: 3e12, dureeMax: 1200, mMin: 2,
     animaux: {
       gevaudan: { b: 'foret', m: 40, d: 180, coll: .1, si: { saison: 'hiver', achats: { chene: 15, hetre: 15 }, vus: ['cerf'] } },
       dodo: { b: 'friche', m: 15, d: 480, coll: .1, si: { saison: 'ete', achats: { polytric: 15, trefle: 15, pissenlit: 15, ortie: 15 }, sain: true } },
@@ -907,11 +910,10 @@
     if (S.part && !(Object.keys(c.sante.share).every(p => c.milieuDe(p) !== M.b || c.sante.share[p] <= S.part))) return false;
     return !(S.eff && !(c.sante.eff >= S.eff)) && !(S.tous && !MYTHE_IDS.every(x => x === id || c.mythes[x] > 0));
   };
-  // Un seul tirage par rencontre (hasard : un nombre de 0 à 1). Rend l'identifiant, ou null. Un mythique jamais vu passe devant les autres.
-  const mytheTirage = (c, hasard) => {
-    const L = MYTHE_IDS.filter(id => mythePret(id, c)); if (!L.length || hasard >= L.length * MYTHES.chance) return null;
-    const N = L.filter(id => !(c.mythes[id] > 0)), P = N.length ? N : L; return P[Math.min(P.length - 1, Math.floor(hasard / (L.length * MYTHES.chance) * P.length))];
-  };
+  // Prix d'une recherche, d'après l'Émerveillement par seconde du moment.
+  const mythePrix = C => Math.ceil(Math.max(MYTHES.prix[0], MYTHES.prix[1] * C));
+  // Une recherche. hasard : un nombre de 0 à 1. Rend null hors condition (rien n'est cherché, donc rien n'est payé), sinon vrai ou faux.
+  const mytheCherche = (id, c, hasard) => mythePret(id, c) ? hasard < MYTHES.chance : null;
   // L'explosion, d'après la sève par minute du moment : { m, d, limite }. Le plafond échange de la force contre de la durée.
   const mytheExplosion = (id, seveMin) => {
     const M = MYTHES.animaux[id], m = Math.min(M.m, Math.max(MYTHES.mMin, MYTHES.plafond / Math.max(1, seveMin)));
@@ -1120,6 +1122,6 @@
     DOMAINE, domNeuf, domRepare, domSocle, domRang, domEtatMilieu, domPire, domTravail, domRendement, domFlux, domCibles, domGardes, domCompte, domHameau, domPlafond, domPiliers, domLisse, domFertilite, domFacteur, domFacteurs,
     domRecoit, domAlgues, domAvance, domCroissance, domAgir, domGrandeurs, domPrevoir, domApercu, domCausesCharge,
     ACC, accNeuf, accA, accActif, accTient, accK, accImpose, accDemarre, accRecoit, accRepare,
-    MYTHES, MYTHE_IDS, mythePret, mytheTirage, mytheExplosion, mytheEffets, mytheBonus, IDEES, IDEE_ARBRE, ideesActives, ideesEffets, ideesFacteurs,
+    MYTHES, MYTHE_IDS, mythePret, mythePrix, mytheCherche, mytheExplosion, mytheEffets, mytheBonus, IDEES, IDEE_ARBRE, ideesActives, ideesEffets, ideesFacteurs,
     EMERV_K, HV_MILIEUX, LISIERES, FACTEUR_MAX, prodPresents, prodCatalogue, prodSante, production };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -199,7 +199,7 @@ function lancerHorloge() {
   setInterval(() => {
     const now = performance.now(), dt = (now - last) / 1000 * speed; last = now;
     const r = rates(); G.seve += r.S * dt; G.total += r.S * dt; G.rec += r.A * dt; G.emerv += r.C * dt;
-    agrTick(dt, r.h); G.time += dt; seasonTick(); encTick(dt); pestTick(dt); tipTick(dt); rainTick(dt);
+    agrTick(dt, r.h); G.time += dt; seasonTick(); encTick(dt); pisteTick(dt); pestTick(dt); tipTick(dt); rainTick(dt);
     stepProject(dt); draw();
     if (++tick % 2 === 0) { drawShop(); drawEnc(); drawPest(); drawTip(); if (view === 'arbre') drawRenew(); domUiTic(); accTic(); drawHumusTab(); goalTick(); domUiRenouvDit(); tutoTick(); }
   }, MOUV.pas);

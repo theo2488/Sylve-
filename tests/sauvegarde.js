@@ -84,13 +84,13 @@ const NULS_ADMIS = [
 // Valeurs d'essai supplémentaires pour le cas « sentinelle », quand un champ n'accepte que des valeurs d'un catalogue
 // que le test ne peut pas deviner. Exemple : { 'agr.*.outil': ['herse', 'faux'] }. Les identifiants de milieux, de plantes,
 // d'animaux, de savoirs, d'objectifs et de modes sont essayés d'office.
-const SENTINELLES = { 'agr.acc.fa': ['doser'], 'agr.acc.av.mare.met': ['mare-int'], 'mythes.att': ['vouivre'], 'agr.dom.terres.friche.met': ['friche-int', 'friche-trad'], 'agr.dom.terres.prairie.met': ['prairie-int'], 'agr.dom.terres.mare.met': ['mare-int'], 'agr.dom.sav': ['paturage'], 'agr.dom.si.algues.ap': ['curer'], 'agr.dom.si.greniers.ap': ['emprises'] };
+const SENTINELLES = { 'agr.acc.fa': ['doser'], 'agr.acc.av.mare.met': ['mare-int'], 'mythes.att': ['vouivre'], 'mythes.piste': ['vouivre'], 'agr.dom.terres.friche.met': ['friche-int', 'friche-trad'], 'agr.dom.terres.prairie.met': ['prairie-int'], 'agr.dom.terres.mare.met': ['mare-int'], 'agr.dom.sav': ['paturage'], 'agr.dom.si.algues.ap': ['curer'], 'agr.dom.si.greniers.ap': ['emprises'] };
 
 // Complément fusionné dans la partie avancée fabriquée par le test, pour donner un exemple plausible à un champ
 // qui vaut null ou {} au départ, ou qu'un autre champ borne (le test ne peut pas inventer la forme de son contenu).
 // ouverts : les milieux ouverts de la partie d'essai.
 const EXEMPLES = ouverts => ({
-  mythes: { vus: { gevaudan: 2, kraken: 1 }, att: 'dodo', idees: { entraide: { on: 1, t: 4200.5 }, usage: { on: 0, t: 4100.5 } } },
+  mythes: { vus: { gevaudan: 2, kraken: 1 }, att: 'dodo', piste: 'taureau', q: { taureau: 12, kraken: 400 }, idees: { entraide: { on: 1, t: 4200.5 }, usage: { on: 0, t: 4100.5 } } },
   plus: { v: (C ? C.version : 3) + 2, haut: { futur: 12.5, hameau: { habitants: 7 } }, agr: { eau: 3.25, etat: 'essai' } },    // sauvegarde venue d'un code plus récent
   agr: {
     // domaine en cours de route : hameau de niveau 2, trois territoires réglés, deux situations, un bilan
@@ -582,7 +582,7 @@ const versionCinq = () => { const p = partieAvancee(C, false), my = p.mythes, ac
     return { v4: migrate({ v: 4, seve: 5 }).mythes, abime: migrate({ v: 5, mythes: { vus: { gevaudan: -1, inconnu: 3, dodo: 'x' }, att: 'machaon', idees: { entraide: 'oui', constructor: { on: 1 }, usage: { on: 7, t: -2 } } } }).mythes, texte: migrate({ v: 5, mythes: 'x' }).mythes,
       actives: Object.keys(IDEES_ECO.arbres).map(a => window.SYLVE_ECO.ideesActives(plein.idees, a).length), max: IDEES_ECO.max, taille: JSON.stringify(plein).length, bagage: SAVE_PLUS_MAX }; });
   if (!O.egal(d.v4, NEUVE.mythes) || !O.egal(d.texte, NEUVE.mythes)) l.push('version 4, ou contenu illisible : rien vu et rien étudié attendu, obtenu ' + JSON.stringify([d.v4, d.texte]));
-  if (!O.egal(d.abime, { vus: {}, att: null, idees: { usage: { on: 0, t: 0 } } })) l.push('mythes abîmé mal remis en forme : ' + JSON.stringify(d.abime));
+  if (!O.egal(d.abime, { vus: {}, att: null, piste: null, q: {}, idees: { usage: { on: 0, t: 0 } } })) l.push('mythes abîmé mal remis en forme : ' + JSON.stringify(d.abime));
   if (d.actives.some(n => n !== d.max)) l.push('pas plus de ' + d.max + ' idées appliquées par arbre, obtenu ' + d.actives); if (d.taille > d.bagage / 2) l.push(`mythes (${d.taille} caractères) prend trop de place dans le bagage (${d.bagage})`);
   conclure('défaut(s) au passage de la version 4 à la version 5', l); j.sansErreur(); return `mythes retrouvé intact après un passage par la version 4 (${d.taille} caractères au plus)`;
 }); };

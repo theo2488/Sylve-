@@ -1,5 +1,5 @@
 // Sylve, le jeu : mythes.
-// Les sept animaux mythiques : tirage, rencontre (cinématique du moteur, ou écran illustré), explosion de la production, page de l'herbier et fiches.
+// Les sept animaux mythiques : piste payée en Émerveillement, rencontre (cinématique du moteur, ou écran illustré), explosion de la production, page de l'herbier et fiches.
 // Règles et nombres : MYTHES (js/economy.js). Textes, sources et dessins : js/data-mythes.js. État : G.mythes (js/jeu/etat.js).
 'use strict';
 
@@ -7,18 +7,51 @@ const MYT = D.mythes, MYTHE_ECO = window.SYLVE_ECO.MYTHES, MYTHE_IDS = window.SY
 const mytheVu = id => (G.mythes.vus[id] || 0) > 0;
 const mytheDessin = (id, classe) => `<svg class="mdessin ${classe || ''}" viewBox="0 0 160 120" style="color:${MYT[id].col}" aria-hidden="true">${MYT[id].dessin}</svg>`;
 
-// ---------- le tirage ----------
+// ---------- la piste ----------
 // L'état de la partie sous la forme attendue par mythePret() (js/economy.js).
 const mytheContexte = () => ({ ouverts: [...unlocked], saison: saison().id, achats: G.bought, vus: G.enc.seen, pluie: has('pluie') && G.time > SKILL.pluie[0] ? G.rainT : null,
   sain: !G.pest && !Object.keys(G.deg).length, sante: health(), mythes: G.mythes.vus, milieuDe: id => byId[id].biome });
-// Appelé par encTick() à chaque rencontre spontanée, jamais par une sortie payée. Vrai si un mythique prend la place de la rencontre.
-// Il attend alors aussi longtemps qu'il faut, même jeu fermé et même à travers un Renouveau : une absence ne fait rien rater.
-function mytheVient() {
-  const id = window.SYLVE_ECO.mytheTirage(mytheContexte(), Math.random()); if (!id) return false;
-  G.mythes.att = id; drawEnc(); saveLocal();
-  $('encLive').textContent = 'Rencontre mythique. Elle t’attend, prends ton temps.';
-  return true;
+// Un mythique ne vient jamais de lui-même : on suit sa piste, une à la fois, depuis l'herbier (G.mythes.piste), ou aucune.
+// Appelé à chaque pas du jeu, page visible : une recherche toutes les MYTHES.pas secondes, si les signes sont réunis et l'Émerveillement suffisant.
+// Sinon la piste attend, sans rien coûter. Trouvé, il attend aussi longtemps qu'il faut, même jeu fermé et même à travers un Renouveau.
+const mythePas = MYTHE_ECO.pas, mythePrixNow = () => window.SYLVE_ECO.mythePrix(rates().C);
+const mythePret1 = id => window.SYLVE_ECO.mythePret(id, mytheContexte());
+function pisteTick(dt) {
+  const id = G.mythes.piste; if (!id || document.hidden || G.mythes.att || mytheJoue) return;
+  pisteTick.t = (pisteTick.t || 0) + dt; if (pisteTick.t < mythePas) return; pisteTick.t = 0;
+  const px = mythePrixNow(); if (G.emerv < px) return;
+  const r = window.SYLVE_ECO.mytheCherche(id, mytheContexte(), Math.random()); if (r === null) return;
+  G.emerv -= px; G.mythes.q[id] = (G.mythes.q[id] || 0) + 1; if (!r) { pisteMaj(); return; }
+  G.mythes.att = id; G.mythes.piste = null; drawEnc(); saveLocal(); buildMythes();
+  $('encLive').textContent = 'Ta piste aboutit : rencontre mythique. Elle t’attend, prends ton temps.';
+  if (view !== 'parcelle') toast('Ta piste aboutit', 'Quelque chose t’attend sur la parcelle. Prends ton temps.', 'Y aller', () => setView('parcelle'), 3);
 }
+function pisteSuivre(id) {
+  const stop = G.mythes.piste === id; G.mythes.piste = stop ? null : id; pisteTick.t = 0; saveLocal(); MYTHE_IDS.forEach(pisteCarte); draw();
+  announce(stop ? 'Piste abandonnée. Tu peux la reprendre quand tu veux.' : 'Tu suis cette piste.');
+}
+// Le bas d'une carte : où en est la piste, et le bouton. Le bouton n'est jamais remplacé, pour garder le focus.
+function pisteEtat(id) {
+  const b = MYTHE_ECO.animaux[id].b, q = G.mythes.q[id] || 0, suit = G.mythes.piste === id, n = q ? ` ${fr(q)} recherche${q > 1 ? 's' : ''} faite${q > 1 ? 's' : ''}.` : '';
+  if (G.mythes.att) return G.mythes.att === id ? 'Trouvé. La rencontre t’attend sur la parcelle.' : 'Une rencontre t’attend sur la parcelle.' + n;
+  if (!isOpen(b)) return `Milieu à ouvrir : ${bName(b)}.` + n;
+  if (!mythePret1(id)) return (suit ? 'La piste attend, sans rien coûter : ' : '') + (suit ? 'les' : 'Les') + ' signes de l’indice ne sont pas réunis.' + n;
+  if (suit && G.emerv < mythePrixNow()) return 'La piste attend que l’Émerveillement suffise.' + n;
+  return (suit ? 'Tu es sur sa piste.' : 'Les signes sont réunis.') + n;
+}
+function pisteCarte(id) {
+  const li = $('mythesListe').querySelector(`[data-mc="${id}"]`); if (!li) return;
+  const p = li.querySelector('.mpiste'), b = li.querySelector('[data-piste]'), suit = G.mythes.piste === id, t = pisteEtat(id), h = suit ? 'Abandonner la piste' : 'Suivre sa piste';
+  if (p.textContent !== t) p.textContent = t; if (b.textContent !== h) b.textContent = h;
+  b.setAttribute('aria-pressed', suit); b.hidden = !isOpen(MYTHE_ECO.animaux[id].b) || !!G.mythes.att; li.classList.toggle('traque', suit);
+}
+// Appelé par draw() : la page des mythiques, si on la regarde, et le rappel sous l'Émerveillement.
+function pisteMaj() {
+  const el = $('pisteR'), on = !!G.mythes.piste; if (el.hidden === on) el.hidden = !on;
+  if (view !== 'herbier' || herbPage !== 'mythes' || performance.now() - (pisteMaj.t || 0) < 1000) return; pisteMaj.t = performance.now();
+  mythesPrix(); MYTHE_IDS.forEach(pisteCarte);
+}
+function mythesPrix() { const t = `Prix : ${big(mythePrixNow())} Émerveillement par recherche. Tu en as ${big(G.emerv)}.`; if ($('mythesPrix').textContent !== t) $('mythesPrix').textContent = t; }
 // Le bouton des rencontres quand un mythique attend (appelé par drawEnc). Il ne dit pas encore qui.
 function mytheBouton(b, classe) {
   const id = G.mythes.att; if (!id) { if (b.dataset.mode === 'mythe') b.dataset.mode = ''; return false; }
@@ -106,13 +139,14 @@ function setHerbPage(p) {
 $('herbPages').addEventListener('click', e => { const b = e.target.closest('[data-hp]'); if (b) setHerbPage(b.dataset.hp); });
 function buildMythes() {
   const n = MYTHE_IDS.filter(mytheVu).length;
-  $('mythesTxt').textContent = `${n ? `${n} sur ${MYTHE_IDS.length} rencontré${n > 1 ? 's' : ''}` : 'Aucun rencontré'}. Des animaux de légende, un par milieu, hors de la collection naturaliste. Chacun attend un moment précis, puis beaucoup de chance : une rencontre sur ${fr(Math.round(1 / MYTHE_ECO.chance))}, quand tout est réuni. Rien ne presse et rien ne s’achète : le moment revient toujours, et un animal arrivé t’attend.`;
+  $('mythesTxt').textContent = `${n ? `${n} sur ${MYTHE_IDS.length} rencontré${n > 1 ? 's' : ''}` : 'Aucun rencontré'}. Des animaux de légende, un par milieu. Ils ne viennent jamais d’eux-mêmes, et rien n’oblige à les chercher. Suis une piste : quand les signes sont réunis, une recherche se fait chaque minute, avec ${fr(MYTHE_ECO.chance * 100, 1)}\u00a0% de chance (un légendaire : ${fr(RAR[4][1] * 100, 1)}\u00a0%).`;
+  mythesPrix();
   $('mythesListe').innerHTML = MYTHE_IDS.map(id => {
     const M = MYT[id], v = mytheVu(id), b = MYTHE_ECO.animaux[id].b;
-    return `<li class="mcarte${v ? ' vu' : ''}">${mytheDessin(id, v ? '' : 'ombre')}<div><h3>${v ? esc(M.nom) : 'Inconnu'}</h3><p class="mlieu">${esc(bName(b))}${v ? ` · vu ${fr(G.mythes.vus[id])} fois` : ''}</p><p class="mindice">${esc(M.indice)}</p>${v ? `<button class="tag" type="button" data-mythe="${id}" aria-label="Fiche : ${esc(M.nom)}">Voir la fiche</button>` : ''}</div></li>`;
-  }).join('');
+    return `<li class="mcarte${v ? ' vu' : ''}" data-mc="${id}">${mytheDessin(id, v ? '' : 'ombre')}<div><h3>${v ? esc(M.nom) : 'Inconnu'}</h3><p class="mlieu">${esc(bName(b))}${v ? ` · vu ${fr(G.mythes.vus[id])} fois` : ''}</p><p class="mindice">${esc(M.indice)}</p>${M.prevenir && !v ? `<p class="mprev">${esc(M.prevenir)}</p>` : ''}<p class="mpiste"></p><button class="tag" type="button" data-piste="${id}"></button>${v ? `<button class="tag" type="button" data-mythe="${id}" aria-label="Fiche : ${esc(M.nom)}">Voir la fiche</button>` : ''}</div></li>`;
+  }).join(''); MYTHE_IDS.forEach(pisteCarte);
 }
-$('mythesListe').addEventListener('click', e => { const b = e.target.closest('[data-mythe]'); if (b) { openMythe(b.dataset.mythe); setTimeout(() => $('fX').focus(), 50); } });
+$('mythesListe').addEventListener('click', e => { const p = e.target.closest('[data-piste]'); if (p) { pisteSuivre(p.dataset.piste); return; } const b = e.target.closest('[data-mythe]'); if (b) { openMythe(b.dataset.mythe); setTimeout(() => $('fX').focus(), 50); } });
 
 // ---------- fiche ----------
 const srcLien = s => `<a href="${esc(s.lien)}" target="_blank" rel="noopener">${esc(s.src)}</a>${s.relu === 'oui' ? '' : ' <span class="nonrelu">(source pas encore relue)</span>'}`;

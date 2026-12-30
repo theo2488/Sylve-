@@ -44,6 +44,7 @@ window.SYLVE.mythes = {
   },
   kraken: {
     nom: 'Le Kraken', origine: 'Mers de Norvège, récits du XIIe au XVIIIe siècle', col: '#d2788c',
+    prevenir: 'Le trouver a des conséquences durables pour ton hameau.',
     indice: 'Il remonte après l’averse d’été, quand le marais a retrouvé la mer. Encore faut-il savoir faire venir la pluie.',
     recit: ['La pluie vient de cesser. L’étang est lisse, bien trop lisse.', 'Ce que tu prenais pour une île bouge. Un bras sort de l’eau, puis dix, et le marais se penche vers eux.', 'L’eau se referme en tournant. La marée qui suit porte assez de vie pour tout un pays.'],
     mythe: 'Des marins du Nord parlent d’une bête si grande qu’on la prend pour une île, et dont le remous, quand elle plonge, engloutit les navires. L’évêque de Bergen, Erik Pontoppidan, la décrit très sérieusement dans son histoire naturelle de la Norvège, en 1752-1753.',

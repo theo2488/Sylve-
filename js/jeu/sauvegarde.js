@@ -77,7 +77,8 @@ function migrate(s) {
 function mythesMigre(x) {
   const r = mythesNeuf(), E = window.SYLVE_ECO; if (!saveObjet(x)) return r; const fin = v => Number.isFinite(+v) && +v >= 0 ? +v : 0;
   for (const id of E.MYTHE_IDS) if (saveObjet(x.vus) && fin(x.vus[id]) >= 1) r.vus[id] = Math.floor(fin(x.vus[id]));
-  if (E.MYTHE_IDS.includes(x.att)) r.att = x.att;
+  if (E.MYTHE_IDS.includes(x.att)) r.att = x.att; if (E.MYTHE_IDS.includes(x.piste)) r.piste = x.piste;
+  for (const id of E.MYTHE_IDS) if (saveObjet(x.q) && fin(x.q[id]) >= 1) r.q[id] = Math.floor(fin(x.q[id]));
   if (saveObjet(x.idees)) for (const id in x.idees) { const i = x.idees[id]; if (Object.prototype.hasOwnProperty.call(E.IDEES.idees, id) && saveObjet(i)) r.idees[id] = { on: i.on === 1 ? 1 : 0, t: fin(i.t) }; }
   for (const a in E.IDEES.arbres) E.ideesActives(r.idees, a).slice(E.IDEES.max).forEach(id => { r.idees[id].on = 0; });
   return r;

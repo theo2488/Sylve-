@@ -33,8 +33,8 @@ function parties() {
       e(Math.max(...A.map(r => r.ecart))), e(Math.max(...B.map(r => r.ecart))), `${A.reduce((s, r) => s + r.retards, 0)} → ${B.reduce((s, r) => s + r.retards, 0)} sur ${B.reduce((s, r) => s + r.envois, 0)}`, e(Math.max(...B.map(r => r.age))), tout.filter(x => x.limite).length + ' sur ' + tout.length]);
   }
   console.log(`\nAnimaux mythiques : ${NB} parties par profil, ${H} h de jeu actif, hameau traditionnel, avec et sans mythiques aux mêmes graines.\nPlafonds du classement : écart ${e(P.CLASSEMENT.ecart)}, âge ${e(P.CLASSEMENT.age)} (sève par minute).\n`); tableau(L);
-  console.log(`\nConditions réunies, en part des ${tir} rencontres spontanées, et apparitions :\n`);
-  tableau([['Mythique', 'Milieu', 'Conditions réunies', 'Chance par rencontre, en moyenne', 'Apparitions', 'Explosion', 'soit, en minutes de production']].concat(E.MYTHE_IDS.map(id => { const x = M.animaux[id], p = (prets[id] || 0) / tir; return [id, x.b, (100 * p).toFixed(1).replace('.', ',') + ' %', p ? '1 sur ' + Math.round(1 / (p * M.chance)) : '—', vus[id] || 0, `×${x.m} pendant ${x.d} s`, Math.round((x.m - 1) * x.d / 60)]; })));
+  console.log(`\nRecherches faites (${tir} en tout, payées en Émerveillement), et apparitions :\n`);
+  tableau([['Mythique', 'Milieu', 'Part des recherches', 'Recherches par partie', 'Apparitions', 'Explosion', 'soit, en minutes de production']].concat(E.MYTHE_IDS.map(id => { const x = M.animaux[id], p = (prets[id] || 0) / tir; return [id, x.b, (100 * p).toFixed(1).replace('.', ',') + ' %', Math.round((prets[id] || 0) / (NB * 4)), vus[id] || 0, `×${x.m} pendant ${x.d} s`, Math.round((x.m - 1) * x.d / 60)]; })));
 }
 function idees() {
   const CAT = E.prodCatalogue(D.plantes, D.animaux), BY = {}; D.plantes.concat(D.animaux).forEach(o => { BY[o.id] = o; });

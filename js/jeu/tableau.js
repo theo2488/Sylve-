@@ -73,7 +73,7 @@ function draw() {
   compter('vS', G.seve, big, r.S); $('rS').textContent = '+' + num(r.S * 60) + '/min'; mytheRappel();
   compter('vA', G.rec, big, r.A); $('rA').textContent = '+' + num(r.A * 60) + '/min';
   compter('vR', r.R, v => fr(Math.round(v)) + ' %', null); $('rR').textContent = 'stabilité';
-  compter('vC', G.emerv, big, r.C); $('rC').textContent = '+' + num(r.C * 60) + '/min';
+  compter('vC', G.emerv, big, r.C); $('rC').textContent = '+' + num(r.C * 60) + '/min'; pisteMaj();
   $('hLab').textContent = r.h.stage[0]; $('hp').style.color = r.h.stage[1];
   $('hp').title = 'Variété de plantes : comme ' + fr(r.h.eff) + ' espèces à parts égales, sève ×' + fr(r.h.mult, 2);
   $('hBar').style.width = r.h.pct + '%';

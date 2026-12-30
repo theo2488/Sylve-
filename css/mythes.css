@@ -70,3 +70,11 @@
 /* Écrans bas : la fenêtre défile depuis le titre, et un long message passe son bouton dessous. */
 @media(max-height:480px){.mecran[open]{max-height:calc(100dvh - 1.25rem);overflow:auto;align-content:start}.mecran h2{font-size:1.5rem;margin-top:.25rem}}
 @media(max-height:480px) and (orientation:landscape){.toast.long{flex-wrap:wrap}.toast.long>div{flex:1 1 100%}}
+/* L'invitation à donner son avis (js/jeu/enquete.js) : plus petite et plus calme que les écrans mythiques. */
+.enq{width:min(30rem,calc(100% - 1.5rem));text-align:left;background:#1f3326;border-color:var(--line)}
+.enq::backdrop{background:rgba(0,0,0,.55)}.enq h2{font-size:1.75rem}.enq h2:focus{outline:0}
+.enq .note{margin-top:.75rem}#enqSite{overflow-wrap:anywhere;font-weight:600}
+.enqbts{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:1rem}.enqbts .go,.enqbts .go.alt{margin:0}
+a.go{display:flex;align-items:center;justify-content:center;text-decoration:none}.enqbts a.go{grid-column:1/-1}
+.enqlien a{display:inline-flex;align-items:center;min-height:2.75rem;font-weight:600}.enqlien span{display:block}
+@media(max-height:480px) and (min-width:560px){.enq[open]{width:min(44rem,calc(100% - 1.5rem));padding:1rem 1.25rem}.enq h2{margin:0}.enq p{margin-top:.375rem;font-size:.9375rem}.enq .note{margin-top:.375rem;font-size:.8125rem}.enqbts{grid-template-columns:1.4fr 1fr 1fr;margin-top:.625rem}.enqbts a.go{grid-column:auto}.enqbts .go{min-height:2.75rem}}

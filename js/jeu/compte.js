@@ -49,7 +49,7 @@ function renderAcct() {
   h += `<fieldset class="modes"><legend>Mode de jeu</legend>${Object.entries(MODES).map(([k, m]) => `<label><input type="radio" name="mode" value="${k}" ${G.mode === k ? 'checked' : ''}> <b>${m.nom}</b><small>${esc(m.d)}</small></label>`).join('')}</fieldset>`;
   h += `<p class="note">${lastSave ? 'Partie enregistrée sur cet appareil à ' + lastSave.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '.' : 'La partie s’enregistre toutes les 10 secondes sur cet appareil.'}</p>
     <button class="go danger" type="button" data-act="erase">${eraseArm ? 'Confirmer : tout effacer' : 'Effacer ma partie'}</button>
-    <p class="note"><a href="confidentialite.html">Données et confidentialité</a></p>`;
+    ${enqLien()}<p class="note"><a href="confidentialite.html">Données et confidentialité</a></p>`;
   acct.innerHTML = h;
   if (u) acctCharge(u, tour);
 }

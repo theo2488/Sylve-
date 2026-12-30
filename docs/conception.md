@@ -620,6 +620,12 @@ Total dans `agr.dom.jet`, gardé au Renouveau. Il ne se dépense pas et ne recul
 
 Mesure (`tools/domaine.js`, 20 ans, mode Exigeant) : 15 à 17 jetons avec un pays légué en bon ou moyen état ; avec un pays médiocre, 0, 15 ou 17 selon la conduite ; aucun avec un mauvais pays ou sans pratique.
 
+## L'invitation à donner son avis (30 déc. 2026)
+
+Au niveau 3 du hameau, une fenêtre propose un questionnaire sur un autre site (`js/jeu/enquete.js`, adresse : clé `enquete` de `js/config.js`, essai : `tests/enquete.js`). **Une fenêtre, pas un message** : le message n'a qu'un bouton, s'efface en douze secondes et partage une file où il peut être perdu ; ici il faut trois réponses et le temps de lire qu'on change de site. Pour déranger peu, elle attend que le message du niveau soit parti et un moment calme : ni scène, ni autre fenêtre, ni ravageur, ni geste depuis trois secondes. Un joueur déjà au niveau 3 la voit une fois, vingt secondes au moins après son arrivée.
+
+« Plus tard », Échap ou page fermée : une seule relance, après une saison ou à la visite suivante (un rechargement ne compte pas). « Non merci » ou lien ouvert : plus jamais. Un lien discret reste dans Domaine › Hameau et dans le panneau Compte. La réponse est gardée sur l'appareil (`sylve-enquete`), hors de la sauvegarde ; si l'appareil ne peut pas la retenir, le jeu ne propose que le lien. Aucune récompense, pour ne pas fausser les réponses ; rien de la partie dans l'adresse, aucun suivi.
+
 ## Mises en scène
 
 - Palier d'espèce : une vague de lumière dorée part de l'espèce. Rencontre : colonne de lumière à la couleur de la rareté, et vague si elle est au moins peu commune.

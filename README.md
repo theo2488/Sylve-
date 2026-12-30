@@ -120,6 +120,16 @@ Réappliquer ensuite la 005 redonne exactement le même état.
 
 **L'ordre avec le site.** Les deux ordres fonctionnent. Appliquer la 005 d'abord ferme la faille tout de suite : la version du jeu déjà en ligne fonctionne avec la nouvelle fonction. Tant que la 005 n'est pas appliquée, le nouveau jeu plafonne lui-même ses envois à 5 milliards par minute au lieu d'être refusé.
 
+## Proposer un questionnaire aux joueurs (facultatif)
+
+Quand le hameau devient un village (niveau 3), le jeu peut inviter le joueur à donner son avis, sur un autre site. Colle l'adresse publique du questionnaire (celle que donne Sphinx, en `https://`) dans `js/config.js`, clé `enquete` :
+
+```js
+enquete: 'https://adresse-du-questionnaire'
+```
+
+Tant qu'elle est vide ou invalide, rien ne s'affiche. L'annonce promet un questionnaire anonyme de 5 à 8 minutes : règle le questionnaire en conséquence, sans collecte de l'adresse IP ni de l'e-mail. Le jeu n'ajoute rien à l'adresse et ne sait pas ce qui a été répondu. Essai : `node tests/enquete.js`.
+
 ## Structure
 
 ```
@@ -127,7 +137,7 @@ index.html              page du jeu (structure seulement)
 confidentialite.html    données et confidentialité
 css/                    interface.css (tout le style), polices.css
 js/
-  config.js             configuration Supabase (vide = jeu hors ligne)
+  config.js             configuration Supabase (vide = jeu hors ligne), adresse du questionnaire
   data.js               milieux, plantes, animaux : profils A/R/S/C et textes écologiques
   economy.js            règles économiques, partagées avec tools/
   cloud.js              comptes, sauvegarde en ligne, classement
@@ -149,6 +159,7 @@ js/
     scene-plate.js        remplaçant quand la 3D est indisponible
     gestes.js             glisser un menu vers le bas pour le fermer
     guide.js              premiers pas, gains hors ligne
+    enquete.js            invitation à donner son avis, au niveau 3 du hameau
     demarrage.js          lance tout, en dernier
   moteur/               moteur 3D (détail dans docs/moteur.md)
 vendor/  fonts/         three.js, supabase-js, polices (copies locales)

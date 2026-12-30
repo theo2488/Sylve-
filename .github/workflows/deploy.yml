@@ -45,6 +45,7 @@ jobs:
           node tests/mobilite.js
           node tests/mythes.js
           node tests/jetons.js
+          node tests/enquete.js
 
   deployer:
     needs: verifier

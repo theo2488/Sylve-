@@ -11,12 +11,13 @@
 //   solTeinte(biome)      couleur dominante de l'herbe du milieu (THREE.Color linéaire)
 // Ajouts hors contrat : materiauOmbre(id) (profondeur avec découpe et vent, pour customDepthMaterial),
 //   triangles(id, lod), atlas(nom) (canvas, pour la page d'essai).
-// Attributs : position, normal, uv, color, plus aFlore (x : poids de vent en unités de monde, y : translucidité).
+// Attributs : position, normal, uv, color, plus aFlore (x : poids de vent en unités de monde, y : translucidité),
+//   aPart (xyz : attache de la pièce, w : ce qu'elle est, voir PIECES) et aSaiA, aSaiB (état de l'espèce à cette date, saisons.js).
 (function () {
   'use strict';
   let T = window.THREE;
   if (!T || !window.SylveGfx) return;
-  const { RNG, clamp, lisse, lerp, bruit, mixC, mulC } = window.SylveGfx.outils;
+  const { RNG, clamp, lisse, lerp, bruit, mixC, mulC } = window.SylveGfx.outils, SAI = window.SylveGfx.saisons;
 
   // ---------- outils ----------
   function hache(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -289,6 +290,28 @@
     k.restore();
   });
   cel('l', 'blanc', 64, 64, '#ffffff', (k, W, H) => { k.fillStyle = '#fff'; k.fillRect(-MARGE, -MARGE, W + 2 * MARGE, H + 2 * MARGE); }, true);
+  // ---------- rameaux nus : ce qui reste d'un rameau feuillé en hiver. Chaque carte de feuilles, de près comme de loin, prend cette image à la chute ----------
+  // 0 : ramilles gris-brun (la plupart des feuillus) ; 1 : longs brins jaunes du saule blanc ; 2 : bois noir du prunellier, couvert de fleurs blanches avant les feuilles
+  function ramille(o) {
+    return (k, W, H, r) => {
+      const m = W * .03, dans = (x, y) => clamp(x, m, W - m) === x && clamp(y, m, H - m) === y, bouts = [];
+      function brin(x, y, a, len, niv) {
+        const N = 6, lw = W * [.02, .013, .009][niv] * (o.fin || 1), col = pris(r, o.cols);
+        for (let i = 1; i <= N; i++) {
+          a += (r() - .5) * o.tort + (o.pend || 0) * (a >= 0 ? 1 : -1) * .12; const x1 = x + Math.sin(a) * len / N, y1 = y - Math.cos(a) * len / N; if (!dans(x1, y1)) return;
+          lig(k, x, y, x1, y1, col, lw * (1 - .5 * i / N)); x = x1; y = y1; if (niv) bouts.push([x, y]);
+          if (niv < 2 && i < N) { const c = (i + niv) % 2 ? 1 : -1; brin(x, y, a + c * (o.ang + r() * .4), len * (niv ? .5 : .62) * (1 - .09 * i), niv + 1); if (r() < o.dense) brin(x, y, a - c * (o.ang + r() * .4), len * (niv ? .4 : .5) * (1 - .09 * i), niv + 1); }
+        }
+      }
+      brin(W * .5, H * .985, (r() - .5) * .2, H * .93, 0);
+      if (o.fleurs) for (let i = 0; i < o.fleurs; i++) { const b = pris(r, bouts); fleurette(k, b[0] + (r() - .5) * W * .02, b[1] + (r() - .5) * W * .02, W * .02, 5, r() < .6 ? '#fdfdf8' : '#f1f1ea', null, r() * 6); }
+    };
+  }
+  const RAMILLES = [['ramille', '#5d5044', { cols: ['#5d5044', '#6b5c4d', '#4b4038', '#766656'], tort: .3, ang: .62, dense: .75 }], ['ramilleSaule', '#a08a3c', { cols: ['#94824a', '#7d6d3e', '#a5914f'], tort: .16, ang: .34, dense: .6, pend: .5, fin: .7 }],
+    ['ramilleNoire', '#3a322f', { cols: ['#4d423d', '#3c3430', '#5b4f48'], tort: .5, ang: .85, dense: .85, fleurs: 120 }]].map((q, i) => {
+    const A = ATLAS.l, w = 176, h = 160, x = 1472 + i * w, y = 1888, c = { nom: q[0], x, y, w, h, fond: q[1], peindre: ramille(q[2]), plein: false };
+    c.u0 = (x + MARGE) / A.S; c.du = (w - 2 * MARGE) / A.S; c.v0 = 1 - (y + h - MARGE) / A.S; c.dv = (h - 2 * MARGE) / A.S; A.cels[q[0]] = c; A.liste.push(c); return c;
+  });
   // ---------- houppes : bouquets serrés de rameaux, pour les niveaux très lointains ----------
   // Une carte du niveau très lointain couvre toute une houppe de la couronne. Son image est composée avec les rameaux déjà peints dans l'atlas, en
   // petit et en nombre : les feuilles gardent leur taille. Ces cellules occupent la place restée libre en bas de l'atlas ; elles se peignent en dernier.
@@ -588,15 +611,26 @@
   // =====================================================================
   //  CONSTRUCTEUR DE GÉOMÉTRIE (sommets colorés, uv d'atlas, vent, translucidité)
   // =====================================================================
-  function GB(a, lod) { this.A = ATLAS[a]; this.cl = this.A.cels.blanc; this.lod = lod || 0; this.P = []; this.N = []; this.C = []; this.U = []; this.F = []; this.I = []; this.M = new T.Matrix4(); this.pile = []; this.n = 0; this.ws = .2; this.tr = 1; this._v = new T.Vector3(); this._n = new T.Vector3(); }
+  function GB(a, lod) { this.A = ATLAS[a]; this.cl = this.A.cels.blanc; this.lod = lod || 0; this.P = []; this.N = []; this.C = []; this.U = []; this.F = []; this.S = []; this.pv = [0, 0, 0]; this.fixe = false; this.pk = null; this.kd = 0; this.hp = false; this.bits = 0; this.I = []; this.M = new T.Matrix4(); this.pile = []; this.n = 0; this.ws = .2; this.tr = 1; this._v = new T.Vector3(); this._n = new T.Vector3(); }
   GB.prototype.c = function (nom) { const c = this.A.cels[nom || 'blanc']; if (!c) throw new Error('Cellule inconnue : ' + nom); this.cl = c; return this; };
   GB.prototype.pousse = function (m) { this.pile.push(this.M.clone()); this.M.multiply(m); return this; };
   GB.prototype.retire = function () { this.M = this.pile.pop(); return this; };
+  // ----- saisons : ce qu'est chaque pièce, et le point où elle s'attache (elle s'y replie quand elle n'est pas de saison) -----
+  // Herbacées : 0 tige, 1 feuille, 2 fleur, 3 fruit, épi sec ou houppe, 4 hampe nue (elle ne monte que pour fleurir), 5 feuille flottante ;
+  //   + 8 : pièce portée par une hampe. Ligneux : 0 bois, 1 rameau feuillé (+ 8 × coin, + 32 × cellule du rameau nu, + 128 × masque : 1 fleurs
+  //   blanches peintes, 2 fruits bleus peints), 2 corymbe (fleurs, puis baies), 3 aiguilles et cônes.
+  const PIECES = { pissFleur: 2, margFleur: 2, trefleFleur: 2, luzFleur: 2, coqPetale: 2, coqCoeur: 2, irisSepale: 2, saugeEpi: 2, nenuPetale: 2, nenuCoeur: 2, ailOmbelle: 2, reineFleur: 2, arnicaFleur: 2, gentFleur: 2, canFleur: 2, drosHampe: 2, ortieChaton: 2,
+    aigrette: 3, capsule: 3, dactyleEpi: 3, roseauPanicule: 3, linHouppe: 3, nenuFeuille: 5, ombelle: 2, sapin: 3, sapinCone: 3 };
+  const HAMPES = { trefle: 1, pissenlit: 1, dactyle: 1, sauge: 1, marguerite: 1, coquelicot: 1, iris: 1, massette: 1, ail: 1, arnica: 1, linaigrette: 1, limonium: 1 };
+  GB.prototype.att = function (x, y, z, kd) { if (!this.fixe) { const V = this._v.set(x, y, z).applyMatrix4(this.M); this.pv = [V.x, V.y, V.z]; } this.kd = kd; };
+  GB.prototype.debut = function (pk) { this.att(0, 0, 0, 0); this.fixe = true; this.pk = pk; return this; }; // tout ce qui suit, jusqu'à fin(), est une seule pièce attachée à l'origine courante
+  GB.prototype.fin = function () { this.fixe = false; this.pk = null; return this; };
   GB.prototype.v = function (x, y, z, nx, ny, nz, c, u, v, w, tr) {
     const V = this._v.set(x, y, z).applyMatrix4(this.M), Nn = this._n.set(nx, ny, nz).transformDirection(this.M), cl = this.cl;
     this.P.push(V.x, V.y, V.z); this.N.push(Nn.x, Nn.y, Nn.z); this.C.push(c[0], c[1], c[2]);
     this.U.push(cl.u0 + clamp(u === undefined ? .5 : u, 0, 1) * cl.du, cl.v0 + clamp(v === undefined ? .5 : v, 0, 1) * cl.dv);
     this.F.push(w === undefined ? Math.max(0, V.y) * this.ws : w, tr === undefined ? this.tr : tr);
+    { let k = this.pk !== null ? this.pk : PIECES[cl.nom] !== undefined ? PIECES[cl.nom] : this.kd; if (this.hp) { if (k === 0) k = 4; else if (k < 4 && this.pv[1] > .04) k += 8; } this.S.push(this.pv[0], this.pv[1], this.pv[2], k + this.bits); }
     return this.n++;
   };
   GB.prototype.geo = function () {
@@ -610,12 +644,12 @@
     this.I = J;
     g.setAttribute('position', new T.Float32BufferAttribute(this.P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.N, 3));
     g.setAttribute('uv', new T.Float32BufferAttribute(this.U, 2)); g.setAttribute('color', new T.Float32BufferAttribute(this.C, 3));
-    g.setAttribute('aFlore', new T.Float32BufferAttribute(this.F, 2)); g.setIndex(this.I); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
+    g.setAttribute('aFlore', new T.Float32BufferAttribute(this.F, 2)); g.setAttribute('aPart', new T.Float32BufferAttribute(this.S, 4)); g.setIndex(this.I); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
   };
   const onde = x => { x = ((x % 2) + 2) % 2; return x > 1 ? 2 - x : x; }; // répétition en miroir dans une cellule
   // tube le long d'une suite de points ; rad : fonction de t, ou tableau de nombres ou de fonctions de l'angle
   GB.prototype.tube = function (pts, rad, cotes, c0, c1, o) {
-    o = o || {}; const anc = this.cl; if (o.cel) this.c(o.cel);
+    o = o || {}; const anc = this.cl; if (o.cel) this.c(o.cel); this.att(pts[0].x, pts[0].y, pts[0].z, 0);
     const n = pts.length, dep = this.n, nrm = new T.Vector3(1, 0, 0), tan = new T.Vector3(), bin = new T.Vector3(); let vAcc = o.v0 || 0;
     if (Math.abs(pts[1].x - pts[0].x) > Math.abs(pts[1].y - pts[0].y)) nrm.set(0, 1, 0);
     for (let i = 0; i < n; i++) {
@@ -640,6 +674,7 @@
   };
   // trait : tige réduite à un ruban plat de deux triangles (niveau lointain)
   GB.prototype.trait = function (a, b, larg, c0, c1) {
+    this.att(a[0], a[1], a[2], 0);
     const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz), ux = l > 1e-5 ? -dz / l : 1, uz = l > 1e-5 ? dx / l : 0, h = larg * .5, i0 = this.n;
     this.v(a[0] - ux * h, a[1], a[2] - uz * h, ux * .5, .7, uz * .5, c0); this.v(a[0] + ux * h, a[1], a[2] + uz * h, ux * .5, .7, uz * .5, c0);
     this.v(b[0] - ux * h, b[1], b[2] - uz * h, ux * .5, .7, uz * .5, c1 || c0); this.v(b[0] + ux * h, b[1], b[2] + uz * h, ux * .5, .7, uz * .5, c1 || c0);
@@ -648,7 +683,7 @@
   // ruban courbe : feuille, pétale ou brin. Sans cellule, la forme est un fuseau ; avec o.cel, un rectangle découpé par la texture.
   // o : segs, pli (gouttière, trois colonnes), forme, pw, base, haut (redresse les normales), cel, fuseau, w, tr, nervure
   GB.prototype.ruban = function (ox, oy, oz, lacet, tang, len, larg, courbe, c0, c1, o) {
-    o = o || {}; const segs = o.segs || 2, pli = o.pli || 0, e = Math.log(.5) / Math.log(o.forme || .5), tex = !!o.cel, anc = this.cl; if (tex) this.c(o.cel);
+    o = o || {}; const segs = o.segs || 2, pli = o.pli || 0, e = Math.log(.5) / Math.log(o.forme || .5), tex = !!o.cel, anc = this.cl; if (tex) this.c(o.cel); this.att(ox, oy, oz, 1);
     const cy = Math.cos(lacet), sy = Math.sin(lacet), dep = this.n, nc = pli ? 3 : 2, pas = pli ? 1 : 2; let x = 0, y = 0;
     for (let i = 0; i <= segs; i++) {
       const t = i / segs, a = tang - courbe * t;
@@ -664,7 +699,7 @@
   };
   // carte : quadrilatère texturé ; b base (milieu du bas), u demi-largeur, v hauteur ; o : cel, c0, c1, n (normale), rangs (2 : pliée), fleche, w0, w1, tr
   GB.prototype.carte = function (b, u, v, o) {
-    o = o || {}; const anc = this.cl; if (o.cel) this.c(o.cel);
+    o = o || {}; const anc = this.cl; if (o.cel) this.c(o.cel); this.att(b[0] + v[0] * .5, b[1] + v[1] * .5, b[2] + v[2] * .5, 1);
     let n = o.n; if (!n) { n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = Math.hypot(n[0], n[1], n[2]) || 1; n = [n[0] / l, n[1] / l + (o.haut || 0), n[2] / l]; }
     const rangs = o.rangs || 1, fl = o.fleche || 0, c0 = o.c0 || BLANC, c1 = o.c1 || c0, i0 = this.n, N = o.nf || n;
     for (let i = 0; i <= rangs; i++) {
@@ -676,7 +711,7 @@
   };
   // croix : n cartes verticales croisées autour d'un axe, normales adoucies vers le haut ; o : cel, c0, c1, rot, dx, dz (inclinaison du sommet), w
   GB.prototype.croix = function (x, y, z, larg, haut, n, o) {
-    o = o || {}; const anc = this.cl; if (o.cel) this.c(o.cel); const c0 = o.c0 || BLANC, c1 = o.c1 || c0, dx = o.dx || 0, dz = o.dz || 0;
+    o = o || {}; const anc = this.cl; if (o.cel) this.c(o.cel); this.att(x, y, z, 1); const c0 = o.c0 || BLANC, c1 = o.c1 || c0, dx = o.dx || 0, dz = o.dz || 0;
     for (let i = 0; i < n; i++) {
       const a = (o.rot || 0) + i * Math.PI / n, ca = Math.cos(a), sa = Math.sin(a), h = larg * .5, i0 = this.n;
       for (let t = 0; t <= 1; t++) for (let s = -1; s <= 1; s += 2) this.v(x + ca * h * s + dx * t, y + haut * t, z + sa * h * s + dz * t, ca * s * .6, .8, sa * s * .6, t ? c1 : c0, (s + 1) * .5, t, o.w, o.tr);
@@ -686,20 +721,21 @@
   };
   // tête globuleuse : deux cartes croisées et, de près, une carte horizontale
   GB.prototype.tete = function (x, y, z, d, cel, col, rot) {
+    const libre = !this.fixe; if (libre) { this.att(x, y - d * .4, z, 2); this.fixe = true; }
     this.croix(x, y - d * .5, z, d, d, 2, { cel, c0: col, rot });
     if (!this.lod) this.carte([x, y, z - d * .5], [d * .5, 0, 0], [0, 0, d], { cel, c0: col, n: [0, 1, 0] });
-    return this;
+    if (libre) this.fixe = false; return this;
   };
   // disque : fleur vue de dessus (éventail), cone > 0 en coupe, < 0 en dôme ; o : cel, c0 (centre), c1 (bord), rot
   GB.prototype.disque = function (cx, cy, cz, r, n, cone, o) {
-    o = o || {}; const anc = this.cl; if (o.cel) this.c(o.cel); const c0 = o.c0 || BLANC, c1 = o.c1 || c0, R = r / .92, cen = this.v(cx, cy, cz, 0, 1, 0, c0, .5, .5, o.w, o.tr);
+    o = o || {}; const anc = this.cl; if (o.cel) this.c(o.cel); this.att(cx, cy, cz, 1); const c0 = o.c0 || BLANC, c1 = o.c1 || c0, R = r / .92, cen = this.v(cx, cy, cz, 0, 1, 0, c0, .5, .5, o.w, o.tr);
     for (let i = 0; i <= n; i++) { const a = (o.rot || 0) + i / n * 6.2832, ca = Math.cos(a), sa = Math.sin(a); this.v(cx + ca * R, cy + cone * R, cz + sa * R, -ca * cone * 1.3, 1, -sa * cone * 1.3, c1, .5 + ca * .5, .5 + sa * .5, o.w, o.tr); }
     for (let i = 0; i < n; i++) this.I.push(cen, cen + 2 + i, cen + 1 + i);
     this.cl = anc; return this;
   };
   // ellipsoïde (c0 en bas, c1 en haut) ; o : cel, plan (uv projetés de dessus), demi (moitié haute seulement), bosse, w, tr
   GB.prototype.boule = function (cx, cy, cz, rx, ry, rz, c0, c1, sw, sh, o) {
-    o = o || {}; const anc = this.cl; if (o.cel) this.c(o.cel); const dep = this.n, fin = o.demi ? Math.PI * .5 : Math.PI;
+    o = o || {}; const anc = this.cl; if (o.cel) this.c(o.cel); this.att(cx, cy, cz, 1); const dep = this.n, fin = o.demi ? Math.PI * .5 : Math.PI;
     for (let i = 0; i <= sh; i++) {
       const ph = i / sh * fin, sp = Math.sin(ph), cp = Math.cos(ph);
       for (let j = 0; j <= sw; j++) {
@@ -774,7 +810,7 @@
     const dv = new T.Vector3(), out = new T.Vector3(), d = new T.Vector3(), np = new T.Vector3(), wv = new T.Vector3(), n = new T.Vector3(), b = new T.Vector3(), sn = new T.Vector3(), q = new T.Vector3();
     if (g.simp) Object.assign(g.simp, { t: S.tCarte * (S.k1 || 1.7) * .5, amp: S.amp === undefined ? .09 : S.amp, kc: .82 });
     const bas = S.degage || .04, nC = L ? S.cartes1 : S.cartes, rangs = 1, amp = S.amp === undefined ? .09 : S.amp, fleurs = [];
-    g.tr = 1; g.c(S.cel);
+    g.tr = 1; g.c(S.cel); const nue = 32 * (NUES[S.cel] || 0) + 128 * (MASQUES[S.cel] || 0);
     bouts.forEach(bt => {
       for (let i = 0; i < (bt.int && !L ? Math.ceil(nC * .6) : nC); i++) {
         const u = rng() * 2 - 1, a = rng() * 6.283, s = Math.sqrt(1 - u * u);
@@ -786,12 +822,13 @@
         wv.crossVectors(d, np); if (wv.lengthSq() < 1e-4) wv.set(1, 0, 0); wv.normalize(); n.crossVectors(wv, d).normalize();
         const sz = S.tCarte * (.8 + .45 * rng()) * (L ? (S.k1 || 1.7) : 1), hw = sz * .5 * (S.aspect || 1), chute = sz * (.1 + (S.tombe || 0) * .3);
         sn.copy(out).multiplyScalar(.75).addScaledVector(n, .38); sn.y += .35; sn.normalize();
-        const kk = lerp(.3, .92, lisse(.25, .95, dist)) * lerp(.7, 1.04, lisse(yMin - .3, yMax, b.y)), col = [kk * (.88 + .24 * rng()), kk * (.95 + .1 * rng()), kk * (.8 + .25 * rng())], w = amp * (.6 + .8 * rng()), i0 = g.n;
+        const kk = lerp(.3, .92, lisse(.25, .95, dist)) * lerp(.7, 1.04, lisse(yMin - .3, yMax, b.y)), col = [kk * (.88 + .24 * rng()), kk * (.95 + .1 * rng()), kk * (.8 + .25 * rng())], w = amp * (.6 + .8 * rng()), i0 = g.n; g.att(b.x, b.y, b.z, 1);
         for (let rg = 0; rg <= rangs; rg++) {
           const t = rg / rangs; q.copy(b).addScaledVector(d, sz * t).addScaledVector(n, -sz * .1 * Math.sin(t * Math.PI)); q.y -= chute * t * t; if (q.y < bas) q.y = bas + (q.y - bas) * .15;
           const c = rg === 0 ? mulC(col, .8) : col;
-          for (let sg = -1; sg <= 1; sg += 2) g.v(q.x + wv.x * hw * sg, q.y + wv.y * hw * sg, q.z + wv.z * hw * sg, sn.x, sn.y, sn.z, c, (sg + 1) * .5, t, w * (.2 + .8 * t), 2);
+          for (let sg = -1; sg <= 1; sg += 2) { g.bits = nue + 8 * ((sg + 1) / 2 + 2 * rg); g.v(q.x + wv.x * hw * sg, q.y + wv.y * hw * sg, q.z + wv.z * hw * sg, sn.x, sn.y, sn.z, c, (sg + 1) * .5, t, w * (.2 + .8 * t), 2); }
         }
+        g.bits = 0;
         for (let rg = 0; rg < rangs; rg++) { const o = i0 + rg * 2; g.I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
         if (g.simp) g.simp.cartes.push({ v: [i0, i0 + 1, i0 + 2, i0 + 3], p: dist });
       }
@@ -808,6 +845,8 @@
     });
     g.c('blanc');
   }
+  // rameau nu qui remplace le rameau feuillé après la chute (cellule de RAMILLES), et ce qui est peint dans l'image des feuilles et n'est pas toujours de saison
+  const NUES = { saule: 1, prunellier: 2 }, MASQUES = { aubepine: 1, prunellier: 2, myrtille: 2 };
   const ARBRES = {
     chene: { cel: 'chene', rayon: 1.5, degage: .8, ecorce: 'ecChene', hauteur: 3.0, len0: 1.9, r0: .36, segs: [5, 5, 4, 2], effile: [.74, .5, .5, .4], tort: [.07, .28, .36, .45], leve: [0, .16, .1, .06], cotes: [10, 7, 5, 3], cotes1: [6, 4, 3], vK: .45,
       empat: .75, niveaux: 3, enfants: [5, 3, 3], depuis: [.62, .35, .3], angle: [1.1, .85, .8], kLen: [1.05, .62, .62], kRad: [.52, .55, .5], prolonge: [true, true, true], tT: [.5, 1], tInt: .7, rT: .28, cartes: 7, cartes1: 3, tCarte: .46, k1: 1.7 },
@@ -836,7 +875,7 @@
     for (let i = 0; i <= nS; i++) pts.push(new T.Vector3(Math.sin(i * 1.7) * .012, lerp(-.1, H * .965, i / nS), Math.cos(i * 2.3) * .012));
     if (g.simp) g.simp.bois.push({ i0: g.n, cotes: 4, rangs: 3, niv: 0 });
     g.tr = 0; g.tube(pts, t => lerp(.105, .012, Math.pow(t, .8)) * (1 + .5 * Math.exp(-t * 14)), L ? 4 : 7, [.68, .68, .66], [1.0, 1.0, .97], { cel: 'ecSapin', uRep: 1, vK: .8, w: 0, tr: 0 });
-    g.tr = .8;
+    g.tr = .8; g.pk = 3;
     function branche(y, a, len, th, sombre) {
       const ca = Math.cos(a), sa = Math.sin(a), hw = len * (L ? .46 : .33), chute = lerp(.24, -.16, th), rangs = L ? 1 : 3, i0 = g.n, nc = 3, tn = tt(r, 1);
       for (let i = 0; i <= rangs; i++) {
@@ -876,7 +915,7 @@
     }
     for (let j = 0; j < 4; j++) { const a = j * 1.571 + .4; g.ruban(0, H * .93, 0, a, .9, .2, .13, .5, gris(.85), gris(1.1), { cel: 'sapin', segs: 1, haut: 1, w: .04 }); }
     if (!L) for (let j = 0; j < 5; j++) { const a = j * 1.257 + r(), d = .16 + r() * .14; g.croix(Math.cos(a) * d, H * (.8 + r() * .07), Math.sin(a) * d, .075, .17, 2, { cel: 'sapinCone', c0: gris(.8), c1: gris(1.1), rot: a, w: .01, tr: 0 }); }
-    g.c('blanc');
+    g.pk = null; g.c('blanc');
   }
 
   // ---------- niveaux très lointains des ligneux ----------
@@ -918,13 +957,13 @@
     return out;
   }
   // Ajoute les houppes à un constructeur. plie : repliées en leur centre (niveau lointain). vers[] reçoit le chemin de chaque sommet : voir FONTE.
-  function poserHouppes(g, L, cel, vers, plie) {
-    g.c(cel);
+  function poserHouppes(g, L, cel, vers, plie, essence) {
+    g.c(cel); const nue = 32 * (NUES[essence] || 0) + 128 * (MASQUES[essence] || 0); g.pk = essence === 'sapin' ? 3 : 1;
     L.forEach(h => {
-      const i0 = g.n; h.P.forEach((p, i) => { const q = plie ? h.c : p; g.v(q[0], q[1], q[2], h.N[i][0], h.N[i][1], h.N[i][2], h.col[i], h.uv[i][0], h.uv[i][1], h.w, h.tr); vers.push(h.face ? [h.face[i][0], h.face[i][1], 0, plie ? 2 : 3] : [p[0] - q[0], p[1] - q[1], p[2] - q[2], 0]); });
+      const i0 = g.n; g.pv = h.c; h.P.forEach((p, i) => { const q = plie ? h.c : p; g.bits = essence === 'sapin' ? 0 : nue + 8 * i; g.v(q[0], q[1], q[2], h.N[i][0], h.N[i][1], h.N[i][2], h.col[i], h.uv[i][0], h.uv[i][1], h.w, h.tr); vers.push(h.face ? [h.face[i][0], h.face[i][1], 0, plie ? 2 : 3] : [p[0] - q[0], p[1] - q[1], p[2] - q[2], 0]); });
       h.I.forEach(i => g.I.push(i0 + i));
     });
-    g.c('blanc');
+    g.pk = null; g.bits = 0; g.c('blanc');
   }
   const enTrop = L => Math.floor(L.length * .4); // houppes que la qualité basse ne dessine pas
   // bois du niveau réduit : un fût à trois faces pour un arbre, un ruban par tige pour un buisson
@@ -956,7 +995,7 @@
     const v0 = C('#2f6622'), v1 = C('#4a8630');
     for (let i = 0; i < (L ? 7 : 22); i++) {
       const a = i * 2.4 + r(), d = Math.sqrt((i + .5) / (L ? 7 : 22)) * .18, x = Math.cos(a) * d, z = Math.sin(a) * d, h = .045 + r() * .06, s = (L ? .062 : .046) * (.85 + r() * .3);
-      if (!L) g.trait([x * .5, 0, z * .5], [x, h, z], .005, v0, v1);
+      if (!L) { g.hp = false; g.trait([x * .5, 0, z * .5], [x, h, z], .005, v0, v1); g.hp = true; } // pétiole, et non hampe
       g.pousse(pose(x, h, z, (r() - .5) * .5, r() * 6.28, (r() - .5) * .5)); g.carte([0, 0, -s], [s, 0, 0], [0, 0, 2 * s], { cel: 'trefleFeuille', n: [0, 1, 0], c0: tt(r, .95) }); g.retire();
     }
     for (let i = 0; i < (L ? 1 : 3); i++) {
@@ -970,10 +1009,10 @@
     for (let i = 0; i < (L ? 4 : 9); i++) g.ruban(0, .004, 0, i * (L ? 1.57 : .7) + r() * .3, .22 + r() * .3, .17 + r() * .07, .06, .5, tt(r, .85), tt(r, 1.1), { cel: 'pissFeuille', segs: L ? 1 : 2, haut: .6 });
     [[.04, .24, .02, .3, 0], [-.05, .3, -.04, -.25, 2]].forEach(s => {
       if (L) g.trait([0, 0, 0], [s[0], s[1], s[2]], .009, ti, ti); else g.tige([0, 0, 0], [s[0], s[1], s[2]], .005, .0042, ti, ti, [s[0] * .2, s[1] * .6, s[2] * .2]);
-      g.pousse(pose(s[0], s[1], s[2], s[3], s[4], 0));
+      g.pousse(pose(s[0], s[1], s[2], s[3], s[4], 0)); g.debut(2);
       if (!L) g.disque(0, -.026, 0, .017, 5, 1.2, { c0: v0, c1: C('#5d8f38') });
       g.disque(0, 0, 0, .046, L ? 5 : 8, -.1, { cel: 'pissFleur', c0: [1, .93, .8], c1: [.98, .92, .8], tr: .5 });
-      g.retire();
+      g.fin(); g.retire();
     });
     if (L) g.trait([0, 0, 0], [.06, .3, -.07], .008, ti, ti); else g.tige([0, 0, 0], [.06, .3, -.07], .005, .004, ti, ti, [0, .2, -.01]);
     g.tete(.06, .3, -.07, .085, 'aigrette', gris(1.15), .4);
@@ -1028,10 +1067,10 @@
     [[.04, .38, .02, .32, .3], [-.06, .31, .04, -.3, 2.2], [.02, .43, -.06, .25, 4.1]].forEach(s => {
       if (L) g.trait([0, 0, 0], [s[0], s[1], s[2]], .008, v0, v1);
       else { g.tige([0, 0, 0], [s[0], s[1], s[2]], .0045, .0035, v0, v1, [s[0] * .1, s[1] * .55, s[2] * .1]); for (let k = 1; k < 3; k++) g.ruban(s[0] * k * .25, s[1] * k * .28, s[2] * k * .25, k * 2.4 + s[4], .7, .055, .018, .5, gris(.9), gris(1.05), { cel: 'margFeuille', segs: 1, haut: .6 }); }
-      g.pousse(pose(s[0], s[1], s[2], s[3], s[4], 0));
+      g.pousse(pose(s[0], s[1], s[2], s[3], s[4], 0)); g.debut(2);
       if (!L) g.disque(0, -.024, 0, .016, 5, 1.1, { c0: v0, c1: v1 });
       g.disque(0, 0, 0, .05, L ? 5 : 8, -.07, { cel: 'margFleur', c0: [1.12, 1.1, 1.02], c1: [1.12, 1.12, 1.1] });
-      g.retire();
+      g.fin(); g.retire();
     });
   });
   esp('coquelicot', 'herbe', 'h', .5, .17, .26, (g, L, r) => { // quatre pétales écarlates froissés à onglet noir, bouton penché
@@ -1039,13 +1078,13 @@
     for (let i = 0; i < (L ? 2 : 5); i++) g.ruban(0, 0, 0, i * (L ? 3 : 1.26) + r(), .55, .13, .06, .6, tt(r, .85), tt(r, 1.05), { cel: 'coqFeuille', segs: L ? 1 : 2, haut: .6 });
     [[.03, .47, .04, .3, .6, 1], [-.07, .38, -.03, -.5, 3.4, .85]].forEach(s => {
       if (L) g.trait([0, 0, 0], [s[0], s[1], s[2]], .008, v0, v1); else g.tige([0, 0, 0], [s[0], s[1], s[2]], .0045, .0034, v0, v1, [s[0] * -.4, s[1] * .55, s[2] * -.4]);
-      g.pousse(pose(s[0], s[1], s[2], s[3], s[4], 0, s[5]));
+      g.pousse(pose(s[0], s[1], s[2], s[3], s[4], 0, s[5])); g.debut(2);
       for (let p = 0; p < 4; p++) { const big = p % 2 === 0; g.ruban(0, 0, 0, p * 1.5708 + .2, big ? .45 : .72, big ? .1 : .085, big ? .14 : .115, big ? -.6 : -.4, [1.05, 1, 1], [1.2, 1.1, 1.05], { cel: 'coqPetale', segs: L ? 1 : 2, pli: L ? 0 : -.22, haut: .5, tr: 1.3 }); }
       if (!L) { g.disque(0, .006, 0, .03, 6, .25, { cel: 'coqCoeur', tr: 0 }); g.boule(0, .016, 0, .011, .016, .011, C('#5b6f2c'), C('#93a250'), 4, 2, { tr: 0 }); }
       else g.disque(0, .01, 0, .028, 4, .2, { cel: 'coqCoeur', tr: 0 });
-      g.retire();
+      g.fin(); g.retire();
     });
-    if (!L) { g.tige([0, 0, 0], [.11, .28, -.05], .004, .003, v0, v1, [.05, .37, -.03]); g.boule(.114, .268, -.052, .012, .021, .012, v0, v1, 4, 3); }
+    if (!L) { g.debut(2); g.tige([0, 0, 0], [.11, .28, -.05], .004, .003, v0, v1, [.05, .37, -.03]); g.boule(.114, .268, -.052, .012, .021, .012, v0, v1, 4, 3); g.fin(); }
   });
   // ---------- mare ----------
   esp('roseau', 'herbe', 'h', 1.6, .34, .34, (g, L, r) => { // hautes cannes, feuilles rubanées alternes, panicule plumeuse brun violacé
@@ -1064,13 +1103,13 @@
     for (let i = 0; i < nf; i++) { const k = (i - (nf - 1) / 2) / ((nf - 1) / 2); g.ruban(k * .045, 0, (r() - .5) * .03, (k < 0 ? 3.1416 : 0) + (r() - .5) * .3, 1.5708 - Math.abs(k) * .42 - r() * .06, .5 + r() * .22 - Math.abs(k) * .08, L ? .055 : .042, .12 + r() * .3, v0, v1, { segs: L ? 1 : 3, base: 1, forme: .2, haut: .35 }); }
     [[.02, .7, .03, 0], [-.05, .58, -.04, 2]].forEach(s => {
       if (L) g.trait([0, 0, 0], [s[0], s[1], s[2]], .012, v0, v1); else g.tige([0, 0, 0], [s[0], s[1], s[2]], .007, .0055, v0, v1);
-      g.pousse(pose(s[0], s[1], s[2], 0, s[3], 0));
+      g.pousse(pose(s[0], s[1], s[2], 0, s[3], 0)); g.debut(2);
       for (let p = 0; p < 3; p++) {
         const a = p * 2.094;
         g.ruban(0, 0, 0, a, .55, .14, .095, 1.7, [1, .98, .95], [1.05, 1.03, 1], { cel: 'irisSepale', segs: L ? 1 : 3, haut: .6, tr: 1.2 });
         if (!L) { g.ruban(0, .004, 0, a + 1.047, 1.3, .07, .026, .2, j1, j1, { segs: 1, forme: .6 }); g.ruban(0, .006, 0, a, .8, .06, .028, .5, j1, j0, { segs: 1, forme: .6 }); }
       }
-      g.retire();
+      g.fin(); g.retire();
     });
     if (!L) g.ruban(-.03, .42, -.02, 2.5, 1.3, .1, .02, .1, v0, v1, { segs: 1, base: 1 });
   });
@@ -1081,8 +1120,9 @@
       if (L) g.trait([s[0] * .3, -.08, s[2] * .3], [s[0], s[1], s[2]], .014, v0, v1); else g.tige([s[0] * .3, -.08, s[2] * .3], [s[0], s[1], s[2]], .008, .0065, v0, v1);
       const ax = new T.Vector3(s[0] * .1, 1, s[2] * .1).normalize(), P0 = new T.Vector3(s[0], s[1], s[2]), pts = [], ns = L ? 1 : 4;
       for (let k = 0; k <= ns; k++) pts.push(P0.clone().addScaledVector(ax, k / ns * .18));
+      g.att(P0.x, P0.y, P0.z, 3); g.fixe = true; g.pk = 3;
       g.tube(pts, t => L ? .02 : .023 * Math.pow(Math.sin(Math.PI * clamp(t * .9 + .05, 0, 1)), .28), L ? 3 : 6, b0, b1, { tr: 0 });
-      const e = pts[ns]; if (!L) g.tige([e.x, e.y, e.z], [e.x + ax.x * .12, e.y + .12, e.z + ax.z * .12], .006, .002, pa, pa);
+      const e = pts[ns]; if (!L) g.tige([e.x, e.y, e.z], [e.x + ax.x * .12, e.y + .12, e.z + ax.z * .12], .006, .002, pa, pa); g.fin();
     });
   });
   esp('nenuphar', 'flottante', 'h', .1, .46, .46, (g, L, r) => { // feuilles rondes échancrées posées sur l'eau, fleur blanche en coupe à cœur jaune
@@ -1094,12 +1134,12 @@
       else g.disque(0, 0, 0, p[2], 10, .035, { cel: 'nenuFeuille', c0: tt(r, 1.05), c1: tt(r, .95) });
       g.retire();
     });
-    g.pousse(pose(-.1, .012, .06, 0, .5, 0)); g.tr = .9;
+    g.pousse(pose(-.1, .012, .06, 0, .5, 0)); g.tr = .9; g.debut(2);
     const bl = [1.15, 1.15, 1.12], ve = C('#5a7a3a'), ros = C('#e6d8c6');
     if (!L) for (let p = 0; p < 4; p++) g.ruban(0, 0, 0, p * 1.5708 + .4, .14, .105, .05, -.3, ve, ros, { segs: 2, forme: .5, base: .5 });
     (L ? [[6, .5, .1, .05, -.3, 0]] : [[8, .28, .105, .046, -.35, 0], [7, .68, .092, .04, -.3, .35], [6, 1.05, .075, .034, -.15, .1]]).forEach((R, k) => { for (let p = 0; p < R[0]; p++) g.ruban(0, .004 + k * .004, 0, p / R[0] * 6.283 + R[5], R[1], R[2], R[3], R[4], gris(1), bl, { cel: 'nenuPetale', segs: L ? 1 : 2, haut: .4 }); });
     g.disque(0, .018, 0, .03, L ? 4 : 6, .5, { cel: 'nenuCoeur', c0: [1.1, 1.05, 1] });
-    g.retire();
+    g.fin(); g.retire();
   });
   // ---------- forêt ----------
   esp('lierre', 'herbe', 'h', .13, .2, .26, (g, L, r) => { // manchon de feuilles à cinq lobes, vert sombre luisant à nervures pâles ; se pose au sol ou contre un tronc
@@ -1158,10 +1198,10 @@
     [[.02, .34, .01, .2, .5, .052], [-.07, .24, .05, -.4, 2.6, .04]].forEach((s, q) => {
       if (L) g.trait([0, 0, 0], [s[0], s[1], s[2]], .009, v0, v1);
       else { g.tige([q ? s[0] * .3 : 0, q ? .1 : 0, q ? s[2] * .3 : 0], [s[0], s[1], s[2]], .005, .004, v0, v1, [s[0] * .2, s[1] * .6, s[2] * .2]); if (!q) for (let k = 0; k < 2; k++) g.ruban(s[0] * .4, s[1] * .42, s[2] * .4, k * 3.14 + 1, .5, .06, .028, .4, gris(.9), gris(1.05), { cel: 'arnicaFeuille', segs: 1, haut: .6 }); }
-      g.pousse(pose(s[0], s[1], s[2], s[3], s[4], 0));
+      g.pousse(pose(s[0], s[1], s[2], s[3], s[4], 0)); g.debut(2);
       if (!L) g.disque(0, -.028, 0, .02, 5, 1.1, { c0: v0, c1: v1 });
       g.disque(0, 0, 0, s[5], L ? 5 : 9, -.12, { cel: 'arnicaFleur', c0: [1.15, 1.1, 1], c1: [1.1, 1.08, 1], tr: 1.2 });
-      g.retire();
+      g.fin(); g.retire();
     });
   });
   // ---------- tourbière ----------
@@ -1183,8 +1223,8 @@
   esp('canneberge', 'herbe', 'h', .07, .18, .24, (g, L, r) => { // tiges filiformes rampantes, petites feuilles luisantes, baies rouges posées sur la mousse
     g.ws = .05;
     for (let i = 0; i < (L ? 4 : 8); i++) { const a = i * (L ? 1.57 : .785) + r() * .5; g.ruban(Math.cos(a) * .01, .012, Math.sin(a) * .01, a, .25, .15 + r() * .04, L ? .04 : .03, .5, tt(r, .9), tt(r, 1.1), { cel: 'canTige', segs: L ? 1 : 3, haut: 1.2 }); }
-    const r0 = C('#8f1220'), r1 = C('#d8303a');
-    for (let i = 0; i < (L ? 2 : 4); i++) { const a = i * 1.7 + r(), d = .05 + r() * .09; g.boule(Math.cos(a) * d, .015, Math.sin(a) * d, .014, .013, .014, r0, r1, L ? 3 : 5, L ? 2 : 3, { tr: .2 }); }
+    const r0 = C('#8f1220'), r1 = C('#d8303a'); g.pk = 3;
+    for (let i = 0; i < (L ? 2 : 4); i++) { const a = i * 1.7 + r(), d = .05 + r() * .09; g.boule(Math.cos(a) * d, .015, Math.sin(a) * d, .014, .013, .014, r0, r1, L ? 3 : 5, L ? 2 : 3, { tr: .2 }); } g.pk = null;
     if (!L) for (let i = 0; i < 2; i++) { const a = 2 + i * 2.6; g.croix(Math.cos(a) * .08, .01, Math.sin(a) * .08, .035, .045, 2, { cel: 'canFleur', rot: a, c0: gris(1.1) }); }
   });
   esp('drosera', 'herbe', 'h', .16, .12, .22, (g, L, r) => { // rosette de feuilles rondes à long pétiole, frangées de tentacules rouges, hampe en crosse
@@ -1200,7 +1240,7 @@
     for (let i = 0; i < (L ? 4 : 9); i++) g.ruban((r() - .5) * .16, -.05, (r() - .5) * .16, r() * 6.28, 1.45 - r() * .3, .6 + r() * .25, L ? .036 : .022, .35 + r() * .5, v0, v1, { segs: L ? 1 : 3, base: 1, forme: .15, haut: .5 });
     [[.03, .72, .03], [-.09, .62, -.04], [.1, .8, -.07], [-.02, .66, .1]].slice(0, L ? 2 : 4).forEach((s, q) => {
       if (L) g.trait([s[0] * .3, -.05, s[2] * .3], [s[0], s[1], s[2]], .011, v0, v1); else g.tige([s[0] * .3, -.05, s[2] * .3], [s[0], s[1], s[2]], .006, .004, v0, v1);
-      for (let k = 0; k < (L ? 1 : 4); k++) { const a = k * 1.7 + q, d = L ? 0 : .026; g.boule(s[0] + Math.cos(a) * d, s[1] - .01 + k * .008, s[2] + Math.sin(a) * d, L ? .032 : .014, L ? .04 : .03, L ? .032 : .014, b0, b1, L ? 4 : 5, L ? 2 : 3, { tr: .2 }); }
+      g.pk = 3; for (let k = 0; k < (L ? 1 : 4); k++) { const a = k * 1.7 + q, d = L ? 0 : .026; g.boule(s[0] + Math.cos(a) * d, s[1] - .01 + k * .008, s[2] + Math.sin(a) * d, L ? .032 : .014, L ? .04 : .03, L ? .032 : .014, b0, b1, L ? 4 : 5, L ? 2 : 3, { tr: .2 }); } g.pk = null;
       if (!L) for (let k = 0; k < 2; k++) g.ruban(s[0], s[1] - .01, s[2], q * 2 + k * 3 + .4, .9, .2, .01, 1.1, v0, v1, { segs: 2, base: 1, forme: .2, haut: .8 });
     });
   });
@@ -1304,6 +1344,52 @@
     '  vFloreUs *= .72 + .56 * fh;',
     '}',
     '#endif'].join('\n').replace('US_TROUEE', US_TROUEE);
+  // ---------- saisons, au sommet : hauteur, port couché, teinte ; pièces repliées ou montrées une à une ----------
+  // Tout vient de aPart (la pièce) et de aSaiA, aSaiB (l'état de l'espèce aujourd'hui, saisons.js). Rien ne dépend d'un « #define » : aucune recompilation.
+  const SAI_TETE = 'attribute vec4 aPart; attribute vec4 aSaiA; attribute vec4 aSaiB; varying vec3 vSai;\nfloat saiH( vec3 p ){ return fract( sin( dot( p, vec3( 71.3, 19.7, 43.1 ) ) ) * 9631.7 ); }\n';
+  const SAI_PIED = ['  float sk = mod( aPart.w, 8. ), sih = .5, scou = floor( aSaiB.w * .5 ), sgi = aSaiB.w - 2. * scou; vec3 ste = vec3( 1. ); scou /= 15.;', '#ifdef USE_INSTANCING', '  sih = fract( sin( dot( instanceMatrix[ 3 ].xz, vec2( 12.9898, 78.233 ) ) ) * 4375.85 );', '#endif'].join('\n');
+  const SAI_HERBE = ombre => ['{', SAI_PIED,
+    '  float sha = aSaiB.x, ssu = step( 7.5, aPart.w ), smo = mix( .25, 1., max( aSaiB.y, aSaiB.z ) );',
+    '  ste = aSaiA.rgb; sih = sih - .5;',
+    ombre ? '' : '  ste = mix( ste, vec3( 1. ), .8 * aSaiA.w );', // déjà jaunie par l'usure : la saison ne la brûle pas une seconde fois
+    '#ifdef AGRAIRE', ombre ? '' : '  sha = mix( sha, 1., vCult * .8 ); ste = mix( ste, vec3( 1. ), vCult * .85 ); scou *= 1. - vCult; sgi *= 1. - vCult * .6;', '#endif',
+    '  if ( sk > 1.5 && sk < 3.5 ) {', // fleurs et fruits : chacun à son heure, repliés sur leur attache hors saison
+    '    float sv = sk < 2.5 ? aSaiB.y : aSaiB.z, sh = fract( saiH( aPart.xyz ) + sih );',
+    '    transformed = aPart.xyz + ( transformed - aPart.xyz ) * smoothstep( sh * .75, sh * .75 + .25, sv ); ste = vec3( 1. );',
+    '  } else if ( sk > 4.5 ) { float sh = saiH( aPart.xyz ); transformed.xz = aPart.xz + ( transformed.xz - aPart.xz ) * sha * mix( 1., smoothstep( sh * .5, sh * .5 + .3, sha ), .8 ); }',
+    '  if ( ssu > .5 ) transformed.y += aPart.y * ( smo - 1. );',
+    '  else if ( sk > 3.5 && sk < 4.5 ) transformed.y *= smo;',
+    '  if ( sk < 4.5 ) {', // couchée par l'hiver : chaque pied de son côté
+    '    float sa = sih * 40., sy = max( transformed.y, 0. ) * sha; scou *= .75 + sih * .5;',
+    '    transformed.y *= sha * ( 1. - .55 * scou ) * ( 1. + sih * .16 ); transformed.xz += vec2( cos( sa ), sin( sa ) ) * sy * scou * .85;',
+    '  }',
+    ombre ? '' : '  vColor.rgb *= ste * ( 1. + sih * .16 * ( ste.r - 1. ) ); vSai = vec3( sgi * smoothstep( .1, .85, color.g ) * ( .7 + .6 * saiH( aPart.xyz + 3. ) ), 0., 0. );',
+    '}'].join('\n');
+  const RAM = RAMILLES.map(c => 'vec4( ' + [c.u0, c.v0, c.du, c.dv].map(x => x.toFixed(6)).join(', ') + ' )');
+  const SAI_LIGNEUX = ombre => ['{', SAI_PIED,
+    '  float sw = floor( aPart.w / 8. ), sma = floor( sw / 16. ), sce = floor( mod( sw, 16. ) / 4. ), sco = mod( sw, 4. ), sh = saiH( normal ), sty = 0., sfl = aSaiB.y, sfr = aSaiB.z;',
+    '  if ( sk > .5 && sk < 1.5 ) {',
+    // chute et débourrement, carte par carte : la feuille rapetisse, puis le rameau nu prend sa place
+    '    float sd = aSaiA.w * 1.14 - .07 - ( sh * .72 + sih * .28 ); sty = sma;',
+    '    if ( sd > 0. ) { vec4 sr = sce < .5 ? ' + RAM[0] + ' : sce < 1.5 ? ' + RAM[1] + ' : ' + RAM[2] + '; vUv = sr.xy + sr.zw * vec2( mod( sco, 2. ), floor( sco * .5 ) ); sty = sce > 1.5 ? 3. : 0.; ste = vec3( 1.22, 1.16, 1.16 );', '#ifdef USURE', '    vFloreUs *= .4;', '#endif', '    if ( fract( sh * 7.31 ) < .45 ) transformed = aPart.xyz; }', // une ramure nue est claire : près d'une carte sur deux se replie, autant de pixels en moins à peindre
+ // un arbre usé garde l'hiver une ramure, plus maigre et plus grise
+    '    else { float ss = mix( .5, 1., smoothstep( 0., .16, - sd ) ); transformed = aPart.xyz + ( transformed - aPart.xyz ) * ss; float sv = ( sih - .5 ) * 1.3 + ( sh - .5 ) * .5; ste = aSaiA.rgb; ste *= vec3( 1. ) + clamp( ste.r - 1.3, 0., 1. ) * vec3( .22, -.42, 0. ) * sv; }',
+    '    sfl = smoothstep( sh * .6, sh * .6 + .35, sfl ); sfr = smoothstep( sh * .6, sh * .6 + .35, sfr ) * ( sma > .5 && sma < 1.5 ? step( sh, .5 ) : 1. );',
+    '  } else if ( sk > 1.5 && sk < 2.5 ) { transformed = aPart.xyz + ( transformed - aPart.xyz ) * max( sfl, sfr * .75 ); if ( sfr > sfl ) ste = vec3( .13, .04, .11 ); }',
+    '  else if ( sk > 2.5 ) ste = aSaiA.rgb;',
+    ombre ? '' : '  vColor.rgb *= ste; vSai = vec3( sgi * smoothstep( -.25, .75, normal.y ) * ( .75 + .5 * sh ), sfl - sfr, sty );',
+    '}'].join('\n');
+  // ---------- saisons, au pixel ----------
+  // Ligneux : les fleurs blanches (aubépine, prunellier) et les fruits bleus (prunelles, myrtilles) sont peints dans l'image des rameaux. Hors saison,
+  // on les remplace par du feuillage ; les cenelles rouges prennent la place des fleurs d'aubépine. Puis le givre, sur le dessus de chaque feuille.
+  const SAI_VAR = 'varying vec3 vSai;\n';
+  const SAI_MASQUE = ['#include <map_fragment>', 'if ( vSai.z > .5 ) { vec3 st = texelColor.rgb; float sm, sq = st.b / max( st.g, .001 );',
+    '  vec3 sf = vec3( .07, .19, .026 ) * ( .7 + st.g * .6 );',
+    '  if ( vSai.z < 1.5 ) { sm = smoothstep( .42, .7, sq ); st = mix( st, mix( sf, vec3( .42, .012, .01 ), clamp( - vSai.y, 0., 1. ) * step( .5, sq ) ), sm * ( 1. - clamp( vSai.y, 0., 1. ) ) ); }',
+    '  else if ( vSai.z < 2.5 ) { sm = smoothstep( .85, 1.15, sq ); st = mix( st, sf * .8, sm * ( 1. - clamp( - vSai.y, 0., 1. ) ) ); }',
+    '  else { sm = smoothstep( .2, .5, st.g ); diffuseColor.a *= 1. - sm * ( 1. - clamp( vSai.y, 0., 1. ) ); }',
+    '  diffuseColor.rgb = diffuse * st; }'].join('\n');
+  const SAI_GIVRE = '#include <color_fragment>\nif ( vSai.x > .01 ) { float sl = dot( diffuseColor.rgb, vec3( .3, .59, .11 ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .60, .655, .74 ), min( .9, vSai.x * ( .35 + .65 * smoothstep( .015, .14, sl ) ) ) ); }';
   // Fonte du modèle lointain vers le très lointain : entre uFonte.x et uFonte.y, les houppes s'ouvrent, puis les rameaux se referment
   // (aVers, sans effet sur les autres modèles, qui n'ont pas cet attribut : xyz y vaut 0). Quand scene3.js change de modèle, l'image est donc déjà celle du suivant : rien ne saute.
   const U_FONTE = { value: new T.Vector2(1e6, 2e6) };
@@ -1372,11 +1458,13 @@
   function greffeVent(sh, u, ombre, fonte) {
     sh.uniforms.uTemps = u.uTemps; sh.uniforms.uVent = u.uVent; sh.uniforms.uFloreUs = U_US;
     let vs = sh.vertexShader.replace('#include <project_vertex>', ombre ? GLSL_PROJ_OMBRE : GLSL_PROJ);
-    if (fonte) { sh.uniforms.uFonte = U_FONTE; vs = 'attribute vec4 aVers; uniform vec2 uFonte;\n' + vs.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + FONTE(ombre, /vNormal\s*=/.test(vs))); if (!ombre) vs = vs.replace('#include <worldpos_vertex>', 'if ( floreOmbre.x < 1e5 ) transformed = floreOmbre;\n#include <worldpos_vertex>'); }
+    vs = vs.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (fonte ? '/*fonte*/\n' + SAI_LIGNEUX(ombre) : SAI_HERBE(ombre)));
+    if (fonte) { sh.uniforms.uFonte = U_FONTE; vs = 'attribute vec4 aVers; uniform vec2 uFonte;\n' + vs.replace('/*fonte*/', FONTE(ombre, /vNormal\s*=/.test(vs))); if (!ombre) vs = vs.replace('#include <worldpos_vertex>', 'if ( floreOmbre.x < 1e5 ) transformed = floreOmbre;\n#include <worldpos_vertex>'); }
     // three.js déclare instanceColor dès que le maillage en porte une : le matériau de profondeur la lit donc aussi (ombres clairsemées comme l'image)
     if (ombre) vs = vs.replace('#include <begin_vertex>', '#ifdef USURE\n' + GLSL_US_LIRE + '\n#endif\n#include <begin_vertex>');
     else if (usLisible()) vs = vs.replace('#include <color_vertex>', '#ifdef USURE\n' + GLSL_US_LIRE + '\n' + T.ShaderChunk.color_vertex.replace(CHUNK_TEINTE, 'vColor.xyz *= floreTeinte;') + '\n#else\n#include <color_vertex>\n#endif');
-    sh.vertexShader = GLSL_VENT + '\n' + vs;
+    sh.vertexShader = SAI_TETE + GLSL_VENT + '\n' + vs;
+    if (!ombre) { sh.fragmentShader = SAI_VAR + sh.fragmentShader.replace('#include <color_fragment>', SAI_GIVRE); if (fonte) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', SAI_MASQUE); }
   }
   function creerMateriau(a, q) {
     const tex = TOILES[a], trans = a === 'h' ? .55 : .75; let m;
@@ -1451,7 +1539,7 @@
     const e = id === '_herbe' ? { atlas: 'h', gen: touffe, graine: 4242 } : ESP[id];
     if (!e) throw new Error('Espèce inconnue : ' + id);
     if (!T) T = window.THREE;
-    const g = new GB(e.atlas, lod ? 1 : 0), reduit = lod && reductible(id), nom = geo => { geo.name = 'flore-' + id + '-' + lod; return geo; };
+    const g = new GB(e.atlas, lod ? 1 : 0), reduit = lod && reductible(id), nom = geo => { geo.name = 'flore-' + id + '-' + lod; return id === '_herbe' ? geo : SAI.attribuer(geo, id); }; g.hp = !!HAMPES[id];
     if (lod === 3 && !reduit) { // ombre d'une herbacée haute : cinq brins, à la hauteur et à l'emprise de l'espèce
       const h = e.hauteur, r = RNG(e.graine); for (let i = 0; i < 5; i++) { const a = i * 1.257 + r(); g.ruban(Math.cos(a) * .06, 0, Math.sin(a) * .06, a, 1.25 + r() * .25, h * (.8 + .25 * r()), .06, .25 + r() * .4, BLANC, BLANC, { segs: 1, base: 1, forme: .3 }); }
       return nom(g.geo());
@@ -1468,15 +1556,15 @@
       const vers0 = (i, q) => { for (let a = 0; a < 3; a++) vers[i][a] = q[a] - g.P[i * 3 + a]; };
       S.cartes.forEach(c => { const q = centre(c.v); c.v.concat(c.mil || []).forEach(i => vers0(i, q)); });
       S.bois.forEach(b => { if (b.niv > 0) for (let i = 0; i < b.rangs * (b.cotes + 1); i++) vers0(b.i0 + i, [g.P[b.i0 * 3], g.P[b.i0 * 3 + 1], g.P[b.i0 * 3 + 2]]); });
-      const i0 = g.I.length; poserHouppes(g, L, cel, vers, true); const plies = g.I.splice(i0);
+      const i0 = g.I.length; poserHouppes(g, L, cel, vers, true, id); const plies = g.I.splice(i0);
       const geo = g.geo(), idx = Array.from(geo.index.array).concat(plies); geo.setIndex(idx); if (id !== 'sapin') geo.userData.bas = idx.length - 6 * enTrop(L); // geo() retire les triangles sans surface : les houppes repliées sont remises après
       geo.setAttribute('aVers', new T.Float32BufferAttribute([].concat.apply([], vers), 4)); return nom(geo);
     }
     // niveaux 2 et 3 : bois réduit, corymbes en carré, houppes ; seuls les sommets utiles sont gardés
     const I = boisReduit(g, lod), q = new GB(e.atlas, 1), n = {}; if (lod === 2) S.fleurs.forEach(f => { I.push(f.i0 + 1, f.i0 + 3, f.i0 + 2, f.i0 + 1, f.i0 + 4, f.i0 + 3); });
-    I.forEach(i => { if (n[i] === undefined) { n[i] = q.n++; for (let a = 0; a < 3; a++) { q.P.push(g.P[i * 3 + a]); q.N.push(g.N[i * 3 + a]); q.C.push(g.C[i * 3 + a]); } q.U.push(g.U[i * 2], g.U[i * 2 + 1]); q.F.push(g.F[i * 2], g.F[i * 2 + 1]); } q.I.push(n[i]); });
+    I.forEach(i => { if (n[i] === undefined) { n[i] = q.n++; for (let a = 0; a < 3; a++) { q.P.push(g.P[i * 3 + a]); q.N.push(g.N[i * 3 + a]); q.C.push(g.C[i * 3 + a]); } q.U.push(g.U[i * 2], g.U[i * 2 + 1]); q.F.push(g.F[i * 2], g.F[i * 2 + 1]); for (let a = 0; a < 4; a++) q.S.push(g.S[i * 4 + a]); } q.I.push(n[i]); });
     const vers = []; for (let i = 0; i < q.n; i++) vers.push([0, 0, 0, 1]);
-    const i0 = q.I.length; poserHouppes(q, L, cel, vers); const cartes = q.I.splice(i0), geo = q.geo(); geo.setIndex(Array.from(geo.index.array).concat(cartes));
+    const i0 = q.I.length; poserHouppes(q, L, cel, vers, false, id); const cartes = q.I.splice(i0), geo = q.geo(); geo.setIndex(Array.from(geo.index.array).concat(cartes));
     if (id !== 'sapin') geo.userData.bas = geo.index.count - 6 * enTrop(L); // fin de l'index utile en qualité basse
     geo.setAttribute('aVers', new T.Float32BufferAttribute([].concat.apply([], vers), 4)); return nom(geo);
   }
@@ -1498,7 +1586,12 @@
     geometrie(id, lod) { lod = lod ? (reductible(id) ? Math.min(3, lod) : lod > 2 ? 3 : 1) : 0; const k = id + ':' + lod; return GEO[k] || (GEO[k] = construire(id, lod)); },
     materiau(id) { if (!ESP[id]) throw new Error('Espèce inconnue : ' + id); return MAT[ESP[id].atlas]; },
     materiauOmbre(id) { return OMBRE[id === '_herbe' ? 'h' : ESP[id].atlas]; },
-    herbe(lod) { return { geometrie: this.geometrie('_herbe', lod), materiau: MAT.h }; },
+    // touffe de fond d'un milieu (« pays » : autour de la parcelle) : mêmes sommets pour tous, chacun branché sur la ligne de saison de son milieu
+    herbe(lod, milieu) {
+      const b = SAI.MILIEUX[milieu] ? milieu : 'pays', k = '_herbe:' + (lod ? 1 : 0) + ':' + b;
+      if (!GEO[k]) { const o = this.geometrie('_herbe', lod), g = GEO[k] = new T.BufferGeometry(); for (const n in o.attributes) g.setAttribute(n, o.attributes[n]); g.setIndex(o.index); g.boundingSphere = o.boundingSphere; g.boundingBox = o.boundingBox; SAI.attribuer(g, 'herbe:' + b); }
+      return { geometrie: GEO[k], materiau: MAT.h };
+    },
     solTeinte(biome) { const c = C(TEINTES[biome] || TEINTES.prairie); return new T.Color(c[0], c[1], c[2]); },
     triangles(id, lod) { return this.geometrie(id, lod).index.count / 3; },
     fonte: U_FONTE, // distances (début, fin) de la fonte entre les niveaux 1 et 2, réglées par scene3.js

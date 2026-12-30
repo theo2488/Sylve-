@@ -80,6 +80,7 @@
     if (HB) return HB;
     const lire = F => { const a = F.herbe(0), b = F.herbe(1); if (!a || !b || !a.geometrie || !b.geometrie) throw new Error('herbe'); const tri = x => (x.index ? x.index.count : x.attributes.position.count) / 3; return { g: [a.geometrie, b.geometrie], mat: [a.materiau, b.materiau], tris: [tri(a.geometrie), tri(b.geometrie)], F }; };
     try { HB = lire(Flore); } catch (e) { avert("l'herbe de fond", e); HB = lire(secFlore()); }
+    HB.de = b => [0, 1].map(l => HB.F.herbe(l, b).geometrie); // la touffe d'un milieu : mêmes sommets, sa propre ligne de saison (saisons.js)
     return HB;
   }
   function teinteSol(b) { try { const c = HB.F.solTeinte(b); if (c && c.isColor) return c; } catch (e) { /* remplaçant ci-dessous */ } return secFlore().solTeinte(b); }
@@ -125,7 +126,7 @@
     if (r.terrain.usure(b, U.sol)) demande();
     const vq = Math.round(U.veg * 24) / 24, sq = Math.round(U.sol * 24) / 24;
     if (vq !== U.vq || sq !== U.sq) {
-      const plantes = vq !== U.vq; U.vq = vq; U.sq = sq; if (r.herbes[b]) r.herbes[b].sale = true;
+      const plantes = vq !== U.vq; if (plantes && G.saisons) G.saisons.usure(D.plantes.filter(q => q.biome === b).map(q => q.id).concat('herbe:' + b), vq); U.vq = vq; U.sq = sq; if (r.herbes[b]) r.herbes[b].sale = true;
       if (plantes) varianteFlore(r);
       if (plantes) for (let i = 0; i < r.liste.length; i++) { const s = r.liste[i]; if (s.kind === 'plante' && s.bio === b) s.sale = true; }
     }
@@ -498,7 +499,7 @@
       // terres abîmées : une part des touffes, jaunie, y pousse déjà ; elle verdit et suit le sol pendant la restauration
       const av = isle && b !== 'friche' && r.terrain.avant, hv = av && av.herbe[b], garde = new Uint8Array(m), dy = new Float32Array(m), dm = new Float32Array(m), rg = new Float32Array(m);
       if (isle) for (let i = 0; i < m; i++) { const o = i * 11, x = A[o], z = A[o + 2]; dm[i] = g.mtDelta(x, z); if (hv) { garde[i] = A[o + 6] < 0 ? 2 : (i * .754877) % 1 < hv[0] ? 1 : 0; if (!garde[i] && g.sdBox(x, z) > -4) { const m = av.matiere(x, z, b); if (m && m.w < .5) garde[i] = 1; } /* au bord, l'herbe du pays déborde sur la terre abîmée */ dy[i] = av.dh(x, z, b); rg[i] = av.rang(x, z, b); } }
-      const mk = (l, cap) => { const im = new T.InstancedMesh(hb.g[l], hb.mat[l], Math.max(1, cap)); im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(Math.max(1, cap) * 3), 3); im.instanceMatrix.setUsage(T.DynamicDrawUsage); im.count = 0; im.visible = false; im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; r.grp.add(im); return im; };
+      const gb = hb.de(b), mk = (l, cap) => { const im = new T.InstancedMesh(gb[l], hb.mat[l], Math.max(1, cap)); im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(Math.max(1, cap) * 3), 3); im.instanceMatrix.setUsage(T.DynamicDrawUsage); im.count = 0; im.visible = false; im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; r.grp.add(im); return im; };
       const moy = [0, 0, 0]; for (let i = 0; i < m * 3; i++) moy[i % 3] += col[i] / Math.max(1, m); // teinte moyenne du milieu : l'herbe usée s'y ramène
       r.herbes[b] = { moy, pl: null, garde, dy, dm, rg, sec: hv ? hv[1] : 0, n: m, carres, M0, col, im: [mk(0, m), mk(1, m)], sale: true, montre: [false, false] };
     }
@@ -1284,6 +1285,7 @@
     { // saison (fondu de quelques secondes) et vague de lumière
       const S = u.uSaison.value, k = RM ? 1 : Math.min(1, dt * .5); let e = 0;
       ['x', 'y', 'z', 'w'].forEach((c, i) => { const v = (i === saisonC ? 1 : 0) - S[c]; e = Math.max(e, Math.abs(v)); S[c] += v * k; }); if (e > .004) actif = true;
+      { const q = G.saisons.maj(dt); if (q) { ciel.appliquer(); ombresSales = true; demande(3); if (q > 1) actif = true; } } // matières et lumière de la saison (saisons.js)
       const O = u.uOnde.value; if (O.w > 0) { O.z += dt / 2.2; if (O.z >= 1 || RM) O.w = 0; actif = true; }
     }
     if (r.ambiance && quality > 0) { try { r.ambiance.maj(t, RM ? 0 : dt); } catch (e) { /* rien */ } }
@@ -1469,7 +1471,8 @@
     // un changement de niveau se bâtit ou se défait à vue. saison et nuit absentes : celles du ciel. Contrat complet dans docs/moteur.md.
     hameau(etat) { return definirHameau(etat); },
     // ---- signes du jeu ----
-    saison(i, net) { saisonC = i; if (HAM && HAM.saison == null && worlds.ile.ham) worlds.ile.ham.definir(hameauDe(), !!net); if (net) u.uSaison.value.set(+(i === 0), +(i === 1), +(i === 2), +(i === 3)); demande(6); },
+    // saison(i, net, part) : i = 0 à 3 (printemps à hiver) ; part, facultatif = avancement dans la saison, de 0 à 1 (absent : son cœur)
+    saison(i, net, part) { G.saisons.definir(i, part, !!net); if (i === saisonC && !net) return; saisonC = i; if (HAM && HAM.saison == null && worlds.ile.ham) worlds.ile.ham.definir(hameauDe(), !!net); if (net) u.uSaison.value.set(+(i === 0), +(i === 1), +(i === 2), +(i === 3)); demande(6); },
     pluie(sec) { for (const k in worlds) if (worlds[k].signes) worlds[k].signes.pleuvoir(sec); demande(6); },
     vague(id, force) {
       const s = R.species[id]; if (!s || !s.inst.length) return; let x = 0, z = 0; s.inst.forEach(i => { x += i.x; z += i.z; });

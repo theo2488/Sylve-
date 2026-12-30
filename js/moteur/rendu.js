@@ -43,37 +43,17 @@
         flou: sm({ tC: { value: null }, uDir: { value: new T.Vector2() } }, `varying vec2 vUv; uniform sampler2D tC; uniform vec2 uDir;
           void main(){ vec3 c = texture2D( tC, vUv ).rgb * .227; c += ( texture2D( tC, vUv + uDir * 1.38 ).rgb + texture2D( tC, vUv - uDir * 1.38 ).rgb ) * .316; c += ( texture2D( tC, vUv + uDir * 3.23 ).rgb + texture2D( tC, vUv - uDir * 3.23 ).rgb ) * .07; gl_FragColor = vec4( c, 1. ); }`),
         // composition : halo, voile solaire, ACES, puis étalonnage de la direction C en version claire
-        comp: sm({ tC: { value: null }, tL: { value: null }, tD: { value: null }, uProf: { value: 1 }, tN: { value: G.tex.nuages() }, uInv: { value: new T.Matrix4() }, uCam: { value: new T.Vector3() }, uSol: u.uSoleilDir, uTps: u.uTemps, uSaison: u.uSaison, uOnde: u.uOnde, uOndeC: u.uOndeC, uPluie: u.uPluie, uSolEcr: { value: new T.Vector2(.5, .5) }, uSolVis: { value: 0 }, uAspect: { value: 1 }, uExpo: { value: EXPO }, uNuit: u.uNuit },
-          'varying vec2 vUv; uniform sampler2D tC; uniform sampler2D tL; uniform vec2 uSolEcr; uniform float uSolVis; uniform float uAspect; uniform float uExpo; uniform float uNuit; uniform sampler2D tD; uniform float uProf; uniform sampler2D tN; uniform mat4 uInv; uniform vec3 uCam; uniform vec3 uSol; uniform float uTps; uniform vec4 uSaison; uniform vec4 uOnde; uniform vec3 uOndeC; uniform float uPluie;' + ACES + `
+        comp: sm({ tC: { value: null }, tL: { value: null }, tD: { value: null }, uProf: { value: 1 }, tN: { value: G.tex.nuages() }, uInv: { value: new T.Matrix4() }, uCam: { value: new T.Vector3() }, uSol: u.uSoleilDir, uTps: u.uTemps, uOnde: u.uOnde, uOndeC: u.uOndeC, uPluie: u.uPluie, uSolEcr: { value: new T.Vector2(.5, .5) }, uSolVis: { value: 0 }, uAspect: { value: 1 }, uExpo: { value: EXPO }, uNuit: u.uNuit },
+          'varying vec2 vUv; uniform sampler2D tC; uniform sampler2D tL; uniform vec2 uSolEcr; uniform float uSolVis; uniform float uAspect; uniform float uExpo; uniform float uNuit; uniform sampler2D tD; uniform float uProf; uniform sampler2D tN; uniform mat4 uInv; uniform vec3 uCam; uniform vec3 uSol; uniform float uTps; uniform vec4 uOnde; uniform vec3 uOndeC; uniform float uPluie;' + ACES + `
           void main(){
             vec4 img = texture2D( tC, vUv ); vec3 col = img.rgb;
             // jeux de lumière posés sur l'image, sans aucun triangle : ombres de nuages qui glissent, trouées dorées
             float zd = texture2D( tD, vUv ).r;
             if( zd < .9999 && uProf > .5 ){
               vec4 w = uInv * vec4( vec3( vUv, zd ) * 2. - 1., 1.); vec3 p = w.xyz / w.w;
-              vec3 nx = dFdx( p ), nz = dFdy( p );
               if( distance( p, uCam ) < 200. ){
-                // saisons : les verts tournent à l'ocre en automne, la neige se pose sur ce qui regarde le ciel en hiver
+                // les saisons ne sont plus ici : elles sont dans les matières (saisons.js), pour toutes les qualités
                 float lum = dot( col, vec3( .3, .59, .11 ) ), haut = smoothstep( -.55, -.25, p.y );
-                float vert = smoothstep( .04, .4, ( col.g - max( col.r * .92, col.b ) ) / max( col.g, .001 ) ) * haut;
-                float caduc = vert * ( 1. - smoothstep( .75, 1.15, col.b / max( col.r, .001 ) ) ); // les conifères, plus bleus, restent verts
-                float ns = texture2D( tN, p.xz * .11 + p.y * .07 ).r;
-                #ifdef AGRAIRE
-                  float cult = clamp( img.a - 1., 0., 1. ); caduc *= 1. - cult * .85;
-                #endif
-                col = mix( col, col * vec3( 1.02, 1.10, .92 ) + vec3( .012, .0, .008 ), uSaison.x * vert * .8 );
-                col = mix( col, mix( vec3( 1.75, .92, .22 ), vec3( 1.6, .52, .16 ), smoothstep( .35, .7, ns ) ) * lum * 1.15, uSaison.z * caduc * ( .55 + .4 * ns ) );
-                col = mix( col, col * vec3( 1.2, 1.05, .76 ), uSaison.y * haut );
-                if( uSaison.w > .01 ){
-                  vec3 N = cross( nx, nz ); N /= max( length( N ), 1e-6 ); if( dot( N, uCam - p ) < 0. ) N = -N;
-                  float ng = smoothstep( .30, .62, N.y + ( ns - .5 ) * .55 ) * haut * ( .62 + .38 * smoothstep( .25, .6, ns ) );
-                  ng = max( ng, vert * ( .30 + .45 * ns ) );
-                  #ifdef AGRAIRE
-                    ng *= 1. - cult * .72; // terre travaillée : la neige y tient mal, le motif reste lisible
-                  #endif
-                  col = mix( col, mix( vec3( lum ), col, .55 ), uSaison.w * haut * .6 );
-                  col = mix( col, vec3( .80, .87, 1.0 ) * ( .42 + min( lum, .8 ) * 1.5 ) * mix( 1., .32, uNuit ), ng * uSaison.w * .82 );
-                }
                 // vague de lumière : un anneau qui court sur l'île quand une espèce passe un palier
                 if( uOnde.w > .01 ){ float dz = distance( p.xz, uOnde.xy ) - uOnde.z * 17.; float an = exp( -dz * dz * .9 ) + .25 * exp( -max( -dz, 0. ) * .55 ) * step( dz, 0. ); col += uOndeC * an * ( 1. - uOnde.z ) * uOnde.w * haut * ( .10 + lum ); }
                 col = mix( col, col * vec3( .52, .64, .84 ), uPluie );
@@ -173,7 +153,7 @@
       a = inf.render.calls; t = inf.render.triangles;
       if (o.reflet) { o.reflet(renderer); mes('reflet', a, t); } else R.mesures.reflet.appels = R.mesures.reflet.triangles = 0;
       R.mesures.tout = { appels: inf.render.calls, triangles: inf.render.triangles };
-      { // la composition lit la profondeur (ombres de nuages, saisons)
+      { // la composition lit la profondeur (ombres de nuages, vague de lumière)
         const c = post.comp.uniforms; c.tD.value = rtA.depthTexture; c.uProf.value = profOK ? 1 : 0; c.uCam.value.copy(camera.position); c.uInv.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert();
       }
       const p = post;
@@ -188,8 +168,8 @@
       if (R.qualite === 2 && lisse4) passe(p.comp, null);
       else { passe(p.comp, rtB); p.fxaa.uniforms.tC.value = rtB.texture; passe(p.fxaa, null); }
     };
-    // sol cultivé (alpha au-delà de 1) : variante de la composition, posée seulement quand le monde affiché porte une pratique
-    R.cultures = oui => { if (post) G.outils.variante(post.comp, 'AGRAIRE', oui); };
+    // les cultures n'ont plus besoin d'une variante de la composition : les matières posent elles-mêmes moins d'ocre et de neige
+    R.cultures = () => {};
     R.mobile = mobile; R.definirQualite(mobile ? Math.min(1, qMax) : qMax); // un téléphone démarre en qualité moyenne : fluide d'abord
     verifier();
     return R;

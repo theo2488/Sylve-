@@ -118,10 +118,10 @@
           kSol = ks == null ? 1 : ks; kHemi = kh == null ? 1 : kh; C.poser(); C.appliquer();
         },
         appliquer() {
-          const k = u.uNuit.value;
-          soleil.color.copy(JOUR.sol).lerp(NUIT.sol, k); soleil.intensity = (JOUR.iSol + (NUIT.iSol - JOUR.iSol) * k) * kSol;
-          hemi.color.copy(JOUR.ciel).lerp(NUIT.ciel, k); hemi.groundColor.copy(JOUR.terre).lerp(NUIT.terre, k); hemi.intensity = (JOUR.iHemi + (NUIT.iHemi - JOUR.iHemi) * k) * kHemi;
-          scene.fog.color.copy(JOUR.brume).lerp(NUIT.brume, k);
+          const k = u.uNuit.value, L = G.saisons.lumiere, mul = (c, v) => c.setRGB(c.r * v[0], c.g * v[1], c.b * v[2]); // la lumière de la saison : pâle l'hiver, dorée l'automne
+          soleil.color.copy(JOUR.sol).lerp(NUIT.sol, k); soleil.intensity = (JOUR.iSol + (NUIT.iSol - JOUR.iSol) * k) * kSol * (1 + (L.is - 1) * (1 - k)); mul(soleil.color, L.sol);
+          hemi.color.copy(JOUR.ciel).lerp(NUIT.ciel, k); hemi.groundColor.copy(JOUR.terre).lerp(NUIT.terre, k); hemi.intensity = (JOUR.iHemi + (NUIT.iHemi - JOUR.iHemi) * k) * kHemi * L.ih;
+          mul(scene.fog.color.copy(JOUR.brume).lerp(NUIT.brume, k), L.br);
           u.uSoleilCouleur.value.copy(soleil.color).multiplyScalar(soleil.intensity); u.uSoleilTeinte.value.copy(soleil.color).multiplyScalar(Math.min(1, soleil.intensity / JOUR.iSol));
         },
         // renvoie vrai tant que la transition jour/nuit est en cours (il faut alors redessiner)

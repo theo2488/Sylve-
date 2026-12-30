@@ -25,6 +25,7 @@ Style « naturaliste réaliste », lumière cinématographique claire et dorée.
 | Fichier | Rôle |
 |---|---|
 | `noyau.js` | Préférences, uniformes partagés (`SylveGfx.u`), outils (`SylveGfx.outils`), GLSL commun. **Toujours en premier.** |
+| `saisons.js` | Calendrier de chaque espèce et de chaque milieu (`SylveGfx.saisons`), lu par les matières du sol, des plantes, de l'eau et du ciel. Juste après `noyau.js` |
 | `textures.js` | Textures peintes : sol, terre, roche, nuages |
 | `rendu.js` | Cibles, post-traitement, définition, détection des capacités de l'appareil |
 | `secours.js` | Remplaçants simples, utilisés si la flore, la faune ou les effets échouent |
@@ -56,7 +57,7 @@ window.SylveFlore = {
                                            // 2 = très lointain (ligneux ; sinon le niveau 1), 3 = silhouette d'ombre
   fonte,                                   // uniforme { value: Vector2 } : distances où le niveau 1 se fond dans le niveau 2 ; absent : deux niveaux seulement
   materiau(id) {},                         // un seul matériau par espèce, compatible InstancedMesh, vent par SylveGfx.u
-  herbe(lod) {},                           // { geometrie, materiau } de la touffe d'herbe de fond
+  herbe(lod, milieu) {},                   // { geometrie, materiau } de la touffe d'herbe de fond ; milieu facultatif (« pays » : autour de la parcelle)
   solTeinte(biome) {}                      // couleur dominante de l'herbe du milieu (THREE.Color)
 };
 ```
@@ -127,7 +128,7 @@ Principe : **les milieux fermés n'affichent aucune plante, les modèles restent
 - **Distances de détail** : `D_LOIN`, `CLAIR` et `ECLAIRCIE` (`scene3.js`) suivent `G.ECH`, pour garder le même détail à cadrage égal.
 - **Animations (26 décembre 2026)** : ouverture d'un milieu étalée depuis le chantier (`ouvre(v, rang)` dans `scene3.js`, rang donné par `avant.rang`), pousse en hauteur puis en largeur, plants qui meurent en s'affaissant (`s.mourants`), vent à rafales (`uVent` modulé dans la boucle, bandes dans `flore.js`), vols de caméra en orbite que le joueur peut interrompre, crépuscule de trois secondes. Chantier : `api.dureeFin` donne la durée du retrait. Orogenèse : `secousse(force, dx, dz)`, rappel `temps` à chaque image, étapes dans `SylveGfx.effets.etapesOrogenese`.
 - **Mesurer** : `SylveGfx.debug.mesurer()` dans la console donne triangles et appels par passe.
-- **Signes** (`js/moteur/signes.js`) : pluie, essaim, halo ; invisibles, donc gratuits, hors de leur moment. Façade : `SylveScene.saison(i, net)`, `vague(id, force)`, `pluie(s)`, `ravage(id | null)`, `halo(id, rareté)`. Uniformes ajoutés : `uSaison`, `uOnde`, `uOndeC`, `uPluie`.
+- **Signes** (`js/moteur/signes.js`) : pluie, essaim, halo ; invisibles, donc gratuits, hors de leur moment. Façade : `SylveScene.saison(i, net, part)` (voir « Saisons »), `vague(id, force)`, `pluie(s)`, `ravage(id | null)`, `halo(id, rareté)`. Uniformes ajoutés : `uSaison`, `uOnde`, `uOndeC`, `uPluie`.
 
 ## Grande parcelle (29 décembre 2026)
 
@@ -184,7 +185,7 @@ SylveScene.usure(milieu, etat)   // -> true si le milieu existe, false sinon
 - **Transition** : 1,5 s, à vitesse constante, dans le monde affiché (précédée d'une douzaine d'images de préparation, voir « Compilation des variantes ») ; puis `majUsure` rend faux et le moteur retombe à sa cadence d'ambiance. Changement immédiat avec `net: true`, en « moins d'animations » (`G.RM`), et dans un monde qui n'est pas affiché.
 - **Sans 3D** : la scène plate n'a pas de méthode `usure`. Le jeu passe par `scene3('usure', milieu, etat)`, qui tolère l'absence : rien ne se passe, sans erreur.
 - **Qualités 0, 1, 2 et WebGL 1** : même aspect partout. Rien ne dépend d'une extension ni d'une cible de rendu : ce sont des couleurs par sommet, des couleurs d'instance et deux uniformes.
-- **Saisons** : l'état doit se lire en chaque saison. Les saisons sont posées sur l'image finale (`rendu.js`) : l'automne tourne à l'ocre ce qui est vert, la neige se pose sur ce qui est vert ou regarde le ciel. Un ligneux en mauvais état n'est donc ni jaune ni ocre : son feuillage est **gris-brun, terne et clairsemé**. N'étant plus vert, il échappe à l'ocre de l'automne et prend moins de neige ; ses branches se voient à travers la couronne.
+- **Saisons** : l'état doit se lire en chaque saison. L'usure passe après la saison : un ligneux en mauvais état n'est ni jaune ni ocre, son feuillage est **gris-brun, terne et clairsemé** ; sans feuilles, l'hiver, sa ramure est plus maigre. L'herbe et les herbacées déjà jaunies prennent moins la teinte de saison (`SylveGfx.saisons.usure`), et une croûte de terre nue ne la prend presque pas.
 
 | Composante | Ce qui change | Où | Cadence de mise à jour |
 |---|---|---|---|
@@ -235,7 +236,7 @@ SylveScene.geste(milieu, nom)       // -> true si l'animation part ; elle s'arr�
 - **Sol** : une seule texture par monde (quatre tableaux empilés : couleur d'avant, couleur de maintenant, ordre de passage et sillons, milieu), lue dans le pixel par la variante `AGRAIRE` du matériau du sol. Sillons et rangs sont calculés dans le pixel. L'usure s'applique par-dessus : la culture pâlit et se fend sans disparaître.
 - **Herbe de fond** (`touffe`, appelée par `majHerbe`) : chaque touffe placée sur une parcelle prend la couleur, la hauteur et la largeur de la culture (table `CULT`), s'aligne sur les rangs ou s'efface. Aucune touffe n'est ajoutée.
 - **Plantes du joueur** (`pied`, appelée par `majEspece`) : plus petites et teintées sur les parcelles ; ni retirées ni déplacées. `counts()`, le volume de clic et le générateur de hasard partagé ne changent pas.
-- **Saisons** : le sol et l'herbe cultivés écrivent un alpha au-delà de 1 (les herbacées reçoivent 4 en plus dans le bleu de leur teinte, relu par `flore.js`) ; la composition (`rendu.js`, variante `AGRAIRE`) y pose moins d'ocre en automne et moins de neige en hiver.
+- **Saisons** : une culture a son propre calendrier. Là où elle est peinte, le sol ne prend pas la teinte de saison du milieu et garde moins de neige (`saiC`, `terrain.js`) ; les herbacées cultivées (4 en plus dans le bleu de leur teinte, relu par `flore.js`) gardent leur hauteur et leur couleur. L'alpha au-delà de 1 est toujours écrit, mais la composition ne le lit plus.
 - **Transition** : 1,5 s ; pendant un geste, le front suit l'engin (`trajet`, `ordre`). Les objets sortent de terre quand le front les atteint.
 
 **Bétail.** Un maillage instancié par espèce pour tout le monde affiché (vaches ; moutons), plafonné à 14 vaches et 9 moutons par milieu en visite (25 et 16 sur la parcelle ; 17 et 11 en qualité 0) ; le nombre suit `betail` et l'emprise. Cou et pattes sont pliés dans le shader (`aM`, `iA`), les taches calculées dans le pixel. Les bêtes broutent, lèvent la tête et font quelques pas ; elles évitent l'eau, le chemin, les ligneux, les objets et leurs voisines, et s'effacent un instant devant l'engin. Hasard privé. Leur mouvement suit la cadence d'ambiance : `maj` ne rend vrai que pendant un front ou un geste. En « moins d'animations », pose fixe.
@@ -342,3 +343,21 @@ Coût mesuré, neuf milieux, 80 pieds par plante, vue d'accueil 1280 × 720, omb
 
 - **Naissance de la montagne** (`releverMontagne`, `terrain.js`) : à chaque pas, seuls les sommets que la montagne déplace sont recalculés et repeints, usure comprise, avec les normales autour d'eux. Le résultat est celui de `relever()`, sommet pour sommet ; `relever()` reste utilisé pour la restauration des milieux. L'usure du versant est suivie à chaque pas plutôt qu'à la fin : la couleur ne saute pas.
 - **Mise en culture à vue** (`filePratiques`, `scene3.js`) : `SylveScene.pratique` sans `net` met le milieu en file. Quatre familles de shaders sont d'abord préparées, une toutes les trois images (sol, plantes, herbe, composition ; sans culture, l'image ne change pas), puis un milieu est posé par image. La transition commence donc une douzaine d'images plus tard la première fois. `geste` fait passer son milieu tout de suite ; un changement de monde vide la file. `net` et « moins d'animations » posent tout d'un coup, comme avant. `SylveGfx.debug.agraire()` peut donc rendre `null` pendant quelques images après un appel.
+
+## Saisons (30 décembre 2026)
+
+Principe : **chaque milieu change à sa façon, dans les trois qualités, sans un triangle, un appel ni une recompilation de plus.** Avant, les saisons étaient posées sur l'image finale : absentes en qualité 0, en WebGL 1 et quand la profondeur ne se lit pas, et pareilles partout. Elles sont maintenant dans les matières.
+
+```js
+SylveScene.saison(i, net, part)   // i : 0 printemps à 3 hiver ; net : sans transition ; part, facultatif : avancement dans la saison, 0 à 1 (absent : son cœur)
+```
+
+- **Calendrier** (`saisons.js`) : `REPERES` traduit saison et avancement en un mois de l'année (4,5 = mi-avril). `ESPECES` et `MILIEUX` donnent, par mois, la hauteur, la teinte, le port couché, les fleurs, les fruits, la part de feuillage tombée, la neige. Chaque ligne porte son degré de certitude ([A], [B], [C]). C'est le seul endroit à retoucher pour changer une date ou une couleur.
+- **Transition** : 4 s au changement de saison, par le plus court chemin de l'année ; immédiate en « moins d'animations ». Ensuite le jeu (`seasonTick`) transmet l'avancement par pas de dix secondes : dérive posée d'un coup, trop petite pour se voir, sans remettre le moteur à pleine cadence.
+- **Plantes** : une ligne de huit nombres par espèce et par herbe de milieu, dans un seul tampon (`aSaiA`, `aSaiB`, diviseur d'instances énorme : toutes les instances lisent la même ligne). `aPart` donne à chaque sommet sa pièce et son attache : tige, feuille, fleur, fruit, hampe, rameau feuillé (codes en tête du constructeur, `flore.js`). Hors saison, une fleur se replie sur son attache. Un rameau feuillé d'arbre rapetisse puis prend l'image d'un rameau nu (`RAMILLES`, place libre de l'atlas), carte par carte ; près d'une carte nue sur deux se replie, pour une ramure claire et des pixels en moins. Ombres et reflet suivent.
+- **Sol** : `aSais` = milieu, part du pays voisin, altitude, prise de la neige. Teinte par milieu, plaques de neige en plaine, limite qui monte et descend sur la montagne et le massif (`uSaiLim`).
+- **Reste** : glace mince de la mare et des gouilles (`uGel`), lumière et brume (`ciel.appliquer`), arbres lointains (troisième photo : le feuillu nu), neige sur les toits et les rochers (`enneiger`).
+- **Rien d'autre ne bouge** : `counts()`, places, volumes de clic. Un pied dépouillé ou réduit à sa rosette se vise à sa taille d'été.
+- **Nouvelle espèce** : une ligne dans `ESPECES`, sinon ses attributs manquent et elle s'affiche noire. Fleurs et fruits sont reconnus au nom de leur cellule (`PIECES`) ; une fleur faite de plusieurs pièces s'entoure de `g.debut(2)` et `g.fin()`.
+- **Limites** : les papillons gardent leurs points de pose d'été ; la rivière ne gèle pas ; le niveau de la mare ne baisse pas l'été.
+- Essais : `SylveGfx.saisons.mois()` donne la date affichée.

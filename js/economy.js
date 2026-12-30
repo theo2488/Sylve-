@@ -660,7 +660,7 @@
     const co = a.co / n, so = m(a.so / n, 'soutien'), ap = m(50 * (co + a.va / n), 'appro'), re = m(a.re / n, 'regulation'), cu = m(a.cu / n, 'culturel'), e = Math.min(so, ap, re, cu);
     const b = { an, ok, niv: D.niv, e: r(e), so: r(so), ap: r(ap), re: r(re), cu: r(cu), co: r(co), pr: r(a.pr), pe: r(a.pe), gr: r(a.gr), la: r(a.la), po: r(a.po) };
     D.bil = D.bil.concat([b]).slice(-DOMAINE.bilans); D.couv = r(G ? Math.max(co, D.couv) : co);
-    if (ok) D.plein = co >= DOMAINE.plein && a.va / n >= DOMAINE.plein && !a.cl ? Math.min(99, D.plein + 1) : 0;
+    if (ok) D.plein = co >= DOMAINE.plein && !a.cl ? Math.min(99, D.plein + 1) : 0; // les besoins seuls : la variété compte déjà dans l'approvisionnement, et l'écran ne promettait rien d'autre
     D.an = domAnNeuf(); E.push({ t: 'annee', bilan: b, h });
     if (!G && ok && co < DOMAINE.situations.greniers && D.viv < .5 && !D.si.greniers) { D.si.greniers = { p: DOMAINE.situations.depart, ap: 'rien' }; E.push({ t: 'situation', id: 'greniers', palier: 0, ouvre: true, h }); }
   }
@@ -708,7 +708,7 @@
       }
       case 'monter': {
         if (!domActif(D)) return non('sommeil'); const K = domCroissance(A, C); if (!K) return non('dernier'); const f = K.find(x => !x.ok); if (f) return non(f.id);
-        D.viv = domAr(D.viv - DOMAINE.dot * DOMAINE.hameau[D.niv + 1].vivres); D.niv++; D.plein = 0; return { ok: true };
+        D.viv = domAr(D.viv - DOMAINE.dot * DOMAINE.hameau[D.niv + 1].vivres); D.niv++; D.plein = 0; D.dort = 0; return { ok: true }; // accueillir du monde annule une mise en sommeil demandée
       }
       case 'descendre': if (D.niv < 2) return non('premier'); D.niv--; D.plein = 0; return { ok: true };
       case 'dormir': if (D.dort) return non('sommeil'); D.dort = 1; return { ok: true };

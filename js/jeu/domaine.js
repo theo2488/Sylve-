@@ -118,10 +118,17 @@ function domApercu(a, ans) {
   return { ok: true, eau: domAlguesEtat() ? { avant: r.eau.avant, apres: r.eau.apres, dans: (ans || 1) * AGR.an } : null, maintenant: { avant: vue(r.avant), apres: vue(r.apres) }, dansUnAn: { sans: vue(r.avantPlusTard), avec: vue(r.apresPlusTard) }, changements: L.sort((p, q) => Math.abs(q.avec - q.sans) - Math.abs(p.avec - p.sans)) };
 }
 // Conditions du niveau suivant : { niveau, nom, pret, conditions: [{ id, texte, a, faut, ok }] } ; null au dernier niveau ou sans hameau.
+// Où en est l'année qui compte pour agrandir : ce qui est couvert jusqu'ici, et le temps qui reste avant le bilan.
+function domAnneeEnCours(d) {
+  const H = agrHorloge(G.agr.h), n = d.an.n, co = n ? d.an.co / n : 1, reste = Math.ceil((H.reste + (3 - H.rang) * SEASON_T) / 60), fin = `Le bilan de l’année tombe dans ${fr(reste)} min de jeu.`;
+  if (d.an.cl) return `La cueillette a dépanné le hameau : cette année ne compte pas. ${fin}`;
+  if (n + (reste * 60) / DOMX.pas < DOMX.anMin * AGR.an / DOMX.pas) return `Année commencée trop tard pour compter. ${fin}`;
+  return `Cette année : ${fr(Math.floor(co * 100))} % couverts jusqu’ici, il en faut ${fr(Math.round(DOMX.plein * 100))}. ${fin}`;
+}
 function domConditions() {
   const d = domD(), K = d && ECO.domCroissance(G.agr, domCtx()); if (!K) return null;
-  const T = { annees: n => n > 1 ? `Besoins couverts pendant ${n} années de suite` : 'Besoins couverts pendant une année', terres: n => `${n} territoires travaillés`, reserve: n => `${fr(n)} Vivres de réserve, apportés aux nouveaux foyers` };
-  return { niveau: d.niv + 1, nom: DOMT.niveaux[d.niv + 1].nom, pret: d.dort === 0 && K.every(x => x.ok), conditions: K.map(x => Object.assign({ texte: T[x.id](x.faut) }, x)), apporte: { bras: DOMX.hameau[d.niv + 1].bras, besoins: DOMX.hameau[d.niv + 1].vivres, variete: DOMX.hameau[d.niv + 1].variete, garde: ECO.domGardes({ niv: d.niv + 1 }).slice(-1)[0] } };
+  const T = { annees: n => n > 1 ? `Besoins couverts pendant ${n} années de suite` : 'Besoins couverts pendant une année complète', terres: n => n > 1 ? `${n} territoires travaillés` : 'Un territoire travaillé', reserve: n => `${fr(n)} Vivres de réserve, apportés aux nouveaux foyers` };
+  return { niveau: d.niv + 1, nom: DOMT.niveaux[d.niv + 1].nom, pret: d.dort < 2 && K.every(x => x.ok), conditions: K.map(x => Object.assign({ texte: T[x.id](x.faut), detail: x.id === 'annees' && !x.ok ? domAnneeEnCours(d) : '' }, x)), apporte: { bras: DOMX.hameau[d.niv + 1].bras, besoins: DOMX.hameau[d.niv + 1].vivres, variete: DOMX.hameau[d.niv + 1].variete, garde: ECO.domGardes({ niv: d.niv + 1 }).slice(-1)[0] } };
 }
 // Fertilité du pays : { total, humus: gain du Renouveau maintenant, sans: le même gain sans hameau, causes }.
 const domFertiliteDetail = () => ({ total: domFertilite(), lisse: ECO.domFertilite(G.agr).lisse, humus: humusGain(), sans: humusFor(G.total), causes: domCauses('fertilite') });

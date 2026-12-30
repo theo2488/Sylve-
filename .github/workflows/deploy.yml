@@ -44,6 +44,7 @@ jobs:
           node tests/domaine-parcours.js
           node tests/mobilite.js
           node tests/mythes.js
+          node tests/jetons.js
 
   deployer:
     needs: verifier

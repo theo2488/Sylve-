@@ -612,6 +612,14 @@ Mesure (24 parties de 60 h, quatre profils, hameau traditionnel, mêmes graines 
 
 **Sauvegarde** : `SAVE_V` passe à 5. `mythes` (`{ vus, att, idees }`) est au premier niveau : un code en version 4 le garde dans son bagage et le rend intact (`tests/sauvegarde.js`, « versions 4 et 5 »). Sans mythique vu, les règles sont celles d'avant, au bit près (`tools/parite.js`).
 
+## Jetons du hameau (30 déc. 2026)
+
+Un jeton se gagne à la clôture d'une année du domaine passée **en entier** au niveau 3, en mode Exigeant, besoins couverts à 98 % sur l'année et sans cueillette de secours, sans qu'aucun milieu ouvert soit tombé à l'état « mauvais » (moins de 25). Règle : `DOMAINE.jeton`, `domJetonFaute` et `domCloture` (`js/economy.js`). Une condition perdue en cours d'année l'est jusqu'à la clôture (`an.jr`) : changer de mode la veille du bilan ne sert à rien. L'absence compte, aux mêmes conditions ; elle avance le domaine de deux heures au plus.
+
+Total dans `agr.dom.jet`, gardé au Renouveau. Il ne se dépense pas et ne recule pas. Il s'affiche dans Domaine › Hameau, dans les bilans et au classement, à côté de la sève : **l'ordre du classement reste celui de la sève**. Serveur : `supabase/migrations/006_jetons.sql`, un jeton par heure au plus.
+
+Mesure (`tools/domaine.js`, 20 ans, mode Exigeant) : 15 à 17 jetons avec un pays légué en bon ou moyen état ; avec un pays médiocre, 0, 15 ou 17 selon la conduite ; aucun avec un mauvais pays ou sans pratique.
+
 ## Mises en scène
 
 - Palier d'espèce : une vague de lumière dorée part de l'espèce. Rencontre : colonne de lumière à la couleur de la rareté, et vague si elle est au moins peu commune.

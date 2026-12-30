@@ -154,6 +154,7 @@ function domUiEvtTexte(e) {
   if (e.t === 'annee') return `Fin de l’année ${fr(e.bilan.an)} : domaine en état ${domBilanLu(e.bilan).etat.etat}.`;
   if (e.t === 'situation') return e.id === 'algues' ? (e.ferme ? 'La mare est claire : les algues ont reculé.' : e.ouvre ? S.etats.charge.d : '') : `${S.nom} : ${e.ferme ? 'la situation est close' : S.paliers[e.palier]}.`;
   if (e.t === 'mare') return e.trouble ? 'L’eau de la mare s’est troublée.' : ''; // l'eau claire est dite par la situation qui se ferme
+  if (e.t === 'jeton') return `Année ${fr(e.an)} : un jeton gagné. Tu en as ${fr(e.total)}.`;
   if (e.t === 'curage') return 'La mare a été curée par tiers.'; if (e.t === 'sommeil') return 'Le domaine s’est endormi.'; if (e.t === 'reveil') return 'Le domaine s’est réveillé.';
   if (e.t === 'niveau') return `Le hameau est au niveau ${e.niveau} : ${DOMT.niveaux[e.niveau].nom}.`;
   if (e.t === 'seuil') { const q = e.cle.split('.'), n = q[0] === 'domaine' ? DOMT.piliers[q[1]].nom : q[1] === 'etat' ? bName(q[0]) : `${bName(q[0])}, ${DOMT.jauges[q[1]].nom.toLowerCase()}`; return `${n} : de « ${e.de} » à « ${e.vers} ».`; }
@@ -169,7 +170,8 @@ domSuivre(e => {
   else if (e.t === 'situation' && (e.ouvre || (e.monte && e.palier > 1))) toast(S.nom, e.ouvre ? S.d : `Ils sont ${S.paliers[e.palier]}. ${S.sortie}`, 'Voir', voir('suivi'));
   else if (e.t === 'situation' && e.ferme) toast(S.nom, 'La récolte couvre de nouveau les besoins. C’est réussi.', 'Voir', voir('suivi'), 2);
   else if (e.t === 'mare') toast('L’eau de la mare se trouble', DOMT.situations.algues.sortie, 'Voir', () => { domUi.b = 'mare'; domUiOuvrir(true, 'terres'); });
-  else if (e.t === 'annee' && !la) toast(`Année ${fr(e.bilan.an)} terminée`, `Domaine en état ${domBilanLu(e.bilan).etat.etat}. Besoins couverts à ${domUiCouverts(domBilanLu(e.bilan))}.`, 'Voir le bilan', () => { domUi.plis['an:' + e.bilan.an] = true; domUi.plis.annees = true; domUiOuvrir(true, 'bilans'); });
+  else if (e.t === 'jeton') toast('Un jeton gagné', `Une année entière au niveau ${DOMX.jeton.niveau}, en mode Exigeant, besoins couverts et milieux préservés. Tu as ${jetonsTxt(e.total)}.`, 'Voir', voir('hameau'), 2);
+  else if (e.t === 'annee' && !la && !e.bilan.je) toast(`Année ${fr(e.bilan.an)} terminée`, `Domaine en état ${domBilanLu(e.bilan).etat.etat}. Besoins couverts à ${domUiCouverts(domBilanLu(e.bilan))}.`, 'Voir le bilan', () => { domUi.plis['an:' + e.bilan.an] = true; domUi.plis.annees = true; domUiOuvrir(true, 'bilans'); });
   else if (la && (e.t === 'niveau' || e.t === 'sommeil' || e.t === 'reveil')) domUiFait(t); // le panneau est ouvert : la confirmation y suffit
   else if (e.t === 'niveau') toast(`Niveau ${e.niveau} : ${DOMT.niveaux[e.niveau].nom}`, `Le hameau garde ouverts : ${domMilieuxGardes().concat('friche').map(bName).join(', ')}.`, 'Compris', null, 2);
   else if (e.t === 'sommeil' || e.t === 'reveil') toast(e.t === 'sommeil' ? 'Le domaine dort' : 'Le domaine se réveille', e.t === 'sommeil' ? 'La sève et l’Humus sont ceux d’avant l’accueil. Tu peux le réveiller quand tu veux.' : 'Les terres reprennent. La vitalité du hameau remonte peu à peu.', 'Voir', voir('hameau'));

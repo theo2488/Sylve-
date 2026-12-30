@@ -322,6 +322,7 @@ body.cine .shop,body.cine .toast{opacity:0;pointer-events:none}
 .acct .go.danger{background:transparent;color:#ffb39e;border:1px solid rgba(255,179,158,.5)}
 .acct p{margin:.4em 0}
 .lb{margin:0;padding-left:1.375rem}
+.lb .jetons{display:block;font-size:.8125rem;font-weight:700;color:var(--gold);text-align:right}
 .lb li{display:flex;justify-content:space-between;gap:.5rem;padding:3px 0;font-size:.875rem}
 
 /* Dock : libellés à côté des icônes à partir de 780 px (les huit à partir de 1200 px), sous les icônes de 620 à 779 px, icônes seules en dessous.

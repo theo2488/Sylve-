@@ -57,6 +57,7 @@ Une base déjà en service ne reçoit que les fichiers qu'elle n'a pas encore. C
 |---|---|---|
 | `004_neuf_milieux.sql` | le classement accepte 9 milieux | avant la mise en ligne |
 | `005_classement_au_long_cours.sql` | deux plafonds pour le classement (10 000 milliards de sève par minute entre deux envois, 1 000 milliards par minute depuis la création du compte) ; la date de création est lue dans `auth.users` ; le joueur ne peut plus modifier que son pseudo ; un refus dit ce qui aurait été accepté | avant ou après, au choix (avant de préférence : elle ferme une faille) |
+| `006_jetons.sql` | les jetons du hameau s'affichent au classement (deux colonnes, la vue, une fonction `submit_jetons`) ; l'ordre reste celui de la sève | avant ou après, au choix |
 
 **Ce que fait la 005.** Elle remplace la fonction `submit_score` et réduit le droit de mise à jour de `public.profiles` à la colonne `pseudo`. Aucune table ne change, aucune ligne n'est modifiée ni supprimée.
 

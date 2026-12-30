@@ -94,8 +94,8 @@ const EXEMPLES = ouverts => ({
   plus: { v: (C ? C.version : 3) + 2, haut: { futur: 12.5, hameau: { habitants: 7 } }, agr: { eau: 3.25, etat: 'essai' } },    // sauvegarde venue d'un code plus récent
   agr: {
     // domaine en cours de route : hameau de niveau 2, trois territoires réglés, deux situations, un bilan
-    dom: { niv: 2, viv: 12.5, vit: .5, couv: .5, plein: 1, ch: 4400.5, cue: 3, dort: 0, tr: 0, sav: ['rotation'], si: { algues: { p: 30.5, ap: 'rien' }, greniers: { p: 20.5, ap: 'rien' } },
-      an: { n: 40, so: 2000.5, re: 2100.5, cu: 1900.5, va: 30.5, co: 31.5, pr: 9.5, pe: 1.5, gr: 3.5, la: 5.5, po: .75, cl: 0 },
+    dom: { niv: 2, jet: 4, viv: 12.5, vit: .5, couv: .5, plein: 1, ch: 4400.5, cue: 3, dort: 0, tr: 0, sav: ['rotation'], si: { algues: { p: 30.5, ap: 'rien' }, greniers: { p: 20.5, ap: 'rien' } },
+      an: { n: 40, so: 2000.5, re: 2100.5, cu: 1900.5, va: 30.5, co: 31.5, pr: 9.5, pe: 1.5, gr: 3.5, la: 5.5, po: .75, cl: 0, jr: 2 },
       bil: [{ an: 1, ok: 1, niv: 1, e: 50.5, so: 60.5, ap: 70.5, re: 65.5, cu: 50.5, co: .75, pr: 20.5, pe: 2.5, gr: 8.5, la: 10.5, po: 1.5 }],
       terres: { friche: { met: 'friche-agro', cr: 1, dep: 1000.5, ja: 1, ban: 1 }, prairie: { met: 'prairie-trad', cr: 2, dep: 1100.5, ban: 0 }, mare: { met: 'mare-trad', cr: 1, dep: 1200.5, cur: 1300.5, cp: 0 } },
       mil: Object.fromEntries((C ? C.milieux : []).map((b, i) => [b, { sol: 50.5 + i, aux: 52.5 + i, eau: 54.5 + i, pay: 48.5 + i, az: 20.5 + i, ph: 22.5 + i, te: 24.5 + i, vase: 1.5 + i }])) },

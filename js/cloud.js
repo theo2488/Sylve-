@@ -134,8 +134,15 @@
       const { data, error } = await sb.from('scores').select('total').eq('user_id', user.id).maybeSingle();
       return !error && data && Number.isFinite(data.total) ? data.total : null;
     },
+    // Jetons du hameau (migration 006). Rend le nombre inscrit, ou null : pas de réponse, ou serveur d'avant la migration.
+    async submitJetons(n) {
+      if (!user) return null;
+      try { const { data, error } = await sb.rpc('submit_jetons', { p_jetons: n }); return !error && Number.isFinite(data) ? data : null; } catch (e) { return null; }
+    },
     async leaderboard(n) {
-      const { data, error } = await sb.from('leaderboard').select('pseudo, total, biomes, species').limit(n || 10);
+      const lire = c => sb.from('leaderboard').select(c).limit(n || 10), base = 'pseudo, total, biomes, species';
+      let { data, error } = await lire(base + ', jetons');
+      if (error && error.code === '42703') ({ data, error } = await lire(base)); // serveur d'avant la migration 006 : pas de colonne jetons
       if (error) throw error;
       return data || [];
     },

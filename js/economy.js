@@ -381,6 +381,7 @@
     croissance: [null, { annees: 1, terres: 2 }, { annees: 2, terres: 3 }], // passage du niveau n au suivant : années de besoins couverts, territoires travaillés
     dot: .5,           // réserve consommée à l'accueil de nouveaux foyers : part des besoins annuels du niveau visé
     depart: 4,         // Vivres apportés par les premiers foyers : une demi-année
+    jeton: { niveau: 3, mode: 'exigeant' }, // conditions d'un jeton, en plus des besoins couverts et d'aucun milieu en mauvais état (domJetonFaute)
     plein: .98,        // une année compte comme « besoins couverts » à partir de cette couverture
     anMin: .75,        // une année entamée ne compte que si l'on en a vécu au moins les trois quarts
     grenier: [2, 16],  // plafond des greniers : années de besoins, et minimum en Vivres
@@ -453,14 +454,14 @@
     const S = DOMAINE.socle, x = mem && mem[b], M = x && Number.isFinite(x.m) ? domCl(x.m, 0, 100) : AGR.prov, s = Math.max(S.min, S.base + S.pente * M);
     return DOMAINE.ajust[b].map(a => domCl(mode === 'paisible' ? Math.max(S.paisible, s + a) : s + a, 0, 100));
   };
-  const domAnNeuf = () => ({ n: 0, so: 0, re: 0, cu: 0, va: 0, co: 0, pr: 0, pe: 0, gr: 0, la: 0, po: 0, cl: 0 });
+  const domAnNeuf = () => ({ n: 0, so: 0, re: 0, cu: 0, va: 0, co: 0, pr: 0, pe: 0, gr: 0, la: 0, po: 0, cl: 0, jr: 0 });
   // État du domaine, rangé dans G.agr.dom. niv, viv (Vivres au grenier), vit (vitalité, 0 à 1), couv (couverture de la dernière année close),
   // plein (années de besoins couverts d'affilée), ch (temps du domaine où finit le dernier chantier), cue (saison de la dernière cueillette, + 1), dort (0 actif, 1 s'endort
   // à la fin de l'année, 2 dort, 3 se réveille à la saison suivante), tr (mare trouble), sav (savoirs agraires), si (situations ouvertes { p, ap }),
   // an (cumuls de l'année en cours), bil (derniers bilans), terres (met, cr : crans, dep : début de la méthode ; ja : jachère, friche seule ; ban : bande enherbée ;
   // cur : fin de la saison du dernier curage, cp : curage prévu, mare seule), mil (par milieu : trois jauges, paysage, trois charges, vase).
   function domNeuf(mem, mode, h) {
-    const D = { niv: 1, viv: DOMAINE.depart, vit: 0, couv: 1, plein: 0, ch: 0, cue: 0, dort: 0, tr: 0, sav: [], si: {}, an: domAnNeuf(), bil: [], terres: {}, mil: {} };
+    const D = { niv: 1, jet: 0, viv: DOMAINE.depart, vit: 0, couv: 1, plein: 0, ch: 0, cue: 0, dort: 0, tr: 0, sav: [], si: {}, an: domAnNeuf(), bil: [], terres: {}, mil: {} };
     for (const b of DOMAINE.terres) D.terres[b] = Object.assign({ met: '', cr: 0, dep: domAr(h || 0) }, b === DOMAINE.jachere.b ? { ja: 0 } : {}, b === 'mare' ? { cur: 0, cp: 0 } : { ban: 0 });
     for (const b of DOM_B) {
       const s = domSocle(mem, b, mode), m = { sol: domAr(s[0]), aux: domAr(s[1]), eau: domAr(s[2]), pay: 0, az: 0, ph: 0, te: 0, vase: 0 };
@@ -706,7 +707,7 @@
       for (const p in N.prod) { const n = p.slice(0, 2); a[n] = domAr(a[n] + N.prod[p] / DOM_AN); }
       const but = N.installe ? couv : 0; if (!(G && but < D.vit)) D.vit = domAr(domCl(D.vit + (but - D.vit) * (C.idees && C.idees.vitalite ? 1 - Math.pow(1 - DOM_VIT, C.idees.vitalite) : DOM_VIT), 0, 1));
       N.couv = couv; const P = domPiliers(D, C, N);
-      a.n++; a.so = domAr(a.so + P.soutien); a.re = domAr(a.re + P.regulation); a.cu = domAr(a.cu + P.culturel); a.va = domAr(a.va + N.variete); a.co = domAr(a.co + couv);
+      a.n++; a.so = domAr(a.so + P.soutien); a.re = domAr(a.re + P.regulation); a.cu = domAr(a.cu + P.culturel); a.va = domAr(a.va + N.variete); a.co = domAr(a.co + couv); a.jr |= domJetonFaute(D, C);
       // situations : elles s'ouvrent sur un seuil, avancent tant que la cause dure, et ne bougent pas pendant l'absence
       const S = DOMAINE.situations;
       if (!G) {
@@ -739,6 +740,10 @@
   }
   // Curage par tiers : un tiers de la vase s'en va ; le chantier prend un bras pendant une saison.
   function domCure(D, h, E) { const M = D.terres.mare, Q = DOMAINE.amenagements.curage; M.cp = 0; M.cur = h + SEASON_T; D.ch = Math.max(D.ch, h + SEASON_T); D.mil.mare.vase = domAr(D.mil.mare.vase * (1 - Q.vase)); if (E) E.push({ t: 'curage', h }); }
+  // Jeton (30 déc. 2026) : un par année entière passée au niveau 3, en mode Exigeant, besoins couverts, sans qu'aucun milieu ouvert soit tombé à l'état « mauvais ».
+  // Ce qui l'empêche, en bits, retenu dans an.jr pour toute l'année : 1 niveau, 2 mode, 4 milieu en mauvais état, 8 année commencée avant cette règle.
+  const domCritiques = (D, C) => (C.ouverts || DOM_B).filter(b => D.mil[b] && domRang(domEtatMilieu(D.mil[b], b)) === 3);
+  const domJetonFaute = (D, C) => (D.niv < DOMAINE.jeton.niveau ? 1 : 0) | (C.mode !== DOMAINE.jeton.mode ? 2 : 0) | (domCritiques(D, C).length ? 4 : 0);
   // Fin d'une année agricole : bilan, compteur d'années couvertes, situation « Greniers vides ».
   function domCloture(A, an, h, E, G) {
     const D = A.dom, a = D.an, n = a.n; if (!n) return;
@@ -747,7 +752,8 @@
     const b = { an, ok, niv: D.niv, e: r(e), so: r(so), ap: r(ap), re: r(re), cu: r(cu), co: r(co), pr: r(a.pr), pe: r(a.pe), gr: r(a.gr), la: r(a.la), po: r(a.po) };
     D.bil = D.bil.concat([b]).slice(-DOMAINE.bilans); D.couv = r(G ? Math.max(co, D.couv) : co);
     if (ok) D.plein = co >= DOMAINE.plein && !a.cl ? Math.min(99, D.plein + 1) : 0; // les besoins seuls : la variété compte déjà dans l'approvisionnement, et l'écran ne promettait rien d'autre
-    D.an = domAnNeuf(); E.push({ t: 'annee', bilan: b, h });
+    if (ok && co >= DOMAINE.plein && !a.cl && !a.jr) { D.jet++; b.je = 1; }
+    D.an = domAnNeuf(); E.push({ t: 'annee', bilan: b, h }); if (b.je) E.push({ t: 'jeton', total: D.jet, an, h });
     if (!G && ok && co < DOMAINE.situations.greniers && D.viv < .5 && !D.si.greniers) { D.si.greniers = { p: DOMAINE.situations.depart, ap: 'rien' }; E.push({ t: 'situation', id: 'greniers', palier: 0, ouvre: true, h }); }
   }
   // Fait vivre le domaine de h0 à h1 (temps du domaine), pas à pas sur la grille. Modifie A.dom. Rend la liste des événements, dans l'ordre.
@@ -860,7 +866,7 @@
   function domRepare(d, mem, mode, h) {
     const n = domNeuf(mem, mode, h); if (!d || typeof d !== 'object' || Array.isArray(d)) return n;
     const ob = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {}, nb = (x, def, max) => typeof x === 'number' && x >= 0 && x < Infinity ? Math.min(x, max) : def, en = (x, def, max) => Math.floor(nb(x, def, max));
-    n.niv = Math.max(1, en(d.niv, 1, DOMAINE.niveaux)); n.viv = nb(d.viv, n.viv, 1e4); n.vit = nb(d.vit, 0, 1); n.couv = nb(d.couv, 1, 1); n.plein = en(d.plein, 0, 99); n.ch = nb(d.ch, 0, AGR.hMax * 2); n.cue = en(d.cue, 0, AGR.hMax); n.dort = en(d.dort, 0, 3); n.tr = d.tr === 1 ? 1 : 0;
+    n.niv = Math.max(1, en(d.niv, 1, DOMAINE.niveaux)); n.jet = en(d.jet, 0, 1e6); n.viv = nb(d.viv, n.viv, 1e4); n.vit = nb(d.vit, 0, 1); n.couv = nb(d.couv, 1, 1); n.plein = en(d.plein, 0, 99); n.ch = nb(d.ch, 0, AGR.hMax * 2); n.cue = en(d.cue, 0, AGR.hMax); n.dort = en(d.dort, 0, 3); n.tr = d.tr === 1 ? 1 : 0;
     n.sav = (Array.isArray(d.sav) ? d.sav : []).filter((x, i, a) => DOMAINE.savoirs[x] && a.indexOf(x) === i);
     for (const b of DOMAINE.terres) {
       const x = ob(ob(d.terres)[b]), t = n.terres[b], m = DOMAINE.methodes[x.met], max = DOMAINE.crans[b];
@@ -869,8 +875,8 @@
     }
     for (const b of DOM_B) { const x = ob(ob(d.mil)[b]), m = n.mil[b]; for (const k in m) m[k] = nb(x[k], m[k], k === 'vase' ? 1e4 : 100); }
     const L = { algues: ['rien', 'amont', 'curer'], greniers: ['rien', 'cueillette', 'emprises'] }; for (const id in ob(d.si)) { const x = d.si[id]; if (Object.prototype.hasOwnProperty.call(L, id) && x && typeof x === 'object' && nb(x.p, 0, 100) > 0) n.si[id] = { p: nb(x.p, 0, 100), ap: L[id].indexOf(x.ap) >= 0 ? x.ap : 'rien' }; }
-    const a = ob(d.an); n.an.n = en(a.n, 0, DOM_AN); for (const k of ['so', 're', 'cu']) n.an[k] = nb(a[k], 0, 100 * n.an.n); for (const k of ['va', 'co']) n.an[k] = nb(a[k], 0, n.an.n); for (const k of ['pr', 'pe', 'gr', 'la', 'po']) n.an[k] = nb(a[k], 0, 1e5); n.an.cl = a.cl === 1 ? 1 : 0;
-    n.bil = (Array.isArray(d.bil) ? d.bil : []).filter(x => x && typeof x === 'object' && Number.isFinite(x.e)).slice(-DOMAINE.bilans).map(x => { const r = { an: en(x.an, 1, AGR.hMax), ok: x.ok === 1 ? 1 : 0, niv: Math.max(1, en(x.niv, 1, DOMAINE.niveaux)) }; for (const k of ['e', 'so', 'ap', 're', 'cu']) r[k] = nb(x[k], 0, 100); r.co = nb(x.co, 0, 1); for (const k of ['pr', 'pe', 'gr', 'la', 'po']) r[k] = nb(x[k], 0, 1e5); return r; });
+    const a = ob(d.an); n.an.n = en(a.n, 0, DOM_AN); for (const k of ['so', 're', 'cu']) n.an[k] = nb(a[k], 0, 100 * n.an.n); for (const k of ['va', 'co']) n.an[k] = nb(a[k], 0, n.an.n); for (const k of ['pr', 'pe', 'gr', 'la', 'po']) n.an[k] = nb(a[k], 0, 1e5); n.an.cl = a.cl === 1 ? 1 : 0; n.an.jr = typeof a.jr === 'number' ? en(a.jr, 0, 15) : n.an.n ? 8 : 0;
+    n.bil = (Array.isArray(d.bil) ? d.bil : []).filter(x => x && typeof x === 'object' && Number.isFinite(x.e)).slice(-DOMAINE.bilans).map(x => { const r = { an: en(x.an, 1, AGR.hMax), ok: x.ok === 1 ? 1 : 0, niv: Math.max(1, en(x.niv, 1, DOMAINE.niveaux)) }; for (const k of ['e', 'so', 'ap', 're', 'cu']) r[k] = nb(x[k], 0, 100); r.co = nb(x.co, 0, 1); for (const k of ['pr', 'pe', 'gr', 'la', 'po']) r[k] = nb(x[k], 0, 1e5); if (x.je === 1) r.je = 1; return r; });
     return n;
   }
   // ---------- Animaux mythiques (30 déc. 2026) ----------
@@ -1119,7 +1125,7 @@
     AGR, agrPlantations, agrRepartition, agrEquilibre, agrNote, agrPoids, agrAn, agrProvisoire, agrMemoire,
     agrHorloge, agrBorne, agrSousPas, agrAbsence, agrTic, agrAnnee, agrAccueil, agrPays,
     CARTE, carteLongueur, carteVoisins, carteAval, carteAmont, carteOrdre, carteAir, carteControle,
-    DOMAINE, domNeuf, domRepare, domSocle, domRang, domEtatMilieu, domPire, domTravail, domRendement, domFlux, domCibles, domGardes, domCompte, domHameau, domPlafond, domPiliers, domLisse, domFertilite, domFacteur, domFacteurs,
+    DOMAINE, domCritiques, domJetonFaute, domNeuf, domRepare, domSocle, domRang, domEtatMilieu, domPire, domTravail, domRendement, domFlux, domCibles, domGardes, domCompte, domHameau, domPlafond, domPiliers, domLisse, domFertilite, domFacteur, domFacteurs,
     domRecoit, domAlgues, domAvance, domCroissance, domAgir, domGrandeurs, domPrevoir, domApercu, domCausesCharge,
     ACC, accNeuf, accA, accActif, accTient, accK, accImpose, accDemarre, accRecoit, accRepare,
     MYTHES, MYTHE_IDS, mythePret, mythePrix, mytheCherche, mytheExplosion, mytheEffets, mytheBonus, IDEES, IDEE_ARBRE, ideesActives, ideesEffets, ideesFacteurs,

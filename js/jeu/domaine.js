@@ -56,6 +56,15 @@ function domPrevision() {
 const domBesoinK = () => { const i = ideesHameau(); return i && i.besoins || 1; };
 // Peut-on accueillir le hameau ? { ok, raison, texte }
 function domPeutAccueillir() { return G.agr.accueil ? domRefus({ ok: false, raison: 'deja' }) : G.runs < 1 ? domRefus({ ok: false, raison: 'renouveau' }) : { ok: true }; }
+// Jetons gagnés, et où en est l'année qui court : chaque condition, tenue ou non depuis son début (domJetonFaute, js/economy.js).
+const domJetons = () => { const d = domD(); return d ? d.jet : 0; };
+function domJetonEtat() {
+  const d = domD(); if (!d) return null; const f = d.an.jr | (d.dort > 1 ? 0 : ECO.domJetonFaute(d, domCtx())), co = d.an.n ? d.an.co / d.an.n : 1, J = DOMX.jeton, mal = ECO.domCritiques(d, domCtx()).map(bName);
+  return { total: d.jet, neuve: !!(f & 8), dort: d.dort > 1, conditions: [
+    { ok: !(f & 1), fixe: true, texte: `Hameau au niveau ${J.niveau} toute l’année` }, { ok: !(f & 2), fixe: true, texte: `Mode ${MODES[J.mode].nom} toute l’année` },
+    { ok: co >= DOMX.plein && !d.an.cl, texte: 'Besoins couverts sur l’année', detail: d.an.cl ? 'Une cueillette de secours a eu lieu cette année.' : `${fr(Math.floor(co * 100))} % jusqu’ici, il en faut ${fr(Math.round(DOMX.plein * 100))}.` },
+    { ok: !(f & 4), fixe: true, texte: 'Aucun milieu en mauvais état de toute l’année', detail: mal.length ? `En mauvais état : ${mal.join(', ')}.` : f & 4 ? 'Un milieu l’a été plus tôt cette année.' : '' }] };
+}
 // Vue d'ensemble, légère : lisible à chaque tic.
 function domResume() {
   const p = domPeutAccueillir(), A = G.agr, d = domD(); if (!d) return { accueilli: false, possible: p.ok, texte: p.texte || '' };
@@ -160,7 +169,7 @@ function domSituations() {
 const domSavoirs = () => Object.keys(DOMX.savoirs).map(id => { const S = DOMX.savoirs[id], d = domD(), acquis = !!d && d.sav.includes(id); return Object.assign({ id, cout: S.cout, niveau: S.niveau, methode: S.methode, acquis, possible: !!d && !acquis && d.niv >= S.niveau && G.humus >= S.cout, refus: acquis ? '' : !d ? DOMT.refus.hameau : d.niv < S.niveau ? DOMT.refus.niveau : G.humus < S.cout ? DOMT.refus.humus : '' }, DOMT.savoirs[id]); });
 // grenier : une partie des besoins a été prise dans la réserve.
 // Bilans des dernières années (quatre au plus), la plus récente d'abord. compte : l'année compte pour les conditions et l'état lissé.
-const domBilanLu = x => ({ an: x.an, compte: !!x.ok, niveau: x.niv, etat: { v: domMontre(x.e, x.co), etat: domNomEtat(domMontre(x.e, x.co)) }, piliers: { soutien: x.so, appro: domMontre(x.ap, x.co), regulation: x.re, culturel: x.cu }, couverture: x.co, grenier: !!x.ok && x.pr < .98 * DOMX.hameau[x.niv].vivres * domBesoinK() * Math.min(1, x.co), recolte: x.pr, perdu: x.pe, produits: { grain: x.gr, lait: x.la, poisson: x.po } });
+const domBilanLu = x => ({ an: x.an, compte: !!x.ok, jeton: !!x.je, niveau: x.niv, etat: { v: domMontre(x.e, x.co), etat: domNomEtat(domMontre(x.e, x.co)) }, piliers: { soutien: x.so, appro: domMontre(x.ap, x.co), regulation: x.re, culturel: x.cu }, couverture: x.co, grenier: !!x.ok && x.pr < .98 * DOMX.hameau[x.niv].vivres * domBesoinK() * Math.min(1, x.co), recolte: x.pr, perdu: x.pe, produits: { grain: x.gr, lait: x.la, poisson: x.po } });
 const domBilans = () => { const d = domD(); return d ? d.bil.map(domBilanLu).reverse() : []; };
 // Bilan écologique de chaque milieu : ce que laisserait un Renouveau fait maintenant. Lisible sans hameau.
 // [{ id, nom, ouvert, note (null : pas encore noté), detail (cinq composantes), memoire, provisoire, memoireApres, socle: [Sol vivant, Petite faune utile, Eau] }]

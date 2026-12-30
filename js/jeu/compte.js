@@ -71,7 +71,7 @@ function acctCharge(u, tour) {
     }
     fini();
   });
-  Cloud.leaderboard(10).then(rows => rows.length ? rows.map(r => `<li><span>${esc(r.pseudo)}</span><b>${big(r.total)}</b></li>`).join('') : '<li>Aucun score pour l’instant.</li>', () => '<li>Classement indisponible pour le moment.</li>').then(t => {
+  Cloud.leaderboard(10).then(rows => rows.length ? rows.map(r => `<li><span>${esc(r.pseudo)}</span>${lbValeur(big(r.total), r)}</li>`).join('') : '<li>Aucun score pour l’instant.</li>', () => '<li>Classement indisponible pour le moment.</li>').then(t => {
     if (ici()) { $('lb').innerHTML = t; $('lb').removeAttribute('aria-busy'); }
     fini();
   });
@@ -151,7 +151,7 @@ const score = s => (s.life || 0) + (s.total || 0);
 //   si ce calcul est refusé, l'horloge est fausse : la part de la hausse calculée que le jeu ose déclarer est divisée par deux.
 // scoreTour : change quand le compte change ; un envoi parti pour le compte précédent ne touche plus à rien à son retour.
 let frein = null, scoreRepos = 0, scorePause = 0, scoreEnCours = false, scoreEchec = '', scoreDit = '', scoreDoute = 1, scoreTour = 0;
-function scoreOubli() { frein = null; scoreRepos = 0; scorePause = 0; scoreEchec = ''; scoreDit = ''; scoreDoute = 1; scoreTour++; acctProfil = null; rankData = null; rankAt = 0; }
+function scoreOubli() { frein = null; scoreRepos = 0; scorePause = 0; scoreEchec = ''; scoreDit = ''; scoreDoute = 1; scoreTour++; acctProfil = null; rankData = null; rankAt = 0; jetonsMis = -1; jetonsRepos = 0; }
 // La phrase qui dit où en est le score classé, pour le panneau Compte et l'onglet Classement ; vide quand tout va bien.
 // classe : le score lu dans le classement (null si on ne le connaît pas : la phrase se passe alors de chiffre).
 const insec = t => t.replace(/ ([:;])/g, '\u00a0$1'); // pas de retour à la ligne avant un deux-points ou un point-virgule
@@ -190,6 +190,15 @@ async function sendScoreUn(s) {
   if (mot !== scoreDit) { console.warn(mot); scoreDit = mot; }
   frein = null; scorePause = Math.min(32, scorePause * 2 || 1); scoreRepos = performance.now() + scorePause * 60000 - 5000;
 }
+// Jetons du hameau : envoyés seulement s'il y en a de nouveaux. Le serveur peut n'en inscrire qu'une partie (migration 006) : le reste repart dix minutes plus tard.
+let jetonsMis = -1, jetonsRepos = 0;
+async function sendJetons(s) {
+  const n = s.agr && s.agr.dom && s.agr.dom.jet || 0, tour = scoreTour; if (!n || n <= jetonsMis || performance.now() < jetonsRepos || !Cloud.submitJetons) return;
+  jetonsRepos = performance.now() + 600000; const r = await Cloud.submitJetons(n); if (tour === scoreTour && r != null) { jetonsMis = r; if (r >= n) jetonsRepos = 0; }
+}
+const jetonsTxt = n => `${fr(n)} jeton${n > 1 ? 's' : ''}`;
+// Une ligne de classement : la sève, et les jetons s'il y en a.
+const lbValeur = (t, r) => `<b>${t}${r.jetons > 0 ? `<small class="jetons">${jetonsTxt(r.jetons)}</small>` : ''}</b>`;
 let cloudHold = false; // tant que le joueur n'a pas choisi entre deux parties, rien n'est envoyé
 let saveDit = false; // une sauvegarde en ligne qui échoue n'est écrite qu'une fois dans la console, jusqu'à la prochaine réussite
 // Rend true si la sauvegarde est arrivée sur le compte (le score, lui, suit ses propres règles : voir sendScore).
@@ -197,7 +206,7 @@ async function pushCloud(state) {
   if (!cloudOn || !Cloud.user() || cloudHold) return false;
   const s = state || snapshot(); s.uid = G.uid = Cloud.user().id;
   try { await Cloud.save(s); saveDit = false; } catch (e) { if (!saveDit) { console.warn('Sylve : la sauvegarde en ligne n’a pas abouti, elle sera retentée.', e); saveDit = true; } return false; }
-  try { if (!s.fast) await sendScore(s); } catch (e) { console.warn(e); }
+  try { if (!s.fast) { await sendScore(s); await sendJetons(s); } } catch (e) { console.warn(e); }
   return true;
 }
 async function pullCloud() {

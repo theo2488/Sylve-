@@ -43,6 +43,7 @@ function endCine() {
 }
 // « Passer » : un court fondu au noir couvre la coupe, puis la vue d'ensemble revient (coupe franche en mouvement réduit)
 function passerCine() {
+  if (mythePasser()) return; // cinématique d'un animal mythique (js/jeu/mythes.js)
   if (cineSortie || !document.body.classList.contains('cine')) return;
   if (RMq.matches) { SylveScene.skipOrogeny(); return; }
   cineSortie = true;

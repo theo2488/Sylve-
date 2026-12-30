@@ -25,13 +25,13 @@ function start() {
   usureEnvoi(false, true); // aspect des milieux déjà basculés dans la sauvegarde : posé tel quel, sous l'écran de chargement
   if ((G.total > 2000 || G.runs) && tutoStep === 0) tutoStep = TUTO.length; // joueur déjà avancé : pas de guide
   offline(away);
-  applyTheme(); buildHerb(); buildTree(); buildList(); buildChips(); buildShop(); draw(); drawEnc(); drawPest(); tutoTick();
+  applyTheme(); buildHerb(); buildMythes(); buildTree(); buildList(); buildChips(); buildShop(); draw(); drawEnc(); drawPest(); tutoTick();
   if (G.runs && G.total < 1 && Object.keys(NODE).some(id => nodeState(id) === 'dispo')) setTimeout(() => toast('Un nouveau cycle commence', `Tu as ${fr(G.humus)} Humus à dépenser dans l’arbre des savoirs.`, 'Ouvrir l’arbre', () => setView('arbre')), 900);
   if (loadLocal.broken) setTimeout(() => toast('Sauvegarde illisible', 'Elle a été mise de côté sur cet appareil et une nouvelle partie commence.', 'Compris', null), 1200);
-  $('encBtn').addEventListener('click', () => { $('encBtn').dataset.mode === 'obs' ? observe() : outing(); });
+  $('encBtn').addEventListener('click', () => { const m = $('encBtn').dataset.mode; if (m === 'mythe') mytheVoir(); else if (m === 'obs') observe(); else outing(); });
   $('pestBtn').addEventListener('click', cure);
   $('tipBtn').addEventListener('click', restore);
-  domUiLancer();
+  domUiLancer(); accRappel();
   placerAlertes();
   setTimeout(() => $('load').classList.add('off'), 250);
   setTimeout(() => { $('load').hidden = true; }, 250 + MOUV.t4 * 2); // retiré aussi de l'arbre d'accessibilité

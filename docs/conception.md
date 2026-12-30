@@ -444,7 +444,7 @@ Fichiers : `js/jeu/domaine-interface.js` (ouverture, essais, décisions, annonce
 
 ## Sauvegarde d'une version plus récente (29 déc. 2026)
 
-Le numéro de version de la sauvegarde (`SAVE_V`) est à 4 depuis que le hameau peut être accueilli (29 déc. 2026). Une partie en version 3 se lit telle quelle : `agr.dom` absent vaut `null`. Le domaine (`agr.dom`, 1 500 à 2 300 caractères) tient dans le bagage d'un code en version 3, qui le rend intact ; ce code fait avancer `h` mais pas le domaine : le temps joué ainsi ne compte ni récolte, ni besoin, ni pollution.
+Le numéro de version de la sauvegarde (`SAVE_V`) est à 5 depuis les animaux mythiques (30 déc. 2026) ; il était à 4 depuis que le hameau peut être accueilli (29 déc. 2026). Une partie en version 3 se lit telle quelle : `agr.dom` absent vaut `null`. Le domaine (`agr.dom`, 1 500 à 2 300 caractères) tient dans le bagage d'un code en version 3, qui le rend intact ; ce code fait avancer `h` mais pas le domaine : le temps joué ainsi ne compte ni récolte, ni besoin, ni pollution.
 
 **Ce que le code sait faire dès maintenant.** Une sauvegarde dont `v` dépasse `SAVE_V` est chargée, jamais mise de côté ni détruite (`migrate`, `savePlus`, `js/jeu/sauvegarde.js`) :
 
@@ -562,6 +562,55 @@ Trois objectifs à la fois, 1 Humus chacun. Quand les trois sont tenus, une nouv
 Treize espèces s'ajoutent le 25 décembre 2026 (références TAXREF relevées ce jour via GBIF). En 3D, ce sont des déclinaisons (couleurs, taille, bois) des sept modèles existants, dessinées à moins de 26 unités de la caméra. Une espèce jamais vue passe une fois sur deux devant les autres au tirage.
 
 Le marais en ajoute trois : pélodyte ponctué, avocette élégante et leste à grands stigmas. Source principale du milieu : livret du LIENSs (La Rochelle Université) sur le carbone bleu et les marais littoraux.
+
+## Animaux mythiques et arbres d'idées (30 déc. 2026)
+
+Sept « boss de milieu », quasi introuvables, un par milieu (la mare et la tourbière n'en ont pas). Règles et nombres : `MYTHES` et `IDEES` (`js/economy.js`) ; textes, sources et dessins : `js/data-mythes.js` ; jeu : `js/jeu/mythes.js`, `js/jeu/arbres-idees.js`, `css/mythes.css` ; mesures : `node tools/mythes.js [parties] [heures]` et `node tools/mythes.js --idees` ; essai : `tests/mythes.js`. Ils ne comptent ni parmi les 23 espèces, ni dans la collection naturaliste, ni dans `RAR`.
+
+| Mythique | Milieu | Conditions, toutes à la fois | Explosion |
+|---|---|---|---|
+| La Bête du Gévaudan | forêt | hiver, 15 chênes et 15 hêtres achetés, cerf déjà observé | ×40, 3 min |
+| Le Dodo | friche | été, 15 pieds achetés de chacune des quatre plantes, ni ravageur ni milieu basculé | ×15, 8 min |
+| Le Taureau blanc | prairie | printemps, marais ouvert, 15 sauges, 15 marguerites et 15 coquelicots achetés | ×30, 4 min |
+| Le Kraken | marais | dans les 10 min qui suivent une pluie d'été (savoir du même nom) | ×60, 2 min |
+| L'Oiseau de feu | bocage | automne, 15 pieds achetés des quatre arbustes | ×50, 2 min 30 |
+| La Vouivre | ripisylve | été, martin-pêcheur et caloptéryx déjà observés, aucune espèce au-delà de la moitié du couvert de la rivière, ni ravageur ni milieu basculé | ×25, 5 min |
+| Gaïa | montagne | les six autres vus, neuf milieux ouverts, diversité d'au moins 12, ni ravageur ni milieu basculé | ×60, 4 min |
+
+- **Tirage** : à chaque rencontre spontanée, une chance sur 900 par mythique dont les conditions sont réunies ; un jamais vu passe devant. Jamais par une sortie naturaliste : elle se paie. Pas de garantie. La « nuit » n'est pas une condition : dans Sylve, elle suit le thème sombre de l'appareil, et certains joueurs ne l'auraient jamais vue.
+- **Rien à rater** : les saisons et les pluies reviennent sans cesse ; un mythique arrivé attend (`G.mythes.att`), jeu fermé ou à travers un Renouveau. La rencontre n'est acquise qu'à la fin de la scène, regardée ou passée.
+- **Explosion** : un effet temporaire marqué `my`. Elle ne se multiplie pas avec les autres effets (le plus fort l'emporte) ; les rencontres, les sorties et l'absence comptent leur gain sans elle (`seveCalme`), sinon une page fermée au bon moment valait des jours de production. Elle vaut environ deux heures de production (quatre pour Gaïa). Première rencontre : +10 % de sève pour toujours (+25 % pour Gaïa).
+- **Plafond du classement** : l'explosion ne dépasse pas 3 × 10¹² de sève par minute à son départ ; au-delà, elle est moins forte et dure plus longtemps (20 min au plus). Dans une partie avancée avec hameau, c'est le cas le plus fréquent.
+- **Scène** : `SylveScene.mythe(id, { fin })`, sous le bandeau de récit de la montagne, avec son bouton « Passer » et Échap (`SylveScene.mytheStop`). Garde de 30 s. Sans 3D, en mouvements réduits, ou si le moteur refuse : un écran illustré et le récit. Rejouable depuis la fiche, sans gain.
+- **Fiches** : « Le mythe », puis « Ce que l'on sait », jamais mêlés. Une source dont la page n'a pas été relue porte `relu: 'non'` et le jeu l'écrit.
+
+Mesure (24 parties de 60 h, quatre profils, hameau traditionnel, mêmes graines avec et sans mythiques) : première apparition entre 25 et 30 h de jeu actif selon le profil (médianes), 2 à 3 rencontres en 60 h, Humus ×1 à ×1,19 et sève en tout ×1,06 à ×1,15 (médianes par profil). Aucune Gaïa. Envois au-dessus du plafond d'écart : 5 sans mythiques, 17 avec, sur 86 256 ; l'envoi plafonné du jeu les rattrape.
+
+**Arbres d'idées.** La Bête ouvre « Sans maître » (principes de l'anarchisme, pour la parcelle) ; l'Oiseau de feu ouvre « La plume partagée » (principes de Marx, pour le hameau). Huit idées chacun, de 40 à 160 Humus. Une idée s'étudie une fois, puis s'applique ou se met de côté sans frais ; quatre au plus à la fois par arbre, chacune gardée au moins une saison. Chaque idée a un avantage et une contrepartie, cite son auteur, son texte et un lien. Chaque arbre a une note « Débats et critiques ». Le ton est celui de l'histoire des idées : ni propagande, ni moquerie. Les phrases d'effet sont écrites à partir des nombres de `IDEES` (`IDEE_DITS`).
+
+- Parcelle : `ideesFacteurs()` multiplie les facteurs par milieu de `production()` ; prix, chantiers, rencontres, sorties, ravageurs et soins passent par `idee('…')` (`js/jeu/etat.js`). La meilleure combinaison pour la sève donne ×1,38.
+- Hameau : `C.idees` dans le contexte des règles du domaine. Les parts de rendement s'ajoutent dans la somme bornée de `domRendement()`, donc dans les lignes affichées. Sans hameau, ou domaine en sommeil, elles n'agissent pas.
+
+**La grande accélération : l'arbre que le Kraken impose.** Règles : `ACC` et `acc…` (`js/economy.js`) ; textes et faits : `SYLVE.acceleration` (`js/data-mythes.js`) ; interface : `js/jeu/acceleration.js` ; preuve : `node tools/mythes.js --acceleration`.
+
+- À la première rencontre (ou à l'accueil du hameau, s'il n'est pas encore là), une fenêtre l'annonce. Les trois terres passent en intensif, à leur plus grande emprise, sans jachère ; tout autre réglage est refusé (`verrou`). Les réglages d'avant sont gardés dans `acc.av`.
+- Azote, phosphore, terre et ammoniac perdus par les terres tenues sont multipliés par 10, puis 30 après une année active, puis 100.
+- La sortie se paie en **Élan** : un par saison vécue par le hameau, absence comprise, sommeil exclu ; un de plus par saison contre 8 Vivres, facultatif. Ni Vivres, ni Humus, ni niveau, ni milieu ouvert ne sont exigés : pas d'impasse. Voie directe : 9 saisons (2 h 15 de jeu actif), 5 avec les appels ; voie prudente : 16.
+
+| Compétence | Élan | Demande | Avantage | Contrepartie, jusqu'à la sortie |
+|---|---|---|---|---|
+| Mesurer | 1 | | le palier ne monte plus | bras −15 % |
+| Doser | 2 | Mesurer | pertes ÷ 3 ; parts cultivées réglables, une au moins | intensif : −20 points de rendement |
+| Couvrir et retenir | 2 | Mesurer | pertes ÷ 3 | bras −15 % |
+| Rendre la friche, la prairie, la mare | 2 chacune | Mesurer | terre libre, réglages d'avant rendus, pertes normales | fin des grosses récoltes, montée en régime à zéro |
+| Restaurer la mare | 3 | Rendre la mare | la moitié de la vase en moins, charge deux fois plus rapide à redescendre, pour toujours | pas de pêche pendant 4 saisons |
+| Sortir de l'engrenage | 2 | les trois terres | toutes les contreparties s'effacent ; −15 % de pertes pour toujours | |
+
+- **×10 contre ×100.** Les charges plafonnent à 100 : après trois ans, la mare est à 98 à ×10 et à 99,8 à ×100, le marais à 96 et 99,5. Sur les jauges, la différence ne se voit pas. Trois choses la portent : le nombre affiché « la mare reçoit N fois ce qu'elle supporte » (44, 134, 446), sans plafond ; un dépôt dans la vase, règle ajoutée (16, 36, 105) ; donc la durée du retour (eau claire 6,25, 6,75 et 7,25 ans après la sortie). L'écart de durée reste modeste.
+- **Gardes.** Paisible : charges limitées à 75 comme avant, aucun milieu sous ×1. Sommeil : le verrou n'agit pas, mais l'Élan ne vient pas ; au réveil, tout reprend. Absence : l'Élan vient, le palier ne monte pas, aucun état ne descend. Renouveau : l'accélération continue. La sève ne peut que baisser : rien de plus pour le classement.
+- **Sauvegarde** : `agr.acc`, gardé dans le bagage d'un code en version 4. Une terre changée par ce code est reprise en intensif au retour.
+
+**Sauvegarde** : `SAVE_V` passe à 5. `mythes` (`{ vus, att, idees }`) est au premier niveau : un code en version 4 le garde dans son bagage et le rend intact (`tests/sauvegarde.js`, « versions 4 et 5 »). Sans mythique vu, les règles sont celles d'avant, au bit près (`tools/parite.js`).
 
 ## Mises en scène
 

@@ -20,8 +20,8 @@ function rainTick(dt) {
 const pestName = id => byId[id].sensible || (WOODY.has(id) ? 'Chenilles' : 'Pucerons');
 // maladies (bactérie, champignon) : on assainit ; insectes : on accueille leurs prédateurs
 const isDisease = id => /feu bactérien|fusariose/i.test(byId[id].sensible || '');
-const pestDur = () => PEST.dur * (has('genie') ? SKILL.genie : 1);
-const cureCost = () => Math.max(20, Math.round(rates().A * PEST.cure));
+const pestDur = () => PEST.dur * (has('genie') ? SKILL.genie : 1) * idee('pestDuree');
+const cureCost = () => Math.max(20, Math.round(rates().A * PEST.cure * idee('soins')));
 function pestTick(dt) {
   if (!mode().pest) { if (G.pest) endPest('Mode Paisible : la pullulation disparaît.'); return; }
   const h = health();
@@ -159,8 +159,8 @@ function tipTick(dt) {
 }
 // Prix d'une restauration : TIP.cure secondes de récoltes au rythme du moment (docs/conception.md, § 4). Il suit donc la production de
 // récoltes : saison (l'été les majore), ravageur en cours, concentration. Le libellé le dit (« 10 min de récoltes ») pour que le chiffre se comprenne.
-const restoreCost = () => Math.max(TIP.minCost, Math.round(rates().A * TIP.cure));
-const restorePrix = c => `${fr(TIP.cure / 60)} min de récoltes (${big(c)})`;
+const restoreCost = () => Math.max(TIP.minCost, Math.round(rates().A * TIP.cure * idee('soins')));
+const restorePrix = c => `${fr(TIP.cure * idee('soins') / 60)} min de récoltes (${big(c)})`;
 const degNow = () => Object.keys(G.deg).find(b => G.deg[b].left == null) || Object.keys(G.deg)[0];
 // Garde contre le double-clic : avec deux milieux basculés, le bouton d'alerte propose aussitôt le suivant sous le même pointeur.
 // Un second geste dans la seconde qui suit un paiement est ignoré.

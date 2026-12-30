@@ -60,7 +60,7 @@ addEventListener('resize', () => { tutoShown = -1; tutoTick(); inset(); });
 function offline(sec) {
   if (sec < 60 || sec > 3.2e7) return;
   const [hMax, part] = has('dormance') ? SKILL.dormance : OFFLINE, s = Math.min(sec, hMax * 3600), r = rates();
-  const gs = r.S * s * part, ga = r.A * s * part, gc = r.C * s * part;
+  const gs = seveCalme(r) * s * part, ga = r.A * s * part, gc = r.C * s * part;
   G.seve += gs; G.total += gs; G.rec += ga; G.emerv += gc;
   if (G.proj) G.proj.p = Math.min(1, G.proj.p + s / projDur(G.proj.b));
   if (G.pest) G.pest.left = Math.max(0, G.pest.left - s);

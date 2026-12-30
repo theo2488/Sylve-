@@ -35,7 +35,9 @@ const SURVIT = [
   'agr.accueil', // horloge du domaine : hameau accueilli (0 ou 1) ; à 1, la saison du jeu est celle du domaine
   'agr.h',     // horloge du domaine : temps du domaine, jamais remis à zéro
   'agr.h0',    // horloge du domaine : sa valeur à l'accueil (première année agricole incomplète si elle dépasse 0)
+  'agr.acc',   // la grande accélération imposée par le Kraken (ACC, js/economy.js) : elle ne s'efface pas en renouvelant
   'agr.dom',   // le domaine (hameau, greniers, territoires, jauges, situations, bilans) continue tel quel d'un cycle à l'autre
+  'mythes',    // animaux mythiques vus ou en attente, idées étudiées et appliquées (js/jeu/mythes.js, js/jeu/arbres-idees.js)
   'plus'       // bagage d'une sauvegarde écrite par une version plus récente du jeu : champs inconnus, gardés tels quels (migrate())
 ];
 // Renouveau, 2 : champs qui survivent en étant recalculés. a : état avant, gain : Humus gagné (humusGain()).
@@ -69,6 +71,7 @@ const REMIS_A_ZERO = [
 // Champs que le chargement réécrit toujours à la même valeur (numéro de version d'un sous-état) :
 // la sentinelle ne peut pas les faire varier, et le Renouveau doit les laisser tels quels.
 const FIXES = [
+  'agr.acc.on', // déduit au chargement : hameau accueilli ou non, sortie acquise ou non
   'agr.v' // version du bilan écologique
 ];
 
@@ -81,12 +84,13 @@ const NULS_ADMIS = [
 // Valeurs d'essai supplémentaires pour le cas « sentinelle », quand un champ n'accepte que des valeurs d'un catalogue
 // que le test ne peut pas deviner. Exemple : { 'agr.*.outil': ['herse', 'faux'] }. Les identifiants de milieux, de plantes,
 // d'animaux, de savoirs, d'objectifs et de modes sont essayés d'office.
-const SENTINELLES = { 'agr.dom.terres.friche.met': ['friche-int', 'friche-trad'], 'agr.dom.terres.prairie.met': ['prairie-int'], 'agr.dom.terres.mare.met': ['mare-int'], 'agr.dom.sav': ['paturage'], 'agr.dom.si.algues.ap': ['curer'], 'agr.dom.si.greniers.ap': ['emprises'] };
+const SENTINELLES = { 'agr.acc.fa': ['doser'], 'agr.acc.av.mare.met': ['mare-int'], 'mythes.att': ['vouivre'], 'agr.dom.terres.friche.met': ['friche-int', 'friche-trad'], 'agr.dom.terres.prairie.met': ['prairie-int'], 'agr.dom.terres.mare.met': ['mare-int'], 'agr.dom.sav': ['paturage'], 'agr.dom.si.algues.ap': ['curer'], 'agr.dom.si.greniers.ap': ['emprises'] };
 
 // Complément fusionné dans la partie avancée fabriquée par le test, pour donner un exemple plausible à un champ
 // qui vaut null ou {} au départ, ou qu'un autre champ borne (le test ne peut pas inventer la forme de son contenu).
 // ouverts : les milieux ouverts de la partie d'essai.
 const EXEMPLES = ouverts => ({
+  mythes: { vus: { gevaudan: 2, kraken: 1 }, att: 'dodo', idees: { entraide: { on: 1, t: 4200.5 }, usage: { on: 0, t: 4100.5 } } },
   plus: { v: (C ? C.version : 3) + 2, haut: { futur: 12.5, hameau: { habitants: 7 } }, agr: { eau: 3.25, etat: 'essai' } },    // sauvegarde venue d'un code plus récent
   agr: {
     // domaine en cours de route : hameau de niveau 2, trois territoires réglés, deux situations, un bilan
@@ -95,6 +99,7 @@ const EXEMPLES = ouverts => ({
       bil: [{ an: 1, ok: 1, niv: 1, e: 50.5, so: 60.5, ap: 70.5, re: 65.5, cu: 50.5, co: .75, pr: 20.5, pe: 2.5, gr: 8.5, la: 10.5, po: 1.5 }],
       terres: { friche: { met: 'friche-agro', cr: 1, dep: 1000.5, ja: 1, ban: 1 }, prairie: { met: 'prairie-trad', cr: 2, dep: 1100.5, ban: 0 }, mare: { met: 'mare-trad', cr: 1, dep: 1200.5, cur: 1300.5, cp: 0 } },
       mil: Object.fromEntries((C ? C.milieux : []).map((b, i) => [b, { sol: 50.5 + i, aux: 52.5 + i, eau: 54.5 + i, pay: 48.5 + i, az: 20.5 + i, ph: 22.5 + i, te: 24.5 + i, vase: 1.5 + i }])) },
+    acc: { on: 1, pal: 1, np: 2, el: 3, fa: ['mesurer', 'friche', 'prairie', 'mare'], av: { mare: { met: 'mare-trad', cr: 1, ja: 0 } }, re: 2, fe: 1 },
     t: 5000.5, cyc: 1800.25, dur: 900.5,
     pays: 61.5, accueil: 1, h: 4321.5, h0: 1350.25,                                                                              // hameau accueilli : l'horloge du domaine tourne (h0 ne dépasse jamais h)
     m: Object.fromEntries(ouverts.map((b, i) => [b, { ouv: 1800.25 - i, eq: 900.5 - i, pest: 60.25 + i, basc: 1 + i }])),       // eq et pest ne dépassent jamais ouv
@@ -408,7 +413,7 @@ const renouveau = () => avec(partieAvancee(C, false), true, async j => {
   for (const ch of tous.keys()) {
     const ou = Object.keys(listes).filter(n => listes[n].some(m => O.couvre(m, ch)));
     if (!ou.length) nonClasses.add(ch);
-    else if (ou.length > 1) l.push(`${ch} : classé à la fois dans ${ou.join(' et ')}`);
+    else if (ou.length > 1 && !ou.includes('FIXES')) l.push( /* un champ fixe peut faire partie d'un ensemble qui survit */ `${ch} : classé à la fois dans ${ou.join(' et ')}`);
   }
   for (const ch of nonClasses) l.push(`${ch} : champ non classé. Survit-il au Renouveau ? L’ajouter à SURVIT (ou RECALCULE) ou à REMIS_A_ZERO, en tête de tests/sauvegarde.js, et le traiter dans renew() (js/jeu/renouveau.js) s’il doit survivre`);
   // 2. une déclaration qui ne désigne plus rien est signalée
@@ -555,13 +560,31 @@ const versionRecente = () => {
 // Cas 4 quinquies : la règle de docs/conception.md pour le passage à la version 4. Une partie en version 3 se lit telle quelle (pas de domaine) ;
 // une partie en version 4 relue par le code de la version 3 y laisse son domaine dans le bagage « plus », et la version 4 le retrouve intact.
 const versionQuatre = () => { const p4 = partieAvancee(C, false), dom = p4.agr.dom; return avec(JSON.stringify((() => { const s = O.copie(p4); delete s.agr.dom; return Object.assign(s, { v: 3, agr: Object.assign(s.agr, { h: 4400.5 }), plus: { v: 4, haut: {}, agr: { dom } } }); })()), true, async j => {
-  const l = [], e = await j.etat(); if (C.version !== 4) l.push('SAVE_V : 4 attendu, ' + C.version + ' trouvé (adapter ce cas)');
+  const l = [], e = await j.etat(); if (C.version !== 5) l.push('SAVE_V : 5 attendu, ' + C.version + ' trouvé (adapter ce cas)');
   if (!O.egal(e.agr.dom, dom)) l.push('agr.dom : le domaine laissé dans le bagage par la version 3 devait revenir intact, obtenu ' + dire(e.agr.dom)); if (e.plus !== null) l.push('plus : le bagage de la version 4 devait être déballé, obtenu ' + dire(e.plus));
   if (e.agr.h !== 4400.5) l.push('agr.h : le temps joué sous la version 3 devait être gardé, obtenu ' + e.agr.h);
   const d = await j.pg.evaluate(() => { const v3 = migrate({ v: 3, seve: 5, runs: 2, unl: ['friche', 'prairie'], agr: { t: 10, accueil: 0, h: 0, h0: 0 } }), sans = migrate({ v: 3, agr: { t: 10, accueil: 1, h: 900, h0: 0 } }); return { dom: v3.agr.dom, seve: v3.seve, unl: v3.unl.length, niv: sans.agr.dom && sans.agr.dom.niv, taille: JSON.stringify({ v: 4, haut: {}, agr: { dom: G.agr.dom } }).length, max: SAVE_PLUS_MAX }; });
   if (d.dom !== null || d.seve !== 5 || d.unl !== 2) l.push('partie en version 3 : lue telle quelle, sans domaine ; obtenu ' + JSON.stringify(d)); if (d.niv !== 1) l.push('hameau accueilli sans domaine : un domaine neuf était attendu, obtenu ' + d.niv);
   if (d.taille > d.max) l.push(`le domaine (${d.taille} caractères) ne tient pas dans le bagage d’un ancien code (${d.max})`);
   conclure('défaut(s) au passage de la version 3 à la version 4', l); j.sansErreur(); return `partie en version 3 lue sans domaine, domaine retrouvé intact après un passage par la version 3 (${d.taille} caractères sur ${d.max})`;
+}); };
+
+// Cas 4 sexies : version 5 (animaux mythiques et idées). Une partie en version 4 se lit sans rien ; une partie en version 5 relue par le code de la version 4
+// y laisse « mythes » dans le bagage, et la version 5 le retrouve intact. Un contenu abîmé ne passe pas.
+const versionCinq = () => { const p = partieAvancee(C, false), my = p.mythes, ac = p.agr.acc; delete p.mythes; delete p.agr.acc; p.agr.dom.terres.mare = { met: 'mare-trad', cr: 1, dep: 1200.5, cur: 0, cp: 0 }; return avec(JSON.stringify(Object.assign(p, { v: 4, plus: { v: 5, haut: { mythes: my }, agr: { acc: ac } } })), true, async j => {
+  const l = [], e = await j.etat();
+  if (!O.egal(e.mythes, my)) l.push('mythes : laissé dans le bagage par la version 4, il devait revenir intact, obtenu ' + dire(e.mythes)); if (e.plus !== null) l.push('plus : le bagage de la version 5 devait être déballé, obtenu ' + dire(e.plus));
+  if (!O.egal(e.agr.acc, ac)) l.push('agr.acc : laissé dans le bagage par la version 4, il devait revenir intact, obtenu ' + dire(e.agr.acc));
+  const t = await j.pg.evaluate(() => { const s = migrate({ v: 5, agr: { t: 10, accueil: 1, h: 900, h0: 0, dom: { terres: { friche: { met: 'friche-trad', cr: 1 } } }, acc: { on: 1, fa: ['mesurer'], av: { friche: { met: 'friche-trad', cr: 1, ja: 1 } } } } }).agr, bad = migrate({ v: 5, agr: { accueil: 1, h: 900, acc: { on: 9, pal: 'x', el: -3, fa: ['sortir', 'zz', 4], av: [1] } } }).agr; return { met: s.dom.terres.friche.met, av: s.acc.av.friche, bad: bad.acc, nul: migrate({ v: 5, agr: { acc: 'x' } }).agr.acc, att: migrate({ v: 5, agr: { acc: { on: 0 } } }).agr.acc.on }; });
+  if (t.met !== 'friche-int' || !O.egal(t.av, { met: 'friche-trad', cr: 1, ja: 1 }) || t.bad.on !== 1 || t.bad.el !== 0 || t.bad.fa.length || t.nul !== null || t.att !== 0) l.push('agr.acc mal relu : ' + JSON.stringify(t));
+  const d = await j.pg.evaluate(() => { const tout = {}; for (const id in IDEES_ECO.idees) tout[id] = { on: 1, t: 98765432.123 }; const v = {}; MYTHE_IDS.forEach(id => { v[id] = 9999; });
+    const plein = migrate({ v: 5, mythes: { vus: v, att: 'gaia', idees: tout } }).mythes;
+    return { v4: migrate({ v: 4, seve: 5 }).mythes, abime: migrate({ v: 5, mythes: { vus: { gevaudan: -1, inconnu: 3, dodo: 'x' }, att: 'machaon', idees: { entraide: 'oui', constructor: { on: 1 }, usage: { on: 7, t: -2 } } } }).mythes, texte: migrate({ v: 5, mythes: 'x' }).mythes,
+      actives: Object.keys(IDEES_ECO.arbres).map(a => window.SYLVE_ECO.ideesActives(plein.idees, a).length), max: IDEES_ECO.max, taille: JSON.stringify(plein).length, bagage: SAVE_PLUS_MAX }; });
+  if (!O.egal(d.v4, NEUVE.mythes) || !O.egal(d.texte, NEUVE.mythes)) l.push('version 4, ou contenu illisible : rien vu et rien étudié attendu, obtenu ' + JSON.stringify([d.v4, d.texte]));
+  if (!O.egal(d.abime, { vus: {}, att: null, idees: { usage: { on: 0, t: 0 } } })) l.push('mythes abîmé mal remis en forme : ' + JSON.stringify(d.abime));
+  if (d.actives.some(n => n !== d.max)) l.push('pas plus de ' + d.max + ' idées appliquées par arbre, obtenu ' + d.actives); if (d.taille > d.bagage / 2) l.push(`mythes (${d.taille} caractères) prend trop de place dans le bagage (${d.bagage})`);
+  conclure('défaut(s) au passage de la version 4 à la version 5', l); j.sansErreur(); return `mythes retrouvé intact après un passage par la version 4 (${d.taille} caractères au plus)`;
 }); };
 
 // Cas 5 : la plus grosse sauvegarde plausible tient sous la limite du serveur. Sans 3D : la taille n'en dépend pas, et la page n'a pas à planter des milliers de pieds.
@@ -606,6 +629,7 @@ const taille = () => avec(partieAvancee(C, false), true, async j => {
     await cas('temps du domaine énorme (5e18), hameau accueilli', () => domaineEnorme(5e18));
     await cas('sauvegarde d’une version plus récente', versionRecente);
     await cas('versions 3 et 4 : lecture, et retour par le code de la version 3', versionQuatre);
+    await cas('versions 4 et 5 : animaux mythiques et idées', versionCinq);
     await cas('taille de la sauvegarde d’une partie complète', taille);
     await cas('aller-retour simple, sans 3D', () => allerRetourSimple(true));
   } catch (e) { rate++; console.error('ÉCHEC  : ' + e.message); }

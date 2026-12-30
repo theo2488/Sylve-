@@ -51,7 +51,7 @@ const verifie = (ok, t) => { if (!ok) throw new Error(t); };
       verifie(k.unl.join() === 'friche,prairie,mare,bocage' && k.m.length === 4 && k.runs === 2 && k.humus - g.humus >= g.gain && k.humus - g.humus <= g.gain * 1.02 + 4 && /* un objectif peut tomber entre-temps */ k.h >= g.h && k.terres.friche.met === 'friche-agro' && k.acc === 1, 'après le Renouveau : ' + JSON.stringify(k)); dit(`Renouveau : ${g.sans} × ${g.f.toFixed(2)} = ${g.gain} Humus, ${k.unl.length} milieux ouverts, domaine conservé`);
       // rechargement : rien ne bouge
       const l = await pg.evaluate(() => { saveLocal(); return JSON.stringify(G.agr.dom); }); await pg.reload(); await pret();
-      const l2 = await pg.evaluate(() => JSON.parse(localStorage.getItem('sylve-save-v1'))); verifie(l2.v === 4 && Math.abs(JSON.parse(l).viv - l2.agr.dom.viv) < .5, 'rechargement');
+      const l2 = await pg.evaluate(() => JSON.parse(localStorage.getItem('sylve-save-v1'))); verifie(l2.v === 5 && Math.abs(JSON.parse(l).viv - l2.agr.dom.viv) < .5, 'rechargement');
       // absence de dix heures : deux années, rien ne descend d'un état
       const av = await pg.evaluate(() => { domRegler('friche', { methode: 'friche-int', crans: 4, jachere: 0 }); domRegler('prairie', { methode: 'prairie-int', crans: 4 }); const g = ECO.domGrandeurs(G.agr, domCtx()); saveLocal(); const s = JSON.parse(localStorage.getItem('sylve-save-v1')); s.t -= 36e6; noSave = true; localStorage.setItem('sylve-save-v1', JSON.stringify(s)); return { g, h: G.agr.h }; });
       await pg.reload(); await pret();

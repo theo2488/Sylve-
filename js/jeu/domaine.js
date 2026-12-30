@@ -52,6 +52,8 @@ function domPrevision() {
   if (!domD()) return {}; const c = Math.floor(G.agr.h / DOMX.pas) + '/' + G.mode + '/' + G.unl.length + '/' + JSON.stringify(G.agr.dom.terres) + G.agr.dom.niv + G.agr.dom.dort;
   if (c !== domPrevCle) { domPrevCle = c; domPrev = ECO.domPrevoir(G.agr, domCtx(), 3); } return domPrev;
 }
+// Part des besoins que les idées appliquées changent (1 sans idée).
+const domBesoinK = () => { const i = ideesHameau(); return i && i.besoins || 1; };
 // Peut-on accueillir le hameau ? { ok, raison, texte }
 function domPeutAccueillir() { return G.agr.accueil ? domRefus({ ok: false, raison: 'deja' }) : G.runs < 1 ? domRefus({ ok: false, raison: 'renouveau' }) : { ok: true }; }
 // Vue d'ensemble, légère : lisible à chaque tic.
@@ -59,7 +61,7 @@ function domResume() {
   const p = domPeutAccueillir(), A = G.agr, d = domD(); if (!d) return { accueilli: false, possible: p.ok, texte: p.texte || '' };
   const C = domCtx(), T = ECO.domTravail(d, C, A.h), N = ECO.domHameau(d, C, A.h, T), P = ECO.domPiliers(d, C, N), H = agrHorloge(A.h), F = ECO.domFertilite(A), vu = k => k === 'appro' || k === 'etat' ? domMontre(P[k], N.couv) : P[k];
   return { accueilli: true, possible: false, sommeil: ['non', 'bientot', 'oui', 'reveil'][d.dort], niveau: d.niv, nom: DOMT.niveaux[d.niv].nom, niveauMax: DOMX.niveaux, an: H.an, saison: H.saison.id, part: H.part,
-    vivres: d.viv, plafond: Math.max(DOMX.grenier[1], DOMX.grenier[0] * N.besoins), besoins: N.besoins, recolte: N.total, produits: N.prod, variete: { a: N.produits, faut: DOMX.hameau[d.niv].variete }, couverture: N.couv, vitalite: d.vit, anneesCouvertes: d.plein, perduAnnee: d.an.pe,
+    vivres: d.viv, plafond: ECO.domPlafond(N, C), besoins: N.besoins, recolte: N.total, produits: N.prod, variete: { a: N.produits, faut: DOMX.hameau[d.niv].variete }, couverture: N.couv, vitalite: d.vit, anneesCouvertes: d.plein, perduAnnee: d.an.pe,
     bras: { dispo: T.bras, demande: Math.max(...T.dem), parSaison: T.dem.slice() }, piliers: Object.fromEntries(DOM_PILIERS.map(k => [k, { nom: DOMT.piliers[k].nom, v: vu(k), etat: domNomEtat(vu(k)) }])), etatLisse: F.lisse, fertilite: F.total, mareTrouble: !!d.tr, situations: Object.keys(d.si), gardes: ECO.domGardes(d) };
 }
 // Une grandeur : { cle, nom, v, etat, sens: -1 | 0 | 1, dansUnAn, vers: état suivant ou null, dans: secondes ou null }. null si la clé n'existe pas.
@@ -82,7 +84,7 @@ function domTerritoire(b) {
   return Object.assign(m, { methode: t.met || null, crans: t.cr, jachere: t.ja || 0, cransMax: DOMX.crans[b], jacherePossible: b === DOMX.jachere.b, travailles: T.cre[b], repos: d.dort > 1 || !isOpen(b),
     methodes: Object.keys(DOMX.methodes).filter(k => DOMX.methodes[k].b === b).map(k => { const x = DOMX.methodes[k]; return Object.assign({ id: k, famille: x.fam, familleNom: DOMT.familles[x.fam].nom, bras: x.bras, produit: x.produit, terroir: !!x.terroir, savoir: x.savoir || null, ouverte: !x.savoir || d.sav.includes(x.savoir), active: t.met === k }, DOMT.methodes[k]); }),
     // la somme bornée (de 0,25 à 1,6) que la fiche peut montrer telle quelle : milieu et montée en régime sont des parts (+0,18 = +18 %)
-    rendement: r ? { produit: DOMT.produits[r.produit], lignes: [{ nom: 'Milieu', part: r.milieu }].concat(F.regime[0] < 1 ? [{ nom: 'Montée en régime', part: r.regime }] : []), brut: r.brut, charges: r.charges, net: r.net, terroir: r.terroir, algues: r.algues < 1, an: r.an } : null,
+    rendement: r ? { produit: DOMT.produits[r.produit], lignes: [{ nom: 'Milieu', part: r.milieu }].concat(F.regime[0] < 1 ? [{ nom: 'Montée en régime', part: r.regime }] : []).concat(r.idees ? [{ nom: 'Idées du hameau', part: r.idees }] : []), brut: r.brut, charges: r.charges, net: r.net, terroir: r.terroir, algues: r.algues < 1, an: r.an } : null,
     amenagements: Object.keys(DOMX.amenagements).filter(k => DOMX.amenagements[k].terres.includes(b)).map(k => { const essai = ECO.domApercu(G.agr, C, { t: 'batir', b, quoi: k }, 0); return Object.assign({ id: k, cout: DOMX.amenagements[k].vivres, fait: k === 'bande' ? !!t.ban : G.agr.h < t.cur, prevu: k === 'curage' && !!t.cp, possible: essai.ok, refus: essai.ok ? '' : DOMT.refus[essai.raison] }, DOMT.amenagements[k]); }) });
 }
 // D'où vient un chiffre : [{ nom, v, unite: 'points' | 'part' | 'vivres' | 'facteur', b? }], dans l'ordre de poids. Clés de grandeur, plus « friche.recolte », « seve.<milieu> » et « fertilite ».
@@ -102,7 +104,7 @@ function domCauses(cle) {
     if (k === 'culturel' && H.terroirs) R.push({ nom: 'Produits de terroir', v: Math.min(DOMX.paysage.terroirMax, DOMX.paysage.terroir * H.terroirs), unite: 'points' }); return R;
   }
   if (!d.mil[b]) return [];
-  if (k === 'recolte') { const r = d.terres[b] && d.dort < 2 && isOpen(b) ? ECO.domRendement(d, b, A.h, T) : null; return r ? [{ nom: 'Rendement brut par arpent', v: r.brut, unite: 'vivres' }, { nom: 'dont l’état du milieu', v: r.milieu, unite: 'part' }, { nom: 'dont la montée en régime', v: r.regime, unite: 'part' }, { nom: 'Charges par arpent', v: -r.charges, unite: 'vivres' }, { nom: 'Part cultivée, en cinquièmes du milieu', v: T.cre[b], unite: 'facteur' }] : []; }
+  if (k === 'recolte') { const r = d.terres[b] && d.dort < 2 && isOpen(b) ? ECO.domRendement(d, b, A.h, T) : null; return r ? [{ nom: 'Rendement brut par arpent', v: r.brut, unite: 'vivres' }, { nom: 'dont l’état du milieu', v: r.milieu, unite: 'part' }, { nom: 'dont la montée en régime', v: r.regime, unite: 'part' }].concat(r.idees ? [{ nom: 'dont les idées du hameau', v: r.idees, unite: 'part' }] : [], [{ nom: 'Charges par arpent', v: -r.charges, unite: 'vivres' }, { nom: 'Part cultivée, en cinquièmes du milieu', v: T.cre[b], unite: 'facteur' }]) : []; }
   if (k === 'terre') return flux(d.mil[b].te > d.mil[b].ph ? 'te' : 'ph'); if (k === 'azote') return b === 'mare' ? flux('az') : [];
   if (k === 'etat') { const m = d.mil[b]; return [['sol', m.sol], ['aux', m.aux], ['eau', m.eau]].map(x => ({ nom: DOMT.jauges[x[0]].nom, v: x[1], unite: 'points' })).concat([{ nom: DOMT.jauges.terre.nom, v: 100 - Math.max(m.ph, m.te), unite: 'points' }], b === 'mare' ? [{ nom: DOMT.jauges.azote.nom, v: 100 - m.az, unite: 'points' }] : []).sort((x, y) => x.v - y.v); }
   const c = ECO.domCibles(A, C, b, T)[k]; return c ? tri(Object.keys(c).filter(n => n !== 'cible').map(n => ({ nom: n === 'socle' && k === 'pay' ? 'Base' : N0[n], v: c[n], unite: 'points' }))) : [];
@@ -128,7 +130,7 @@ function domAnneeEnCours(d) {
 function domConditions() {
   const d = domD(), K = d && ECO.domCroissance(G.agr, domCtx()); if (!K) return null;
   const T = { annees: n => n > 1 ? `Besoins couverts pendant ${n} années de suite` : 'Besoins couverts pendant une année complète', terres: n => n > 1 ? `${n} territoires travaillés` : 'Un territoire travaillé', reserve: n => `${fr(n)} Vivres de réserve, apportés aux nouveaux foyers` };
-  return { niveau: d.niv + 1, nom: DOMT.niveaux[d.niv + 1].nom, pret: d.dort < 2 && K.every(x => x.ok), conditions: K.map(x => Object.assign({ texte: T[x.id](x.faut), detail: x.id === 'annees' && !x.ok ? domAnneeEnCours(d) : '' }, x)), apporte: { bras: DOMX.hameau[d.niv + 1].bras, besoins: DOMX.hameau[d.niv + 1].vivres, variete: DOMX.hameau[d.niv + 1].variete, garde: ECO.domGardes({ niv: d.niv + 1 }).slice(-1)[0] } };
+  return { niveau: d.niv + 1, nom: DOMT.niveaux[d.niv + 1].nom, pret: d.dort < 2 && K.every(x => x.ok), conditions: K.map(x => Object.assign({ texte: T[x.id](x.faut), detail: x.id === 'annees' && !x.ok ? domAnneeEnCours(d) : '' }, x)), apporte: { bras: DOMX.hameau[d.niv + 1].bras, besoins: DOMX.hameau[d.niv + 1].vivres * domBesoinK(), variete: DOMX.hameau[d.niv + 1].variete, garde: ECO.domGardes({ niv: d.niv + 1 }).slice(-1)[0] } };
 }
 // Fertilité du pays : { total, humus: gain du Renouveau maintenant, sans: le même gain sans hameau, causes }.
 const domFertiliteDetail = () => ({ total: domFertilite(), lisse: ECO.domFertilite(G.agr).lisse, humus: humusGain(), sans: humusFor(G.total), causes: domCauses('fertilite') });
@@ -158,7 +160,7 @@ function domSituations() {
 const domSavoirs = () => Object.keys(DOMX.savoirs).map(id => { const S = DOMX.savoirs[id], d = domD(), acquis = !!d && d.sav.includes(id); return Object.assign({ id, cout: S.cout, niveau: S.niveau, methode: S.methode, acquis, possible: !!d && !acquis && d.niv >= S.niveau && G.humus >= S.cout, refus: acquis ? '' : !d ? DOMT.refus.hameau : d.niv < S.niveau ? DOMT.refus.niveau : G.humus < S.cout ? DOMT.refus.humus : '' }, DOMT.savoirs[id]); });
 // grenier : une partie des besoins a été prise dans la réserve.
 // Bilans des dernières années (quatre au plus), la plus récente d'abord. compte : l'année compte pour les conditions et l'état lissé.
-const domBilanLu = x => ({ an: x.an, compte: !!x.ok, niveau: x.niv, etat: { v: domMontre(x.e, x.co), etat: domNomEtat(domMontre(x.e, x.co)) }, piliers: { soutien: x.so, appro: domMontre(x.ap, x.co), regulation: x.re, culturel: x.cu }, couverture: x.co, grenier: !!x.ok && x.pr < .98 * DOMX.hameau[x.niv].vivres * Math.min(1, x.co), recolte: x.pr, perdu: x.pe, produits: { grain: x.gr, lait: x.la, poisson: x.po } });
+const domBilanLu = x => ({ an: x.an, compte: !!x.ok, niveau: x.niv, etat: { v: domMontre(x.e, x.co), etat: domNomEtat(domMontre(x.e, x.co)) }, piliers: { soutien: x.so, appro: domMontre(x.ap, x.co), regulation: x.re, culturel: x.cu }, couverture: x.co, grenier: !!x.ok && x.pr < .98 * DOMX.hameau[x.niv].vivres * domBesoinK() * Math.min(1, x.co), recolte: x.pr, perdu: x.pe, produits: { grain: x.gr, lait: x.la, poisson: x.po } });
 const domBilans = () => { const d = domD(); return d ? d.bil.map(domBilanLu).reverse() : []; };
 // Bilan écologique de chaque milieu : ce que laisserait un Renouveau fait maintenant. Lisible sans hameau.
 // [{ id, nom, ouvert, note (null : pas encore noté), detail (cinq composantes), memoire, provisoire, memoireApres, socle: [Sol vivant, Petite faune utile, Eau] }]

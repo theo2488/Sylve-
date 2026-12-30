@@ -94,7 +94,7 @@
     g.matiere = (x, z, h) => {
       const jx = x + n2(z * 1.7, x * 1.7) * .45, jz = z + n2(x * 1.9 + 5, z * 1.9) * .45;
       const b = biomeAt(jx, jz), n = fbm2(x * .5 + 9, z * .5 + 2, 3);
-      let c = [1, 1.04, .86], sol = .08, roche = 0, neige = 0;
+      let c = [1, 1.04, .86], sol = .08, roche = 0, neige = 0, alt = -9, prise = 1; // alt, prise : pour la neige de saison
       if (b === 'friche') { c = [1.14, 1.04, .9]; sol = lisse(.42, .66, fbm2(x * .45 + 20, z * .45 + 4, 3)) * (ile ? .56 : .85) + .06; }
       else if (b === 'mare') c = [.92, 1.02, .86];
       else if (b === 'bocage') c = [.94, 1.02, .84];
@@ -114,7 +114,8 @@
         c = h > 1.2 ? mixC([1, 1.04, .86], [1.12, 1.05, .78], lisse(1.2, 2, h)) : [.96, 1.04, .86];
         sol = h > 1 ? .2 + lisse(.7, 1.3, pente) * .5 : .08;
         roche = Math.max(lisse(2.3, 2.9, hn), h > .8 ? lisse(1.25, 1.9, pente) : 0);
-        neige = lisse(ile ? 5.3 : 4.0, ile ? 6.3 : 4.9, hn + fbm2(x * 1.6, z * 1.6, 3) * .9 - .45) * (1 - lisse(2.2, 3.4, pente) * .7);
+        alt = hn + fbm2(x * 1.6, z * 1.6, 3) * .9 - .45 + (ile ? 0 : 1.3); prise = 1 - lisse(2.2, 3.4, pente) * .7; // la limite de la neige, elle, dépend de la saison
+        neige = lisse(5.3, 6.3, alt) * prise;
         if (roche > 0) c = mixC(c, [1, 1, 1], roche);
       }
       c = mulC(c, .8 + n * .45);
@@ -128,7 +129,7 @@
           if (h < WATER_Y) c = mixC(c, [.30, .34, .22], lisse(0, .5, WATER_Y - h));
         }
       }
-      return { c, sol, roche, neige, biome: b };
+      return { c, sol, roche, neige, biome: b, alt, prise };
     };
     // Tire un point libre dans un milieu (test facultatif sur x, z, h) ; même règle que spot() de l'ancien moteur.
     g.lieu = (rnd, biome, test, essais) => {
@@ -161,8 +162,12 @@
     m.onBeforeCompile = sh => {
       if (pays) { sh.uniforms.tPays = { value: pays.carte }; sh.uniforms.uPays = { value: pays.r }; }
       sh.uniforms.tTerre = { value: TX.terre }; sh.uniforms.tRoche = { value: TX.roche };
-      sh.vertexShader = 'attribute vec3 aSol; varying vec3 vSol;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSol = aSol;');
-      sh.fragmentShader = 'uniform sampler2D tTerre; uniform sampler2D tRoche; varying vec3 vSol;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+      // Saisons (saisons.js) : aSais = (rang du milieu, part du pays voisin, altitude de neige, prise de la neige). La teinte de saison touche ce qui est
+      // enherbé, peu la terre nue, pas la roche ; la neige remplace celle du relief : sa limite monte et descend, et la plaine en garde des plaques.
+      const S = G.saisons; sh.uniforms.uSaiSol = S.uSaiSol; sh.uniforms.uSaiLim = S.uSaiLim; sh.uniforms.uSaiMont = S.uSaiMont; sh.uniforms.uSaiFroid = S.uFroid;
+      sh.vertexShader = `attribute vec3 aSol; attribute vec4 aSais; varying vec3 vSol; varying vec3 vSaiT; uniform vec4 uSaiSol[ ${S.NOMS.length} ]; uniform float uSaiLim; uniform float uSaiMont;\n` + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vSol = aSol; { vec4 ss = mix( uSaiSol[ int( aSais.x + .5 ) ], uSaiSol[ ${S.PAYS} ], aSais.y ); vSol.z = max( smoothstep( uSaiLim, uSaiLim + 1., aSais.z ) * aSais.w * ${pays ? 'mix( 1., uMassif, min( 1., aMassif * .3 ) )' : 'uSaiMont'}, ss.a * .93 * ( 1. - aSol.y * .5 ) * smoothstep( -.44, -.3, position.y ) ); vSaiT = mix( vec3( 1. ), ss.rgb, ( 1. - aSol.x * .8 ) * ( 1. - aSol.y ) ); }`);
+      sh.fragmentShader = 'uniform sampler2D tTerre; uniform sampler2D tRoche; varying vec3 vSol; varying vec3 vSaiT; uniform float uSaiFroid;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
         vec4 tA = mapTexelToLinear( texture2D( map, vUv ) ), tB = mapTexelToLinear( texture2D( tTerre, vUv * 1.37 ) ), tR = mapTexelToLinear( texture2D( tRoche, vUv * .55 ) );
         float macro = clamp( .75 + ( mapTexelToLinear( texture2D( map, vUv * .083 ) ).g - .055 ) * 7., .6, 1.4 );
         float ks = smoothstep( .3, .7, vSol.x + ( tB.r - .12 ) * 1.6 - .1 );
@@ -170,13 +175,21 @@
         float kr = smoothstep( .3, .7, vSol.y + ( tR.r - .24 ) * 1.2 );
         alb = mix( alb, tR.rgb * 1.55, kr );
         diffuseColor.rgb *= alb;`).replace('#include <color_fragment>', `#include <color_fragment>
-        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .60, .64, .72 ) * ( .9 + tB.g * .5 ), smoothstep( .3, .7, vSol.z + ( tR.g - .24 ) * .9 + ( mapTexelToLinear( texture2D( tRoche, vUv * .11 ) ).r - .24 ) * 1.6 ) );`);
+        #ifdef AGRAIRE
+          float saiC = clamp( agrE * 2.6, 0., 1. ); // une culture a ses propres saisons : ni teinte, et moins de neige
+          diffuseColor.rgb *= mix( vSaiT, vec3( 1. ), saiC ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( .35, .5, .15 ) ) ) * vec3( 1.02, .88, .62 ), saiC * uSaiFroid * .5 );
+        #else
+          const float saiC = 0.; diffuseColor.rgb *= vSaiT;
+        #endif
+        float saiP = uSaiFroid * ( 1. - smoothstep( .85, 1., vSol.z ) ); // hors de la montagne, la neige tient par plaques rondes ; là-haut, elle suit la roche
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .60, .64, .72 ) * ( .9 + tB.g * .5 ), smoothstep( .3, .7, vSol.z * ( 1. - saiC * .3 ) + sin( vUv.x * 1.1 + sin( vUv.y * 1.7 ) * 1.3 ) * sin( vUv.y * 1.3 + sin( vUv.x * 1.5 ) * 1.6 ) * .21 * saiP + sin( vUv.x * .29 + 1. ) * sin( vUv.y * .37 + sin( vUv.x * .21 ) ) * .13 * saiP + ( tR.g - .24 ) * .9 + ( mapTexelToLinear( texture2D( tRoche, vUv * .11 ) ).r - .24 ) * ( 1.6 - 1.2 * saiP ) ) );`);
     };
     if (!pays) { // sillons des terres labourées : raies calculées dans le pixel, effacées au loin
       const nu = m.onBeforeCompile;
       m.onBeforeCompile = sh => {
         nu(sh);
-        sh.vertexShader = 'attribute float aLab; varying float vLab;\n' + sh.vertexShader.replace('vSol = aSol;', 'vSol = aSol; vLab = aLab;');
+        sh.vertexShader = 'attribute float aLab; varying float vLab;\n' + sh.vertexShader.replace('vSol = aSol;', 'vSol = aSol; vLab = aLab;')
+          .replace('( 1. - aSol.y ) ); }', '( 1. - aSol.y ) * ( 1. - clamp( - aLab, 0., 1. ) * .8 ) ); }');
         // Pratiques agricoles (agraire.js) : la culture remplace le sol dans le pixel, avant l'usure qui la pâlit et la fend. Variante « AGRAIRE ».
         const AG = G.agraireSol; if (AG) { AG.brancher(sh); sh.fragmentShader = AG.tete + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>' + AG.fin); }
         sh.fragmentShader = 'varying float vLab;\n' + sh.fragmentShader.replace('diffuseColor.rgb *= alb;', `
@@ -208,7 +221,7 @@
     }
     if (pays) { // décor lointain : la teinte des champs et l'ombre des arbres viennent d'une carte
       const base = m.onBeforeCompile;
-      m.onBeforeCompile = sh => { base(sh); sh.uniforms.uMassif = pays.massif; sh.vertexShader = 'varying vec2 vPays; uniform float uPays; attribute float aMassif; uniform float uMassif;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize( mix( objectNormal, vec3( 0., 1., 0. ), ( 1. - uMassif ) * min( 1., aMassif * .6 ) ) );').replace('vSol = aSol;', 'vSol = aSol; transformed.y -= aMassif * ( 1. - uMassif ); vSol.yz *= mix( 1., uMassif, min( 1., aMassif * .3 ) ); vPays = ( position.xz + uPays ) / ( 2. * uPays );'); sh.fragmentShader = 'uniform sampler2D tPays; varying vec2 vPays;\n' + sh.fragmentShader.replace('diffuseColor.rgb *= alb;', 'alb = mix( alb, mix( mapTexelToLinear( texture2D( map, vUv, 7. ) ).rgb * 1.2, mapTexelToLinear( texture2D( tRoche, vUv, 7. ) ).rgb * 1.55, kr ), smoothstep( 22., 75., length( vViewPosition ) ) * .85 ); diffuseColor.rgb *= alb * mix( texture2D( tPays, vPays ).rgb * 4., vec3( 1. ), kr );'); };
+      m.onBeforeCompile = sh => { base(sh); sh.uniforms.uMassif = pays.massif; sh.vertexShader = 'varying vec2 vPays; uniform float uPays; attribute float aMassif; uniform float uMassif;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize( mix( objectNormal, vec3( 0., 1., 0. ), ( 1. - uMassif ) * min( 1., aMassif * .6 ) ) );').replace('vSol = aSol;', 'vSol = aSol; transformed.y -= aMassif * ( 1. - uMassif ); vSol.y *= mix( 1., uMassif, min( 1., aMassif * .3 ) ); vPays = ( position.xz + uPays ) / ( 2. * uPays );'); sh.fragmentShader = 'uniform sampler2D tPays; varying vec2 vPays;\n' + sh.fragmentShader.replace('diffuseColor.rgb *= alb;', 'alb = mix( alb, mix( mapTexelToLinear( texture2D( map, vUv, 7. ) ).rgb * 1.2, mapTexelToLinear( texture2D( tRoche, vUv, 7. ) ).rgb * 1.55, kr ), smoothstep( 22., 75., length( vViewPosition ) ) * .85 ); vec3 tp = texture2D( tPays, vPays ).rgb; diffuseColor.rgb *= alb * mix( tp * 4., vec3( 1. ), kr );').replace('diffuseColor.rgb *= vSaiT;', 'diffuseColor.rgb *= mix( vSaiT, vec3( 1. ), smoothstep( .36, .6, tp.b ) );' /* le sable des dunes ne change pas de couleur */); };
     }
     m.customProgramCacheKey = () => pays ? 'solPays' : 'solSylve';
     return m;
@@ -239,7 +252,7 @@
       const q = o.qualite, TX = G.textures(q), ile = geo.ile, { W, DP } = geo, height = geo.height, sdBox = geo.sdBox;
       const grp = new T.Group();
       mSol = mSol || materiauSol(TX);
-      if (!mRoche) { mRoche = new T.MeshStandardMaterial({ map: TX.roche, normalMap: TX.rocheN, normalScale: new T.Vector2(1.4, 1.4), roughness: .9, metalness: 0, envMapIntensity: .4 }); mRoche.color.setRGB(1.5, 1.48, 1.4); }
+      if (!mRoche) { mRoche = new T.MeshStandardMaterial({ map: TX.roche, normalMap: TX.rocheN, normalScale: new T.Vector2(1.4, 1.4), roughness: .9, metalness: 0, envMapIntensity: .4 }); mRoche.color.setRGB(1.5, 1.48, 1.4); G.saisons.enneiger(mRoche, 'roche', .8); }
       gRocher = gRocher || creerRocher(); gRocherS = gRocherS || creerRocher(true);
 
       // ----- sol de la parcelle : grille dont les sommets extérieurs sont ramenés sur le contour -----
@@ -250,14 +263,14 @@
  // deux relèvements se combinent : la montagne qui se soulève et la restauration des terres abîmées
       // sur la grande parcelle, les touffes couvrent moins le sol, surtout en qualité basse : là où il est enherbé, il prend un peu de leur vert
       const VERT = { friche: .8, prairie: 1, mare: .9, bocage: 1, ripisylve: .9 };
-      const av = ile && G.avant ? G.avant(geo) : null, MTN = [], AV = [], La = new Float32Array(nv), etat = {};
+      const av = ile && G.avant ? G.avant(geo) : null, MTN = [], AV = [], La = new Float32Array(nv), Sa = new Float32Array(nv * 4), etat = {};
       for (let i = 0; i <= NX; i++) for (let j = 0; j <= NZ; j++) {
         let x = -W + i * sx, z = -DP + j * sz; const k = i * (NZ + 1) + j, sd = sdBox(x, z);
         if (sd > 0) { const e = .01, gx = (sdBox(x + e, z) - sdBox(x - e, z)) / (2 * e), gz = (sdBox(x, z + e) - sdBox(x, z - e)) / (2 * e); x -= gx * sd; z -= gz * sd; }
         const h = height(x, z), d = sd > 0 || !ile ? 0 : h - height(x, z, true), m = geo.matiere(x, z, h);
         if (ile && VERT[m.biome]) { const v = VERT[m.biome] * (q === 0 ? 1 : .4) * (1 - m.sol) * (1 - m.roche) * (1 - m.neige); m.c = [m.c[0] * (1 + .3 * v), m.c[1] * (1 + .55 * v), m.c[2] * (1 + .05 * v)]; }
         P[k * 3] = x; P[k * 3 + 1] = h; P[k * 3 + 2] = z; U[k * 2] = x * .42; U[k * 2 + 1] = z * .42;
-        Co.set(m.c, k * 3); S[k * 3] = m.sol; S[k * 3 + 1] = m.roche; S[k * 3 + 2] = m.neige; dedans[k] = sd < 0 ? 1 : 0;
+        Co.set(m.c, k * 3); S[k * 3] = m.sol; S[k * 3 + 1] = m.roche; S[k * 3 + 2] = m.neige; Sa.set([G.saisons.NOMS.indexOf(m.biome), 0, m.alt, m.prise], k * 4); dedans[k] = sd < 0 ? 1 : 0;
         { let bi = BL.indexOf(m.biome); if (bi < 0) bi = BL.push(m.biome) - 1; Bi[k] = bi; Bf[k] = lisse(.3, 2.6, -sd); }
         if (Math.abs(d) > 1e-4) { const m0 = geo.matiere(x, z, h - d); m0.roche = 0; m0.neige = 0; MTN.push({ k, d, c1: m.c, c0: m0.c, s1: [m.sol, m.roche, m.neige], s0: [m0.sol, 0, 0] }); }
         if (av && sd < 0) { const b = geo.biomeAt(x, z), dh = av.dh(x, z, b), a = av.matiere(x, z, b); if (dh || a) AV.push({ k, b, dh, r: av.rang(x, z, b), c: a ? a.c : m.c, sol: a ? a.sol : m.sol, lab: a ? a.lab * a.w : 0, w: a ? a.w : 0 }); }
@@ -271,7 +284,7 @@
       }
       const gT = new T.BufferGeometry();
       gT.setAttribute('position', new T.BufferAttribute(P, 3)); gT.setAttribute('color', new T.BufferAttribute(Co, 3));
-      gT.setAttribute('uv', new T.BufferAttribute(U, 2)); gT.setAttribute('aSol', new T.BufferAttribute(S, 3)); gT.setAttribute('aLab', new T.BufferAttribute(La, 1));
+      gT.setAttribute('uv', new T.BufferAttribute(U, 2)); gT.setAttribute('aSol', new T.BufferAttribute(S, 3)); gT.setAttribute('aLab', new T.BufferAttribute(La, 1)); gT.setAttribute('aSais', new T.BufferAttribute(Sa, 4));
       gT.setIndex(I); const leger0 = I.length; let estLeger = false; gT.computeVertexNormals(); gT.computeBoundingSphere(); gT.boundingSphere.radius += 7;
       const dessus = new T.Mesh(gT, mSol); dessus.receiveShadow = true; grp.add(dessus);
       // mêmes sommets, moins de triangles, pour les passes secondaires : une maille sur trois dans le reflet (couche 1), la montagne seule dans les ombres (couche 2)
@@ -431,7 +444,7 @@
           if (use !== usee) { usee = use; solUses += use ? 1 : -1; G.outils.variante(mSol, 'USURE', solUses > 0); }
         },
         // relief de la montagne : 0 = plaine, 1 = montagne
-        definirMontagne(k) { if (!ile || !MTN.length) return; Tn.mtK = mtK = k; releverMontagne(); },
+        definirMontagne(k) { if (!ile || !MTN.length) return; Tn.mtK = mtK = k; G.saisons.uSaiMont.value = clamp((k - .35) / .65, 0, 1); releverMontagne(); },
         liberer() { gT.dispose(); secondaires.forEach(a => { a.dispose(); }); texH.dispose(); rochers.dispose(); if (rochersS) rochersS.dispose(); if (usee) { usee = false; solUses--; G.outils.variante(mSol, 'USURE', solUses > 0); } }
       };
       return Tn;

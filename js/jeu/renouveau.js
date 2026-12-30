@@ -120,14 +120,16 @@ function agrBilan() {
 
 // ---------- saisons ----------
 // Effets de la 3D facultatifs : absents du mode sans 3D, une erreur ici ne doit jamais arrêter la partie.
-function scene3(nom, a, b) { try { if (SylveScene[nom]) SylveScene[nom](a, b); } catch (e) { console.warn(e); } }
-let saisonVue = null;
+function scene3(nom, a, b, c) { try { if (SylveScene[nom]) SylveScene[nom](a, b, c); } catch (e) { console.warn(e); } }
+let saisonVue = null, saisonPart = 0;
+const SAISON_PAS = 1 / 90; // le paysage avance dans sa saison par pas de dix secondes
 // Le nom de la saison ; après l'accueil du hameau, l'année du domaine le suit (« Été · an 2 »).
 function saisonNom() { $('saisonN').textContent = saison().nom + (G.agr.accueil ? ` · an ${agrHorloge(G.agr.h).an}` : ''); }
 function seasonTick() {
-  const s = saison(); if (s === saisonVue) { return; }
-  const debut = saisonVue === null; saisonVue = s;
-  scene3('saison', SEASONS.indexOf(s), debut);
+  const s = saison(), part = G.agr.accueil ? agrHorloge(G.agr.h).part : G.time % SEASON_T / SEASON_T;
+  if (s === saisonVue) { if (Math.abs(part - saisonPart) >= SAISON_PAS) { saisonPart = part; scene3('saison', SEASONS.indexOf(s), false, part); } return; }
+  const debut = saisonVue === null; saisonVue = s; saisonPart = part;
+  scene3('saison', SEASONS.indexOf(s), debut, part);
   const el = $('saison'); el.dataset.s = s.id; saisonNom(); $('saisonD').textContent = s.d;
   el.title = `${s.nom} : ${s.d}. Une saison dure ${SEASON_T / 60} min de jeu.`;
   if (!debut) announce(`${s.nom} : ${s.d}.`);

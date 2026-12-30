@@ -195,7 +195,7 @@
           else if ( m > 5.5 && m < 6.5 ) c = mix( c, dot( c, vec3( .4, .5, .1 ) ) * vec3( 1.25, 1.02, .62 ), max( uSom * .75, ( 1. - uVie ) * .55 ) );
           diffuseColor.rgb = c; }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += luit * vec3( 2.9, 1.32, .36 );');
     };
-    bati.customProgramCacheKey = () => 'hameau-bati';
+    bati.customProgramCacheKey = () => 'hameau-bati'; G.saisons.enneiger(bati, 'bati', .85);
     const ombre = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
     ombre.onBeforeCompile = sh => { for (const k in U) sh.uniforms[k] = U[k]; sh.vertexShader = V_BATI + '\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = batir( transformed );'); }; ombre.customProgramCacheKey = () => 'hameau-ombre';
     // chemins et cours : la terre battue du chemin de la parcelle, aux bords rongés par l'herbe

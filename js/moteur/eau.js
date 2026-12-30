@@ -29,7 +29,7 @@
     }
     #endif
     `;
-  const FS_PLAN = () => 'varying vec3 vW; uniform sampler2D tH; uniform sampler2D tMir; uniform mat4 uMirM; uniform float uMir; uniform float uEau; uniform vec3 uOrigine; uniform vec4 uBoite; uniform vec3 uCentre; uniform float uMonte;' + G.GLSL.CIEL + ONDES + USURE + `
+  const FS_PLAN = () => 'varying vec3 vW; uniform sampler2D tH; uniform sampler2D tMir; uniform mat4 uMirM; uniform float uMir; uniform float uEau; uniform vec3 uOrigine; uniform vec4 uBoite; uniform vec3 uCentre; uniform float uMonte; uniform float uGel;' + G.GLSL.CIEL + ONDES + USURE + `
     float n2( vec2 p ){ return sin( p.x * .7 + sin( p.y * .5 ) * 1.3 ) * .5 + sin( p.y * .9 + p.x * .3 ) * .35 + sin( ( p.x + p.y ) * 1.7 ) * .12; }
     void main(){
       vec3 L = vW - uOrigine;
@@ -75,6 +75,20 @@
       #endif
       float a = mix( opa * .93, 1., F ) * bord;
       col = mix( col, vec3( .62, .58, .47 ) * ( 1. - uNuit * .7 ), lis * .55 ); a = max( a, lis * .4 * bord );
+      if( uGel > .01 ){ // glace mince : elle prend au bord et gagne vers le large, sans jamais tout couvrir ; fêlures et givre
+        float gn = fbm3( L.xz * .55 + 7. ), gf = fbm3( L.xz * 2.6 + 2. );
+        #ifdef TOURBE
+          float pr = gn * 1.1 + gf * .1;
+        #else
+          float pr = 1.02 - smoothstep( .0, .95, prof ) * .62 + ( gn - .5 ) * 1.1 + ( gf - .5 ) * .12;
+        #endif
+        float k = smoothstep( 1.16 - uGel * .62, 1.22 - uGel * .62, pr ), fel = smoothstep( .035, .0, abs( gf - .5 ) );
+        vec3 gl = mix( vec3( .30, .38, .44 ), vec3( .60, .66, .74 ), clamp( gf * .75 + fel * .35, 0., 1. ) ) * ( 1. - uNuit * .8 );
+        #ifdef USURE
+          gl = mix( gl, corps * 1.6, max( uUsure.x, uUsure.y ) * .45 );
+        #endif
+        col = mix( col, gl, k * .86 ); a = max( a, k * .93 * bord );
+      }
       gl_FragColor = vec4( col, a );
       #include <tonemapping_fragment>
       #include <encodings_fragment>
@@ -129,7 +143,7 @@
       const commun = () => ({ uSoleilDir: u.uSoleilDir, uTemps: u.uTemps, uNuit: u.uNuit, uUsure: { value: new T.Vector2() } });
       const E = { objet: grp, mare: null, riviere: null, tourbe: null, courbe: null, pondK: 1, pondT: 1, streamK: 1, streamT: 1, peatK: 1, peatT: 1 };
       let mPlan = null, rtMir = null, mirCam = null;
-      const planU = (eau, centre) => Object.assign(commun(), { tH: { value: terrain.texH }, tMir: { value: null }, uMirM: { value: new T.Matrix4() }, uMir: { value: 0 }, uEau: { value: eau }, uOrigine: { value: new T.Vector3() }, uBoite: { value: new T.Vector4(bo.x0, bo.z0, bo.w, bo.d) }, uCentre: { value: centre || new T.Vector3() }, uMonte: { value: 0 } });
+      const planU = (eau, centre) => Object.assign(commun(), { tH: { value: terrain.texH }, tMir: { value: null }, uMirM: { value: new T.Matrix4() }, uMir: { value: 0 }, uEau: { value: eau }, uOrigine: { value: new T.Vector3() }, uBoite: { value: new T.Vector4(bo.x0, bo.z0, bo.w, bo.d) }, uCentre: { value: centre || new T.Vector3() }, uMonte: { value: 0 }, uGel: G.saisons.uGel });
 
       if (geo.pond) {
         mPlan = new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: planU(WATER_Y, new T.Vector3(geo.POND.x, geo.POND.z, 3.45 * geo.ech)), vertexShader: VS, fragmentShader: FS_PLAN(), defines: Object.assign({}, simple) });

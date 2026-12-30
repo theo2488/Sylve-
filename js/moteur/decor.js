@@ -58,11 +58,11 @@
   const pays = g => g.ile || g.mode === 'marais' ? LAGUNE : CAMPAGNE;
 
   // ---------- arbres lointains : chaque espèce est photographiée une fois, dans la lumière du jeu ----------
-  const ESSENCES = ['chene', 'sapin'];
+  const ESSENCES = ['chene', 'sapin'], MOIS_PLEIN = 7, MOIS_NU = 12.05; // les photos se prennent en plein feuillage et sans feuilles, avant le givre : la saison est posée ensuite
   let photo = null;
   function photographier(renderer) {
     if (photo) return photo;
-    const F = window.SylveFlore, ids = ESSENCES.map((e, i) => F.especes[e] ? e : Object.keys(F.especes).filter(k => F.especes[k].type === 'arbre')[i]), c = 256, n = ids.length;
+    const F = window.SylveFlore, ids = ESSENCES.map((e, i) => F.especes[e] ? e : Object.keys(F.especes).filter(k => F.especes[k].type === 'arbre')[i]).concat(''), c = 256, n = 4; /* quatre cases, pour une largeur puissance de deux (WebGL 1) */ ids[2] = ids[0]; // la troisième photo : le feuillu dépouillé de l'hiver
     const rt = new T.WebGLRenderTarget(c * n, c, { minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, encoding: T.sRGBEncoding });
     const s = new T.Scene(), sol = new T.DirectionalLight(new T.Color(1, .82, .6), 3), cam = new T.OrthographicCamera(-1, 1, 1, -1, .1, 100), tailles = [];
     sol.position.copy(G.u.uSoleilDir.value).multiplyScalar(20); s.add(sol, new T.HemisphereLight(new T.Color(.56, .70, .98), new T.Color(.5, .5, .36), 1.0));
@@ -72,7 +72,7 @@
       const g = F.geometrie(id, 0); g.computeBoundingBox(); const b = g.boundingBox, h = b.max.y * 1.04, l = Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z) * 1.05, t = Math.max(h, 2 * l);
       const m = new T.Mesh(g, F.materiau(id)); m.frustumCulled = false; s.add(m); tailles.push(t);
       Object.assign(cam, { left: -t / 2, right: t / 2, top: t / 2, bottom: -t / 2 }); cam.position.set(9, h / 2 + 7, 16); cam.lookAt(0, h / 2, 0); cam.updateProjectionMatrix();
-      rt.viewport.set(i * c, 0, c, c); rt.scissor.set(i * c, 0, c, c); rt.scissorTest = true; renderer.setRenderTarget(rt); renderer.render(s, cam); s.remove(m);
+      rt.viewport.set(i * c, 0, c, c); rt.scissor.set(i * c, 0, c, c); rt.scissorTest = true; renderer.setRenderTarget(rt); renderer.info.reset(); /* sans quoi les attributs ne seraient pas renvoyés à la carte */ G.saisons.figer(i === 2 ? MOIS_NU : MOIS_PLEIN, () => renderer.render(s, cam)); s.remove(m);
     });
     renderer.setRenderTarget(null); renderer.setClearColor(cc, ca); renderer.autoClear = ac; renderer.toneMapping = tm;
     return (photo = { rt, tailles, n });
@@ -120,7 +120,7 @@
     const carte = new T.DataTexture(data, TX, TX, T.RGBAFormat); carte.minFilter = T.LinearMipmapLinearFilter; carte.magFilter = T.LinearFilter; carte.generateMipmaps = true; carte.anisotropy = 4; carte.needsUpdate = true;
 
     // ----- sol : anneaux de plus en plus larges à partir du bord de la parcelle -----
-    const NA = q === 0 ? 112 : 176, NR = q === 0 ? 40 : 58, bp = geo.contour(NA), n = (NA + 1) * (NR + 1), Po = new Float32Array(n * 3), N = new Float32Array(n * 3), Co = new Float32Array(n * 3), Uv = new Float32Array(n * 2), So = new Float32Array(n * 3);
+    const NA = q === 0 ? 112 : 176, NR = q === 0 ? 40 : 58, bp = geo.contour(NA), n = (NA + 1) * (NR + 1), Po = new Float32Array(n * 3), N = new Float32Array(n * 3), Co = new Float32Array(n * 3), Uv = new Float32Array(n * 2), So = new Float32Array(n * 3), Sa = new Float32Array(n * 4);
     for (let i = 0, k = 0; i <= NR; i++) { const e = i === 0 ? -.35 : (Math.exp(i / NR * 4.6) - 1) / (Math.exp(4.6) - 1) * (R0 - 24);
       for (let j = 0; j <= NA; j++, k++) {
         const p = bp[j % NA], u = .02, gx = sd(p.x * 1.002 + u, p.y * 1.002) - sd(p.x * 1.002 - u, p.y * 1.002), gz = sd(p.x * 1.002, p.y * 1.002 + u) - sd(p.x * 1.002, p.y * 1.002 - u), L = Math.hypot(gx, gz) || 1;
@@ -129,6 +129,8 @@
         Po.set([x, h - (i === 0 ? .02 : 0), z], k * 3); Uv.set([x * .42, z * .42], k * 2);
         const nx = H(x - v, z) - H(x + v, z), nz = H(x, z - v) - H(x, z + v), nl = Math.hypot(nx, 2 * v, nz); N.set([nx / nl, 2 * v / nl, nz / nl], k * 3);
         const m = geo.matiere(x, z, h), f = lisse(-.3, geo.ile ? 6.5 : 2.2, e), pente = 1 - 2 * v / nl; // la teinte du milieu voisin se fond dans celle du pays
+        { const mv = P.massif ? P.massif(x, z, e, geo) : 0, au = lerp(-2, 5.3 + (mv + (fbm2(x * .35, z * .35, 3) - .5) * 6 - 15) / 3, lisse(0, 4, mv)), mt = m.alt > -8; // neige du massif : même échelle d'altitude que la montagne de la parcelle
+          Sa.set([G.saisons.NOMS.indexOf(m.biome), f, mt ? lerp(m.alt, au, f) : au, 1 - lisse(.45, .65, pente) * .6], k * 4); }
         Co.set(m.c.map(c => lerp(c, 1, f)), k * 3); So.set([lerp(m.sol, .07 + lisse(.5, .62, fbm2(x * .2, z * .2, 3)) * .3 + (P === LAGUNE ? (1 - lisse(EAU - .1, EAU + .22, h)) * .9 : 0), f), Math.max(m.roche * (1 - f), lisse(.36, .52, pente) * (P.massif ? .55 + .45 * lisse(9, 16, P.massif(x, z, e, geo)) : 1), P.massif ? lisse(11, 20, P.massif(x, z, e, geo) + (fbm2(x * .3, z * .3, 3) - .5) * 9) : 0), Math.max(m.neige * (1 - f), P.massif ? lisse(15, 18, P.massif(x, z, e, geo) + (fbm2(x * .35, z * .35, 3) - .5) * 6) * (1 - lisse(.45, .65, pente) * .6) : 0)], k * 3);
       }
     }
@@ -137,7 +139,7 @@
     const arcs = pasA => { const I = []; for (let t = 0; t < 2; t++) for (let j = pasA; j <= NA; j += pasA) for (let i = 1; i <= NR; i++) { const a = i * (NA + 1) + j, b = a - pasA, c = a - NA - 1, d = c - pasA; I.push(d, c, b, b, c, a); } return I; };
     const SEC = 16; // secteurs du tri : NA en est un multiple dans toutes les qualités
     const Ma = new Float32Array(n); if (P.massif) for (let k = 0; k < n; k++) Ma[k] = P.massif(Po[k * 3], Po[k * 3 + 2], sd(Po[k * 3], Po[k * 3 + 2]), geo);
-    const g = new T.BufferGeometry(); g.setAttribute('aMassif', new T.BufferAttribute(Ma, 1)); g.setAttribute('position', new T.BufferAttribute(Po, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('color', new T.BufferAttribute(Co, 3)); g.setAttribute('uv', new T.BufferAttribute(Uv, 2)); g.setAttribute('aSol', new T.BufferAttribute(So, 3)); g.setIndex(arcs(1));
+    const g = new T.BufferGeometry(); g.setAttribute('aMassif', new T.BufferAttribute(Ma, 1)); g.setAttribute('position', new T.BufferAttribute(Po, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('color', new T.BufferAttribute(Co, 3)); g.setAttribute('uv', new T.BufferAttribute(Uv, 2)); g.setAttribute('aSol', new T.BufferAttribute(So, 3)); g.setAttribute('aSais', new T.BufferAttribute(Sa, 4)); g.setIndex(arcs(1));
     const mat = o.materiauSol(G.textures(q), { carte, r: R0, massif: uMassif }); mat.side = T.DoubleSide;
     const sol = new T.Mesh(g, mat); sol.frustumCulled = false; sol.receiveShadow = true; grp.add(sol);
 
@@ -151,21 +153,23 @@
     const bA = new T.InstancedBufferAttribute(new Float32Array(A.length + 48), 4), bB = new T.InstancedBufferAttribute(new Float32Array(B.length + 48), 4); /* douze places de plus : les vergers du hameau */ bA.setUsage(T.DynamicDrawUsage); bB.setUsage(T.DynamicDrawUsage);
     gA.setAttribute('aA', bA); gA.setAttribute('aB', bB); gA.instanceCount = 0;
     const mA = new T.ShaderMaterial({
-      fog: true, uniforms: Object.assign(T.UniformsUtils.clone(T.UniformsLib.fog), { tP: { value: ph.rt.texture }, uN: { value: 1 / ph.n }, uMassif, uNuit: G.u.uNuit }), side: T.DoubleSide,
-      vertexShader: `attribute vec4 aA; attribute vec4 aB; uniform float uN; uniform float uMassif; varying vec2 vU; varying float vC; varying float vY;
+      fog: true, uniforms: Object.assign(T.UniformsUtils.clone(T.UniformsLib.fog), { tP: { value: ph.rt.texture }, uN: { value: 1 / ph.n }, uMassif, uNuit: G.u.uNuit, uSaiArbre: G.saisons.uSaiArbre, uSaiFroid: G.saisons.uFroid }), side: T.DoubleSide,
+      vertexShader: `attribute vec4 aA; attribute vec4 aB; uniform float uN; uniform float uMassif; varying vec2 vU; varying float vC; varying float vY; uniform vec4 uSaiArbre; uniform float uSaiFroid; varying vec4 vS;
         #include <fog_pars_vertex>
         void main(){ vec4 c = modelMatrix * vec4( aA.x, aA.y - aB.w * ( 1. - uMassif ), aA.z, 1. ); vec3 d = cameraPosition - c.xyz; vec2 r = normalize( vec2( d.z, -d.x ) + 1e-4 );
           vec3 av = normalize( d ); vec3 dr = vec3( r.x, 0., r.y ), ha = normalize( cross( av, dr ) ); // panneau tourné vers l'œil, un peu couché vu de haut
           ha = normalize( mix( vec3( 0., 1., 0. ), ha, .55 ) );
           c.xyz += ( dr * position.x + ha * ( position.y - .07 ) ) * aA.w;
           vU = vec2( ( ( aB.z > .5 ? 1. - uv0( position ).x : uv0( position ).x ) * .98 + .01 ) * uN + aB.x, position.y ); vC = aB.y; vY = position.y;
+          { float h = fract( sin( dot( aA.xz, vec2( 12.99, 78.23 ) ) ) * 4375.85 ), feu = step( aB.x, .1 ); vS = vec4( 1., 1., 1., uSaiFroid * ( feu > .5 ? .55 : .85 ) ); // feuillu : teinte du jour, un peu avancée ou retardée d'un arbre à l'autre ; sans feuilles, il change de photo
+            if ( feu > .5 ) { if ( uSaiArbre.w * 1.2 - .06 > h ) { vU.x += 2. * uN; vS.rgb = vec3( 1.25, 1.12, 1.05 ); } else vS.rgb = mix( vec3( 1. ), uSaiArbre.rgb, .8 ) * ( vec3( 1. ) + clamp( uSaiArbre.r - 1.3, 0., 1. ) * vec3( .25, -.45, 0. ) * ( h - .5 ) ); } }
           vec4 mvPosition = viewMatrix * c; gl_Position = projectionMatrix * mvPosition;
           #include <fog_vertex>
         }`.replace('void main()', 'vec2 uv0( vec3 p ){ return vec2( p.x + .5, p.y ); }\nvoid main()'),
-      fragmentShader: `uniform sampler2D tP; uniform float uNuit; varying vec2 vU; varying float vC; varying float vY;
+      fragmentShader: `uniform sampler2D tP; uniform float uNuit; varying vec2 vU; varying float vC; varying float vY; varying vec4 vS;
         #include <common>
         #include <fog_pars_fragment>
-        void main(){ vec4 t = texture2D( tP, vU ); if( t.a < .38 ) discard; vec3 c = pow( t.rgb / max( t.a, .4 ), vec3( 2.2 ) ) * vC * vec3( .50, .56, .46 ); c *= mix( .55, 1.15, smoothstep( .05, .75, vY ) ); c = mix( c, c * vec3( .13, .18, .34 ), uNuit ); gl_FragColor = vec4( c, 1. );
+        void main(){ vec4 t = texture2D( tP, vU ); if( t.a < .38 ) discard; vec3 c = pow( t.rgb / max( t.a, .4 ), vec3( 2.2 ) ) * vC * vec3( .50, .56, .46 ) * vS.rgb; c = mix( c, vec3( .50, .55, .64 ), vS.w * ( .3 + .7 * smoothstep( .05, .2, c.g ) ) * smoothstep( .1, .8, vY ) ); c *= mix( .55, 1.15, smoothstep( .05, .75, vY ) ); c = mix( c, c * vec3( .13, .18, .34 ), uNuit ); gl_FragColor = vec4( c, 1. );
           #include <tonemapping_fragment>
           #include <encodings_fragment>
           #include <fog_fragment>
@@ -174,7 +178,7 @@
     const bois = new T.Mesh(gA, mA); bois.frustumCulled = false; grp.add(bois);
 
     // ----- herbe haute au bord de la parcelle : la lisière ne se voit pas -----
-    const F = window.SylveFlore, hb = F.herbe(1), touffes = [];
+    const F = window.SylveFlore, hb = F.herbe(1, 'pays'), touffes = [];
     for (let k = 0; k < 120000 && touffes.length < (q === 0 ? 1800 : geo.ile && q === 2 ? 9000 : 8000); k++) { const x = (rnd() - .5) * (2 * geo.W + 32), z = (rnd() - .5) * (2 * geo.DP + 32), d = sd(x, z); if (d < -.6 || d > 16 || rnd() > Math.exp(-Math.max(0, d) / 3.6)) continue; if (VO && dVoie(x, z) < .62) continue; const h = H(x, z); if (P.massif && P.massif(x, z, d, geo) > .25) continue; /* le massif ne se soulève qu'avec la montagne : une touffe y flotterait avant */ if (h < EAU + .1 || (geo.rive(x, z) > 5 && rnd() > .35)) continue; touffes.push([x, h, z]); }
     const im = new T.InstancedMesh(hb.geometrie, hb.materiau, touffes.length), M = new T.Matrix4(), Qt = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), W = new T.Vector3(), t0 = F.solTeinte('prairie'), col = new T.Color();
     touffes.forEach((p, i) => { const s = (.95 + rnd() * .7) * (1 - .35 * lisse(4, 15, sd(p[0], p[2]))); M.compose(V.set(p[0], p[1], p[2]), Qt.setFromEuler(E.set(0, rnd() * 6.28, 0)), W.set(s, s, s)); im.setMatrixAt(i, M); im.setColorAt(i, col.copy(F.solTeinte(geo.biomeAt(p[0], p[2]))).lerp(t0, lisse(0, 9, sd(p[0], p[2])) * (geo.rive(p[0], p[2]) > 5 ? 0 : 1)).multiplyScalar(.75 + rnd() * .45)); });

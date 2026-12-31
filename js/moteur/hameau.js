@@ -18,18 +18,22 @@
     [1, -1.4, -2.3, .1, 2.7, 1.9, 0, 1], [1, 3.4, -2.35, -.12, 2.5, 1.8, 1, 0],
     [2, -6.2, -2.1, .16, 2.5, 1.85, 1, 0], [2, 8.1, -1.9, -.06, 2.8, 1.9, 0, 1], [2, -8.8, 3.3, .95, 2.6, 1.85, 0, 0],
     [3, -10.9, -1.7, .2, 2.7, 1.9, 0, 0], [3, -15.1, -.5, .34, 2.4, 1.8, 1, 1], [3, 5.6, 3.9, -.7, 2.6, 1.85, 1, 0], [3, -.4, 5.6, .5, 2.7, 1.9, 0, 0],
-    [4, -14.4, 4, .8, 2.6, 1.85, 0, 0], [4, 10.6, 3.6, -.5, 2.5, 1.8, 0, 0],
-    [5, -6.8, 7.8, .5, 2.6, 1.85, 1, 0], [5, 4, 8.6, -.3, 2.7, 1.9, 0, 1], [5, -19.4, 1.4, .5, 2.5, 1.8, 0, 0],
-    [6, -12, 8.4, .7, 2.6, 1.9, 0, 0], [6, 9.6, 8, -.6, 2.6, 1.85, 1, 0], [6, 15.4, 3.2, -.4, 2.7, 1.9, 0, 0]
+    // niveaux 4 à 6 : places accordées avec celles des ouvrages (ouvrages.js) ; tests/ouvrages.js vérifie que rien ne se chevauche
+    [4, -13.5, 5.4, .22, 2.5, 1.85, 0, 0], [4, 13.6, 3.2, -.1, 2.5, 1.8, 0, 0],
+    [5, -16.9, 5.3, .1, 2.4, 1.8, 1, 0], [5, -.2, 9.3, -.12, 2.6, 1.85, 0, 0], [5, 26.8, 3.8, -.2, 2.5, 1.8, 0, 0],
+    [6, -4.3, 9.5, .1, 2.5, 1.85, 0, 0], [6, 13.7, 7.3, -.16, 2.5, 1.8, 1, 0], [6, 17.9, 7, .06, 2.6, 1.85, 0, 0]
   ];
   const GRANGE = [2, 13, -2.4, -.05, 4.2, 2.6], PUITS = [2, .9, 1.6], FOUR = [3, -4.9, 6.1, .6], PLACE = [3, .3, 1.5, 3.1, 2.1];
   // potagers : [niveau, x, z, orientation, longueur, profondeur]
   const POTAGERS = [[1, -4.1, 3.4, .12, 3.5, 2.1], [2, -13.4, 1.5, .3, 2.2, 1.3], [3, 9.6, 2.7, -.2, 2.6, 1.7]];
   // vergers : arbres du décor, montrés avec le hameau
-  const ARBRES = [[1, -5.9, .1 + 5.1, .42], [2, 11.2, .9, .5], [2, -11.5, 4.9, .46], [3, -17.6, 2.3, .52], [3, 2.7, 6.9, .5], [4, 13.6, 2.2, .5]];
+  const ARBRES = [[1, -5.9, .1 + 5.1, .42], [2, 11.2, .9, .5], [2, -11.5, 4.9, .46], [3, -17.6, 2.3, .52, 5], [3, 2.7, 6.9, .5, 4]]; // [niveau, x, z, taille, niveau où il laisse la place]
   // nœuds de marche : [niveau, x, z, travail]
-  const NOEUDS = { t1: [3, -13.9, .8], t2: [2, -9.2, .75], t3: [1, -5.2, .7], t4: [1, -1.6, .4], t5: [1, 3.1, .2], t6: [2, 7.9, .3], t7: [1, 13, .1], t8: [1, 18.4, -1], pot: [1, -3.3, 1.75, 1], pu: [2, .1, 1, 1], place: [3, 2.6, 2.1] };
-  const LIENS = [['t1', 't2'], ['t2', 't3'], ['t3', 't4'], ['t4', 't5'], ['t5', 't6'], ['t6', 't7'], ['t7', 't8'], ['t3', 'pot'], ['t4', 'pot'], ['t4', 'pu'], ['t5', 'place'], ['t5', 't7']];
+  const NOEUDS = { t1: [3, -13.9, .8], t2: [2, -9.2, .75], t3: [1, -5.2, .7], t4: [1, -1.6, .4], t5: [1, 3.1, .2], t6: [2, 7.9, .3], t7: [1, 13, .1], t8: [1, 18.4, -1], pot: [1, -3.3, 1.75, 1], pu: [2, .1, 1, 1], place: [3, 2.6, 2.1],
+    // ruelles des niveaux 4 à 6 : elles passent entre les maisons, jamais au travers
+    a1: [4, -2.1, 2.2], a2: [4, -2.3, 7.5], a3: [6, -6.2, 7.9], b1: [4, 2.7, 3.2], b2: [4, 2, 6.5], c1: [4, 11.9, .8], c2: [4, 11.8, 5.3], d1: [5, 15.6, .9], d2: [6, 15.8, 5.2], e1: [4, -11.1, 1.1], e2: [4, -11, 6.9], f1: [5, -18.6, 3.2], f2: [5, -22, 2.1], f3: [5, -26, .9], f4: [5, -30.6, -1.1], g1: [5, 20.9, .1], g2: [5, 25.8, .3], g3: [5, 25.75, 2.4], f0: [5, -15.8, .95] };
+  const LIENS = [['t1', 't2'], ['t2', 't3'], ['t3', 't4'], ['t4', 't5'], ['t5', 't6'], ['t6', 't7'], ['t7', 't8'], ['t3', 'pot'], ['t4', 'pot'], ['t4', 'pu'], ['t5', 'place'], ['t5', 't7'],
+    ['t4', 'a1'], ['a1', 'a2'], ['a2', 'a3'], ['place', 'b1'], ['b1', 'b2'], ['t6', 'c1'], ['c1', 't7'], ['c1', 'c2'], ['t7', 'd1'], ['d1', 'd2'], ['t2', 'e1'], ['e1', 'e2'], ['t1', 'f0'], ['f0', 'f1'], ['f1', 'f2'], ['f2', 'f3'], ['f3', 'f4'], ['d1', 'g1'], ['g1', 'g2'], ['g2', 'g3']];
 
   // =====================================================================
   //  ASSEMBLAGE : pièces à faces planes, avec la matière et le moment de la construction de chaque sommet
@@ -67,13 +71,13 @@
   const ENDUITS = ['#c6b698', '#bfab85', '#cdbfa3', '#b8a37c'], TUILES = ['#704536', '#663e33', '#774e3d'], CHAUMES = ['#7b6b4c', '#6e6046'], PIERRE = C('#a59c88'), PIERRE2 = C('#8d8573'), BOIS = C('#8d6b47'), BOIS2 = C('#6d5138'), CLAIR = C('#c3a274'), VITRE = C('#3b464a'), VOLETS = ['#6f8a86', '#7d8b62', '#8a6a4c', '#7c8794'];
   const OMB = .72; // pied des murs, un peu sombre
   // Une maison : murs enduits, soubassement de pierre, toit débordant, cheminée, porte et fenêtres à volets. fin : faux en qualité basse.
-  function maison(L, m, i, fin, ordre) {
+  function maison(L, m, i, fin, ordre, leger) { // leger : ni dessous de toit, ni porte encadrée, ni soubassement arrière (qualité basse, niveaux 4 à 6)
     const [niv, x, z, ry, lo, pr, chaume, app] = m, r = RNG(311 + i * 17), h = 1.16 + r() * .14, a = lo / 2, b = pr / 2, pente = chaume ? 1.12 : .84, ht = b * pente, mu = C(ENDUITS[i % 4]), to = C(chaume ? CHAUMES[i % 2] : TUILES[i % 3]), vo = C(VOLETS[(i * 3 + 1) % 4]), g = r();
     L.objet(niv, x, z, ry, ordre, g); L.genre = MUR; L.mat = ENDUIT;
     const mur = p => mulC(mu, p[1] < .3 ? OMB + .1 : 1);
     L.face([[-a, -.4, b], [a, -.4, b], [a, h, b], [-a, h, b]], mur); L.face([[a, -.4, -b], [-a, -.4, -b], [-a, h, -b], [a, h, -b]], mur);
     L.face([[a, -.4, b], [a, -.4, -b], [a, h, -b], [a, h + ht, 0], [a, h, b]], mur); L.face([[-a, -.4, -b], [-a, -.4, b], [-a, h, b], [-a, h + ht, 0], [-a, h, -b]], mur);
-    L.mat = UNI; L.boite(0, -.02, 0, lo + .07, .36, pr + .07, PIERRE, 'hb'); if (fin) [[-a, b], [a, b]].forEach(q => L.boite(q[0], .55, q[1], .13, 1.1, .13, C('#c9bea4'), 'hb'));
+    L.mat = UNI; L.boite(0, -.02, 0, lo + .07, .36, pr + .07, PIERRE, leger ? 'hbr' : 'hb'); if (fin) [[-a, b], [a, b]].forEach(q => L.boite(q[0], .55, q[1], .13, 1.1, .13, C('#c9bea4'), 'hb'));
     // toit : deux pans épais qui débordent ; le chaume est plus épais et s'arrondit
     const ep = chaume ? .17 : .07, d = .2, e = .17, A = a + e, yb = h - d * pente, dz = b + d, rg = fin ? 1 : 0; L.genre = TOIT; L.ancre = [0, h + ht * .5, 0]; L.mat = chaume ? CHAUME : TUILE;
     const fo = mulC(to, .62), vv = Math.hypot(dz, ht + d * pente);
@@ -82,13 +86,13 @@
       const bas = yb + ep, haut = h + ht + ep, my = (bas + haut) / 2 + mi, mz = dz / 2 + mi * .6;
       if (mi) { L.face([P(-A, bas, dz), P(A, bas, dz), P(A, my, mz), P(-A, my, mz)], to, [[-A, 0], [A, 0], [A, vv / 2], [-A, vv / 2]]); L.face([P(-A, my, mz), P(A, my, mz), P(A, haut, 0), P(-A, haut, 0)], to, [[-A, vv / 2], [A, vv / 2], [A, vv], [-A, vv]]); }
       else L.face([P(-A, bas, dz), P(A, bas, dz), P(A, haut, 0), P(-A, haut, 0)], to, [[-A, 0], [A, 0], [A, vv], [-A, vv]]);
-      const q = L.mat; L.mat = UNI; L.face([P(A, yb, dz), P(-A, yb, dz), P(-A, h + ht, 0), P(A, h + ht, 0)], mulC(to, .4)); // dessous, vu sous le débord
+      const q = L.mat; L.mat = UNI; if (!leger || s > 0) L.face([P(A, yb, dz), P(-A, yb, dz), P(-A, h + ht, 0), P(A, h + ht, 0)], mulC(to, .4)); // dessous, vu sous le débord
       L.face([P(-A, yb, dz), P(A, yb, dz), P(A, bas, dz), P(-A, bas, dz)], fo); // rive basse
       L.face([P(A, yb, dz), P(A, h + ht, 0), P(A, haut, 0), P(A, bas, dz)], fo); L.face([P(-A, h + ht, 0), P(-A, yb, dz), P(-A, bas, dz), P(-A, haut, 0)], fo); L.mat = q; // rives des pignons
     });
     L.mat = UNI; L.boite(0, h + ht + ep + .01, 0, 2 * A, .09, chaume ? .24 : .14, chaume ? mulC(to, .82) : mulC(to, 1.12), 'b');
     // cheminée
-    const cx = (i % 2 ? -1 : 1) * a * .58, cy = h + ht + ep; L.boite(cx, cy + .08, 0, .3, .66, .3, mulC(PIERRE, 1.12), 'b'); L.boite(cx, cy + .44, 0, .37, .07, .37, PIERRE2, rg ? '' : 'b');
+    const cx = (i % 2 ? -1 : 1) * a * .58, cy = h + ht + ep; L.boite(cx, cy + .08, 0, .3, .66, .3, mulC(PIERRE, 1.12), 'b'); if (!leger) L.boite(cx, cy + .44, 0, .37, .07, .37, PIERRE2, rg ? '' : 'b');
     const f = L.f, foyer = { niv, x: f.x + cx * f.c, y: f.y + cy + .5, z: f.z - cx * f.s, g };
     // porte et fenêtres : posées juste devant le mur
     L.genre = MUR; L.ancre = null; const o = .015, px = (i % 3 - 1) * a * .34;
@@ -99,7 +103,7 @@
     pan(0, px, .42, .52, .92, CLAIR, UNI, .01); pan(0, px, .4, .4, .84, vo, PLANCHES, .02);
     const fen = (cote, u, y) => { pan(cote, u, y, .4, .46, CLAIR, UNI, .01); pan(cote, u, y, .31, .37, VITRE, FENETRE, .02); if (fin || cote === 0) [-1, 1].forEach(s => pan(cote, u + s * .29, y, .17, .44, vo, PLANCHES, .024)); };
     [-.66, .66].forEach(k => { const u = k * a; if (Math.abs(u - px) > .62) fen(0, u, .68); }); if (px && fin) fen(0, -px * .6, .68);
-    fen(2, 0, .7); fen(3, 0, .7); if (fin) { pan(2, 0, h + ht * .36, .24, .26, VITRE, FENETRE, .02); fen(1, -a * .4, .7); }
+    fen(2, 0, .7); if (!leger) fen(3, 0, .7); if (fin) { pan(2, 0, h + ht * .36, .24, .26, VITRE, FENETRE, .02); fen(1, -a * .4, .7); }
     if (app) { // appentis contre un pignon, et son tas de bûches
       const w = .85, x0 = a, x1 = a + w, zz = b * .78, y0 = h * .98, y1 = h * .62; L.genre = MUR; L.mat = PLANCHES;
       L.face([[x1, -.3, zz], [x1, -.3, -zz], [x1, y1, -zz], [x1, y1, zz]], BOIS); L.face([[x1, -.3, -zz], [x0, -.3, -zz], [x0, y0, -zz], [x1, y1, -zz]], BOIS);
@@ -162,7 +166,7 @@
   // =====================================================================
   //  MATÉRIAUX
   // =====================================================================
-  const U = { uP: { value: new Float32Array(NIV + 1) }, uVie: { value: 1 }, uSom: { value: 0 }, uTemps: G.u.uTemps, uNuit: G.u.uNuit, uVent: G.u.uVent };
+  const U = { uSc: { value: new T.Vector4() }, uP: { value: new Float32Array(NIV + 1) }, uVie: { value: 1 }, uSom: { value: 0 }, uTemps: G.u.uTemps, uNuit: G.u.uNuit, uVent: G.u.uVent };
   const V_BATI = `attribute vec4 aBase; attribute vec4 aX; uniform float uP[ ${NIV + 1} ]; uniform float uTemps; uniform vec2 uVent;
     vec3 batir( vec3 p ){
       float a = uP[ int( aX.x + .5 ) ]; if ( a <= 0. ) return aBase.xyz - vec3( 0., 3., 0. );
@@ -179,8 +183,11 @@
     const bati = new T.MeshStandardMaterial({ vertexColors: true, roughness: .92, metalness: 0, envMapIntensity: .45 });
     bati.onBeforeCompile = sh => {
       for (const k in U) sh.uniforms[k] = U[k];
-      sh.vertexShader = V_BATI + '\nvarying vec4 vH; varying float vG;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = vec4( uv, aX.z, aX.x ); vG = aX.w;\n' + P_BATI);
-      sh.fragmentShader = `varying vec4 vH; varying float vG; uniform float uVie; uniform float uSom; uniform float uNuit; float luit;
+      sh.vertexShader = V_BATI + '\nvarying vec4 vH; varying float vG;\n#ifdef SCENE\n varying float vSx;\n#endif\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = vec4( uv, aX.z, aX.x ); vG = aX.w;\n#ifdef SCENE\n vSx = aBase.x;\n#endif\n' + P_BATI);
+      sh.fragmentShader = `#ifdef SCENE
+ varying float vSx; uniform vec4 uSc;
+#endif
+varying vec4 vH; varying float vG; uniform float uVie; uniform float uSom; uniform float uNuit; float luit;
         float hh( vec2 p ){ return fract( sin( dot( p, vec2( 41.3, 289.1 ) ) ) * 4375.85 ); }
         ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         luit = 0.; { float pres = 1. - smoothstep( 26., 70., length( vViewPosition ) ), m = vH.z; vec2 q = vH.xy; vec3 c = diffuseColor.rgb;
@@ -189,10 +196,17 @@
           else if ( m > 2.5 && m < 3.5 ) { // vitre : croisillon ; volets tirés en sommeil ; lumière le soir, selon la vie du hameau
             float cr = max( smoothstep( .06, .03, abs( q.x - .5 ) ), smoothstep( .05, .025, abs( q.y - .5 ) ) ), g = hh( vec2( vG * 77., floor( vG * 13. ) ) ), clos = step( .22, g ) * smoothstep( .3, .7, uSom );
             c = mix( mix( c, c * 1.9 + vec3( .02, .03, .035 ), q.y * .6 ), vec3( .46, .36, .24 ), cr * .85 ); c = mix( c, vec3( .24, .17, .10 ) * ( .8 + .4 * step( .5, fract( q.x * 5. ) ) ), clos );
-            luit = ( 1. - clos * .93 ) * ( 1. - cr * .6 ) * step( g, .35 + .65 * uVie ) * smoothstep( .3, .9, uNuit ); }
+            luit = ( 1. - clos * .93 ) * ( 1. - cr * .6 ) * step( g, .35 + .65 * uVie ) * smoothstep( .3, .9, uNuit );
+            #ifdef SCENE // mises en scène de validation (niveaux.js) : les fenêtres s'allument à l'est de uSc.y
+              if ( uSc.x > .5 && uSc.x < 1.5 ) luit *= smoothstep( uSc.y, uSc.y + uSc.z, vSx );
+            #endif
+          }
           else if ( m > 3.5 && m < 4.5 ) { float t = q.x * 7.5, n = hh( vec2( floor( t ), vG * 31. ) ); c *= .86 + .28 * n - pres * .3 * smoothstep( .12, 0., fract( t ) ); }
           else if ( m > 4.5 && m < 5.5 ) c *= .94 + .1 * sin( q.x * 3.1 + vG * 40. ) * sin( q.y * 4.3 + vG * 17. ) + .05 * ( hh( floor( q * 14. ) ) - .5 ) * pres;
           else if ( m > 5.5 && m < 6.5 ) c = mix( c, dot( c, vec3( .4, .5, .1 ) ) * vec3( 1.25, 1.02, .62 ), max( uSom * .75, ( 1. - uVie ) * .55 ) );
+          #ifdef SCENE // les rangs du potager verdissent à mesure que l'eau arrive
+            if ( uSc.x > 1.5 && m > 5.5 && m < 6.5 ) c = mix( dot( c, vec3( .4, .5, .1 ) ) * vec3( 1.5, 1.12, .6 ), c * 1.12, smoothstep( uSc.y - uSc.z, uSc.y + uSc.z, vSx ) );
+          #endif
           diffuseColor.rgb = c; }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += luit * vec3( 2.9, 1.32, .36 );');
     };
     bati.customProgramCacheKey = () => 'hameau-bati'; G.saisons.enneiger(bati, 'bati', .85);
@@ -255,7 +269,7 @@
   // r : le monde de scene3.js (la parcelle) ; o : { qualite }. Tout ce qui est créé ici est rendu par liberer().
   G.hameau = function (r, o) {
     const g = r.geo, E = g.ech, W = g.W, DP = g.DP, OX = g.POND.x - 2.6 * E, OZ = DP + 5, sol = (x, z) => r.terrain.hauteur(x, z), M = materiaux(), grp = new T.Group(); grp.name = 'hameau'; r.grp.add(grp);
-    let Q = o.qualite, niveau = 0, bouge = false, vit = 1, som = 0, saison = 0, nuit = 0, froid = 0, im = {}, foyers = [], portes = [], fins = [], voulu = 0, montre = -1; const P = U.uP.value; P.fill(0); U.uVie.value = 1; U.uSom.value = 0;
+    let muet = false, fumeeS = null, plafond = NIV, Q = o.qualite, niveau = 0, bouge = false, vit = 1, som = 0, saison = 0, nuit = 0, froid = 0, im = {}, foyers = [], portes = [], fins = [], voulu = 0, montre = -1; const P = U.uP.value; P.fill(0); U.uVie.value = 1; U.uSom.value = 0;
     const lieux = L => L.map(m => { const q = m.slice(); q[1] += OX; q[2] += OZ; return q; }), MA = lieux(MAISONS), PO = lieux(POTAGERS), GR = lieux([GRANGE])[0], PU = lieux([PUITS])[0], FO = lieux([FOUR])[0], PL = lieux([PLACE])[0];
     const sortie = g.PATH[0], ND = {}; for (const k in NOEUDS) { const n = NOEUDS[k]; ND[k] = { niv: n[0], x: n[1] + OX, z: n[2] + OZ, travail: n[3] || 0, l: [] }; }
     ND.fr = { niv: 1, x: 16.2 + OX, z: DP + .6, travail: 0, l: [] }; ND.champ = { niv: 1, x: 15.6 + OX, z: DP - 1.7, travail: 1, l: [] };      // la friche
@@ -265,9 +279,9 @@
     const CHEM = [
       [1, [[sortie[0] - .6, sortie[1] - .5], [sortie[0] + .6, sortie[1] + 1.4], [sortie[0] - .6, DP + 1.8], [20.4 + OX, DP + 3.6], [15 + OX, OZ - .1], [8 + OX, OZ + .3], [2 + OX, OZ + .2], [-4 + OX, OZ + .7], [-7.6 + OX, OZ + .8]], 1.15],
       [2, [[-7 + OX, OZ + .8], [-10 + OX, OZ + .85], [-13 + OX, OZ + .9]], 1.05], [3, [[-12.6 + OX, OZ + .9], [-15 + OX, OZ + 1.3], [-18 + OX, OZ + 2.4]], .95],
-      [4, [[-17.4 + OX, OZ + 2.2], [-21 + OX, OZ + 4], [-23.4 + OX, OZ + 6.6]], .9],
+      [5, [[-17.4 + OX, OZ + 2.3], [-20 + OX, OZ + 2.4], [-24 + OX, OZ + 1.5], [-28.5 + OX, OZ - .1], [-32.9 + OX, OZ - 1.8]], 1.05], // la route du port, que borde l'alignement
       [1, [[18.4 + OX, OZ - 1], [16.6 + OX, DP + 1.4], [15.8 + OX, DP - .8]], .6], [2, [[-8.9 + OX, OZ + .5], [-8.5 + OX, DP + 1.6], [-8.7 + OX, DP - .8]], .55]];
-    for (const m of [[-5, 5.2, 4], [8, 5.6, 4], [-3, 9.4, 5], [7, 9, 5], [-9.4, 7, 6], [12.4, 6, 6]]) CHEM.push([m[2], [[(m[0] < 0 ? -2.6 : 3.4) + OX, OZ + 1.6], [m[0] * .7 + OX, OZ + m[1] * .6], [m[0] + OX, OZ + m[1]]], .7]);
+    for (const m of [[4, 'place', 'b1', 'b2'], [4, 't4', 'a1', 'a2'], [4, 'c1', 'c2'], [4, 'e1', 'e2'], [6, 'a2', 'a3'], [6, 'd1', 'd2'], [5, 'd1', 'g1', 'g2', 'g3']]) CHEM.push([m[0], m.slice(1).map(k => [ND[k].x, ND[k].z]), .62]);
     const courbe = pts => new T.CatmullRomCurve3(pts.map(p => new T.Vector3(p[0], 0, p[1]))).getSpacedPoints(Math.max(4, Math.round(pts.reduce((s, p, i) => s + (i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0) / (Q ? 1.3 : 2.2))));
 
     // ----- ce que le hameau couvre au sol : les touffes du décor s'y effacent à partir du niveau rendu (0 : jamais) -----
@@ -281,7 +295,7 @@
     function construire() {
       detruire(); const fin = Q > 0, L = new Chantier(sol); foyers = []; portes = []; fins = [0];
       for (let n = 1; n <= NIV; n++) {
-        const du = MA.filter(m => m[0] === n); du.forEach((m, k) => { const e = maison(L, m, MA.indexOf(m), fin, k / Math.max(1, du.length) * .75); foyers.push(e.foyer); portes.push({ niv: n, x: e.porte[0], z: e.porte[1], i: MA.indexOf(m) }); });
+        const du = MA.filter(m => m[0] === n); du.forEach((m, k) => { const e = maison(L, m, MA.indexOf(m), fin, k / Math.max(1, du.length) * .75, !fin && n > 3); foyers.push(e.foyer); portes.push({ niv: n, x: e.porte[0], z: e.porte[1], i: MA.indexOf(m) }); });
         if (GR[0] === n) grange(L, GR, fin, .5); if (PU[0] === n) puits(L, PU, fin); if (FO[0] === n) four(L, FO); PO.forEach((m, i) => { if (m[0] === n) potager(L, m, i, fin); });
         if (n === 1) linge(L, 1, -3.9 + OX, -2.6 + OZ, .3, 4); if (n === 2) charrette(L, 2, 5.8 + OX, -.75 + OZ, -.25, fin); if (n === 3) linge(L, 3, 8 + OX, 3.2 + OZ, .7, 3);
         if (n === 3 && fin) { L.objet(3, PL[1] + 1.7, PL[2] - .3, .2, .8, 0); L.mat = PLANCHES; L.boite(0, .24, 0, .95, .06, .26, CLAIR); [-.36, .36].forEach(u => L.boite(u, .1, 0, .1, .26, .22, PIERRE, 'hb')); } // un banc sur la place
@@ -322,7 +336,7 @@
         cleI = cle; const x = im.bati.geometry.index; let k = fins[h]; for (let i = 0; i < k; i++) x.array[i] = tout[i];
         for (let n = 1; n <= NIV; n++) if (cle[n - 1] === '1') for (let i = ech[n - 1]; i < ech[n]; i++) x.array[k++] = tout[i]; x.needsUpdate = true; im.bati.geometry.setDrawRange(0, k);
       } im.sol.geometry.setDrawRange(0, finSol[h]); im.bati.visible = im.sol.visible = h > 0; if (im.fumee) { im.fumee.geometry.instanceCount = ch ? nPou : nFum; im.fumee.visible = ch || U_F().value > .01; }
-      if (h !== montre) { montre = h; r.decor.hameau && r.decor.hameau(couvre, h, ARBRES.map(a => [a[0], a[1] + OX, a[2] + OZ, a[3]])); r.lodPos.set(1e9, 0, 0); }
+      if (h !== montre) { montre = h; r.decor.hameau && r.decor.hameau(couvre, h, ARBRES.map(a => [a[0], a[1] + OX, a[2] + OZ, a[3], a[4]])); r.lodPos.set(1e9, 0, 0); }
     }
     const U_F = () => M.fumee.uniforms.uF;
 
@@ -367,7 +381,7 @@
     }
     function poserGens() {
       let n = 0; const A = iG.array; for (const h of GENS) { if (h.k <= .02) continue; const k = h.ta * (.4 + .6 * h.k) * 1.06; _m.compose(_p.set(h.x, sol(h.x, h.z) + .02, h.z), _q.setFromAxisAngle(_y, h.cap), _s.set(k, k * h.k, k)); im.gens.setMatrixAt(n, _m); A.set([h.ph, h.am, h.tr, 0], n * 4); n++; }
-      im.gens.count = n; im.gens.visible = n > 0; im.gens.instanceMatrix.needsUpdate = iG.needsUpdate = true;
+      im.gens.count = n; im.gens.visible = n > 0 && !muet; im.gens.instanceMatrix.needsUpdate = iG.needsUpdate = true;
     }
 
     // ----- état demandé -----
@@ -384,18 +398,23 @@
       // avance d'une image ; vrai UNIQUEMENT pendant un chantier. n : nuit (0 à 1) du ciel
       maj(dt, n) {
         nuit = n; let ch = false; if (!im.bati) return false; const RM = G.RM;
-        for (let i = 1; i <= NIV; i++) { const c = i <= niveau ? 1 : 0; if (P[i] === c) continue; ch = true; P[i] = RM ? c : c ? Math.min(1, P[i] + dt / BATIR) : Math.max(0, P[i] - dt / DEFAIRE); }
+        for (let i = 1; i <= NIV; i++) { const c = i <= Math.min(niveau, plafond) ? 1 : 0; if (P[i] === c) continue; ch = true; P[i] = RM ? c : c ? Math.min(1, P[i] + dt / BATIR) : Math.max(0, P[i] - dt / DEFAIRE); }
         if (ch || bouge) { portees(); bouge = false; }
-        const k = RM ? 1 : Math.min(1, dt * .7); som += (voulu - som) * k; if (Math.abs(voulu - som) < .003) som = voulu; U.uSom.value = som; U.uVie.value += (vit - U.uVie.value) * k; froid += (foyer() - froid) * k; U_F().value = froid;
-        if (im.fumee && !ch) im.fumee.visible = froid > .02;
+        const k = RM ? 1 : Math.min(1, dt * .7); som += (voulu - som) * k; if (Math.abs(voulu - som) < .003) som = voulu; U.uSom.value = som; U.uVie.value += (vit - U.uVie.value) * k; froid += (foyer() - froid) * k; U_F().value = fumeeS == null ? froid : fumeeS;
+        if (im.fumee && !ch) im.fumee.visible = U_F().value > .02;
         if (RM) { if (GENS.length !== combien()) { GENS.length = 0; peupler(true); poserGens(); } return ch; }
         peupler(false); for (let i = GENS.length - 1; i >= 0; i--) { const h = GENS[i]; vivre(h, dt); if (h.rentre && h.k <= 0 && h.et === 0) GENS.splice(i, 1); } poserGens();
         return ch;
       },
       qualite(q) { if (q === Q || (q > 0 && Q > 0)) { Q = q; return; } Q = q; construire(); GENS.length = 0; peupler(true); poserGens(); },
       visible(v) { grp.visible = v; }, etat: () => ({ niveau, paliers: Array.from(P).slice(1), habitants: GENS.length, dehors: im.gens ? im.gens.count : 0, fumee: +froid.toFixed(2), sommeil: +som.toFixed(2), vitalite: vit, triangles: { bati: im.bati.geometry.drawRange.count / 3, sol: im.sol.geometry.drawRange.count / 3, habitant: im.gens.geometry.index.count / 3 } }),
-      essai: { maisons: MA, noeuds: ND, attache: p => attache(p), tour, portes: () => portes, gens: GENS, grange: GR },
+      // mise en scène (niveaux.js) : { niveau : le village est montré à ce niveau au plus, muet : ses habitants s'effacent, fumee : 0 à 1 } ; null rend tout
+      scene(e) { plafond = e && e.niveau || NIV; if (im.bati) { for (let n = 1; n <= NIV; n++) P[n] = n <= Math.min(niveau, plafond) ? 1 : 0; portees(); } muet = !!(e && e.muet); fumeeS = e && e.fumee != null ? e.fumee : null; if (im.gens) im.gens.visible = im.gens.count > 0 && !muet; U_F().value = fumeeS == null ? froid : fumeeS; if (im.fumee) im.fumee.visible = U_F().value > .02; },
+      plan: { ox: OX, oz: OZ, maisons: MA, puits: PU, four: FO, place: PL, grange: GR, potagers: PO, chemins: CHEM, portes: () => portes, foyers: () => foyers },
+      essai: { liens: LIENS, route, maisons: MA, noeuds: ND, attache: p => attache(p), tour, portes: () => portes, gens: GENS, grange: GR },
       liberer() { detruire(); r.grp.remove(grp); P.fill(0); if (r.decor.hameau) r.decor.hameau(null, 0, []); }
     };
   };
+  // ce que les ouvrages et les mises en scène réemploient : pièces, matières, habitant, palette (ouvrages.js, niveaux.js)
+  G.hameau.outils = { Chantier, maison, materiaux, habitant, U, HABITS, ENDUITS, TUILES, CHAUMES, VOLETS, PIERRE, PIERRE2, BOIS, BOIS2, CLAIR, VITRE, BATIR, DEFAIRE };
 })();

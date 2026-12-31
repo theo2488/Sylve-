@@ -284,6 +284,13 @@
     if (r.parc.definir(etat && etat.parcelles || {})) { r.lodPos.set(1e9, 0, 0); demande(6); } return true;
   }
 
+  // ---------- ouvrages et niveaux du hameau (ouvrages.js, niveaux.js) : rien n'existe tant que le jeu n'en demande pas ----------
+  let OUV = null, NIVO = null; // la liste demandée ; { n, etape, o }
+  function batiDe() { const r = worlds.ile; if (!r || !G.ouvrages) return null; if (!r.ouv) { try { r.ouv = G.ouvrages(r, { qualite: quality, change: () => { for (const s of r.liste) s.sale = true; for (const b in r.herbes) r.herbes[b].sale = true; r.lodPos.set(1e9, 0, 0); } }); r.ouv.saison(saisonC); } catch (e) { avert('les ouvrages', e); return null; } } return r.ouv; }
+  function rangerBati() { const r = worlds.ile; if (r.ouv && !OUV && !NIVO && r.ouv.vide() && !(mythes && mythes.actif)) { r.ouv.liberer(); r.ouv = null; r.lodPos.set(1e9, 0, 0); } }
+  // ce que le bâti ajoute est repris à l'herbe de fond (qualité 0), aux ligneux lointains ensuite : l'image garde son budget
+  const placeBati = r => !r.ouv || quality ? 0 : Math.min(9000, r.ouv.poids() + (HAM && HAM.niveau > 3 ? 900 : 0));
+
   // ---------- placement (règles de buildPlants et spot de l'ancien moteur) ----------
   function spot(r, biome, test, minD, essais) {
     const tk = r.taken;
@@ -579,7 +586,7 @@
   const ECLAIRCIE = [[18, 40, .5], [22, 46, .56], [26, 52, .7]].map(a => [a[0] * UL, a[1] * UL, a[2]]);
   const ECART = { r: 0, x: 1e9, z: 0 };
   function majHerbe(r, cam, force) {
-    const hb = HB, base = Math.min(1, (HERBE_TRI[quality][0] - enCulture * PLACE_PRAT[quality].herbe) / hb.tris[1] / Math.max(1, r.herbeN)), [e0d, e1d, pMin] = ECLAIRCIE[quality];
+    const hb = HB, DD = r.ouv && r.ouv.dedans, base = Math.min(1, (HERBE_TRI[quality][0] - enCulture * PLACE_PRAT[quality].herbe - placeBati(r)) / hb.tris[1] / Math.max(1, r.herbeN)), [e0d, e1d, pMin] = ECLAIRCIE[quality];
     let reste = Math.floor(HERBE_TRI[quality][1] / hb.tris[0]); const dn = D_HERBE[quality], dn2 = dn * dn;
     for (const b in r.herbes) {
       const H = r.herbes[b], v = r.bvis[b], anime = v && v.sale;
@@ -602,7 +609,7 @@
           const g1 = H.garde[i], vb = vr >= 1 ? 1 : pousseY(ouvre(v, H.rg[i])), v1 = Math.min(1, vb); if (g1 === 2 ? v1 >= 1 : !g1 && vb <= .001) continue; // 2 : herbe de la plaine, avant la montagne
           const sec = fc < 1 ? H.sec * (1 - r.terrain.front(fc, H.rg[i])) : 0; // la touffe verdit quand le sol sous elle se restaure
           const vk = g1 === 2 ? 1 - v1 : g1 && vb < 1 ? Math.max(.72, vb) : vb, o = i * 16, dx = M0[o + 12] - cam.x, dy = M0[o + 13] - cam.y, dz = M0[o + 14] - cam.z, pres = reste > 0 && dx * dx + dy * dy + dz * dz < dn2;
-          if (!pres && (i * .618034) % 1 > part) continue;
+          if (!pres && (i * .618034) % 1 > part) continue; if (DD && DD(M0[o + 12], M0[o + 14])) continue; // sous un ouvrage
           let kl = 1, kh = 1, ul = 0;
           if (ud > 0) { // touffes qui disparaissent une à une (elles rétrécissent d'abord), herbe de plus en plus rase
             const dl = usLocale(ud, H.pl[i]); kl = clamp(((i * .381966) % 1 - lisse(.62, 1, dl) * .58 + .07) / .07, 0, 1); if (kl <= .01) continue;
@@ -642,7 +649,7 @@
     const e0 = a0.instanceMatrix.array, e1 = a1.instanceMatrix.array, e2 = a2.instanceMatrix.array, c0 = a0.instanceColor.array, c1 = a1.instanceColor.array, c2 = a2.instanceColor.array;
     const ep = px && px.instanceMatrix.array, cp = px && px.instanceColor.array, H = s.def.hauteur, ray = Math.max(H * .6, s.def.emprise || .3);
     let n0 = 0, n1 = 0, n2 = 0, np = 0, tr = 1, tg = 1, tb = 1, ub = 0; // tr, tg, tb : teinte de l'usure, multipliée à celle du pied ; ub : palier d'usure rangé dans le bleu
-    const US = r.us[s.bio], uv = US ? US.vq : 0, AGR = auBois(s.bio) ? r.agb : r.agr, AG = AGR && vr >= 1 ? AGR : null;
+    const DD = r.ouv && r.ouv.dedans, US = r.us[s.bio], uv = US ? US.vq : 0, AGR = auBois(s.bio) ? r.agb : r.agr, AG = AGR && vr >= 1 ? AGR : null;
     const [cl0, cl1, clp] = CLAIR[quality], pMin = lig ? 1 : Math.max(H < .12 ? CLAIR_TAPIS[quality] : clp, Math.min(1, CLAIR_MIN / Math.max(1, s.inst.length)));
     // ligneux : le matériau de la flore lit lui-même l'usure (feuillage gris-brun et clairsemé, bois intact) ; le matériau de secours, non : simple teinte
     const pal = lig && s.F.mat.userData ? s.F.mat.userData.usure | 0 : 0;
@@ -655,6 +662,7 @@
     for (let i = 0; i < s.inst.length; i++) {
       const it = s.inst[i], xn = G.RM ? 1 : (r.introT - it.bt) / .9, xo = vr >= 1 ? 1 : ouvre(v, it.rg); let ky = it.sc * pousseY(xn) * pousseY(xo), k = it.sc * pousseL(xn) * pousseL(xo); it.k = it.ky = ky; it.kl = k; it.ub = 0; it.vu = 1;
       if (ky <= .002) continue;
+      if (DD && DD(it.x, it.z, lig)) { it.ky = 0; continue; } // sous un ouvrage : le pied compte toujours, il ne se voit plus
       if (it.ec) { const q = 1 - it.ec; it.ky = ky *= q; it.kl = k *= q; if (q <= .02) { it.ky = 0; continue; } } // pied écarté pour la durée d'une cinématique (mythes.js)
       if (uv > 0) { // plante usée : ternie, brunie, un peu affaissée ; aucun pied n'est retiré ni déplacé
         if (it.pl < 0) it.pl = plageUs(it.x, it.z);
@@ -973,19 +981,22 @@
     if (!any) return null;
     bb.mt = mt; return bb;
   }
-  const HAM_VUE = [[-3, 6, 1.08], [-5, 5, 1.25]], parHameau = () => !!(R.geo.ile && R.ham && HAM && HAM.niveau); // [décalage x, décalage z, recul], écran large puis écran en hauteur
+  // la caméra du joueur va jusqu'aux ouvrages bâtis hors du domaine, le port compris ; sans eux, ses bornes sont celles d'avant
+  function bornes(r, bb) { const e = bb && r.ouv && r.ouv.etendue(); return e ? Object.assign(bb, { x0: Math.min(bb.x0, e.x0 - 1), x1: Math.max(bb.x1, e.x1 - 3), z0: Math.min(bb.z0, e.z0 + 3), z1: Math.max(bb.z1, e.z1 - 3) }) : bb; }
+  const HAM_VUE0 = [[-3, 6, 1.08], [-5, 5, 1.25]], HAM_VUE4 = [[-4, 12, 1.24], [-6, 10, 1.38]], hamVue = i => (HAM.niveau > 3 ? HAM_VUE4 : HAM_VUE0)[i], // à partir du niveau 4, le village est plus grand : on recule encore
+    parHameau = () => !!(R.geo.ile && R.ham && HAM && HAM.niveau); // [décalage x, décalage z, recul], écran large puis écran en hauteur
   const friche = bb => bb ? clamp((bb.x0 + 2) / 11, 0, 1) : 0; // 1 quand seule la friche, à l'opposé du hameau, est ouverte : on recule et on décale davantage
   const homeT = () => {
     const bb = frameBox();
     // ampleur : 0 au début de la partie, 1 quand toute la parcelle est ouverte. On vise alors plus près de la caméra : les champs montent dans l'image, l'étang y prend moins de place.
     const haut = camera.aspect < .8, V = haut ? PORTRAIT : LARGE, ampleur = bb ? clamp((bb.x1 - bb.x0 - 21) / 37, 0, 1) : 0, k = haut ? lerp(1, -5, ampleur) : bb ? lerp(2.2, -6, ampleur) : 0, dx = haut ? 3 * ampleur : 0;
-    const h = parHameau() ? haut ? HAM_VUE[1] : HAM_VUE[0] : null; // le hameau, devant la parcelle, entre dans l'image
+    const h = parHameau() ? hamVue(+haut) : null; // le hameau, devant la parcelle, entre dans l'image
     if (bb) return new T.Vector3((bb.x0 + bb.x1) / 2 - V.x * k + dx + (h ? h[0] - 8 * friche(bb) : 0), bb.mt ? 1 : .2, (bb.z0 + bb.z1) / 2 - V.z * k + (h ? h[1] : 0));
     return new T.Vector3(0, R.geo.mode === 'montagne' ? 1.6 : .3, 0);
   };
   // Écran en hauteur (téléphone tenu droit) : on regarde l'île dans sa longueur et on recule juste assez pour que sa largeur tienne.
   const PAYSAGE = new T.Vector3(.40, .36, .84).normalize(), PORTRAIT = new T.Vector3(.46, .62, .68).normalize(), VISITE = new T.Vector3(.36, .62, .76).normalize(), LARGE = new T.Vector3(.36, .60, .80).normalize(); // LARGE : la parcelle vue d'un écran large, un peu plus en plongée
-  const homeDist = () => homeDist0() * (parHameau() ? HAM_VUE[+(camera.aspect < .8)][2] * (1 + (camera.aspect < .8 ? .05 : .3) * friche(frameBox())) : 1);
+  const homeDist = () => homeDist0() * (parHameau() ? hamVue(+(camera.aspect < .8))[2] * (1 + (camera.aspect < .8 ? .05 : .3) * friche(frameBox())) : 1);
   const homeDist0 = () => {
     const bb = frameBox(), el = renderer.domElement.parentElement, vrai = (el.clientWidth - insetPx) / (el.clientHeight || 1), asp = Math.max(.5, vrai);
     homeDir.copy(vrai < .8 ? R.geo.ile ? PORTRAIT : VISITE : R.geo.ile ? LARGE : PAYSAGE);
@@ -1173,7 +1184,7 @@
     rendu.definirQualite(quality); cadrerOmbres(true); ciel.qualite();
     if (quality === 0) for (const k in worlds) worlds[k].eau.sansReflet();
     reglerModeles(); allegerFaune(); compterCultures();
-    for (const k in worlds) { const r = worlds[k]; r.terrain.qualite(quality); monterOmbres(r); if (r.agr) r.agr.qualite(quality); if (r.agb) r.agb.qualite(quality); if (r.ham) r.ham.qualite(quality); if (r.parc) r.parc.qualite(quality); for (const s of r.liste) if (s.prox) { if (quality) s.prox.geometry = modeleReflet(s); else { r.grp.remove(s.prox); s.prox.dispose(); s.prox = null; } }
+    for (const k in worlds) { const r = worlds[k]; r.terrain.qualite(quality); monterOmbres(r); if (r.agr) r.agr.qualite(quality); if (r.agb) r.agb.qualite(quality); if (r.ham) r.ham.qualite(quality); if (r.parc) r.parc.qualite(quality); if (r.ouv) r.ouv.qualite(quality); for (const s of r.liste) if (s.prox) { if (quality) s.prox.geometry = modeleReflet(s); else { r.grp.remove(s.prox); s.prox.dispose(); s.prox = null; } }
       r.lodPos.set(1e9, 0, 0); if (r.ambiance) r.ambiance.objet.visible = quality > 0; }
     scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
     demande(6);
@@ -1236,7 +1247,7 @@
       if (flight.t >= 1) flight = null;
       actif = true;
     }
-    { const g = r.geo, b0 = frameBox(), bb = b0 && r.parc ? r.parc.etend(b0) : b0; if (PISTE) { /* la caméra suit un animal : pas de rappel vers la parcelle */ } else if (bb && !flight) { const kb = RM ? 1 : Math.min(1, dt * 7); controls.target.x += (clamp(controls.target.x, bb.x0 - 3, bb.x1 + 3) - controls.target.x) * kb; controls.target.z += (clamp(controls.target.z, bb.z0 - 3, bb.z1 + 3) - controls.target.z) * kb; controls.maxDistance = homeDist() * 1.35; } else if (!bb) { controls.target.x = clamp(controls.target.x, -g.W, g.W); controls.target.z = clamp(controls.target.z, -g.DP, g.DP); controls.maxDistance = 60; } }
+    { const g = r.geo, b0 = bornes(r, frameBox()), bb = b0 && r.parc ? r.parc.etend(b0) : b0; if (PISTE) { /* la caméra suit un animal : pas de rappel vers la parcelle */ } else if (bb && !flight) { const kb = RM ? 1 : Math.min(1, dt * 7); controls.target.x += (clamp(controls.target.x, bb.x0 - 3, bb.x1 + 3) - controls.target.x) * kb; controls.target.z += (clamp(controls.target.z, bb.z0 - 3, bb.z1 + 3) - controls.target.z) * kb; controls.maxDistance = homeDist() * 1.35; } else if (!bb) { controls.target.x = clamp(controls.target.x, -g.W, g.W); controls.target.z = clamp(controls.target.z, -g.DP, g.DP); controls.maxDistance = 60; } }
     controls.target.y = clamp(controls.target.y, -1, 8);
     majRetour(dt); majPiste(dt);
     const enOro = oro && r === worlds.ile;
@@ -1275,6 +1286,7 @@
     if (majUsure(r, dt)) actif = true;
     if ((r.agr || cultive || r.agrFile || amorceC) && majPratiques(r, dt)) actif = true;
     if (r.ham && majHameau(r, dt)) actif = true;
+    if (r.ouv) { if (r.ouv.maj(dt)) { actif = ombresSales = true; } rangerBati(); }
     if (boisVu && majBois(r, dt)) actif = true;
     if (dev) actif = true;
     // niveaux de détail : réévalués quand la caméra a bougé
@@ -1445,7 +1457,7 @@
         // portée des modèles détaillés, en unités : ligneux proches, herbacées proches (part de leur distance maximale), fonte des ligneux lointains
         portees: () => ({ lig: PORTEE.lig, herbe: PORTEE.herbe, loin: PORTEE.loin * D_LOIN[quality], fonte: Flore.fonte ? Flore.fonte.value.toArray() : null }),
         agraire: () => R.agr ? R.agr.etat() : null, bois: () => R.agb ? R.agb.etat() : null,
-        hameau: () => worlds.ile.ham ? worlds.ile.ham.etat() : null, parcelles: () => worlds.ile.parc ? worlds.ile.parc.etat() : null,
+        hameau: () => worlds.ile.ham ? worlds.ile.ham.etat() : null, bati: () => worlds.ile.ouv ? worlds.ile.ouv.etat() : null, parcelles: () => worlds.ile.parc ? worlds.ile.parc.etat() : null,
         cadence: () => ({ pleine, vif: clock.elapsedTime < vifT, besoin }),
         // position à l'écran d'un pied ou d'un animal (essais de survol et de clic)
         ecran(id, i) {
@@ -1569,9 +1581,16 @@
       const r = worlds.ile; if (R !== r || oro) return false; if (!r.parc && !definirFoncier(null)) return false; const c = r.parc.centre(id); if (!c) return false;
       select(null); flyTo(new T.Vector3(c.x, clamp(c.y, -1, 8), c.z), Math.min(controls.maxDistance, c.dist * (camera.aspect < .8 ? 1.25 : 1)), homeDir, 1.8); return true;
     },
+    // ---- ouvrages et niveaux ----
+    // ouvrages({ id: nombre } ou [id | { id, n, lieu }], { net, kraken }) : tout ce qui est bâti ; remplace la liste. null ou {} : tout se défait. kraken : le joueur suit sa piste
+    ouvrages(liste, o) { const n = liste && (Array.isArray(liste) ? liste.length : Object.keys(liste).length); if (!n && !worlds.ile.ouv) { OUV = null; return !!G.ouvrages; } const b = batiDe(); if (!b) return false; OUV = n ? liste : null; b.definir(liste, o, !!(o && o.net) || R !== worlds.ile); rangerBati(); demande(6); return true; },
+    // niveau(n, etape, { net, age, rameau }) : ce que le niveau n laisse dans le village, et l'étape (0 à 3) du chantier du niveau suivant. niveau(null) : rien
+    niveau(n, etape, o) { if (!G.niveaux) return false; const W = n == null ? {} : G.niveaux.objets(clamp(Math.floor(n) || 0, 0, 6), etape, o), vide = !Object.keys(W).length; if (vide && !worlds.ile.ouv) { NIVO = null; return true; } const b = batiDe(); if (!b) return false; NIVO = vide ? null : W; b.niveau(W, !!(o && o.net) || R !== worlds.ile); rangerBati(); demande(6); return true; },
+    // sceneNiveau(n, { net, fin }) : la mise en scène de validation du niveau n (1 à 6), sur un village déjà à ce niveau. Même contrat que mythe() ; mytheStop() l'arrête
+    sceneNiveau(n, o) { const r = worlds.ile; if (!G.niveaux || R !== r || !r.ham || r.ham.niveau() < n || !batiDe()) return false; return this.mythe('niveau' + n, o); },
     // ---- signes du jeu ----
     // saison(i, net, part) : i = 0 à 3 (printemps à hiver) ; part, facultatif = avancement dans la saison, de 0 à 1 (absent : son cœur)
-    saison(i, net, part) { G.saisons.definir(i, part, !!net); if (i === saisonC && !net) return; saisonC = i; if (net && R.mob && R.introT < 1) R.mob.installer(); if (HAM && HAM.saison == null && worlds.ile.ham) worlds.ile.ham.definir(hameauDe(), !!net); if (net) u.uSaison.value.set(+(i === 0), +(i === 1), +(i === 2), +(i === 3)); demande(6); },
+    saison(i, net, part) { G.saisons.definir(i, part, !!net); if (i === saisonC && !net) return; saisonC = i; if (worlds.ile.ouv) worlds.ile.ouv.saison(i); if (net && R.mob && R.introT < 1) R.mob.installer(); if (HAM && HAM.saison == null && worlds.ile.ham) worlds.ile.ham.definir(hameauDe(), !!net); if (net) u.uSaison.value.set(+(i === 0), +(i === 1), +(i === 2), +(i === 3)); demande(6); },
     pluie(sec) { for (const k in worlds) if (worlds[k].signes) worlds[k].signes.pleuvoir(sec); demande(6); },
     vague(id, force) {
       const s = R.species[id]; if (!s || !s.inst.length) return; let x = 0, z = 0; s.inst.forEach(i => { x += i.x; z += i.z; });

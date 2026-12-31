@@ -495,7 +495,7 @@ Fichiers : `js/jeu/domaine-interface.js` (ouverture, essais, décisions, annonce
 
 ## Le foncier : ouvrages, parcelles, actions, niveaux 4 à 6 (31 déc. 2026, FERMÉ)
 
-**L'interrupteur.** `FONCIER.ouvert` (`js/economy.js`), livré à **0**, et sans effet tant que `DOMAINE.version` vaut 1. Fermé, `D.fo` n'existe pas et le domaine est celui d'avant au bit près : `node tests/foncier.js --reference <autre copie>` le compare sur 48 parties tirées au hasard, et `tools/parite.js` passe. Rien n'est branché : ni interface, ni 3D, ni sauvegarde.
+**L'interrupteur.** `FONCIER.ouvert` (`js/economy.js`), livré à **0**, et sans effet tant que `DOMAINE.version` vaut 1. Fermé, `D.fo` n'existe pas et le domaine est celui d'avant au bit près : `node tests/foncier.js --reference <autre copie>` le compare sur 48 parties tirées au hasard, et `tools/parite.js` passe.
 
 | Fichier | Rôle |
 |---|---|
@@ -543,7 +543,24 @@ En Équilibré et en Paisible, mêmes niveaux à une demi-heure près, 7 à 15 o
 
 **Faits.** `relu: 'oui'` : la page a été ouverte et porte l'affirmation, lue par un outil qui en rend un résumé, jamais en entier. À relire à la source avant l'ouverture.
 
-**À faire pour brancher.** Ranger `foncierSerre(D.fo)` dans un champ à part (`domSepare` le rend sous `foncier`) et le relire par `foncierRepare` ; appeler `foncierNote` à chaque calcul de production ; passer `C.seve` et encaisser `seve` ; `domCritiques` et `domPiliers().maillon` peuvent rendre un identifiant de parcelle ; « la cause » d'une charge peut être `parcelles`. Avec l'accélération du Kraken, le foncier n'a pas été essayé.
+**Branché au jeu (31 déc. 2026), toujours FERMÉ.** Fermé, l'image est la même au pixel près dans les trois qualités (temps et hasard rejoués à l'identique), et ce que montrent les cinq rubriques aussi.
+
+| Fichier | Rôle |
+|---|---|
+| `js/jeu/foncier.js` | façade : lire, essayer, agir, relire ; le seul point d'envoi vers `SylveScene.foncier` (`foncEnvoi`) |
+| `js/jeu/foncier-vues.js`, `foncier-interface.js` | rubriques Parcelles, Ouvrages, Actions, fiche d'une parcelle ; gestes « f-… », phrases de l'aperçu |
+| `js/jeu/foncier-dessin.js`, `foncier-plan.js`, `css/foncier.css` | le plan à la plume (dessin seul), puis la vue en plein écran |
+| `js/data-cadastre.js` | traits du plan, **fabriqués** par `node tools/cadastre.js` depuis le relief, les parcelles et les maisons de `hameau.js` ; `--controle` échoue s'il faut le refaire |
+| `tests/cadastre.js`, `tests/foncier-ouvert.js` | l'essai ; le lanceur « foncier ouvert », sur le modèle de `version2.js` |
+
+- **Sauvegarde.** `SAVE_V` vaut 7 quand le foncier est ouvert. `agr.parc` porte `foncierSerre(D.fo)`, plus `k`, le niveau du village à l'enregistrement. Un code plus ancien garde `suite` et `parc` dans son bagage (moins de 3 900 caractères au pire, sur 4 000). Au retour, tout revient ; si le village a changé de niveau entre-temps, le chantier en cours s'annule et sa réserve est rendue. Un code en version 6 qui trouve un bagage de version 7 reprend tout de même `suite`, qu'il connaît.
+- **Production de référence.** `foncTic` appelle `foncierNote` à chaque pas de l'horloge, sans les effets temporaires ; `foncRenouveau` ferme le cycle.
+- **Sève.** Un achat prend d'abord la sève mise de côté, puis complète avec celle que l'on a. Rien n'est versé si l'achat est refusé. La sève versée ne se reprend pas : l'écran le dit.
+- **Une parcelle peut être nommée** là où l'on attendait un milieu (jeton refusé, maillon faible, cause d'une charge) : `bName` la connaît.
+- **Avant un achat** : « sans parcelle à cultiver, le village ne sera nourri qu'à x % », calculé par le même aperçu que le domaine, joué avec de quoi payer.
+- **Redescendre.** Deux années closes de suite sous 90 % des besoins, au niveau actuel, et une récolte toujours trop faible : le Suivi et le Hameau proposent le niveau d'en dessous, seulement s'il nourrit mieux. Rien n'est fait d'office.
+- **Le plan.** L'arpenteur dessine, l'achat met en couleur : papier blanc (ne touche rien à toi), encre (à vendre, bloquée ou en chantier), lavis (à toi). Chaque état a aussi son trait, son icône et son mot. Une terre du second cercle n'est bloquée que par les règles (voisine, nombre permis, milieux ouverts). Tout se lit aussi dans la liste du panneau. Police Cardo Italique (OFL, 17 Ko), chargée seulement quand le plan s'ouvre. L'échelle en mètres de la maquette est retirée : elle supposait une valeur non vérifiée.
+- **Reste à faire** : toucher une parcelle dans la vue 3D n'ouvre pas sa fiche ; la faune mobile s'arrête au domaine ; l'accélération du Kraken n'a pas été essayée avec le foncier ; une parcelle vue de près n'est ni usée ni cultivée avec autant de détail qu'un milieu du domaine.
 
 ## Aspect des milieux : un seul point d'envoi (29 déc. 2026)
 
@@ -786,7 +803,7 @@ Sylve a beaucoup de systèmes qui arrivent sur des dizaines d'heures : le cas o�
 - **Aucun nombre écrit à la main** : `{clé}` est remplacé par `guideValeurs()`, les tableaux et schémas (`GUIDE_BLOCS`) lisent les règles. Les quantités dites en mots (« un tiers de la vase ») sont vérifiées par l'essai. Les constantes des rencontres, qui étaient écrites dans `rencontres.js`, sont passées dans `RENC` (`js/economy.js`), sans changer de valeur.
 - **Ce qui n'est pas ouvert** : une page peut annoncer sans dévoiler (`avant`), ne pas être listée mais comptée (le hameau), ou rester secrète (`secret` : arbres d'idées, grande accélération), même pour la recherche. La page des mythiques ne donne ni nom, ni condition.
 - **Pages réservées à une version du domaine** : `version: 2` (la page n'existe pas en version 1, même pour la recherche) et `v2: { … }` (ce qui change dans une page ou un conseil). Les six autres terres et les niveaux 4 à 6 y sont déjà.
-- **À la prochaine mise à jour** (bâtiments, parcelles) : ajouter les pages quand les systèmes existent, pas avant. Le tableau des niveaux s'allonge tout seul.
+- **Pages réservées au foncier** : `version: 3` et `v3: { … }`, lues quand `foncierOuvert()`. Trois pages (parcelles, ouvrages, actions) et la page des jetons s'y adaptent. Le tableau des niveaux s'allonge tout seul.
 
 La rareté « Légendaire », longtemps annoncée sans animal, a le sien depuis le 31 décembre 2026 : le lynx boréal. Tant que la forêt est fermée, ce tirage donne encore un animal épique.
 

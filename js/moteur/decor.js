@@ -78,6 +78,14 @@
     return (photo = { rt, tailles, n });
   }
 
+  // Une image de plus dans la case restée libre (parcelles.js : les roseaux). Faite seulement si on la demande : sans elle, la planche est celle d'avant.
+  function photographierPlus(renderer, id) {
+    if (photo.plus) return photo.plus; const F = window.SylveFlore, c = 256, g = F.geometrie(id, 0); g.computeBoundingBox(); const b = g.boundingBox, h = b.max.y * 1.04, l = Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z) * 1.05, t = Math.max(h, 2 * l);
+    const s = new T.Scene(), sol = new T.DirectionalLight(new T.Color(1, .82, .6), 3), cam = new T.OrthographicCamera(-t / 2, t / 2, t / 2, -t / 2, .1, 100), m = new T.Mesh(g, F.materiau(id)); sol.position.copy(G.u.uSoleilDir.value).multiplyScalar(20); m.frustumCulled = false; s.add(sol, new T.HemisphereLight(new T.Color(.56, .70, .98), new T.Color(.5, .5, .36), 1.0), m); cam.position.set(9, h / 2 + 7, 16); cam.lookAt(0, h / 2, 0);
+    const tm = renderer.toneMapping, cc = renderer.getClearColor(new T.Color()).clone(), ca = renderer.getClearAlpha(), ac = renderer.autoClear, av = renderer.getRenderTarget(); renderer.toneMapping = T.NoToneMapping; renderer.autoClear = false; photo.rt.viewport.set(3 * c, 0, c, c); photo.rt.scissor.set(3 * c, 0, c, c); photo.rt.scissorTest = true; renderer.setRenderTarget(photo.rt); renderer.info.reset();
+    G.saisons.figer(MOIS_PLEIN, () => renderer.render(s, cam)); renderer.setRenderTarget(av); renderer.setClearColor(cc, ca); renderer.autoClear = ac; renderer.toneMapping = tm; return (photo.plus = { e: 3, taille: t });
+  }
+
   function creer(geo, o) {
     const uMassif = { value: 1 }, P = pays(geo), grp = new T.Group(), H = geo.height, sd = geo.sdBox, q = o.qualite, TX = geo.ile && q ? 640 : 512, vue = o.vue; grp.name = 'decor';
     // ----- carte du pays : teinte (x 0,5) et hauteur ; sert au sol et à l'eau -----
@@ -150,7 +158,7 @@
     arbres.sort((a, b) => a.sec - b.sec || a.x * a.x + a.z * a.z - b.x * b.x - b.z * b.z).forEach((t, i) => { A.set([t.x, t.y - .06, t.z, ph.tailles[t.e] * t.s], i * 4); B.set([t.e / ph.n, t.c, t.m ? 1 : 0, t.k], i * 4); });
     gA.setAttribute('position', new T.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, -.5, 1, 0, .5, 1, 0], 3)); gA.setIndex([0, 1, 2, 2, 1, 3]);
     // les arbres sont rangés par secteurs, du plus proche au plus lointain dans chacun ; champ() recopie ceux des secteurs visibles en tête des tableaux
-    const bA = new T.InstancedBufferAttribute(new Float32Array(A.length + 48), 4), bB = new T.InstancedBufferAttribute(new Float32Array(B.length + 48), 4); /* douze places de plus : les vergers du hameau */ bA.setUsage(T.DynamicDrawUsage); bB.setUsage(T.DynamicDrawUsage);
+    let bA = new T.InstancedBufferAttribute(new Float32Array(A.length + 48), 4), bB = new T.InstancedBufferAttribute(new Float32Array(B.length + 48), 4); /* douze places de plus : les vergers du hameau */ bA.setUsage(T.DynamicDrawUsage); bB.setUsage(T.DynamicDrawUsage);
     gA.setAttribute('aA', bA); gA.setAttribute('aB', bB); gA.instanceCount = 0;
     const mA = new T.ShaderMaterial({
       fog: true, uniforms: Object.assign(T.UniformsUtils.clone(T.UniformsLib.fog), { tP: { value: ph.rt.texture }, uN: { value: 1 / ph.n }, uMassif, uNuit: G.u.uNuit, uSaiArbre: G.saisons.uSaiArbre, uSaiFroid: G.saisons.uFroid }), side: T.DoubleSide,
@@ -205,6 +213,7 @@
       L.forEach((b, i) => { if (b[1] >= b[0]) SA.set([(b[0] + b[1]) / 2, (b[2] + b[3]) / 2, (b[4] + b[5]) / 2, Math.hypot(b[1] - b[0], b[3] - b[2], b[5] - b[4]) / 2 + 3], i * 4); }); }
     const couronne = Int32Array.from(arbres, t => t.sec * 8 + Math.min(7, Math.floor(Math.hypot(t.x, t.z) / 28))), vuA = new Uint8Array(SEC * 8);
     const vu = (V, o, dans, cam) => { const dx = V[o] - cam.x, dy = V[o + 1] - cam.y, dz = V[o + 2] - cam.z; return dans(V[o], V[o + 1], V[o + 2], V[o + 3], dx * dx + dy * dy + dz * dz); };
+    let pays2 = null, sansTouffe = null; // parcelles achetées (parcelles.js) : arbres de plus, par groupes, et touffes de la lisière qui s'effacent ; null tant que le foncier est fermé
     let nivH = 0, nivT = null, couv = null, verger = []; // hameau : niveau affiché, niveau à partir duquel chaque touffe s'efface, arbres
     let leger = false; const LISIERE = [[14, 30, .36], [20, 38, .5], [22, 42, .55]]; // par qualité : début, fin, part gardée au loin
     function champ(dans, cam, qual) { // dans(x, y, z, rayon, d2) : vrai si la sphère touche le champ, marge comprise
@@ -219,11 +228,12 @@
       let n = 0; const a = bA.array, b = bB.array, lim = leger ? .6 : 1; // qualité abaissée : les mêmes 60 % d'arbres qu'un démarrage en qualité 0
       for (let i = 0; i < arbres.length; i++) if (vuA[couronne[i]] && rangA[i] < lim) { const o = i * 4, w = n++ * 4; for (let j = 0; j < 4; j++) { a[w + j] = A[o + j]; b[w + j] = B[o + j]; } }
       for (const t of verger) if (t[0] <= nivH) { const w = n++ * 4; a[w] = t[1]; a[w + 1] = H(t[1], t[2]) - .05; a[w + 2] = t[2]; a[w + 3] = ph.tailles[0] * t[3]; b[w] = 0; b[w + 1] = .9 + (t[1] * .37 % 1) * .2; b[w + 2] = t[0] & 1; b[w + 3] = 0; }
+      if (pays2) for (const q of pays2) { if (!vu(q.s, 0, dans, cam)) continue; a.set(q.A, n * 4); b.set(q.B, n * 4); n += q.n; }
       gA.instanceCount = n; bois.visible = n > 0; if (n) { bA.updateRange.count = bB.updateRange.count = n * 4; bA.needsUpdate = bB.needsUpdate = true; }
       // touffes de la lisière
       let m = 0; const e = im.instanceMatrix.array, c = im.instanceColor.array, nt = leger ? Math.min(nT, 1800) : nT, E3 = LISIERE[qual], d0 = E3[0], d1 = E3[1], pm = E3[2];
       for (let i = 0; i < nt; i++) {
-        if (nivH && nivT[i] && nivT[i] <= nivH) continue;
+        if (nivH && nivT[i] && nivT[i] <= nivH || sansTouffe && sansTouffe[i]) continue;
         const o = i * 16, x = M0[o + 12], y = M0[o + 13], z = M0[o + 14], dx = x - cam.x, dy = y - cam.y, dz = z - cam.z, d = dx * dx + dy * dy + dz * dz; if (!dans(x, y + .3, z, .7, d)) continue;
         const pa = d > d0 * d0 ? 1 - (1 - pm) * lisse(d0, d1, Math.sqrt(d)) : 1, f = pa < 1 ? clamp((pa - (i * .618034) % 1) / .08 + (pa - pm) / (1 - pm), 0, 1) : 1; if (f <= .02) continue;
         const k = f * Math.pow(pa, -.4), w = m++, p = w * 16; for (let j = 0; j < 12; j++) e[p + j] = M0[o + j] * k; e[p + 12] = x; e[p + 13] = y; e[p + 14] = z; e[p + 15] = 1; for (let j = 0; j < 3; j++) c[w * 3 + j] = C0[i * 3 + j];
@@ -283,6 +293,10 @@
       // place au hameau : couvre(x, z) rend le niveau à partir duquel un lieu est occupé (0 : jamais) ; arbres : [niveau, x, z, taille]
       hameau(couvre, niveau, arb) { nivH = niveau; verger = arb.slice(0, 12); if (couvre && couv !== couvre) { couv = couvre; nivT = Uint8Array.from(touffes, p => couvre(p[0], p[2])); } },
       definirMontagne(k) { uMassif.value = k; },
+      // parcelles achetées (parcelles.js) : ce qu'il faut pour repeindre le sol déjà dessiné et déplacer des arbres, sans appel de dessin de plus.
+      // arbres(groupes) : [{ A, B, n, s: [x, y, z, rayon] }], mêmes tableaux que ceux du décor ; photo(id) : une quatrième image d'arbre, rend sa case et sa taille.
+      pays: { geo, sol: g, trame: [NA, NR], data, TX, pas, R0, carte, uMassif, massif: P.massif, liste: arbres, rang: rangA, touffes, tailles: ph.tailles, cases: ph.n, photo: id => photographierPlus(o.renderer, id),
+        arbres(L, cacheTouffe) { pays2 = L; sansTouffe = cacheTouffe; let m = 0; for (const q of L) m += q.n; const besoin = A.length + 48 + m * 4; if (bA.array.length < besoin) { bA = new T.InstancedBufferAttribute(new Float32Array(besoin + 800), 4); bB = new T.InstancedBufferAttribute(new Float32Array(besoin + 800), 4); bA.setUsage(T.DynamicDrawUsage); bB.setUsage(T.DynamicDrawUsage); gA.setAttribute('aA', bA); gA.setAttribute('aB', bB); } } },
       // usure de l'étang, devant le marais : verdissement et trouble (deux uniformes)
       usure(vert, trouble) {
         const e = grp.getObjectByName('etang'); // absent hors de la parcelle et de la visite du marais : rien à faire

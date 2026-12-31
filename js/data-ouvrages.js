@@ -1,6 +1,6 @@
 'use strict';
 // ---------- Ouvrages, actions et parcelles : textes et faits (31 déc. 2026) ----------
-// Aucun nombre du jeu ici : ils sont dans FONCIER (js/economy.js). Rien n'est encore branché : l'interrupteur FONCIER.ouvert est à 0.
+// Aucun nombre du jeu ici : ils sont dans FONCIER (js/economy.js). Lus par js/jeu/foncier*.js quand l'interrupteur FONCIER.ouvert est à 1 ; il est à 0.
 // Un fait : { t, src, lien, relu, doute }. relu : 'oui' si la page a été ouverte et porte l'affirmation (contrôle et relecture du 31 décembre 2026), 'extrait' si seul un
 // résultat de recherche a été vu, 'non' sinon. LIMITE : les pages ont été lues par un outil qui en rend un résumé ou un extrait, jamais en entier.
 // doute : ce que le relecteur doit savoir ; à ne pas afficher. « reglage » dit ce qui est inventé : à montrer sous « Réglage du jeu », jamais comme un fait.
@@ -272,5 +272,15 @@
     jetons: 'Tes jetons gagnés restent au classement, même dépensés.',
     carte: 'Côte, sols et surfaces composés pour le jeu : aucun lieu réel, aucune altitude.'
   };
-  window.SYLVE.foncier = { ouvrages, actions, parcelles, fixes, riviere2, milieux, niveaux, textes };
+  // Pourquoi c'est refusé (clé : raison rendue par foncierAgir ou foncierActionRefus, js/economy.js ; « decision.raison » l'emporte). {n} : niveau du village ; {quoi} : l'ouvrage exigé.
+  const refus = {
+    foncier: 'Les terres voisines ne se vendent pas encore.', sommeil: 'Le domaine est en sommeil.', jetons: 'Il manque des jetons.', seve: 'Il manque de la sève.', niveau: 'Le village n’est pas assez grand.', niveauFaut: 'Il faut un village de niveau {n}.', fait: 'C’est déjà fait.',
+    ferme: 'Ce milieu n’est pas encore ouvert.', parcelle: 'Cette parcelle n’est pas à toi.', methode: 'Cette méthode ne va pas ici.', savoir: 'Il faut d’abord acquérir le savoir (rubrique Savoirs).', chantier: 'Un chantier est déjà en cours.', action: 'Action inconnue.', milieu: 'Ce milieu ne peut pas s’installer ici.',
+    'ouvrage.ouvrage': 'Il faut d’abord construire : {quoi}.', 'ouvrage.place': 'Toutes les places d’ouvrage du village sont prises. Retire un ouvrage, ou fais grandir le village.', 'ouvrage.parcelle': 'Il faut une parcelle de marais au bord de l’étang : Les prés salés ou La pointe du nord.', 'ouvrage.fait': 'Il est déjà construit.',
+    'retirer.requis': 'Un autre ouvrage en dépend : retire-le d’abord.', 'retirer.ouvrage': 'Cet ouvrage n’est pas construit.',
+    'parcelle.voisine': 'Elle ne touche encore aucune de tes terres. Achète d’abord une parcelle voisine.', 'parcelle.ferme': 'Les milieux possibles ici ne sont pas encore ouverts dans ton domaine : {milieux}.', 'parcelle.dernier': 'Toutes les parcelles sont à toi.', 'reconvertir.fait': 'Son milieu a déjà été changé une fois.',
+    'action.saison': 'Ce n’est pas la saison : cela se fait {saison}.', 'action.ouvrage': 'Il faut d’abord construire : {quoi}.', 'action.repos': 'C’est trop tôt : laisse passer quelques années.', 'action.culture': 'Ce milieu doit être cultivé.', 'action.methode': 'Inutile avec la méthode en place.', 'action.exclut': 'Impossible la même année qu’une autre action déjà lancée ici.',
+    'action.lancements': 'Tu as lancé toutes les actions permises cette année.', 'action.milieu': 'Une action est déjà lancée dans ce milieu cette année.', 'action.etat': 'L’état du milieu ne s’y prête pas.', 'action.vivres': 'Il n’y a pas assez de Vivres au grenier.', 'annuler.chantier': 'Aucun chantier n’est en cours.'
+  };
+  window.SYLVE.foncier = { ouvrages, actions, parcelles, fixes, riviere2, milieux, niveaux, textes, refus };
 })();

@@ -41,6 +41,7 @@ Style « naturaliste réaliste », lumière cinématographique claire et dorée.
 | `agraire-eau.js` | Pratiques agricoles de la tourbière, du marais saumâtre et de la montagne ; se charge après `agraire.js`, dont il enveloppe la façade |
 | `agraire-bois.js` | Pratiques du bois : bocage, forêt, ripisylve (même façade) ; se charge après `agraire.js` |
 | `hameau.js` | Le hameau au bord du chemin, devant la parcelle : maisons, grange, puits, potagers, habitants, fumée (`SylveScene.hameau`) |
+| `parcelles.js` | Les parcelles autour du domaine et la seconde rivière (`SylveScene.foncier`, `versParcelle`) ; construit seulement si le jeu l'appelle. Avant `scene3.js` |
 | `mythes.js` | Cadre des cinématiques des animaux mythiques (`SylveScene.mythe`), aides communes : corps à squelette, particules, foudre, rubans. Voir « Cinématiques des animaux mythiques » |
 | `mythe-<id>.js` | Un animal mythique chacun ; se chargent après `mythes.js` et s'inscrivent dans `SylveMythes` |
 | `scene3.js` | Placement, caméra, sélection, boucle, et la façade `SylveScene` utilisée par le jeu |
@@ -402,6 +403,31 @@ Coût mesuré, neuf milieux, 80 pieds par plante, vue d'accueil 1280 × 720, omb
 
 - **Naissance de la montagne** (`releverMontagne`, `terrain.js`) : à chaque pas, seuls les sommets que la montagne déplace sont recalculés et repeints, usure comprise, avec les normales autour d'eux. Le résultat est celui de `relever()`, sommet pour sommet ; `relever()` reste utilisé pour la restauration des milieux. L'usure du versant est suivie à chaque pas plutôt qu'à la fin : la couleur ne saute pas.
 - **Mise en culture à vue** (`filePratiques`, `scene3.js`) : `SylveScene.pratique` sans `net` met le milieu en file. Quatre familles de shaders sont d'abord préparées, une toutes les trois images (sol, plantes, herbe, composition ; sans culture, l'image ne change pas), puis un milieu est posé par image. La transition commence donc une douzaine d'images plus tard la première fois. `geste` fait passer son milieu tout de suite ; un changement de monde vide la file. `net` et « moins d'animations » posent tout d'un coup, comme avant. `SylveGfx.debug.agraire()` peut donc rendre `null` pendant quelques images après un appel.
+
+## Les parcelles et la seconde rivière : `SylveScene.foncier` (31 décembre 2026)
+
+```js
+SylveScene.foncier({ parcelles: { D3: { b, pret, travail, usure } } })  // -> true si le pays peut les montrer
+SylveScene.versParcelle(id)                                             // -> true si la caméra part ; achetée ou non
+// b : milieu ; pret : false pendant le chantier ; travail : part travaillée, 0 à 1 ; usure : 0 (bon) à 1 (mauvais)
+```
+
+- **Rien n'existe avant le premier appel**, que le jeu ne fait que foncier ouvert (`foncEnvoi`, `js/jeu/foncier.js`). `decor.js` expose seulement ses tableaux (`r.decor.pays`). Chaque appel remplace tout l'état ; un état identique ne refait rien.
+- **Une parcelle n'ajoute pas de sol.** `parcelles.js` repeint la carte du pays à la couleur du milieu (friche pour ce qui est à vendre, terre remuée pendant le chantier), change la saison des sommets concernés, retire les arbres du pays et sème les siens dans le même maillage (deux triangles chacun). Les roseaux ont leur photo, dans la case restée libre de la planche, prise au premier besoin.
+- **Deux maillages en plus** : l'eau (rivière et mares) et la pierre (berges, bornes aux angles, gués). La rivière suit `SYLVE.foncier.riviere2` ; ses points montent de l'étang vers la source, donc l'eau ne remonte jamais. Le décor est abaissé à moins de 4,5 unités de son axe, dans le maillage seulement : `terrain.hauteur` et `g.height` ne changent pas.
+- **Haies de limite** : des arbustes du décor, une seule haie par côté commun ; aucune dans le sel ni sur la roche.
+- **La parcelle regardée de près** (qualités 1 et 2, à moins de 46 unités) reçoit trois ou quatre espèces de la flore, en modèles légers. Une seule à la fois, libérée quand on s'éloigne. Rien en qualité 0.
+- **Caméra** : elle peut se poser sur les terres achetées et sur la dernière montrée ; « Recentrer » oublie cette dernière.
+- `counts()`, le placement, le clic et la carte du domaine ne changent pas. Les parcelles ne portent pas d'ombre calculée : elle est peinte.
+- **Mesures** (quatorze parcelles, neuf milieux en culture, 80 pieds par plante, niveau 6, été, 1280 × 800 ; triangles / appels) :
+
+  | Qualité | Accueil sans le foncier | Accueil avec | Au pire, sur une parcelle |
+  |---|---:|---:|---:|
+  | 0 | 114 196 / 98 | 116 230 / 105 | 112 617 / 98 |
+  | 1 | 262 849 / 128 | 265 819 / 135 | 258 990 / 139 |
+  | 2 | 351 382 / 128 | 354 340 / 135 | 343 972 / 133 |
+
+  Au pire des quatre saisons, qualité 0 : 120 164 triangles (`tests/cadastre.js`, plafond 125 000). `SylveGfx.debug.parcelles()` donne le détail.
 
 ## Déplacements des animaux : `mobilite.js` (30 décembre 2026)
 

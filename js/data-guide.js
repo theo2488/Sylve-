@@ -191,6 +191,7 @@ window.SYLVE.guide = {
       { id: 'jetons', titre: 'Les jetons', mots: 'jeton exigeant classement recompense', des: 'hameau',
         p: ['Un jeton récompense une année entière très bien tenue. Il ne se dépense pas : il s’affiche au classement, sans en changer l’ordre.'],
         l: ['Hameau au niveau {jetNiveau} et mode {jetMode}, toute l’année.', 'Besoins couverts, sans cueillette de secours.', 'Aucun milieu ouvert en mauvais état.', 'Au moins {jetActif} de jeu depuis le jeton précédent.'],
+        v3: { p: ['Un jeton récompense une année entière très bien tenue. Il s’affiche au classement, et ce total ne baisse jamais, même quand tu dépenses.', 'Ici, un jeton achète des ouvrages et des parcelles. Dans les autres modes, une année tenue en donne {jetonDoux} à dépenser, hors classement. Chaque nouveau niveau du village en offre aussi.'] },
         va: [['domHameau', 'Voir où en est cette année']] },
       { id: 'sommeil', titre: 'Mettre le domaine en sommeil', mots: 'pause arreter dormir reveiller', des: 'hameau',
         p: ['Si le hameau te pèse, mets-le en sommeil. À la fin de l’année, la sève, l’Humus et les milieux gardés redeviennent ceux d’avant son accueil. Rien n’est perdu.', 'Il se réveille quand tu veux, à la saison suivante. Ses bonus reviennent alors peu à peu.'],
@@ -225,6 +226,20 @@ window.SYLVE.guide = {
       { id: 'niveaux2', version: 2, titre: 'Du grand village au bourg', mots: 'niveau grand village petit bourg croissance annee', des: 'hameau',
         p: ['Les trois derniers niveaux demandent plus : davantage de terres travaillées, et un domaine en bon état en moyenne sur deux années. Pour le niveau {nivMax}, cet état doit être de {etatMax} au moins.', 'Une année ne compte que si tu as joué {anActif} depuis la dernière année comptée, sans les absences. Sinon elle passe, et ne fait rien perdre.', 'L’intensif seul ne mène pas jusqu’au bout : il use l’état du pays.'],
         va: [['domHameau', 'Voir les conditions']] }
+    ] },
+    // Réservé au foncier (FONCIER.ouvert, js/economy.js), noté version 3 : tant qu'il est fermé, ces pages n'existent pas pour le joueur.
+    { id: 'foncier', nom: 'Les terres voisines', icone: 'borne', pages: [
+      { id: 'parcelles', version: 3, titre: 'Les parcelles et le plan', mots: 'acheter terre plan cadastre carte agrandir jeton seve biome milieu riviere sauvage voisine', des: 'foncier',
+        p: ['Autour du domaine, {parcellesMax} parcelles peuvent devenir les tiennes. Tu en choisis le milieu, parmi ceux que son sol et son eau permettent. Le plan dit pourquoi.', 'Une parcelle coûte des jetons et de la sève, de plus en plus. La sève se met de côté peu à peu, et passe les Renouveaux. Une terre s’achète si elle touche une des tiennes, le village compris.'],
+        l: ['Laissée sauvage, elle ne demande aucun bras : un peu de sève, et elle retient ce qui descend.', 'Travaillée, elle nourrit le village, si des bras restent libres.', 'Son milieu peut changer une seule fois.', 'Un village de niveau {parcellesNiv} en permet {parcellesPrem} ; les suivants, davantage.'],
+        va: [['planTerres', 'Ouvrir le plan'], ['domParcelles', 'Voir la liste des parcelles']] },
+      { id: 'ouvrages', version: 3, titre: 'Les ouvrages', mots: 'batiment construire moulin forge ecole pont port bras jeton retirer eglise halle', des: 'foncier',
+        p: ['Un ouvrage apporte surtout des bras, parfois une meilleure récolte ou une nature plus riche. En échange, il y a souvent plus de monde à nourrir.', 'Avant l’achat, l’aperçu dit si le village mangera encore à sa faim. Des bras de plus ne servent que s’il reste des terres à travailler.'],
+        l: ['Le premier vient au niveau {ouvragesNiv}. Le village a {ouvragesPrem} places, puis davantage en grandissant.', 'Ses effets sur les milieux s’installent en {ouvragesPose} ans.', 'Retiré, il rend {ouvragesRend} de ses jetons, jamais la sève.'],
+        va: [['domOuvrages', 'Voir les ouvrages']] },
+      { id: 'actions', version: 3, titre: 'Les actions sur les milieux', mots: 'couvert compost faucher haie bois mort brulage saison decision annee', des: 'foncier',
+        p: ['Une action est une décision ponctuelle sur un milieu du domaine : semer un couvert, regarnir une haie, poser du bois mort. Chacune a sa saison, un effet et une contrepartie.', 'Tu en lances {actionsMin} par an au plus, puis {actionsMax} dans un grand village, et une seule par milieu. Aucune n’est obligatoire : n’en lancer aucune ne retire rien.'],
+        va: [['domActions', 'Voir les actions']] }
     ] },
     { id: 'legendes', nom: 'Les légendes', icone: 'etoile', pages: [
       { id: 'mythiques', titre: 'Les animaux mythiques', mots: 'legende piste recherche boss indice mythe',

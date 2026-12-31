@@ -63,17 +63,19 @@ addEventListener('resize', () => { domUiCadre(); if (domUiOuvert()) domUiDessine
 
 // ---------- dessiner ----------
 function domUiDessine() {
+  if (view === 'plan') { planFiche(); return; } // le plan des terres (js/jeu/foncier-plan.js) montre la même fiche, avec les mêmes gestes
   if (!domUiOuvert()) return;
   const R = domResume(), H = agrHorloge(G.agr.h), A = R.accueilli, entete = A ? `${R.nom} · ${H.saison.nom}, année ${fr(R.an)}` : 'Une proposition, sans obligation';
   if ($('domSous').textContent !== entete) $('domSous').textContent = entete;
-  const tabs = A ? DOMUI_TABS.map(([k, n]) => `<button type="button" data-a="tab" data-v="${k}" data-f="tab:${k}" aria-pressed="${domUi.tab === k}">${n}${k === 'suivi' && domUi.attention.length + (R.sommeil === 'non' ? R.situations.length : 0) ? `<span class="dpt" aria-hidden="true"></span><span class="sr">, à regarder</span>` : ''}</button>`).join('') : '';
-  const V = { suivi: domUiVueSuivi, hameau: domUiVueHameau, terres: domUiVueTerres, savoirs: domUiVueSavoirs, bilans: domUiVueBilans };
+  const T = foncRubriques(DOMUI_TABS); if (!T.some(x => x[0] === domUi.tab)) domUi.tab = 'suivi'; $('domTabs').classList.toggle('huit', T.length > 5);
+  const tabs = A ? T.map(([k, n]) => `<button type="button" data-a="tab" data-v="${k}" data-f="tab:${k}" aria-pressed="${domUi.tab === k}">${n}${k === 'suivi' && domUi.attention.length + (R.sommeil === 'non' ? R.situations.length : 0) ? `<span class="dpt" aria-hidden="true"></span><span class="sr">, à regarder</span>` : ''}</button>`).join('') : '';
+  const V = { ...FONC_VUES, suivi: domUiVueSuivi, hameau: domUiVueHameau, terres: domUiVueTerres, savoirs: domUiVueSavoirs, bilans: domUiVueBilans };
   let h = !A ? domUiVueAccueil() : V[domUi.tab](R);
   if (A && !domUiLarge()) h += `<div class="decran"><p class="note">${domUi.force ? 'Gestion complète : tout est montré, sur une colonne.' : 'Mode suivi : l’essentiel, pour un petit écran.'}</p>${domUiBtn('ecran', 'ecran', domUi.force ? 'Revenir au mode suivi' : 'Gestion complète')}</div>`;
   const act = document.activeElement, dedans = domUiEl.contains(act) && act !== $('domX'), cle = domUi.focus || (dedans && act.dataset.f) || null, y = domUi.haut ? 0 : domUiCorps.scrollTop, voulu = !!domUi.focus;
   domUi.focus = null; domUi.haut = false;
   if (h + tabs === domUi.html && !voulu) return;
-  domUi.html = h + tabs; $('domTabs').innerHTML = tabs; $('domTabs').hidden = !tabs; domUiCorps.innerHTML = h; domUiCorps.scrollTop = y;
+  domUi.html = h + tabs; $('domTabs').innerHTML = tabs; $('domTabs').hidden = !tabs; const ly = foncListeY(); domUiCorps.innerHTML = h; domUiCorps.scrollTop = y; if (ly) foncListeY(ly);
   // le bouton redessiné reprend le focus ; s'il a disparu, le titre du panneau le reçoit
   if (cle) { const n = [...domUiEl.querySelectorAll('[data-f]')].find(x => x.dataset.f === cle && x.offsetParent) || $('domH'); n.focus({ preventScroll: !voulu }); } else if (dedans && !domUiEl.contains(document.activeElement)) $('domH').focus({ preventScroll: true });
 }
@@ -81,40 +83,41 @@ domUiCorps.addEventListener('toggle', e => { const c = e.target.dataset && e.tar
 domUiEl.addEventListener('pointerdown', () => { domUi.doigt = true; }); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { domUi.doigt = false; });
 
 // ---------- le changement à l'essai ----------
-const domUiEssaiNom = e => e.type === 'regler' ? bName(e.b) : e.type === 'batir' ? DOMT.amenagements[e.quoi].nom : e.type === 'repondre' ? DOMT.situations[e.id].approches[e.ap].nom : { monter: 'de nouveaux foyers', descendre: 'des foyers en moins', dormir: 'le domaine en sommeil', reveiller: 'le réveil du domaine' }[e.x];
-const domUiEssaiBouton = e => e.type === 'regler' ? 'Appliquer' : e.type === 'batir' ? 'Réaliser' : e.type === 'repondre' ? 'Choisir cette réponse' : { monter: 'Les accueillir', descendre: 'Laisser partir des foyers', dormir: 'Mettre en sommeil', reveiller: 'Confirmer' }[e.x];
+const domUiEssaiNom = e => e.type === 'foncier' ? foncUiNom(e) : e.type === 'regler' ? bName(e.b) : e.type === 'batir' ? DOMT.amenagements[e.quoi].nom : e.type === 'repondre' ? DOMT.situations[e.id].approches[e.ap].nom : { monter: 'de nouveaux foyers', descendre: 'des foyers en moins', dormir: 'le domaine en sommeil', reveiller: 'le réveil du domaine' }[e.x];
+const domUiEssaiBouton = e => e.type === 'foncier' ? foncUiBouton(e) : foncOn() && e.x === 'monter' && domD().niv >= FONX.niveau ? 'Ouvrir le chantier' : e.type === 'regler' ? 'Appliquer' : e.type === 'batir' ? 'Réaliser' : e.type === 'repondre' ? 'Choisir cette réponse' : { monter: 'Les accueillir', descendre: 'Laisser partir des foyers', dormir: 'Mettre en sommeil', reveiller: 'Confirmer' }[e.x];
 const domUiEssaiArg = e => e.type === 'regler' ? { b: e.b, methode: e.methode, crans: e.crans, jachere: e.jachere } : e.type === 'batir' ? { b: e.b, amenagement: e.quoi } : e.type === 'action' ? { action: { t: e.x } } : e.prop ? { b: e.prop.b, crans: e.prop.crans } : { action: { t: 'repondre', id: e.id, ap: e.ap } };
 // L'aperçu de l'essai en cours, gardé tant que rien ne change (il coûte deux années de calcul).
 function domUiEssaiLu() {
   if (!domUi.essai) return null; const c = JSON.stringify(domUi.essai) + Math.floor(G.agr.h / 60);
-  if (c !== domUi.luCle || !domUi.lu) { domUi.luCle = c; domUi.lu = domApercu(domUiEssaiArg(domUi.essai)); } return domUi.lu;
+  if (c !== domUi.luCle || !domUi.lu) { domUi.luCle = c; domUi.lu = domUi.essai.type === 'foncier' ? foncApercu(domUi.essai.a) : domApercu(domUiEssaiArg(domUi.essai)); } return domUi.lu;
 }
 function domUiEssayer(e, focus) { domUi.essai = e; domUi.lu = null; if (focus) domUi.focus = focus; domUiDessine(); domUiMontreApercu(); }
 // L'aperçu entre dans la vue avec ses boutons s'il est resté plus bas, et son début est dit au lecteur d'écran.
 function domUiMontreApercu() {
-  const p = $('domAp'), r = domUi.essai && domUiEssaiLu(); if (!p || !r) return;
+  const p = $('domAp'), r = domUi.essai && domUiEssaiLu(), domUiCorps = view === 'plan' ? planPan : $('domB'); if (!p || !r) return;
   const c = domUiCorps.getBoundingClientRect(), q = p.getBoundingClientRect(), k = p.querySelector('.dbts').getBoundingClientRect(); if (k.bottom > c.bottom - 8) domUiCorps.scrollTop += Math.min(k.bottom - c.bottom + 16, Math.max(0, q.top - c.top - 8));
   if (!r.ok) { announce(r.texte); return; }
   announce('Aperçu. ' + domUiPhrases(domUi.essai, r).join(' '));
 }
 function domUiAppliquer() {
-  const e = domUi.essai; if (!e) return; let r, dit = 'Changement appliqué.', focus = null;
+  const e = domUi.essai; if (!e) return; if (e.type === 'foncier') { foncUiAppliquer(e); return; } let r, dit = 'Changement appliqué.', focus = null;
   if (e.type === 'regler') { r = domRegler(e.b, { methode: e.methode, crans: e.crans, jachere: e.jachere }); dit = `C’est fait. ${bName(e.b)} : ${domUiUsage(e.b).replace(/^./, x => x.toLowerCase())}.`; focus = e.methode && (domUiComplet() || domUi.structure === e.b) ? 'methode:' + e.methode : 'crans:plus'; }
   else if (e.type === 'batir') { r = domBatir(e.b, e.quoi); dit = `${DOMT.amenagements[e.quoi].nom} : c’est lancé.`; focus = `pli:faits:${e.b}:${e.quoi}`; }
   else if (e.type === 'repondre') {
     let i = 0; if (e.prop) { const s = domSituations().find(x => x.id === e.id), a = s && s.approches.find(x => x.id === e.ap); i = a ? a.propositions.findIndex(p => p.b === e.prop.b && p.crans === e.prop.crans) : -1; if (i < 0) { domUi.essai = null; domUi.focus = 'tab:suivi'; domUiDessine(); announce('La situation a changé : regarde de nouveau les réponses possibles.'); return; } }
     r = domRepondre(e.id, e.ap, i); dit = `${DOMT.situations[e.id].approches[e.ap].nom} : réponse appliquée.`; focus = `rep:${e.id}:${e.ap}${e.prop ? ':0' : ''}`;
-  } else { r = { monter: domMonter, descendre: domRenvoyer, dormir: domDormir, reveiller: domReveiller }[e.x](); dit = { monter: `Le hameau grandit : niveau ${G.agr.dom.niv}. Au Renouveau, il gardera ouverts : ${domMilieuxGardes().concat('friche').map(bName).join(', ')}.`, descendre: 'Des foyers sont partis.', dormir: 'Le domaine s’endormira à la fin de l’année.', reveiller: 'C’est noté.' }[e.x]; focus = 'dec:' + (e.x === 'dormir' ? 'reveiller' : e.x === 'reveiller' ? 'dormir' : e.x); }
+  } else { r = { monter: domMonter, descendre: domRenvoyer, dormir: domDormir, reveiller: domReveiller }[e.x](); dit = { monter: r.chantier ? 'Le chantier est ouvert. Le village grandira quand il sera fini.' : `Le hameau grandit : niveau ${G.agr.dom.niv}. Au Renouveau, il gardera ouverts : ${domMilieuxGardes().concat('friche').map(bName).join(', ')}.`, descendre: 'Des foyers sont partis.', dormir: 'Le domaine s’endormira à la fin de l’année.', reveiller: 'C’est noté.' }[e.x]; focus = r.chantier ? 'f-essai:annuler:' : 'dec:' + (e.x === 'dormir' ? 'reveiller' : e.x === 'reveiller' ? 'dormir' : e.x); }
   if (!r.ok) { announce(r.texte); domUi.lu = null; domUiDessine(); return; }
   domUi.essai = null; domUi.structure = null; domUi.lu = null; domUi.focus = focus; announce(dit); domUiControle(); domUiDessine(); domUiFait(dit);
 }
 // La confirmation d'une décision reste visible au-dessus de la rubrique, quel que soit le défilement : dix secondes, ou jusqu'au geste suivant.
-function domUiFait(t) { const el = $('domFait'); clearTimeout(domUi.fait); el.textContent = t; el.hidden = !t; if (t) domUi.fait = setTimeout(() => domUiFait(''), 10000); }
+function domUiFait(t) { const el = $(view === 'plan' ? 'planFait' : 'domFait'); clearTimeout(domUi.fait); el.textContent = t; el.hidden = !t; if (t) domUi.fait = setTimeout(() => domUiFait(''), 10000); }
 
 // ---------- les gestes du joueur ----------
 function domUiFaire(a, d) {
   const v = d.v, E = domUi.essai; if (a !== 'appliquer') domUiFait('');
   if (a !== 'savoir' && a !== 'savoir-non') domUi.savoir = null; // toute autre action annule la demande de confirmation
+  if (a.startsWith('f-')) { foncUiFaire(a.slice(2), d); return; }
   if (a === 'tab') { domUi.focus = 'tab:' + v; domUiTab(v); }
   else if (a === 'terre') { domUi.b = v; domUi.tab = 'terres'; domUi.essai = null; domUi.structure = null; domUi.causes.clear(); domUi.haut = true; domUi.focus = domUiLarge() ? 'terre:' + v : 'liste'; domUiDessine(); if (view === 'parcelle' && SylveScene.current() === 'ile' && innerWidth > 900) SylveScene.flyToBiome(v); }
   else if (a === 'cultiver') { domUiFaire('terre', { v }); domUi.structure = v; domUi.focus = 'methode:' + Object.keys(DOMX.methodes).find(k => DOMX.methodes[k].b === v); domUiDessine(); }
@@ -137,7 +140,7 @@ function domUiFaire(a, d) {
     domUiEssayer({ type: 'repondre', id: v, ap: d.ap, i, prop: p.propositions ? { b: p.propositions[i].b, crans: p.propositions[i].crans } : null });
   }
   else if (a === 'appliquer') domUiAppliquer();
-  else if (a === 'annuler') { domUi.essai = null; domUi.lu = null; domUi.focus = !E ? null : E.type === 'regler' ? (E.methode && (domUiComplet() || domUi.structure === E.b) ? 'methode:' + E.methode : 'crans:plus') : E.type === 'batir' ? `batir:${E.b}:${E.quoi}` : E.type === 'action' ? 'dec:' + E.x : `rep:${E.id}:${E.ap}${E.prop ? ':' + E.i : ''}`; domUiDessine(); announce('Aperçu fermé, rien n’a changé.'); }
+  else if (a === 'annuler') { domUi.essai = null; domUi.lu = null; domUi.focus = !E ? null : E.type === 'foncier' ? E.f : E.type === 'regler' ? (E.methode && (domUiComplet() || domUi.structure === E.b) ? 'methode:' + E.methode : 'crans:plus') : E.type === 'batir' ? `batir:${E.b}:${E.quoi}` : E.type === 'action' ? 'dec:' + E.x : `rep:${E.id}:${E.ap}${E.prop ? ':' + E.i : ''}`; domUiDessine(); announce('Aperçu fermé, rien n’a changé.'); }
   else if (a === 'savoir' && domUi.savoir !== v && domSavoirs().some(s => s.id === v && s.possible)) { domUi.savoir = v; domUi.focus = 'savoir:' + v; domUiDessine(); announce('Confirme la dépense, ou annule.'); }
   else if (a === 'savoir-non') { domUi.focus = 'savoir:' + domUi.savoir; domUi.savoir = null; domUiDessine(); }
   else if (a === 'savoir') { domUi.savoir = null; const r = domAcheter(v); announce(r.ok ? `Savoir acquis : ${DOMT.savoirs[v].nom}.` : r.texte); if (r.ok) { domUi.focus = 'sav-va:' + v; drawHumusTab(); } domUiDessine(); }
@@ -152,7 +155,8 @@ domUiEl.addEventListener('click', e => { const b = e.target.closest('[data-a]');
 // Une phrase par événement, ou '' s'il n'a pas à être dit.
 function domUiEvtTexte(e) {
   const S = e.id && DOMT.situations[e.id];
-  if (e.t === 'annee') return `Fin de l’année ${fr(e.bilan.an)} : domaine en état ${domBilanLu(e.bilan).etat.etat}.`;
+  if (e.t === 'don' || e.t === 'parcelle') return foncUiEvt(e);
+  if (e.t === 'annee') return `Fin de l’année ${fr(e.bilan.an)} : domaine en état ${domBilanLu(e.bilan).etat.etat}.${e.bilan.jd ? ` ${foncNb(e.bilan.jd)} jeton à dépenser.` : ''}`;
   if (e.t === 'situation') return e.id === 'algues' ? (e.ferme ? 'La mare est claire : les algues ont reculé.' : e.ouvre ? S.etats.charge.d : '') : `${S.nom} : ${e.ferme ? 'la situation est close' : S.paliers[e.palier]}.`;
   if (e.t === 'mare') return e.trouble ? 'L’eau de la mare s’est troublée.' : ''; // l'eau claire est dite par la situation qui se ferme
   if (e.t === 'jeton') return `Année ${fr(e.an)} : un jeton gagné. Tu en as ${fr(e.total)}.`;
@@ -167,6 +171,7 @@ domSuivre(e => {
   const t = domUiEvtTexte(e); if (e.absent || !t) return; // l'absence a son propre bilan
   domUi.journal = [t].concat(domUi.journal).slice(0, 8);
   const voir = tab => () => domUiOuvrir(true, tab), S = e.id && DOMT.situations[e.id], la = domUiOuvert();
+  if (foncUiToast(e)) return;
   if (e.t === 'situation' && e.id === 'algues') { if (e.ouvre) toast(S.nom, S.etats.charge.d, 'Voir', voir('suivi')); else toast('L’eau de la mare est claire', S.reussite, 'Voir', () => { domUi.b = 'mare'; domUiOuvrir(true, 'terres'); }, 2); }
   else if (e.t === 'situation' && (e.ouvre || (e.monte && e.palier > 1))) toast(S.nom, e.ouvre ? S.d : e.id === 'greniers' ? `Ils sont ${S.paliers[e.palier]}. ${S.sortie}` : `Situation ${S.paliers[e.palier]}. ${S.sortie}`, 'Voir', voir('suivi'));
   else if (e.t === 'situation' && e.ferme) toast(S.nom, e.id === 'greniers' ? 'La récolte couvre de nouveau les besoins. C’est réussi.' : 'La situation est close.', 'Voir', voir('suivi'), 2);
@@ -214,7 +219,7 @@ function domUiTic() {
   const m = Math.floor(G.agr.h / 60) + '/' + G.unl.length + G.mode;
   if (m !== domUi.minute) {
     if (domUi.doigt || (domUiOuvert() && String(getSelection()) && domUiEl.contains(getSelection().anchorNode))) return; // un doigt posé ou un texte choisi : on attend
-    domUi.minute = m; domUiControle(); domUiDessine(); return;
+    domUi.minute = m; domUiControle(); if (foncOn()) planTic(); domUiDessine(); return;
   }
   if (!domUiOuvert()) return; const v = domUiN(domResume().vivres); domUiCorps.querySelectorAll('[data-vif=vivres]').forEach(x => { if (x.textContent !== v) x.textContent = v; });
 }

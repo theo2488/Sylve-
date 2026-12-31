@@ -201,6 +201,8 @@ node tests/sauvegarde.js                                 # onze contrôles de la
 node tests/guide.js                                      # le guide et les conseils
 node tests/neuf-milieux.js                               # le domaine à neuf milieux (version 2, fermée pour les joueurs)
 node -r ./tests/version2.js tests/guide.js                # n'importe quel essai, en version 2 du domaine
+node tests/cadastre.js                                   # le foncier : sauvegarde, ouvrages, parcelles, plan, 3D (fermé pour les joueurs)
+node tests/foncier-ouvert.js                             # le jeu avec le foncier ouvert, sur cet ordinateur seulement
 node tests/version2.js                                   # le jeu en version 2, sur cet ordinateur seulement
 ```
 

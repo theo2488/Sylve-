@@ -3,9 +3,9 @@
 // Textes : SYLVE.guide (js/data-guide.js). Aucun nombre n'y est écrit : ils viennent tous d'ici, donc des règles (js/economy.js).
 'use strict';
 
-// version : page réservée à une version du domaine (DOMAINE.version, js/economy.js) ; v2 : ce qui change dans une page ou un conseil en version 2.
+// version : page réservée à une version du domaine (DOMAINE.version, js/economy.js ; 3 : foncier ouvert) ; v2, v3 : ce qui change dans une page ou un conseil à partir de cette version.
 const GUIDE = (() => {
-  const v = window.SYLVE_ECO.DOMAINE.version, x = p => v > 1 && p.v2 ? Object.assign({}, p, p.v2) : p;
+  const v = window.SYLVE_ECO.foncierOuvert() ? 3 : window.SYLVE_ECO.DOMAINE.version, x = p => v > 1 && (p.v2 || v > 2 && p.v3) ? Object.assign({}, p, p.v2, v > 2 ? p.v3 : null) : p;
   return Object.assign({}, D.guide, { conseils: Object.fromEntries(Object.entries(D.guide.conseils).map(([k, c]) => [k, x(c)])),
     themes: D.guide.themes.map(t => Object.assign({}, t, { pages: t.pages.filter(p => !(p.version > v)).map(x) })).filter(t => t.pages.length) });
 })();
@@ -15,7 +15,12 @@ const gPc = x => fr(x * 100, Math.abs(x * 100 % 1) > .001 ? 1 : 0) + '\u00a0%';
 const gDuree = s => s < 60 || (s < 120 && s % 60) ? `${fr(s)}\u00a0s` : s < 3600 ? `${fr(s / 60)}\u00a0min` : `${fr(s / 3600)}\u00a0h`;
 const gFois = x => fr(x, Math.abs(x % 1) < .001 ? 0 : Math.abs(x * 10 % 1) < .001 ? 1 : 2);
 // {clé} dans un texte → valeur. Une clé inconnue reste telle quelle et se voit au contrôle (tests/guide.js).
-function guideValeurs() { return Object.assign(guideValeurs1(), DOMX.version > 1 ? guideValeurs2() : {}); }
+function guideValeurs() { return Object.assign(guideValeurs1(), DOMX.version > 1 ? guideValeurs2() : {}, foncOn() ? guideValeurs3() : {}); }
+// Ceux du foncier.
+function guideValeurs3() {
+  const X = FONX, lettres = ['zéro', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six'], n = X.parcelles.findIndex(k => k > 0), o = X.places.findIndex(k => k > 0), L = X.lancements.filter(k => k > 0);
+  return { parcellesMax: fr(FONC_IDS.length), parcellesNiv: fr(n), parcellesPrem: lettres[X.parcelles[n]] || fr(X.parcelles[n]), ouvragesNiv: fr(o), ouvragesPrem: fr(X.places[o]), ouvragesPose: fr(X.pose), ouvragesRend: X.rend === .5 ? 'la moitié' : gPc(X.rend), actionsMin: lettres[L[0]] || fr(L[0]), actionsMax: lettres[L[L.length - 1]] || fr(L[L.length - 1]), jetonDoux: fr(X.part, 1) };
+}
 // Les nombres des pages réservées à la version 2 du domaine.
 function guideValeurs2() {
   const X = DOMX, A = X.amenagements, o = X.ouvre, P = X.croissance[X.niveaux - 1];
@@ -72,13 +77,13 @@ const GUIDE_BLOCS = {
 };
 const GUIDE_ICONES = {
   pousse: '<path d="M12 21v-9M12 13c-4.5 0-7-3-7-7 4.5 0 7 3 7 7zM12 11c0-4 3-6 7-6 0 4-3 6-7 6z"/>', fleur: '<circle cx="12" cy="7" r="3"/><circle cx="7.5" cy="10.5" r="3"/><circle cx="16.5" cy="10.5" r="3"/><circle cx="9.5" cy="15" r="3"/><circle cx="14.5" cy="15" r="3"/>', collines: '<path d="M2 19l7-10 4 6 3-4 6 8z"/>',
-  alerte: '<path d="M12 3 22 20H2zM11 9v6h2V9zM11 16.500v2h2v-2z" fill-rule="evenodd"/>', saison: '<path d="M5 19C5 9 11 5 20 4c0 9-4 15-13 15l-3 2z"/>', patte: '<ellipse cx="12" cy="16" rx="5" ry="4"/><circle cx="6" cy="10" r="2.2"/><circle cx="10" cy="6.5" r="2.2"/><circle cx="14.5" cy="6.5" r="2.2"/><circle cx="18.3" cy="10" r="2.2"/>',
+  alerte: '<path d="M12 3 22 20H2zM11 9v6h2V9zM11 16.500v2h2v-2z" fill-rule="evenodd"/>', saison: '<path d="M5 19C5 9 11 5 20 4c0 9-4 15-13 15l-3 2z"/>', borne: '<path d="M8 21V8l4-3 4 3v13zM2 21v-2h4v2zM18 21v-2h4v2z"/>', patte: '<ellipse cx="12" cy="16" rx="5" ry="4"/><circle cx="6" cy="10" r="2.2"/><circle cx="10" cy="6.5" r="2.2"/><circle cx="14.5" cy="6.5" r="2.2"/><circle cx="18.3" cy="10" r="2.2"/>',
   cycle: '<path d="M12 4a8 8 0 1 0 8 8h-3a5 5 0 1 1-5-5v3l6-4.500L12 1z"/>', maison: '<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>', etoile: '<path d="M12 2l2.6 7.400L22 12l-7.4 2.600L12 22l-2.6-7.400L2 12l7.4-2.600z"/>', reglage: '<path d="M4 6h9v3H4zM17 6h3v3h-3zM13 4h3v7h-3zM4 15h3v3H4zM11 15h9v3h-9zM7 13h3v7H7z"/>'
 };
 const gIcone = k => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">${GUIDE_ICONES[k] || GUIDE_ICONES.pousse}</svg>`;
 
 // ---------- ce qui est ouvert ----------
-const GUIDE_DES = { invite: () => G.runs > 0 || !!G.agr.accueil, hameau: () => !!G.agr.accueil, montagne: () => isOpen('montagne') || !!G.agr.mem.montagne, idees: () => Object.keys(IDEES_ECO.arbres).some(ideesOuvert), acceleration: () => !!accEtat() };
+const GUIDE_DES = { invite: () => G.runs > 0 || !!G.agr.accueil, hameau: () => !!G.agr.accueil, foncier: () => foncVisible(), montagne: () => isOpen('montagne') || !!G.agr.mem.montagne, idees: () => Object.keys(IDEES_ECO.arbres).some(ideesOuvert), acceleration: () => !!accEtat() };
 const guideOuverte = p => !p.des || GUIDE_DES[p.des](), guideListee = p => guideOuverte(p) || !!p.avant;
 const guidePages = () => GUIDE.themes.flatMap(t => t.pages.map(p => ({ t, p }))), guidePage = id => guidePages().find(x => x.p.id === id);
 
@@ -115,6 +120,7 @@ const GUIDE_VA = {
   acceleration: { va: gArbre('kraken'), cible: () => $('ideesIntro') }
 };
 for (const b in DOMX.ouvre) { GUIDE_BLOCS['terre_' + b] = () => gMilieu(b); GUIDE_VA['terre_' + b] = { va: gParcelle(() => { domUi.b = b; domUiOuvrir(true, 'terres'); }), cible: () => $('domaine') }; } // version 2
+if (foncOn()) Object.assign(GUIDE_VA, { planTerres: { va: gParcelle(() => planOuvrir()), cible: () => $('vPlan') }, ...Object.fromEntries([['domParcelles', 'parcelles'], ['domOuvrages', 'ouvrages'], ['domActions', 'actions']].map(([k, t]) => [k, { va: gDom(t), cible: () => $('domaine') }])) }); // foncier ouvert
 let guideVise = 0;
 function guideMontrer(k) {
   const V = GUIDE_VA[k]; document.querySelectorAll('[data-gvise]').forEach(x => x.removeAttribute('data-gvise')); if (SylveScene.current() !== 'ile' && k !== 'seve') visit('ile'); V.va(); clearInterval(guideVise); let n = 0;

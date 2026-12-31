@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="css/deplacements.css">
 <link rel="stylesheet" href="css/mythes.css">
 <link rel="stylesheet" href="css/guide.css">
+<link rel="stylesheet" href="css/foncier.css">
 </head>
 <body>
 <div class="app">
@@ -87,6 +88,21 @@
 <p class="sr" id="aideDit" role="status"></p>
 </section>
 
+<section class="view planvue" id="vPlan" aria-labelledby="planH">
+<svg width="0" height="0" class="pdefs" aria-hidden="true"><defs>
+<symbol id="pl-acquise" viewBox="0 0 16 16"><path d="M2.5 8.8l3.6 3.7L13.5 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="pl-achetable" viewBox="0 0 16 16"><path d="M4 15V1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M4 2l9.5 3L4 8.6z" fill="currentColor"/></symbol>
+<symbol id="pl-chere" viewBox="0 0 16 16"><path d="M3 2h10M3 14h10M4 2c0 4 8 7 8 12M12 2c0 4-8 7-8 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+<symbol id="pl-bloquee" viewBox="0 0 16 16"><rect x="2.8" y="7" width="10.4" height="7.5" rx="1" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+<symbol id="pl-vierge" viewBox="0 0 16 16"><path d="M2 14l1-3.6L11.5 2 14 4.500 5.600 13z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+<symbol id="pl-jeton" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 11.500V7.200M8 8.200C5.800 8.200 5 6.800 5 5c2 0 3 1.200 3 3.200zM8 7c0-1.700 1-2.700 3-2.700C11 6 10 7 8 7z" fill="currentColor" stroke="currentColor" stroke-width=".8"/></symbol>
+</defs></svg>
+<div class="ptete"><h2 id="planH" tabindex="-1">Plan des terres</h2><ul class="pavoir" id="planAvoir" aria-label="De quoi acheter"></ul>
+<div class="pbts"><button class="x" id="planMoins" type="button" aria-disabled="true" aria-label="Réduire le plan"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button><button class="x" id="planPlus" type="button" aria-label="Agrandir le plan"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button><button class="x" id="planX" type="button" aria-label="Fermer le plan"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3l12 12M15 3 3 15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div></div>
+<div class="pcadre" id="planCadre"><div class="pfeuille" id="planFeuille" role="group" aria-label="Plan des terres. Flèches : passer à la terre voisine. Entrée : ouvrir sa fiche."></div></div>
+<div class="ppan dbody" id="planPan" role="region" aria-label="Fiche et légende"><p class="dfait" id="planFait" hidden></p><button class="x px2" id="planX2" type="button" aria-label="Fermer la fiche" hidden><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3l12 12M15 3 3 15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button><div id="planCorps"></div></div>
+</section>
+
 <dialog class="mecran" id="mytheEcran" aria-labelledby="mytheN"><div id="mytheDessin"></div><h2 id="mytheN"></h2><p class="latin" id="mytheO"></p><div id="mytheT"></div><button class="go" type="button" id="mytheOk">Continuer</button></dialog>
 <dialog class="mecran" id="accEcran" aria-labelledby="accN"><h2 id="accN">La grande accélération</h2><div id="accT"></div><button class="go" type="button" id="accVoir">Voir l’arbre</button><button class="go alt" type="button" id="accOk">Plus tard</button></dialog>
 <dialog class="mecran enq" id="enqEcran" aria-labelledby="enqN" aria-describedby="enqT"><h2 id="enqN" tabindex="-1">Ton avis sur Sylve</h2><div id="enqT">
@@ -152,6 +168,7 @@
 <script src="js/data-mythes.js"></script>
 <script src="js/data-guide.js"></script>
 <script src="js/data-ouvrages.js"></script>
+<script src="js/data-cadastre.js"></script>
 <script src="js/economy.js"></script>
 <script src="js/cloud.js"></script>
 <script src="js/moteur/noyau.js"></script>
@@ -184,6 +201,7 @@
 <script src="js/moteur/mythe-kraken.js"></script>
 <script src="js/moteur/mythe-oiseaufeu.js"></script>
 <script src="js/moteur/mythe-vouivre.js"></script>
+<script src="js/moteur/parcelles.js"></script>
 <script src="js/moteur/scene3.js"></script>
 <script src="js/jeu/etat.js"></script>
 <script src="js/jeu/fiches.js"></script>
@@ -203,8 +221,13 @@
 <script src="js/jeu/guide.js"></script>
 <script src="js/jeu/gestes.js"></script>
 <script src="js/jeu/domaine.js"></script>
+<script src="js/jeu/foncier.js"></script>
 <script src="js/jeu/domaine-interface-vues.js"></script>
+<script src="js/jeu/foncier-dessin.js"></script>
+<script src="js/jeu/foncier-vues.js"></script>
+<script src="js/jeu/foncier-interface.js"></script>
 <script src="js/jeu/domaine-interface.js"></script>
+<script src="js/jeu/foncier-plan.js"></script>
 <script src="js/jeu/mythes.js"></script>
 <script src="js/jeu/arbres-idees.js"></script>
 <script src="js/jeu/acceleration.js"></script>

@@ -1,0 +1,93 @@
+/* Le foncier : rubriques Parcelles, Ouvrages et Actions du Domaine, et la vue du plan des terres (js/jeu/foncier-*.js). Rien de ceci ne s'affiche tant que FONCIER.ouvert vaut 0.
+   Mêmes règles que css/interface.css : tailles en rem, aucun texte sous .8125rem, cibles de 2.75rem, jetons de mouvement. Aucune information ne passe par la seule couleur. */
+
+/* Huit rubriques : une ligne sur un écran large, deux lignes de quatre sinon. */
+@media(max-width:899px),(max-height:599px){.domtabs.huit{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}}
+.domtabs.huit button{padding:0 .25rem}
+
+/* ---------- dans le panneau et la fiche ---------- */
+.dpuces4 div.dpuce{min-height:0}
+.fchips{display:flex;flex-wrap:wrap;gap:.375rem;margin:.25rem 0}.fchips .dbt{padding:.375rem .75rem;border-radius:999px;font-size:.875rem}.fchips .dbt[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--dark)}
+.dliste .dterre{grid-template-columns:minmax(0,1fr) auto}.dduo .dliste .dterre{grid-template-columns:minmax(0,1fr)}
+.fduo .dliste{max-height:calc(100vh - 21rem);min-height:16rem;overflow:auto;padding:0 .375rem .25rem 0;scrollbar-width:thin;overscroll-behavior:contain}
+.dterre.ferme,.dterre.vierge,.dterre.bloquee{border-style:dashed;background:transparent}
+.feff{list-style:none;margin:.5rem 0;padding:0;display:grid;gap:.25rem}.feff li{display:grid;grid-template-columns:1.375rem minmax(0,1fr);gap:.5rem;align-items:baseline;font-size:.9375rem}
+.feff i{font-style:normal;font-weight:800;text-align:center;border:1px solid var(--line);border-radius:.375rem;line-height:1.25}.feff .plus i{background:#cfe8b0;color:#1f3326;border-color:#cfe8b0}
+.fjauge{display:flex;align-items:center;gap:.75rem;margin:.5rem 0}.fjauge .bar{flex:1;height:.5rem;display:block}.fjauge .bar i{background:var(--gold)}.fjauge b{font-size:.875rem;white-space:nowrap}
+.dbody .fmanque{padding:.5rem .75rem;border-left:4px solid #ff9a7a;border-radius:.375rem;background:var(--panel2);font-weight:600}
+.fetat{display:flex;align-items:center;gap:.375rem;font-weight:700}.fetat svg{width:1.125rem;height:1.125rem;flex:none}
+.fmils{display:grid;gap:.375rem;margin:.375rem 0}
+.fmil{display:grid;grid-template-columns:4rem minmax(0,1fr);gap:.75rem;align-items:center;width:100%;min-height:3.25rem;padding:.4375rem;border:1px solid rgba(246,236,214,.45);border-radius:.75rem;background:var(--panel2);text-align:left}
+.fmil .fmt small{display:block;font-size:.8125rem;line-height:1.35;color:var(--ink2)}
+.fmil[aria-pressed=true]{border-color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold)}
+.fmil.non{border-style:dotted;background:transparent}.fmil.non .fvig{filter:grayscale(1);opacity:.65}.fmil.sien{border-style:solid;background:var(--panel2)}.fmil.sien .fvig{filter:none;opacity:1}
+.fmot{display:inline-block;padding:0 .375rem;border:1px solid currentColor;border-radius:.25rem;font-size:.8125rem;font-weight:700}.fmot.chantier{border-style:dashed}.fmot.non{border-style:dotted}
+.fvig svg{display:block;width:100%;border-radius:.25rem}
+.fachat{border-top:1px solid var(--line);margin-top:.5rem;padding-top:.375rem}
+.dniv:focus{outline:0}.dniv:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+@media(hover:hover){button.fmil:hover:not([aria-pressed=true]){background-color:#30493a}}
+
+/* ---------- papier, encre et lavis : le dessin et ses vignettes ---------- */
+.planvue,.fvig{--papier:#f3e8cf;--papier2:#faf3e2;--bord:#d9c69c;--encre:#33261b;--encre2:#5b4936;--mine:#75634c;--rouge:#9c2f1c;--rose:#dd8f7f;--eau:#a9cdd2;--eau2:#3c6f80;--lis:.2;--teinte:.78;--hach:.62;--l0:#dcb765;--l1:#bfd17a;--l2:#b4cfa0;--l3:#a3b56a;--l4:#6d9c62;--l5:#7dbb9d;--l6:#b98c68;--l7:#a9c4a6;--l8:#b9aeb0;--plume:Cardo,Georgia,serif}
+.vig{display:block;width:100%;border:1px solid var(--mine);border-radius:.2rem;background:var(--papier);overflow:hidden}
+.planvue .i,.vig .i,.pleg .i{stroke:var(--encre);fill:none}
+
+/* ---------- la vue du plan ---------- */
+/* Le panneau du Domaine est vert ; on déplie ici un papier. Les couleurs communes changent de valeur : boutons, listes, aperçu et repères gardent leur forme. */
+.view.planvue{--ink:#33261b;--ink2:#5b4936;--panel2:#f3e8cf;--line:#d9c69c;--gold:#9c2f1c;--dark:#faf3e2;--S:#33261b;color:var(--encre);background:var(--papier2);padding:0;overflow:hidden;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) min(25rem,42%);scrollbar-color:var(--mine) transparent}
+.pdefs{position:absolute}
+.ptete{grid-column:1/-1;display:flex;align-items:center;gap:.375rem 1rem;padding:.375rem .625rem .375rem 1.125rem;border-bottom:1px solid var(--bord)}
+.planvue h2{font:italic 400 1.75rem/1.1 var(--plume);color:var(--encre);white-space:nowrap}.planvue h2:focus{outline:0}
+.pavoir{display:flex;flex-wrap:wrap;gap:.125rem 1rem;margin:0 auto 0 0;padding:0;list-style:none;font-size:.9375rem;color:var(--encre2)}.pavoir b{color:var(--encre);font-variant-numeric:tabular-nums}
+.pbts{display:flex;gap:.25rem}.planvue .x{color:var(--encre);border:1.5px solid var(--mine);background:var(--papier2)}.planvue .x[aria-disabled=true]{border-style:dashed;color:var(--encre2);cursor:not-allowed}
+.pcadre{position:relative;overflow:auto;display:grid;background:var(--papier);overscroll-behavior:contain}.pcadre.tire{cursor:grabbing}
+.pfeuille{position:relative;margin:auto;width:var(--lar,100%);aspect-ratio:1720/1220}.pfeuille>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#planTraits{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.planvue .zone{fill:transparent;stroke:none;cursor:pointer;pointer-events:all}
+.planvue .txt{font-family:var(--plume);font-style:italic;fill:var(--encre);stroke:var(--papier);paint-order:stroke;stroke-linejoin:round}
+/* Étiquettes : un état = un trait, une icône et un mot, jamais la couleur seule. */
+.et{position:absolute;translate:-50% -50%;min-width:2.75rem;min-height:2.75rem;padding:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.125rem;border-radius:.4rem;line-height:1.1;color:var(--encre)}.et[hidden]{display:none}
+.et .c{display:inline-flex;align-items:center;gap:.25rem;padding:.125rem .375rem;border:1.5px solid var(--encre);border-radius:.2rem;background:var(--papier2);font-weight:700;font-size:.875rem;font-variant-numeric:tabular-nums;white-space:nowrap}.et .c svg{width:.95rem;height:.95rem;flex:none}
+.et .n{font:italic 1.15rem/1 var(--plume);text-align:center;text-wrap:balance;max-width:8.2rem;text-shadow:0 0 .2rem var(--papier),0 0 .2rem var(--papier),0 0 .35rem var(--papier),0 0 .35rem var(--papier),1px 1px 0 var(--papier),-1px -1px 0 var(--papier),1px -1px 0 var(--papier),-1px 1px 0 var(--papier)}
+.et .pj{display:inline-flex;align-items:center;gap:.25rem}
+.et.acquise .c{background:var(--encre);color:var(--papier2)}
+.et.achetable .c{border-color:var(--rouge);color:var(--rouge);box-shadow:0 0 0 2px var(--papier2),0 0 0 3.5px var(--rouge)}
+.et.chere .c{border-style:dashed}.et.bloquee .c{background:var(--bord);border-color:var(--encre2)}
+.et.vierge .c{background:none;border-color:transparent;color:var(--encre2)}.et.vierge .n{color:var(--encre2)}
+.et[aria-pressed=true] .c{background:var(--rouge);border-color:var(--rouge);color:var(--papier2)}
+.et:focus-visible,.planvue :focus-visible{outline:3px solid var(--rouge);outline-offset:2px}.et:focus-visible{outline-offset:0;background:rgba(243,232,207,.7)}
+/* Plan de largeur moyenne : les noms se coupent en deux lignes. */
+.moyen .et .n{font-size:1rem;max-width:5.5rem}
+.petit .et .n{display:none}.petit .et.lieu .n{display:block;font-size:1.05rem;white-space:nowrap}
+.petit .et .c{flex-direction:column;gap:0;padding:.1rem .3rem;line-height:1.1}.petit .et .p2{display:none}.petit .et .pj{gap:.125rem}
+.petit .et.acquise .c svg,.petit .et.vierge .c svg{display:none}.petit .et.bloquee .c{flex-direction:row;gap:.15rem;padding:.1rem .22rem}.petit .et .c svg{width:.875rem;height:.875rem}
+
+/* La fiche, sur papier : les mêmes morceaux que dans le panneau. */
+.ppan{position:relative;border-left:1px solid var(--bord);background:var(--papier2);padding:.75rem 1.125rem 1.25rem}
+.planvue .dbody .dniv{font:italic 400 1.75rem/1.1 var(--plume);color:var(--encre);margin:.125rem 3.25rem .25rem 0}
+.planvue .dbody h3:not(.dniv),.planvue .dbody h4{color:var(--encre)}
+.px2{position:absolute;right:.75rem;top:.625rem;z-index:2}
+.planvue .fetat.achetable{color:var(--rouge)}
+.planvue .dbt,.planvue .dpm,.planvue .fmil{border-color:var(--mine)}.planvue .dbt.fort{border-color:var(--encre)}
+.planvue .dbt.fort[aria-disabled=true]{background:transparent;color:var(--encre2);border-color:var(--mine)}
+.planvue .fmil,.planvue .dmeth{background:var(--papier2)}.planvue .fmil[aria-pressed=true],.planvue .dmeth[aria-pressed=true]{background:#f7dfd0;border-color:var(--rouge)}
+.planvue .dap{background:var(--papier);border:1.5px solid var(--encre)}.planvue .dap h4{color:var(--encre)}
+.planvue .dtag{background:var(--papier);color:var(--encre);border-color:var(--mine)}.planvue .dmot.bas{color:var(--rouge)}
+.planvue .fmanque{border-color:var(--rouge)}.planvue .warn{color:var(--rouge);font-weight:700}
+.planvue .bar{background:#e4d5b1}.planvue .bar i,.planvue .fjauge .bar i{background:var(--rouge)}
+.planvue .dfait{margin:0 3.25rem .5rem 0}.planvue .go{color:var(--papier2)}
+.pleg{list-style:none;margin:.5rem 0;padding:0;display:grid;gap:.4375rem}.pleg li{display:grid;grid-template-columns:3.6rem minmax(0,1fr);gap:.75rem;align-items:center;font-size:.9375rem}.pleg small{display:block;font-size:.8125rem;color:var(--encre2);line-height:1.3}.pleg>li>svg{width:100%}
+.pmil{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;list-style:none;margin:0;padding:0;font-size:.8125rem;text-align:center}
+@media(hover:hover){.planvue .dbt:hover:not([aria-disabled=true]):not(.fort),.planvue button.fmil:hover:not([aria-pressed=true]),.planvue .dmeth:hover:not([aria-disabled=true]):not([aria-pressed=true]),.planvue .x:hover:not([aria-disabled=true]){background:var(--papier)}}
+
+/* Téléphone tenu droit : le plan entier en haut, la fiche dessous, rien n'est recouvert. */
+@media(max-width:700px) and (orientation:portrait){
+.view.planvue{grid-template:auto auto minmax(0,1fr)/minmax(0,1fr)}
+.ptete{flex-wrap:wrap;padding:.375rem .5rem .375rem .75rem;gap:.125rem .5rem}.planvue h2{font-size:1.5rem;flex:1}.pavoir{order:3;width:100%;justify-content:space-between;font-size:.875rem;gap:.125rem .5rem}
+.pcadre{height:calc((100vw - 1.25rem)*1220/1720)}.ppan{border-left:0;border-top:1px solid var(--bord);padding:.625rem .875rem 1rem}
+}
+/* Téléphone couché. */
+@media(max-height:480px){.planvue h2{font-size:1.25rem}.ptete{padding:.125rem .375rem .125rem .875rem}.pavoir{font-size:.8125rem;gap:.125rem .625rem}.ppan{padding:.375rem .75rem .75rem}.planvue .dbody .dniv{font-size:1.375rem}}
+@media(pointer:coarse){.view.planvue::before{display:none}}
+@media(prefers-reduced-motion:no-preference){.planvue.on .ppan>div{animation:vient var(--t-2) var(--e-out)}@keyframes vient{from{opacity:0;translate:0 .4rem}}}
+@media(forced-colors:active){.et .c,.fmil{border:1.5px solid}}

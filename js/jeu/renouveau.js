@@ -30,7 +30,7 @@ function renew() {
     return;
   }
   if (renewEtat() !== 'pret') return; // second geste trop rapproché : ignoré
-  clearTimeout(renewFin);
+  clearTimeout(renewFin); foncRenouveau();
   const gain = humusGain(), n = saveForme(Object.assign(fresh(), {
     life: G.life + G.total, humus: G.humus + gain, humusAll: G.humusAll + gain, terreau: G.terreau, nodes: G.nodes, runs: G.runs + 1,
     enc: Object.assign(newEnc(), { seen: G.enc.seen, coll: G.enc.coll, pity: G.enc.pity }), read: G.read, uid: G.uid, fast: G.fast,
@@ -198,7 +198,7 @@ function lancerHorloge() {
   let last = performance.now(), tick = 0;
   setInterval(() => {
     const now = performance.now(), dt = (now - last) / 1000 * speed; last = now;
-    const r = rates(); G.seve += r.S * dt; G.total += r.S * dt; G.rec += r.A * dt; G.emerv += r.C * dt;
+    const r = rates(); foncTic(r); G.seve += r.S * dt; G.total += r.S * dt; G.rec += r.A * dt; G.emerv += r.C * dt;
     agrTick(dt, r.h); G.time += dt; seasonTick(); encTick(dt); pisteTick(dt); pestTick(dt); tipTick(dt); rainTick(dt);
     stepProject(dt); draw();
     if (++tick % 2 === 0) { drawShop(); drawEnc(); drawPest(); drawTip(); if (view === 'arbre') drawRenew(); domUiTic(); accTic(); enqTic(); drawHumusTab(); goalTick(); domUiRenouvDit(); tutoTick(); conseilTic(); }

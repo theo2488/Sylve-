@@ -277,6 +277,13 @@
     const ch = h.maj(dt, HAM.nuit == null ? u.uNuit.value : HAM.nuit); if (ch) ombresSales = true; rangerHameau(r); return ch;
   }
 
+  // ---------- les parcelles et la seconde rivière (parcelles.js) : rien n'existe tant que le jeu n'appelle pas SylveScene.foncier() ----------
+  function definirFoncier(etat) {
+    const r = worlds.ile; if (!G.parcelles || !r || !r.decor || !r.decor.pays) return false;
+    if (!r.parc) { try { r.parc = G.parcelles(r, { qualite: quality, flore: floreDe }); } catch (x) { avert('les parcelles', x); return false; } }
+    if (r.parc.definir(etat && etat.parcelles || {})) { r.lodPos.set(1e9, 0, 0); demande(6); } return true;
+  }
+
   // ---------- placement (règles de buildPlants et spot de l'ancien moteur) ----------
   function spot(r, biome, test, minD, essais) {
     const tk = r.taken;
@@ -1166,7 +1173,7 @@
     rendu.definirQualite(quality); cadrerOmbres(true); ciel.qualite();
     if (quality === 0) for (const k in worlds) worlds[k].eau.sansReflet();
     reglerModeles(); allegerFaune(); compterCultures();
-    for (const k in worlds) { const r = worlds[k]; r.terrain.qualite(quality); monterOmbres(r); if (r.agr) r.agr.qualite(quality); if (r.agb) r.agb.qualite(quality); if (r.ham) r.ham.qualite(quality); for (const s of r.liste) if (s.prox) { if (quality) s.prox.geometry = modeleReflet(s); else { r.grp.remove(s.prox); s.prox.dispose(); s.prox = null; } }
+    for (const k in worlds) { const r = worlds[k]; r.terrain.qualite(quality); monterOmbres(r); if (r.agr) r.agr.qualite(quality); if (r.agb) r.agb.qualite(quality); if (r.ham) r.ham.qualite(quality); if (r.parc) r.parc.qualite(quality); for (const s of r.liste) if (s.prox) { if (quality) s.prox.geometry = modeleReflet(s); else { r.grp.remove(s.prox); s.prox.dispose(); s.prox = null; } }
       r.lodPos.set(1e9, 0, 0); if (r.ambiance) r.ambiance.objet.visible = quality > 0; }
     scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
     demande(6);
@@ -1229,7 +1236,7 @@
       if (flight.t >= 1) flight = null;
       actif = true;
     }
-    { const g = r.geo, bb = frameBox(); if (PISTE) { /* la caméra suit un animal : pas de rappel vers la parcelle */ } else if (bb && !flight) { const kb = RM ? 1 : Math.min(1, dt * 7); controls.target.x += (clamp(controls.target.x, bb.x0 - 3, bb.x1 + 3) - controls.target.x) * kb; controls.target.z += (clamp(controls.target.z, bb.z0 - 3, bb.z1 + 3) - controls.target.z) * kb; controls.maxDistance = homeDist() * 1.35; } else if (!bb) { controls.target.x = clamp(controls.target.x, -g.W, g.W); controls.target.z = clamp(controls.target.z, -g.DP, g.DP); controls.maxDistance = 60; } }
+    { const g = r.geo, b0 = frameBox(), bb = b0 && r.parc ? r.parc.etend(b0) : b0; if (PISTE) { /* la caméra suit un animal : pas de rappel vers la parcelle */ } else if (bb && !flight) { const kb = RM ? 1 : Math.min(1, dt * 7); controls.target.x += (clamp(controls.target.x, bb.x0 - 3, bb.x1 + 3) - controls.target.x) * kb; controls.target.z += (clamp(controls.target.z, bb.z0 - 3, bb.z1 + 3) - controls.target.z) * kb; controls.maxDistance = homeDist() * 1.35; } else if (!bb) { controls.target.x = clamp(controls.target.x, -g.W, g.W); controls.target.z = clamp(controls.target.z, -g.DP, g.DP); controls.maxDistance = 60; } }
     controls.target.y = clamp(controls.target.y, -1, 8);
     majRetour(dt); majPiste(dt);
     const enOro = oro && r === worlds.ile;
@@ -1285,7 +1292,7 @@
       if (oui !== MIR.oui || Math.abs(y - MIR.y) > .08) { MIR.oui = oui; MIR.y = y; lod = true; }
       if (oui) { MIR.x = m.position.x; MIR.z = m.position.z; MIR.r = 3.45 * r.geo.ech; }
     }
-    if (lod) { majPortees(r, camL); if (r.decor.champ) r.decor.champ(dansLeChamp, camL, quality); }
+    if (lod) { majPortees(r, camL); if (r.parc) r.parc.vue(controls.target, camera.position.distanceTo(controls.target)); if (r.decor.champ) r.decor.champ(dansLeChamp, camL, quality); }
     majHerbe(r, camL, lod);
     for (const s of r.liste) {
       if (s.kind !== 'plante') continue;
@@ -1438,7 +1445,7 @@
         // portée des modèles détaillés, en unités : ligneux proches, herbacées proches (part de leur distance maximale), fonte des ligneux lointains
         portees: () => ({ lig: PORTEE.lig, herbe: PORTEE.herbe, loin: PORTEE.loin * D_LOIN[quality], fonte: Flore.fonte ? Flore.fonte.value.toArray() : null }),
         agraire: () => R.agr ? R.agr.etat() : null, bois: () => R.agb ? R.agb.etat() : null,
-        hameau: () => worlds.ile.ham ? worlds.ile.ham.etat() : null,
+        hameau: () => worlds.ile.ham ? worlds.ile.ham.etat() : null, parcelles: () => worlds.ile.parc ? worlds.ile.parc.etat() : null,
         cadence: () => ({ pleine, vif: clock.elapsedTime < vifT, besoin }),
         // position à l'écran d'un pied ou d'un animal (essais de survol et de clic)
         ecran(id, i) {
@@ -1506,7 +1513,7 @@
     inconnus(f) { NON_VU = f; demande(6); },
     // f() rend l'avancée de la saison, de 0 à 1 (null si elle est inconnue) : elle règle la migration de fin d'hiver
     avanceeSaison(f) { partSaison = f; },
-    home() { flyTo(homeT(), homeDist(), homeDir, 1.4); select(null); controls.autoRotate = false; },
+    home() { if (R.parc) R.parc.quitte(); flyTo(homeT(), homeDist(), homeDir, 1.4); select(null); controls.autoRotate = false; },
     quality() { return quality; },
     setView(v) {
       veiled = v !== 'parcelle';
@@ -1554,6 +1561,14 @@
     // hameau({ niveau: 0..3 (6 au plus), saison: 0..3, nuit: 0..1, vitalite: 0..1, sommeil, net }) : le village au bord de la parcelle. Remplace tout l'état ;
     // un changement de niveau se bâtit ou se défait à vue. saison et nuit absentes : celles du ciel. Contrat complet dans docs/moteur.md.
     hameau(etat) { return definirHameau(etat); },
+    // ---- les parcelles et la seconde rivière ----
+    // foncier({ parcelles: { D3: { b, pret, travail: 0..1, usure: 0..1 } } }) : le pays autour du domaine. Remplace tout l'état ; ce qui manque est à vendre, donc en friche.
+    // versParcelle(id) : la caméra va sur une parcelle, achetée ou non. Contrat complet dans docs/moteur.md.
+    foncier(etat) { return definirFoncier(etat); },
+    versParcelle(id) {
+      const r = worlds.ile; if (R !== r || oro) return false; if (!r.parc && !definirFoncier(null)) return false; const c = r.parc.centre(id); if (!c) return false;
+      select(null); flyTo(new T.Vector3(c.x, clamp(c.y, -1, 8), c.z), Math.min(controls.maxDistance, c.dist * (camera.aspect < .8 ? 1.25 : 1)), homeDir, 1.8); return true;
+    },
     // ---- signes du jeu ----
     // saison(i, net, part) : i = 0 à 3 (printemps à hiver) ; part, facultatif = avancement dans la saison, de 0 à 1 (absent : son cœur)
     saison(i, net, part) { G.saisons.definir(i, part, !!net); if (i === saisonC && !net) return; saisonC = i; if (net && R.mob && R.introT < 1) R.mob.installer(); if (HAM && HAM.saison == null && worlds.ile.ham) worlds.ile.ham.definir(hameauDe(), !!net); if (net) u.uSaison.value.set(+(i === 0), +(i === 1), +(i === 2), +(i === 3)); demande(6); },

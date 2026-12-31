@@ -5,11 +5,12 @@
 // ---------- sauvegarde locale ----------
 const SAVE_KEY = 'sylve-save-v1';
 // 6 : la même, quand DOMAINE.version vaut 2 (js/economy.js). agr.dom reste alors un domaine que la version 5 sait lire, et agr.suite porte le reste (domSepare).
-const SAVE_V = window.SYLVE_ECO.DOMAINE.version > 1 ? 6 : 5; // 5 (30 déc. 2026) : animaux mythiques et arbres d'idées (mythes, au premier niveau : un code en version 4 le garde dans son bagage), et grande accélération (agr.acc, gardée de même). 4 (29 déc. 2026) : le hameau peut être accueilli, agr.dom porte le domaine. Une partie en version 3 se lit telle quelle (agr.dom absent : null).
+// 7 : la même encore, quand le foncier est ouvert (FONCIER.ouvert) : agr.parc porte les ouvrages, les parcelles et les actions (foncierSerre). Un code plus ancien garde ces deux champs dans son bagage.
+const SAVE_V = window.SYLVE_ECO.foncierOuvert() ? 7 : window.SYLVE_ECO.DOMAINE.version > 1 ? 6 : 5; // 5 (30 déc. 2026) : animaux mythiques et arbres d'idées (mythes, au premier niveau : un code en version 4 le garde dans son bagage), et grande accélération (agr.acc, gardée de même). 4 (29 déc. 2026) : le hameau peut être accueilli, agr.dom porte le domaine. Une partie en version 3 se lit telle quelle (agr.dom absent : null).
 // Toute partie écrite passe par ici : enregistrement courant, Renouveau, reprise de la partie du compte. En version 1 du domaine, rien ne change.
 const saveForme = n => SAVE_V > 5 ? Object.assign({}, n, { v: SAVE_V, agr: saveAgr(n.agr) }) : n;
 const snapshot = () => saveForme(Object.assign({}, G, { v: SAVE_V, t: Date.now() }));
-const saveAgr = a => { const x = window.SYLVE_ECO.domSepare(a.dom), r = Object.assign({}, a, { dom: x.dom }); if (x.suite) r.suite = x.suite; else delete r.suite; return r; };
+const saveAgr = a => { const x = window.SYLVE_ECO.domSepare(a.dom), r = Object.assign({}, a, { dom: x.dom }); if (x.suite) r.suite = x.suite; else delete r.suite; if (x.foncier) r.parc = Object.assign(x.foncier, { k: a.dom.niv }); else delete r.parc; return r; }; // k : le niveau du village, pour voir au retour si un code plus ancien l'a changé
 // ---------- sauvegarde d'une version plus récente (retour à un ancien code, onglet resté ouvert pendant une mise à jour) ----------
 // Une sauvegarde dont le numéro « v » dépasse SAVE_V a été écrite par un code plus récent que celui-ci. Elle est CHARGÉE, jamais mise de côté
 // ni détruite : ce que ce code connaît est lu comme d'habitude, et ce qu'il ne connaît pas est gardé tel quel dans le « bagage » G.plus :
@@ -23,7 +24,7 @@ const saveObjet = x => !!x && typeof x === 'object' && !Array.isArray(x);
 // Le bagage d'une sauvegarde brute s, ou null. Il réunit celui qu'elle porte déjà (s.plus) et, si elle vient d'une version plus récente, ses champs inconnus.
 function savePlus(s) {
   if (SAVE_V < 6 && +s.v === 6 && saveObjet(s.agr) && !s.agr.suite) s = Object.assign({}, s, { agr: saveAgr(s.agr) }); // écrite d'un bloc par un Renouveau de la version 6
-  const connus = fresh(), agrConnus = Object.assign(agrNeuf(), SAVE_V > 5 ? { suite: null } : {}), v = Number.isFinite(+s.v) ? +s.v : 0, p = saveObjet(s.plus) && Number.isFinite(+s.plus.v) && +s.plus.v > SAVE_V ? s.plus : null;
+  const connus = fresh(), agrConnus = Object.assign(agrNeuf(), SAVE_V > 5 ? { suite: null } : {}, SAVE_V > 6 ? { parc: null } : {}), v = Number.isFinite(+s.v) ? +s.v : 0, p = saveObjet(s.plus) && Number.isFinite(+s.plus.v) && +s.plus.v > SAVE_V ? s.plus : null;
   if (!p && !(v > SAVE_V)) return null;
   const r = { v: Math.max(v, p ? +p.v : 0), haut: {}, agr: {} };
   if (p) { if (saveObjet(p.haut)) Object.assign(r.haut, p.haut); if (saveObjet(p.agr)) Object.assign(r.agr, p.agr); }
@@ -38,7 +39,10 @@ function savePlus(s) {
 }
 // Si ce code connaît la version du bagage, ses champs retrouvent leur place (sans jamais remplacer un champ présent) et le bagage disparaît.
 function saveDeballe(s) {
-  const p = s.plus; if (!saveObjet(p) || !Number.isFinite(+p.v) || +p.v > SAVE_V) return s;
+  const p = s.plus; if (!saveObjet(p) || !Number.isFinite(+p.v)) return s;
+  if (+p.v > SAVE_V) { // bagage d'une version plus récente encore : la seconde part du domaine, que ce code connaît, reprend tout de même sa place
+    return SAVE_V > 5 && saveObjet(p.agr) && saveObjet(p.agr.suite) && saveObjet(s.agr) && !s.agr.suite ? Object.assign({}, s, { agr: Object.assign({}, s.agr, { suite: p.agr.suite }) }) : s;
+  }
   const r = Object.assign({}, saveObjet(p.haut) ? p.haut : {}, s); delete r.plus;
   if (saveObjet(p.agr)) r.agr = Object.assign({}, p.agr, saveObjet(s.agr) ? s.agr : {});
   return r;
@@ -115,6 +119,7 @@ function agrMigre(a, n, quand) {
   if (r.accueil || saveObjet(a.dom)) {
     try { r.dom = window.SYLVE_ECO.domRepare(a.dom, r.mem, n.mode, r.h, a.suite); }
     catch (e) { console.warn('Sylve : domaine illisible, il repart de zéro ; le reste de la partie est gardé.', e); r.dom = window.SYLVE_ECO.domRepare(null, r.mem, n.mode, r.h); }
+    if (foncOn()) try { foncRelire(r.dom, a.parc, r.mem, n.mode, r.h); } catch (e) { console.warn('Sylve : foncier illisible, il repart de zéro ; le reste de la partie est gardé.', e); if (r.dom) delete r.dom.fo; }
     // Avant le 1er janvier 2027, une année couverte mais peu variée n'était pas comptée, sans que l'écran le dise. Une partie enregistrée
     // avec cette règle retrouve l’année perdue à l’ouverture (quand : date d’enregistrement).
     const D = r.dom, der = D && D.bil[D.bil.length - 1];

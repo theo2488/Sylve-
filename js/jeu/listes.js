@@ -27,7 +27,7 @@ function bioPop(on) { const p = $('biomes'); on = on == null ? !p.classList.cont
 $('bioBtn').addEventListener('click', () => { toggleList(false); acctOpen(false); if (petitEcran()) shopOpen(false); bioPop(); });
 $('scene').addEventListener('pointerdown', () => { if ($('biomes').classList.contains('on')) bioPop(false); });
 function buildChips() {
-  $('biomes').innerHTML = D.biomes.map(b => `<button type="button" data-b="${b.id}" ${isOpen(b.id) ? '' : 'data-fog aria-label="' + esc(b.nom) + ', à restaurer"'}><span style="background:${isOpen(b.id) ? BCOL[b.id] : 'transparent'};${isOpen(b.id) ? '' : 'border:2px dashed #d9c9a8'}"></span>${esc(b.nom)}</button>`).join('');
+  $('biomes').innerHTML = D.biomes.map(b => `<button type="button" data-b="${b.id}" ${isOpen(b.id) ? '' : 'data-fog aria-label="' + esc(b.nom) + ', à restaurer"'}><span style="background:${isOpen(b.id) ? BCOL[b.id] : 'transparent'};${isOpen(b.id) ? '' : 'border:2px dashed #d9c9a8'}"></span>${esc(b.nom)}</button>`).join('') + planPuce();
 }
 $('biomes').addEventListener('click', e => {
   const c = e.target.closest('[data-b]'); if (!c) return;

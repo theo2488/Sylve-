@@ -25,7 +25,8 @@ const byId = {};
 D.biomes.forEach(b => byId[b.id] = { ...b, kind: 'biome' });
 D.plantes.forEach(p => byId[p.id] = { ...p, kind: 'plante' });
 D.animaux.forEach(a => byId[a.id] = { ...a, kind: 'animal' });
-const bName = id => byId[id] ? byId[id].nom : id;
+// un milieu, une espèce ou, quand le foncier est ouvert, une parcelle (les règles peuvent la désigner comme un milieu : cause d'une charge, maillon faible, jeton refusé)
+const bName = id => byId[id] ? byId[id].nom : id === 'parcelles' ? 'Tes parcelles' : D.foncier && D.foncier.parcelles[id] ? D.foncier.parcelles[id].nom : id;
 // Accords des noms de milieux dans les phrases du jeu : féminin (f), masculin (m), masculin pluriel (mp, « Bocage et haies »).
 const MILIEU_GENRE = { friche: 'f', prairie: 'f', mare: 'f', bocage: 'mp', foret: 'f', ripisylve: 'f', tourbiere: 'f', marais: 'm', montagne: 'f' };
 const milieuPluriel = b => MILIEU_GENRE[b] === 'mp';
@@ -98,7 +99,7 @@ function prodStade(h) {
 }
 function health() { return prodStade(window.SYLVE_ECO.prodSante(PROD_CAT, { milieux: [...unlocked], presents: counts, savoirs: G.nodes })); }
 // Le contexte que les règles du domaine attendent (js/economy.js) : milieux ouverts, mode, et ce que le joueur peut dépenser.
-const domCtx = absent => ({ ouverts: [...unlocked], mode: G.mode, absent: !!absent, humus: G.humus, recoltes: G.rec, idees: ideesHameau(), acc: G.agr.acc });
+const domCtx = absent => ({ ouverts: [...unlocked], mode: G.mode, absent: !!absent, humus: G.humus, recoltes: G.rec, seve: G.seve, idees: ideesHameau(), acc: G.agr.acc });
 // Facteurs par milieu de la phase agraire, en troisième argument de production(). null tant que le hameau n'est pas accueilli ou quand le domaine dort :
 // le calcul est alors celui d'avant, au bit près.
 const domFacteurs = () => G.agr.dom ? window.SYLVE_ECO.domFacteurs(G.agr, { ouverts: [...unlocked], mode: G.mode }) : null;

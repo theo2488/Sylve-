@@ -10,4 +10,4 @@ jobs:
       - run: |
           npm install --no-save --no-package-lock playwright@1
           npx playwright install --with-deps chromium
-          node diag.js
+          for i in 1 2 3; do node tests/lumiere.js || true; done

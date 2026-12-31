@@ -40,7 +40,8 @@ let rate = 0; const cas = async (nom, f) => { try { const r = await f(); console
       await ctx.close(); verifie(!err.length, err.join(' | '));
     }
     const t = `luminance ${R.light.l.toFixed(1)} en clair, ${R.dark.l.toFixed(1)} en sombre, ${R.bascule.toFixed(1)} après bascule`, d = R.light.c.filter((x, i) => x !== R.dark.c[i]);
-    verifie(ecart(R.dark.l, R.light.l) < .02 && ecart(R.bascule, R.light.l) < .02, t); verifie(!d.length, 'couleurs différentes : ' + d.join(' | ')); return t;
+    // 5 % : les nuages et le vent bougent entre deux images (2,1 % mesurés sur la machine de GitHub) ; le thème sombre d'avant en faisait plus de 60
+    verifie(ecart(R.dark.l, R.light.l) < .05 && ecart(R.bascule, R.light.l) < .05, t); verifie(!d.length, 'couleurs différentes : ' + d.join(' | ')); return t;
   });
 
   await cas('pages : « only light » déclaré, et rien ne s’assombrit de force', async () => {
@@ -49,7 +50,7 @@ let rate = 0; const cas = async (nom, f) => { try { const r = await f(); console
       for (const p of ['/', '/confidentialite.html']) {
         const L = []; for (const n of [nav, force]) { const ctx = await n.newContext({ viewport: { width: 1000, height: 640 }, colorScheme: 'dark', reducedMotion: 'reduce' }), pg = await ctx.newPage(); await pg.route(/supabase\.co|three\.min\.js|OrbitControls/, r => r.abort()); await pg.goto(url + p); if (p === '/') await pg.waitForFunction(() => document.getElementById('load').hidden);
           const s = await pg.evaluate(() => [getComputedStyle(document.documentElement).colorScheme, (document.querySelector('meta[name=color-scheme]') || {}).content]); verifie(/only/.test(s[0]) && /light/.test(s[0]) && !/dark/.test(s[0]) && s[1] === 'only light', p + ' : ' + JSON.stringify(s)); await pg.waitForTimeout(500); L.push(await luminance(await pg.screenshot())); await ctx.close(); }
-        verifie(ecart(L[1], L[0]) < .02, `${p} : luminance ${L[0].toFixed(1)}, ${L[1].toFixed(1)} assombrie de force`);
+        verifie(ecart(L[1], L[0]) < .05, `${p} : luminance ${L[0].toFixed(1)}, ${L[1].toFixed(1)} assombrie de force`);
       }
     } finally { await force.close(); }
   });

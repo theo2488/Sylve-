@@ -66,7 +66,7 @@ function conseilTic() {
   }
   if (!conseilCalme(performance.now()) || !$('conseil').hidden) return;
   const c = CONSEILS.find(x => !conseil.vus.has(x.id) && conseilPlace(x) && x.si() && guideVisible(x.vise())); if (!c) return;
-  const t = guideTexte(D.guide.conseils[c.id].t); $('conseilT').textContent = t; conseilId = c.id; conseilNe = performance.now();
+  const t = guideTexte(GUIDE.conseils[c.id].t); $('conseilT').textContent = t; conseilId = c.id; conseilNe = performance.now();
   montrer($('conseil'), true); bullePose($('conseil'), c.vise()); announce('Conseil : ' + t);
 }
 // La bulle s'en va. Fermée par le joueur, ou restée assez longtemps pour être lue, elle ne reviendra pas.
@@ -78,7 +78,7 @@ function conseilCacher(lu) {
 function conseilFermer() { const c = CONSEILS.find(x => x.id === conseilId), v = c && c.vise(), la = $('conseil').contains(document.activeElement); conseilCacher(true); if (la && guideVisible(v)) v.focus({ preventScroll: true }); }
 function conseilRegler(oui) { conseil.off = !oui; conseilSauve(); conseilDes = Math.max(conseilDes, performance.now() + CONSEIL_T.repos); if (!oui) conseilCacher(true); }
 $('conseilOk').addEventListener('click', conseilFermer);
-$('conseilPlus').addEventListener('click', () => { const p = conseilId && D.guide.conseils[conseilId].page; conseilCacher(true); if (p) aideOuvrir(p); });
+$('conseilPlus').addEventListener('click', () => { const p = conseilId && GUIDE.conseils[conseilId].page; conseilCacher(true); if (p) aideOuvrir(p); });
 $('conseilNon').addEventListener('click', () => { conseilRegler(false); announce('Conseils coupés. Tu peux les remettre dans le guide.'); });
 // Le joueur agit sur ce que la bulle montre : elle a fait son travail.
 document.addEventListener('click', e => { if (!conseilId) return; const v = CONSEILS.find(x => x.id === conseilId).vise(); if (v && v.contains(e.target)) conseilCacher(true); }, true);

@@ -16,7 +16,7 @@ concurrency:
 jobs:
   verifier:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,6 +29,7 @@ jobs:
           node tools/parite.js
           node tools/carte.js
           node tools/domaine.js --controle
+          node tools/domaine.js --version 2 --controle
       - name: Simulation d'équilibrage
         # --controle : échoue si l'ouverture des premiers milieux sort de sa fourchette (tools/simulate.js, FOURCHETTES)
         run: node tools/simulate.js 12 --controle
@@ -38,8 +39,12 @@ jobs:
           npx playwright install --with-deps chromium
           # tous les essais tournent, même après un échec : une seule exécution dit tout
           rate=''
-          for t in navigateur lumiere sauvegarde connexion domaine domaine-interface domaine-parcours mobilite mythes jetons enquete menus guide lynx; do
+          for t in navigateur lumiere sauvegarde connexion domaine domaine-interface domaine-parcours mobilite mythes jetons enquete menus guide lynx neuf-milieux; do
             echo "=== $t"; node tests/$t.js || rate="$rate $t"
+          done
+          # la version 2 du domaine reste fermée pour les joueurs (DOMAINE.version), mais ses règles doivent rester jouables
+          for t in navigateur domaine-interface domaine-parcours jetons guide; do
+            echo "=== $t, version 2"; node -r ./tests/version2.js tests/$t.js || rate="$rate $t(v2)"
           done
           if [ -n "$rate" ]; then echo "::error::Essais en échec :$rate"; exit 1; fi
 

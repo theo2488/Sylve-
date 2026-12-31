@@ -437,6 +437,62 @@ Fichiers : `js/jeu/domaine-interface.js` (ouverture, essais, décisions, annonce
 - **Gestes d'engins** (`pratiqueGeste`, `js/jeu/domaine.js`) : semis au printemps et moisson à l'automne sur la friche, fauche à l'automne sur la prairie (sauf pâturage tournant), curage quand il vient d'être fait. Toujours après l'envoi de `pratique` ; jamais au chargement, au retour d'une visite, après une absence, onglet caché ou en « moins d'animations ».
 - **Coût.** La prévision (`domGrandeur`) se refait à l'ouverture, après une action et une fois par minute de jeu ; entre-temps, l'horloge ne lit que `domResume`. Le panneau garde le focus, le défilement et les replis quand il se redessine, et attend si un doigt est posé ou un texte sélectionné.
 
+## Le domaine, version 2 : neuf territoires, niveaux 1 à 6 (29 déc. 2026, fermée)
+
+**L'interrupteur.** `DOMAINE.version` (`js/economy.js`), livré à **1** : le jeu est alors celui de la section précédente, au bit près. À 2, les valeurs de `DOMAINE_2` s'ajoutent. `domVersion(v)` les pose ; le jeu ne l'appelle qu'au chargement, les outils et les tests s'en servent pour essayer l'autre version (`node tools/domaine.js --version 2`, `node tools/parties.js 2 --domaine --version 2`). `tools/parite.js` joue les deux.
+
+**Essayer la version 2.** `node tests/version2.js` sert le jeu en version 2 sur l'ordinateur ; `node -r ./tests/version2.js tests/<essai>.js` joue n'importe quel essai en version 2. Rien de cela n'est dans le site. Essai dédié : `tests/neuf-milieux.js`.
+
+**Noms des niveaux** : 4 « Grand village », 5 « Petit bourg », 6 « Bourg » (contrôle scientifique, 31 déc. 2026).
+
+**L'ouverture.** Niveau 3 : bocage, forêt, ripisylve. Niveau 4 : tourbière, montagne. Niveau 5 : marais. Les bras, la variété, les milieux gardés (7, 8, 9), les années couvertes, l'état exigé (25, 45, 60) et les territoires exigés (4, 6, 8) suivent VI.2.3. Besoins : 100, 150, 210 Vivres (VI : 44, 64, 90), dans la suite des 24 et 60 de la version 1.
+
+**Les méthodes.** Une activité par milieu, trois méthodes, ajustées à partir de la matrice IV.16.2 ; la colonne « preuve » de `DOMAINE_2.methodes` porte sur le sens et l'ordre de grandeur, jamais sur le nombre. Écarts avec la matrice :
+
+| Sujet | Matrice | Ici | Pourquoi |
+|---|---|---|---|
+| Bois, tourbe, roseau | Matières | Vivres, à valeur d'échange | pas de seconde réserve à suivre |
+| Taillis sous futaie, Sol vivant | 0 | −1 | VI.2.5 |
+| Estive gardée | Sol +1, terre 0,2 | 0 et 0,6 | VI.2.5 |
+| Estive par quartiers | Sol +2, Vie auxiliaire +3, terre 0,2 | +1, +2, 0,5 | la source juge la garde permanente plus favorable, et ne voit pas de tendance nette sur l'érosion |
+| Extraction de tourbe | famille « historique » | clé `tourbiere-trad`, part nature 0 | sa récolte ne dépend pas de l'état du milieu |
+| Pré-salé par secteurs | absent | brut 1,6, preuve A/A/A | troisième méthode, sans source propre |
+| Polder | −20 d'Eau par cran cultivé | −20 par cran **endigué** | la digue reste quand la culture cesse |
+
+**Ce qui est propre à un milieu.** *Tourbière* : 100 unités de tourbe ancienne ; l'extraction en retire 4 par cran et par an, la culture drainée 1 ; elle ne remonte jamais, et chaque unité perdue retire 0,15 point d'Eau pour de bon. Rien ne part pendant l'absence (l'extraction s'arrête). *Marais* : un cran endigué n'accepte que le polder, jusqu'au recul de digue. *Bocage, ripisylve* : la coupe à blanc et la peupleraie font perdre une part de la rétention.
+
+**Aménagements** (deux au plus par milieu) : haie sur talus (effet immédiat), couloirs, îlot de vieux bois, effacement d'un seuil, fossés bouchés, recul de digue, parc de nuit et chiens, reboisement. **Situations** : phosphore après remise en eau, sol tassé, loup, estive qui se referme. Aucune ne s'ouvre sur un territoire que le joueur n'a jamais touché.
+
+**Six grandeurs au plus.** `domMilieu(b).lecture` donne la liste à montrer. L'azote se lit aussi en tourbière et au marais, où il compte dans l'état.
+
+**Une année ne compte que si elle a été jouée** (31 déc. 2026). À partir du niveau 3, donc pour atteindre les niveaux 4, 5 et 6, il faut trente minutes de jeu depuis la dernière année comptée (`croissance[n].actif`, compteur `D.ac`). Même principe que les jetons : le temps se cumule d'une année à l'autre, l'absence n'en donne pas. Une année couverte mais pas assez jouée ne compte pas et ne fait rien perdre ; une année mal nourrie remet le compte à zéro, comme avant. Le temps est cumulé, et non exigé à l'intérieur de chaque année : une absence de quatre heures fait passer deux années, et un joueur qui vient huit minutes à la fois n'aurait jamais dépassé le niveau 3.
+
+**La grande accélération** ne tient que la friche, la prairie et la mare, dans les deux versions (`ACC.terres`) : chacune a la compétence qui la libère.
+
+**L'accueil** ne rouvre que la prairie et la mare, dans les deux versions.
+
+**Gestes en 3D.** Un seul à la fois parmi les six milieux, à tour de rôle (`pratiqueGeste2`) : coupe ou plessage en hiver, plantation au printemps, montée et descente de l'estive, repli du troupeau à l'automne, roseau en hiver ; fossés et digue quand la méthode est choisie, seuil quand il est commandé.
+
+**Sauvegarde.** En version 2, `SAVE_V` vaut 6 (5 en version 1). `agr.dom` reste un domaine que la version 5 sait lire (niveau 3 au plus, trois territoires, 120 Vivres au plus) et `agr.suite` porte tout le reste (`domSepare`, `domReunit`). Le code de la version 5 garde `suite` dans son bagage ; au retour, niveau, territoires, tourbe, savoirs et réserve reviennent. Si le hameau a été réduit entre-temps, ce choix l'emporte. Toute partie écrite passe par `saveForme()` : enregistrement courant, Renouveau et reprise de la partie du compte. Aucune n'écrit plus le domaine d'un bloc ; ce code sait encore relire une telle sauvegarde.
+
+**Mesures.** Objectifs écrits avant les essais, dans `tools/domaine.js` (`OBJECTIFS_2`) : 15 tenus sur 16. **Manqué** : sur mauvais héritage figé, la version 2 n'apporte que 6 % de plus que la version 1 après l'an 12 (seuil 15 %) ; ailleurs de 24 à 40 %. Le seuil est laissé, l'écart déclaré dans `CONNUS`. À l'échelle des parties, l'Humus cumulé est multiplié par 4,5 à 6,3 à 60 h pour une bonne conduite sur bon ou moyen héritage, **au-dessus** des 2 à 4 visés en VI.10.
+
+**Dates des niveaux** (31 déc. 2026 : `node tools/parties.js 2 --domaine --version 2 --heures 15,30,60`, deux parties par ligne, médianes ; heures de jeu actif depuis le début de la partie, et jour du calendrier). Conduites traditionnelle, agroécologique et mixte ; l'intensif s'arrête au niveau 4 ou 5.
+
+| Profil | Niveau 4 | Niveau 5 | Niveau 6 |
+|---|---|---|---|
+| Petites pauses (4 × 8 min par jour) | 3 h, jour 6 | 5 h, jour 9 | 7 à 11 h, jours 13 à 21 |
+| Régulier (2 × 30 min) | 6 h, jour 6 | 9 à 10 h, jour 9 | 12 à 15 h, jours 12 à 15 |
+| Marathonien (3 h) | 5 h, jour 1 | 8 h, jour 2 | 12 h, jour 4 |
+| Assidu (8 h) | 12 h, jour 1 | 15 h, jour 2 | 18 à 20 h, jour 2 |
+| Monoculture (mauvais héritage) | 16 h, jour 15, ou jamais | jamais en 60 h | jamais en 60 h |
+
+**Classement en version 2** (même mesure, 60 h). Besoin « âge » au pire : 2,6 × 10¹¹, 26 % du plafond : tenu, sous la moitié du plafond qui ferait relever `age_rate`. Besoin « écart » : jusqu'à 3,3 × 10¹³ (plafond 10¹³), sur une rencontre rare du profil « Petites pauses », en mode Paisible : dépassé comme en version 1 ; l'envoi plafonné le rattrape en sept minutes au plus, 0,4 % des envois du profil le plus touché. **Aucune migration n'est nécessaire.** Les animaux mythiques ne sont pas joués dans cette mesure ; leur explosion est plafonnée à 3 × 10¹² par minute.
+
+**Sources** (31 déc. 2026). Toutes étaient déjà notées « relu : oui » ; dix-huit ont été rouvertes. Corrigés dans `js/data-domaine2.js` : pré-salé (texte homologué du 29 septembre 2022 au lieu du projet), comptage des attaques de loup (ministère, pas OFB), érosion de Draix (les deux nombres portent sur le sol nu), reboisement (loi de 1882, pas « à partir de 1860 »), nitrate sous peupleraie (nuancé), taillis (dix-huitième siècle), vanniers (Villaines-les-Rochers).
+
+**Laissé dehors** : pesticides, nappe et vue en coupe, climat, côte, sel, huîtres, verger, glandée, pêche, Matières, échanges, fêtes, aléas des saisons.
+
 ## Aspect des milieux : un seul point d'envoi (29 déc. 2026)
 
 `SylveScene.usure(milieu, état)` remplace tout l'état visuel d'un milieu : deux appelants s'effaceraient l'un l'autre, et le moteur ne lit pas la partie. Côté jeu, tout passe donc par `usureEnvoi()` (`js/jeu/aleas.js`), et par rien d'autre ; `node tools/verifier.js` échoue si un second appel apparaît dans `js/jeu/`.
@@ -677,7 +733,8 @@ Sylve a beaucoup de systèmes qui arrivent sur des dizaines d'heures : le cas o�
 
 - **Aucun nombre écrit à la main** : `{clé}` est remplacé par `guideValeurs()`, les tableaux et schémas (`GUIDE_BLOCS`) lisent les règles. Les quantités dites en mots (« un tiers de la vase ») sont vérifiées par l'essai. Les constantes des rencontres, qui étaient écrites dans `rencontres.js`, sont passées dans `RENC` (`js/economy.js`), sans changer de valeur.
 - **Ce qui n'est pas ouvert** : une page peut annoncer sans dévoiler (`avant`), ne pas être listée mais comptée (le hameau), ou rester secrète (`secret` : arbres d'idées, grande accélération), même pour la recherche. La page des mythiques ne donne ni nom, ni condition.
-- **À la prochaine mise à jour** (bâtiments, parcelles, niveaux 4 à 6) : ajouter les pages quand les systèmes existent, pas avant. Le tableau des niveaux s'allonge tout seul.
+- **Pages réservées à une version du domaine** : `version: 2` (la page n'existe pas en version 1, même pour la recherche) et `v2: { … }` (ce qui change dans une page ou un conseil). Les six autres terres et les niveaux 4 à 6 y sont déjà.
+- **À la prochaine mise à jour** (bâtiments, parcelles) : ajouter les pages quand les systèmes existent, pas avant. Le tableau des niveaux s'allonge tout seul.
 
 La rareté « Légendaire », longtemps annoncée sans animal, a le sien depuis le 31 décembre 2026 : le lynx boréal. Tant que la forêt est fermée, ce tirage donne encore un animal épique.
 

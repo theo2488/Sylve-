@@ -2,14 +2,16 @@
 // Sylve : parties de test.
 // Fait jouer une centaine de parties complètes à dix profils de joueurs (rythme, façon d'acheter, usage du Renouveau, mode)
 // avec toutes les règles du jeu : achats, chantiers, rencontres, sorties, ravageurs, Basculement, hors ligne, Renouveau et savoirs.
-// Utilisation : node tools/parties.js [parties par profil = 12] [--json fichier] [--sans savoir1,savoir2] [--profil nom] [--bilan] [--domaine]
+// Utilisation : node tools/parties.js [parties par profil = 12] [--json fichier] [--sans savoir1,savoir2] [--profil nom] [--bilan] [--domaine [--version 2]]
 // --bilan : au lieu du tableau principal, la distribution de la note du bilan écologique (js/economy.js, AGR) par profil.
 // --domaine : au lieu du tableau principal, des profils qui accueillent le hameau (ou non) et continuent à renouveler une fois l'arbre complet :
 //   Humus, sève par minute, rythme des cycles et besoin du classement, selon la façon de conduire le domaine (stratégies de tools/domaine.js).
+// --version 2 : le domaine avec les règles des neuf territoires et des niveaux 4 à 6, sans toucher à l'interrupteur du jeu (DOMAINE.version).
 // Lit les mêmes règles que le jeu (js/data.js et js/economy.js).
 'use strict';
 global.window = globalThis;
 require('../js/data.js'); require('../js/economy.js');
+if (process.argv.includes('--version')) window.SYLVE_ECO.domVersion(+process.argv[process.argv.indexOf('--version') + 1]);
 const D = window.SYLVE, E = window.SYLVE_ECO, SK = E.SKILL, fs = require('fs');
 const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
 const NB = +process.argv[2] || 12, ORDER = D.biomes.map(b => b.id);
@@ -98,10 +100,10 @@ function partie(P, graine, opt) {
     const X = S.dom; X.C.ouverts = G.open; X.C.absent = absent; X.C.humus = S.nodes.size < Object.keys(NODES).length ? 0 : S.humus; X.C.recoltes = G.rec;
     const s = Math.floor(X.A.h / E.SEASON_T); if (s !== X.saison && !absent) { X.saison = s; X.A.mem = AG.mem; domaine().conduire(X.A, X.C, domaine().STRATEGIES[P.domaine], (quoi, n) => { S.humus -= n || 0; X.humus += n || 0; }); }
     const h0 = X.A.h; E.domAvance(X.A, X.C, h0, h0 + dt); X.A.h = h0 + dt; if (Math.floor(X.A.h / E.DOMAINE.pas) !== Math.floor(h0 / E.DOMAINE.pas)) sale = true;
-    if (X.niv !== X.A.dom.niv) { X.niv = X.A.dom.niv; J.domaine.niveaux[X.niv] = J.domaine.niveaux[X.niv] || X.A.h; }
+    if (X.niv !== X.A.dom.niv) { X.niv = X.A.dom.niv; J.domaine.niveaux[X.niv] = J.domaine.niveaux[X.niv] || X.A.h; J.domaine.actif[X.niv] = J.domaine.actif[X.niv] || { t: S.t, jour: S.reel / 86400 }; }
   }
-  function domAccueil() { const A = Object.assign({ t: S.t }, E.agrAccueil({ t: S.t, mem: AG.mem }, 0)); AG.mem = A.mem; A.dom = E.domNeuf(A.mem, P.mode, A.h); S.dom = { A, C: { ouverts: G.open, mode: P.mode }, saison: -1, humus: 0, niv: 1 }; J.domaine = { t: S.t, niveaux: { 1: 0 }, dom: () => S.dom };
-    for (const b of E.DOMAINE.terres) if (!G.open.includes(b) && AG.mem[b]) G.open.push(b); sale = true; } // comme domAccueillir() (js/jeu/domaine.js) : le hameau rouvre la prairie et la mare
+  function domAccueil() { const A = Object.assign({ t: S.t }, E.agrAccueil({ t: S.t, mem: AG.mem }, 0)); AG.mem = A.mem; A.dom = E.domNeuf(A.mem, P.mode, A.h); S.dom = { A, C: { ouverts: G.open, mode: P.mode }, saison: -1, humus: 0, niv: 1 }; J.domaine = { t: S.t, niveaux: { 1: 0 }, actif: { 1: { t: S.t, jour: S.reel / 86400 } }, dom: () => S.dom };
+    for (const b of E.DOMAINE.terres) if (!E.DOMAINE.ouvre[b] && !G.open.includes(b) && AG.mem[b]) G.open.push(b); sale = true; } // comme domAccueillir() (js/jeu/domaine.js) : le hameau rouvre la prairie et la mare
   const neuf = garde => { G = { seve: 0, rec: garde || 0, emerv: 0, total: 0, b: {}, off: {}, open: ['friche'], proj: null, t0: S.t, reel0: S.reel, buffs: [], sorties: 0, next: 150, pest: null, pestT: 0, rain: 0, tip: 0, obs: 0, gs: 0, gd: [], deg: null, dead: 0 }; sale = true; };
   neuf(0);
   if (opt.recolte) G.rec = opt.recolte;
@@ -180,7 +182,7 @@ function partie(P, graine, opt) {
     }
   }
   // une fois l'arbre complet, l'Humus approfondit le terreau
-  function terreau() { if (S.nodes.size < Object.keys(NODES).length) return; const garde = S.dom && domaine().STRATEGIES[P.domaine].savoirs && S.dom.A.dom.sav.length < 2 ? 80 : 0; while (S.humus - garde >= E.terreauCost(S.terreau)) { S.humus -= E.terreauCost(S.terreau); S.terreau++; sale = true; } }
+  function terreau() { if (S.nodes.size < Object.keys(NODES).length) return; const garde = S.dom && domaine().STRATEGIES[P.domaine].savoirs ? E.DOMAINE.version > 1 ? Object.keys(E.DOMAINE.savoirs).reduce((q, k) => { const x = E.DOMAINE.savoirs[k]; return q + (x.niveau <= S.dom.A.dom.niv + 1 && !S.dom.A.dom.sav.includes(k) ? x.cout : 0); }, 0) : S.dom.A.dom.sav.length < 2 ? 80 : 0 : 0; while (S.humus - garde >= E.terreauCost(S.terreau)) { S.humus -= E.terreauCost(S.terreau); S.terreau++; sale = true; } }
   const domF = () => S.dom ? E.domFertilite(S.dom.A).total : 1; // Fertilité du pays
   function renouveau() {
     if (P.renouveau === 'jamais' || !G.open.includes(E.RENEW_AT) || G.proj) return; let g = E.humusFor(G.total); if (g < 1) return;
@@ -258,18 +260,18 @@ function suivre(P, graine, heures, max) {
 }
 function tableauDomaine(nb, un) {
   const D0 = domaine(), H = (arg('--heures') || '5,10,15,20,30').split(',').map(Number), fin = H.length - 1, mil = H.indexOf(15) < 0 ? 1 : H.indexOf(15), med = a => { a = a.filter(x => x != null).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; }, e = x => x == null ? '—' : x < 1e5 ? String(Math.round(x)) : x.toExponential(1).replace('.', ',').replace('e+', 'e'), v = (x, d) => x == null ? '—' : x.toFixed(d).replace('.', ',');
-  const mi = x => x == null ? '—' : v(x / 60, 0) + ' min', L = [['Profil', 'Domaine', ...H.map(h => 'Humus ' + h + ' h'), '× sans, ' + H[mil] + ' h', H[fin] + ' h', 'Sève/min ' + H[mil] + ' h', H[fin] + ' h', 'Cycles', 'Cycle médian', 'Fertilité', 'Niveau 2', 'Niveau 3', 'Besoin écart', 'Besoin âge', 'Envois en retard']]; let pire = { ecart: 0, age: 0, retard: 0 };
+  const NIV = Array.from({ length: E.DOMAINE.niveaux - 1 }, (_, i) => i + 2), mi = x => x == null ? '—' : v(x / 60, 0) + ' min', L = [['Profil', 'Domaine', ...H.map(h => 'Humus ' + h + ' h'), '× sans, ' + H[mil] + ' h', H[fin] + ' h', 'Sève/min ' + H[mil] + ' h', H[fin] + ' h', 'Cycles', 'Cycle médian', 'Fertilité', ...NIV.map(n => 'Niveau ' + n), 'Besoin écart', 'Besoin âge', 'Envois en retard']]; let pire = { ecart: 0, age: 0, retard: 0 };
   for (const k in PROFILS_DOMAINE) {
     if (un && un !== k) continue; let ref = null; const Q = PROFILS_DOMAINE[k];
     for (const s of [null].concat(Object.keys(D0.STRATEGIES))) {
       const A = []; for (let i = 0; i < nb; i++) A.push(suivre(Object.assign({}, Q.p, { suite: .25, domaine: s }), 1000 + i * 7919, H));
       const pt = i => A.map(r => r.points[i]), hu = H.map((_, i) => med(pt(i).map(x => x && x.humus))); if (!s) ref = hu;
-      const niv = n => { const m = med(A.map(r => r.j.domaine && r.j.domaine.niveaux[n] != null ? r.j.domaine.niveaux[n] : null)); return m == null ? '—' : v(m / 3600, 1) + ' h'; }, ec = Math.max(...A.map(r => r.ecart)), ag = Math.max(...A.map(r => r.age)); pire = { ecart: Math.max(pire.ecart, ec), age: Math.max(pire.age, ag), retard: Math.max(pire.retard, ...A.map(r => r.retardMax)) };
+      const niv = n => { const a = k => med(A.map(r => r.j.domaine && r.j.domaine.actif[n] ? r.j.domaine.actif[n][k] : null)), m = a('t'); return m == null ? '—' : v(m / 3600, 1) + ' h, j ' + v(a('jour'), 0); }, ec = Math.max(...A.map(r => r.ecart)), ag = Math.max(...A.map(r => r.age)); pire = { ecart: Math.max(pire.ecart, ec), age: Math.max(pire.age, ag), retard: Math.max(pire.retard, ...A.map(r => r.retardMax)) };
       const cyc = med(A.flatMap(r => r.j.cycles.slice(1).map(c => c.duree)));
-      L.push([s ? '' : Q.p.nom, s ? D0.STRATEGIES[s].nom : 'Sans domaine (' + Q.d + ')', ...hu.map(e), v(hu[mil] / ref[mil], 2), v(hu[fin] / ref[fin], 2), e(med(pt(mil).map(x => x && x.seve))), e(med(pt(fin).map(x => x && x.seve))), med(A.map(r => r.j.cycles.length)), mi(cyc), v(med(pt(fin).map(x => x && x.fert)), 2), niv(2), niv(3), e(ec), e(ag), `${v(100 * A.reduce((q, r) => q + r.retards, 0) / A.reduce((q, r) => q + r.envois, 0), 2)} %, ${v(Math.max(...A.map(r => r.retardMax)), 0)} min`]);
+      L.push([s ? '' : Q.p.nom, s ? D0.STRATEGIES[s].nom : 'Sans domaine (' + Q.d + ')', ...hu.map(e), v(hu[mil] / ref[mil], 2), v(hu[fin] / ref[fin], 2), e(med(pt(mil).map(x => x && x.seve))), e(med(pt(fin).map(x => x && x.seve))), med(A.map(r => r.j.cycles.length)), mi(cyc), v(med(pt(fin).map(x => x && x.fert)), 2), ...NIV.map(niv), e(ec), e(ag), `${v(100 * A.reduce((q, r) => q + r.retards, 0) / A.reduce((q, r) => q + r.envois, 0), 2)} %, ${v(Math.max(...A.map(r => r.retardMax)), 0)} min`]);
     }
   }
-  console.log(`\nLe domaine à l'échelle des parties : ${nb} partie(s) par ligne, ${H[fin]} h de jeu actif, médianes. Niveaux : heures du domaine après l'accueil.\nBesoins du classement (sève par minute, au pire des parties) : « écart » entre deux envois, plafond ${e(CLASSEMENT.ecart)} ; « âge » depuis le début de la partie, plafond ${e(CLASSEMENT.age)}.\n`);
+  console.log(`\nLe domaine à l'échelle des parties : ${nb} partie(s) par ligne, ${H[fin]} h de jeu actif, médianes. Niveaux : heures de jeu actif depuis le début de la partie, puis jour du calendrier.\nBesoins du classement (sève par minute, au pire des parties) : « écart » entre deux envois, plafond ${e(CLASSEMENT.ecart)} ; « âge » depuis le début de la partie, plafond ${e(CLASSEMENT.age)}.\n`);
   const w = L[0].map((_, i) => Math.max(...L.map(x => String(x[i]).length)) + 2); L.forEach(x => console.log(x.map((c, i) => String(c).padEnd(w[i])).join('')));
   console.log(`\nPire besoin mesuré : écart ${e(pire.ecart)} (${v(100 * pire.ecart / CLASSEMENT.ecart, 0)} % du plafond), âge ${e(pire.age)} (${v(100 * pire.age / CLASSEMENT.age, 0)} % du plafond). Avec l'envoi plafonné du jeu, plus long rattrapage : ${v(pire.retard, 0)} min.`);
 }

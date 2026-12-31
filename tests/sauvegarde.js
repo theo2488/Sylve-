@@ -89,15 +89,17 @@ const SENTINELLES = { 'agr.acc.fa': ['doser'], 'agr.acc.av.mare.met': ['mare-int
 // Complément fusionné dans la partie avancée fabriquée par le test, pour donner un exemple plausible à un champ
 // qui vaut null ou {} au départ, ou qu'un autre champ borne (le test ne peut pas inventer la forme de son contenu).
 // ouverts : les milieux ouverts de la partie d'essai.
+// En version 2 du domaine (node -r ./tests/version2.js) : neuf territoires et quatre produits de plus. La part « agr.suite » de la sauvegarde est contrôlée par tests/neuf-milieux.js.
+const V2 = process.env.DOMAINE === '2', PROD2 = V2 ? { bo: 4.5, to: 1.5, ro: .5, ag: 2.5 } : {}, TERRES2 = V2 ? Object.fromEntries(['bocage', 'foret', 'ripisylve', 'tourbiere', 'marais', 'montagne'].map((b, i) => [b, Object.assign({ met: b === 'foret' ? 'foret-trad' : '', cr: b === 'foret' ? 1 : 0, dep: 900.5 + i, am: b === 'bocage' ? { talus: 800.5 } : {} }, { tourbiere: { tb: 80.5 }, marais: { dg: 1 }, montagne: { vu: 1 } }[b])])) : {};
 const EXEMPLES = ouverts => ({
   mythes: { vus: { gevaudan: 2, kraken: 1 }, att: 'dodo', piste: 'taureau', q: { taureau: 12, kraken: 400 }, idees: { entraide: { on: 1, t: 4200.5 }, usage: { on: 0, t: 4100.5 } } },
   plus: { v: (C ? C.version : 3) + 2, haut: { futur: 12.5, hameau: { habitants: 7 } }, agr: { eau: 3.25, etat: 'essai' } },    // sauvegarde venue d'un code plus récent
   agr: {
     // domaine en cours de route : hameau de niveau 2, trois territoires réglés, deux situations, un bilan
-    dom: { niv: 2, jet: 4, act: 900, viv: 12.5, vit: .5, couv: .5, plein: 1, ch: 4400.5, cue: 3, dort: 0, tr: 0, sav: ['rotation'], si: { algues: { p: 30.5, ap: 'rien' }, greniers: { p: 20.5, ap: 'rien' } },
-      an: { n: 40, so: 2000.5, re: 2100.5, cu: 1900.5, va: 30.5, co: 31.5, pr: 9.5, pe: 1.5, gr: 3.5, la: 5.5, po: .75, cl: 0, jr: 2 },
-      bil: [{ an: 1, ok: 1, niv: 1, e: 50.5, so: 60.5, ap: 70.5, re: 65.5, cu: 50.5, co: .75, pr: 20.5, pe: 2.5, gr: 8.5, la: 10.5, po: 1.5 }],
-      terres: { friche: { met: 'friche-agro', cr: 1, dep: 1000.5, ja: 1, ban: 1 }, prairie: { met: 'prairie-trad', cr: 2, dep: 1100.5, ban: 0 }, mare: { met: 'mare-trad', cr: 1, dep: 1200.5, cur: 1300.5, cp: 0 } },
+    dom: { niv: 2, jet: 4, act: 900, ...(V2 ? { ac: 600 } : {}), viv: 12.5, vit: .5, couv: .5, plein: 1, ch: 4400.5, cue: 3, dort: 0, tr: 0, sav: ['rotation'], si: { algues: { p: 30.5, ap: 'rien' }, greniers: { p: 20.5, ap: 'rien' } },
+      an: { n: 40, so: 2000.5, re: 2100.5, cu: 1900.5, va: 30.5, co: 31.5, pr: 9.5, pe: 1.5, gr: 3.5, la: 5.5, po: .75, cl: 0, jr: 2, ...PROD2 },
+      bil: [{ an: 1, ok: 1, niv: 1, e: 50.5, so: 60.5, ap: 70.5, re: 65.5, cu: 50.5, co: .75, pr: 20.5, pe: 2.5, gr: 8.5, la: 10.5, po: 1.5, ...PROD2 }],
+      terres: { friche: { met: 'friche-agro', cr: 1, dep: 1000.5, ja: 1, ban: 1 }, prairie: { met: 'prairie-trad', cr: 2, dep: 1100.5, ban: 0 }, mare: { met: 'mare-trad', cr: 1, dep: 1200.5, cur: 1300.5, cp: 0 }, ...TERRES2 },
       mil: Object.fromEntries((C ? C.milieux : []).map((b, i) => [b, { sol: 50.5 + i, aux: 52.5 + i, eau: 54.5 + i, pay: 48.5 + i, az: 20.5 + i, ph: 22.5 + i, te: 24.5 + i, vase: 1.5 + i }])) },
     acc: { on: 1, pal: 1, np: 2, el: 3, fa: ['mesurer', 'friche', 'prairie', 'mare'], av: { mare: { met: 'mare-trad', cr: 1, ja: 0 } }, re: 2, fe: 1 },
     t: 5000.5, cyc: 1800.25, dur: 900.5,
@@ -207,7 +209,7 @@ function installer(opt, communs) {
     const base = O.copie(snapshot()), res = [];
     const passe = s => { try { return migrate(O.copie(s)); } catch (e) { return { '§erreur': String(e && e.message || e) }; } };
     for (const [ch, v] of O.feuilles(base, 'objets')) {
-      if (ch === 'v' || fixes.some(m => O.couvre(m, ch)) || (chemins && !chemins.includes(ch))) continue; // « v » : version écrite par snapshot(), hors de l'état
+      if (ch === 'v' || ch.startsWith('agr.suite') || (ch === 'agr.dom.bil' && DOMX.version > 1) || fixes.some(m => O.couvre(m, ch)) || (chemins && !chemins.includes(ch))) continue; // « v » : version écrite par snapshot(), hors de l'état
       const t = O.type(v), r = { ch, type: t, ok: false };
       res.push(r);
       if (t === 'nul' || t === 'objet') continue; // rien à essayer : au test de dire si c'est admis
@@ -560,7 +562,7 @@ const versionRecente = () => {
 // Cas 4 quinquies : la règle de docs/conception.md pour le passage à la version 4. Une partie en version 3 se lit telle quelle (pas de domaine) ;
 // une partie en version 4 relue par le code de la version 3 y laisse son domaine dans le bagage « plus », et la version 4 le retrouve intact.
 const versionQuatre = () => { const p4 = partieAvancee(C, false), dom = p4.agr.dom; return avec(JSON.stringify((() => { const s = O.copie(p4); delete s.agr.dom; return Object.assign(s, { v: 3, agr: Object.assign(s.agr, { h: 4400.5 }), plus: { v: 4, haut: {}, agr: { dom } } }); })()), true, async j => {
-  const l = [], e = await j.etat(); if (C.version !== 5) l.push('SAVE_V : 5 attendu, ' + C.version + ' trouvé (adapter ce cas)');
+  const l = [], e = await j.etat(); if (C.version !== (V2 ? 6 : 5)) l.push('SAVE_V : ' + (V2 ? 6 : 5) + ' attendu, ' + C.version + ' trouvé (adapter ce cas)');
   if (!O.egal(e.agr.dom, dom)) l.push('agr.dom : le domaine laissé dans le bagage par la version 3 devait revenir intact, obtenu ' + dire(e.agr.dom)); if (e.plus !== null) l.push('plus : le bagage de la version 4 devait être déballé, obtenu ' + dire(e.plus));
   if (e.agr.h !== 4400.5) l.push('agr.h : le temps joué sous la version 3 devait être gardé, obtenu ' + e.agr.h);
   const d = await j.pg.evaluate(() => { const v3 = migrate({ v: 3, seve: 5, runs: 2, unl: ['friche', 'prairie'], agr: { t: 10, accueil: 0, h: 0, h0: 0 } }), sans = migrate({ v: 3, agr: { t: 10, accueil: 1, h: 900, h0: 0 } }); return { dom: v3.agr.dom, seve: v3.seve, unl: v3.unl.length, niv: sans.agr.dom && sans.agr.dom.niv, taille: JSON.stringify({ v: 4, haut: {}, agr: { dom: G.agr.dom } }).length, max: SAVE_PLUS_MAX }; });
@@ -610,7 +612,7 @@ const taille = () => avec(partieAvancee(C, false), true, async j => {
     catch (e) { rate++; console.error(`ÉCHEC  : ${nom} : ${e.message}` + (e.lignes ? e.lignes.slice(0, 40).map(x => '\n    ' + x).join('') + (e.lignes.length > 40 ? `\n    … et ${e.lignes.length - 40} autre(s)` : '') : '')); }
   };
   try {
-    await new Promise(f => serveur.listen(0, f));
+    await new Promise(f => serveur.listen(+process.env.PORT || 0, f));
     url = 'http://localhost:' + serveur.address().port;
     nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
     // Partie neuve : donne les catalogues et les valeurs par défaut. Sans elle, aucun autre cas n'a de sens.

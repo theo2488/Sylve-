@@ -3,14 +3,26 @@
 // Textes : SYLVE.guide (js/data-guide.js). Aucun nombre n'y est écrit : ils viennent tous d'ici, donc des règles (js/economy.js).
 'use strict';
 
-const GUIDE = D.guide;
+// version : page réservée à une version du domaine (DOMAINE.version, js/economy.js) ; v2 : ce qui change dans une page ou un conseil en version 2.
+const GUIDE = (() => {
+  const v = window.SYLVE_ECO.DOMAINE.version, x = p => v > 1 && p.v2 ? Object.assign({}, p, p.v2) : p;
+  return Object.assign({}, D.guide, { conseils: Object.fromEntries(Object.entries(D.guide.conseils).map(([k, c]) => [k, x(c)])),
+    themes: D.guide.themes.map(t => Object.assign({}, t, { pages: t.pages.filter(p => !(p.version > v)).map(x) })).filter(t => t.pages.length) });
+})();
 
 // ---------- les nombres ----------
 const gPc = x => fr(x * 100, Math.abs(x * 100 % 1) > .001 ? 1 : 0) + '\u00a0%';
 const gDuree = s => s < 60 || (s < 120 && s % 60) ? `${fr(s)}\u00a0s` : s < 3600 ? `${fr(s / 60)}\u00a0min` : `${fr(s / 3600)}\u00a0h`;
 const gFois = x => fr(x, Math.abs(x % 1) < .001 ? 0 : Math.abs(x * 10 % 1) < .001 ? 1 : 2);
 // {clé} dans un texte → valeur. Une clé inconnue reste telle quelle et se voit au contrôle (tests/guide.js).
-function guideValeurs() {
+function guideValeurs() { return Object.assign(guideValeurs1(), DOMX.version > 1 ? guideValeurs2() : {}); }
+// Les nombres des pages réservées à la version 2 du domaine.
+function guideValeurs2() {
+  const X = DOMX, A = X.amenagements, o = X.ouvre, P = X.croissance[X.niveaux - 1];
+  return { nivBois: fr(o.bocage), nivHaut: fr(o.montagne), nivMarais: fr(o.marais), nivMax: fr(X.niveaux), anActif: gDuree(P.actif), etatMax: fr(P.etat), talusPrix: fr(A.talus.vivres), couloirsPrix: fr(A.couloirs.vivres), ilotPrix: fr(A.boismort.vivres), seuilPrix: fr(A.seuil.vivres), fossesPrix: fr(A.fosses.vivres), reculPrix: fr(A.recul.vivres), chiensPrix: fr(A.chiens.vivres), reboisePrix: fr(A.reboisement.vivres),
+    tourbeTrad: gPc(X.methodes['tourbiere-trad'].tourbe / X.tourbe.depart), tourbeInt: gPc(X.methodes['tourbiere-int'].tourbe / X.tourbe.depart), loupPart: gPc(X.suites.loup.pertes) };
+}
+function guideValeurs1() {
   const E = window.SYLVE_ECO, X = E.DOMAINE, C = E.RENC, M = E.MYTHES, sansAnimal = RAR.filter(r => !D.animaux.some(a => a.rarete === r[0])), dur = Object.values(PROJ).filter(p => !p.cine).map(p => p.dur);
   return {
     milieux: fr(ORDER.length), plantes: fr(D.plantes.length), animaux: fr(D.animaux.length), hausse: gPc(E.costOf({ S: 5, biome: 'montagne' }, 1) / E.costOf({ S: 5, biome: 'montagne' }, 0) - 1), sauvage: gPc(E.WILD), place: fr(CAP),
@@ -37,6 +49,8 @@ const guideTexte = t => { guideV = guideV || guideValeurs(); return guideTypo(t.
 // ---------- les schémas et les tableaux ----------
 // Tirés des règles, donc toujours justes. Les dessins n'ont pas de texte : la légende est à côté, lisible par tous.
 const gRond = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`, gTable = (tete, L) => `<div class="gtab"><table><thead><tr>${tete.map(x => `<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${L.map(l => `<tr${l.ici ? ' class="ici"' : ''}>${l.map((x, i) => i ? `<td>${x}</td>` : `<th scope="row">${x}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+// Les trois méthodes d'un milieu : ce qu'elles donnent, ce qu'elles demandent.
+const gMilieu = b => gTable(['Méthode', 'Donne', 'Bras par part'], Object.keys(DOMX.methodes).filter(k => DOMX.methodes[k].b === b).map(k => { const m = DOMX.methodes[k]; return [`${esc(DOMT.methodes[k].nom)} <small>${DOMT.familles[m.fam].nom}</small>`, domProduit(m.produit), fr(m.bras, m.bras % 1 ? 1 : 0)]; }));
 const GUIDE_BLOCS = {
   boucle: () => `<ol class="gboucle">${[['Tes plantes', '<path d="M12 21v-9M12 13c-4.5 0-7-3-7-7 4.5 0 7 3 7 7zM12 11c0-4 3-6 7-6 0 4-3 6-7 6z"/>', SV.S], ['donnent de la sève', '<path d="M12 3c4.5 5.5 6 8 6 11a6 6 0 0 1-12 0c0-3 1.5-5.5 6-11z"/>', SV.S], ['qui achète d’autres plantes', '<path d="M4 9h16l-2 11H6zM8 9a4 4 0 0 1 8 0"/>', SV.A], ['et ouvre un milieu', '<path d="M2 19l7-10 4 6 3-4 6 8z"/>', SV.C]].map(x => `<li><svg viewBox="0 0 24 24" aria-hidden="true" style="color:${x[2]}">${x[1]}</svg><span>${x[0]}</span></li>`).join('')}</ol>`,
   ressources: () => `<ul class="gres">${[['vS', 'Sève', 'Tu la dépenses pour planter.', 'S'], ['vA', 'Récoltes', 'Elles paient les soins et les restaurations.', 'A'], ['vR', 'Équilibre', 'Une jauge de stabilité, contre les ravageurs.', 'R'], ['vC', 'Émerveillement', 'Il paie les sorties naturalistes et les pistes.', 'C']].map(([id, n, t, k]) => `<li>${$(id).closest('.chip').querySelector('svg').outerHTML}<span><b style="color:${SV[k]}">${n}</b> <small>${SN[k]}</small><br>${t}</span></li>`).join('')}</ul>`,
@@ -100,6 +114,7 @@ const GUIDE_VA = {
   idees: { va: () => gArbre(Object.keys(IDEES_ECO.arbres).find(ideesOuvert))(), cible: () => $('ideesIntro') },
   acceleration: { va: gArbre('kraken'), cible: () => $('ideesIntro') }
 };
+for (const b in DOMX.ouvre) { GUIDE_BLOCS['terre_' + b] = () => gMilieu(b); GUIDE_VA['terre_' + b] = { va: gParcelle(() => { domUi.b = b; domUiOuvrir(true, 'terres'); }), cible: () => $('domaine') }; } // version 2
 let guideVise = 0;
 function guideMontrer(k) {
   const V = GUIDE_VA[k]; document.querySelectorAll('[data-gvise]').forEach(x => x.removeAttribute('data-gvise')); if (SylveScene.current() !== 'ile' && k !== 'seve') visit('ile'); V.va(); clearInterval(guideVise); let n = 0;

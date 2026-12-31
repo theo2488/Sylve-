@@ -235,7 +235,7 @@ function askChoice(cs, foreign) {
   $('chKeepCloud').textContent = cs ? 'Reprendre la partie du compte' : 'Commencer une partie neuve';
   d.onclose = () => {
     cloudHold = false;
-    if (d.returnValue === 'cloud') { noSave = true; try { localStorage.setItem(SAVE_KEY, JSON.stringify(cs ? Object.assign(cs, { uid: Cloud.user().id }) : Object.assign(fresh(), { v: SAVE_V, t: Date.now(), uid: Cloud.user().id }))); } catch (e) { /* rien */ } location.reload(); }
+    if (d.returnValue === 'cloud') { noSave = true; try { localStorage.setItem(SAVE_KEY, JSON.stringify(cs ? saveForme(Object.assign(cs, { uid: Cloud.user().id })) : Object.assign(fresh(), { v: SAVE_V, t: Date.now(), uid: Cloud.user().id }))); } catch (e) { /* rien */ } location.reload(); }
     else if (d.returnValue === 'device') pushCloud();
     else cloudHold = true; // fermé sans choisir : on ne synchronise pas, on redemandera à la prochaine connexion
   };

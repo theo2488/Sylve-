@@ -31,12 +31,11 @@ function renew() {
   }
   if (renewEtat() !== 'pret') return; // second geste trop rapproché : ignoré
   clearTimeout(renewFin);
-  const gain = humusGain(), n = fresh();
-  Object.assign(n, {
+  const gain = humusGain(), n = saveForme(Object.assign(fresh(), {
     life: G.life + G.total, humus: G.humus + gain, humusAll: G.humusAll + gain, terreau: G.terreau, nodes: G.nodes, runs: G.runs + 1,
     enc: Object.assign(newEnc(), { seen: G.enc.seen, coll: G.enc.coll, pity: G.enc.pity }), read: G.read, uid: G.uid, fast: G.fast,
     rec: has('greniers') ? G.rec : 0, emerv: 0, mode: G.mode, agr: agrBilan(), mythes: G.mythes, plus: G.plus, unl: ['friche'].concat(domMilieuxGardes())
-  });
+  }));
   noSave = true;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(Object.assign(n, { v: SAVE_V, t: Date.now() }))); } catch (e) { /* rien */ }
   // la partie est déjà enregistrée : la scène peut se passer à tout moment sans rien perdre

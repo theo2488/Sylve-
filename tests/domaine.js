@@ -1,9 +1,11 @@
 // Joue réellement au domaine dans un navigateur (sans interface : par la façade js/jeu/domaine.js) : accueil, plusieurs années en temps accéléré,
 // Renouveau, rechargement, absence, sommeil, réveil, passage en Paisible. Échoue à la moindre erreur de console.
+// Puis la même partie passe d'une version des règles à l'autre et revient (DOMAINE.version, js/economy.js) : neuf territoires en version 2, rien de perdu au retour.
+// Seulement cette seconde partie : --version2. Seulement la première : --version1.
 // Usage : npm install --no-save playwright && npx playwright install chromium && node tests/domaine.js [dossier du site ou adresse http://…]
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
-const cible = process.argv[2] || path.join(__dirname, '..'), racine = path.resolve(cible), distant = /^https?:/.test(cible);
+const cible = process.argv.slice(2).find(a => !a.startsWith('--')) || path.join(__dirname, '..'), racine = path.resolve(cible), distant = /^https?:/.test(cible);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
 const serveur = http.createServer((q, r) => {
   const p = path.join(racine, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html'));
@@ -15,11 +17,11 @@ const PARTIE = { v: 3, seve: 9e6, rec: 3e7, emerv: 500, total: 4e8, time: 100, b
 const verifie = (ok, t) => { if (!ok) throw new Error(t); };
 
 (async () => {
-  if (!distant) await new Promise(f => serveur.listen(0, f));
+  if (!distant) await new Promise(f => serveur.listen(+process.env.PORT || 0, f));
   const url = distant ? cible.replace(/\/$/, '') : 'http://localhost:' + serveur.address().port;
   const nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   let rate = 0;
-  for (const plat of [true, false]) {
+  for (const plat of process.argv.includes('--version2') ? [] : [true, false]) {
     const nom = plat ? 'sans 3D' : 'en 3D', ctx = await nav.newContext({ viewport: { width: 1000, height: 640 } }), pg = await ctx.newPage(), err = [];
     pg.setDefaultTimeout(120000); pg.on('pageerror', e => err.push(e.message)); pg.on('console', m => { if (/error|warning/.test(m.type()) && !/Failed to load resource|ERR_|GPU stall|WebGL|GL Driver/.test(m.text())) err.push(m.text()); });
     await pg.route(/supabase\.co/, r => r.abort()); if (plat) await pg.route(/three\.min\.js|OrbitControls/, r => r.abort());
@@ -64,6 +66,47 @@ const verifie = (ok, t) => { if (!ok) throw new Error(t); };
       const so = await pg.evaluate(() => [domDormir().ok, domResume().sommeil]); await annees(1); const s1 = await pg.evaluate(() => ({ s: domResume().sommeil, f: domFacteurs(), F: domFertilite(), g: domMilieuxGardes(), sais: saison().id, S: rates().S, S0: ECO.production(PROD_CAT, prodEtat()).S, r: domReveiller().ok, s2: domResume().sommeil }));
       verifie(so[0] && so[1] === 'bientot' && s1.s === 'oui' && s1.f === null && s1.F === 1 && !s1.g.length && s1.S === s1.S0 && s1.r && s1.s2 === 'reveil', 'sommeil : ' + JSON.stringify([so, s1])); const s3 = await annees(.5); verifie(s3.sommeil === 'non' && s3.vitalite < .7, 'réveil'); dit('sommeil : tout vaut 1 ; réveil à la saison suivante');
       await pg.evaluate(() => { domRenvoyer(); saveLocal(); }); await pg.waitForTimeout(1500); verifie(!err.length, [...new Set(err)].join(' | ')); console.log('réussi : domaine, ' + nom);
+    } catch (x) { rate++; console.error('ÉCHEC  : domaine, ' + nom + ' : ' + x.message + (err.length ? ' | ' + [...new Set(err)].join(' | ') : '')); }
+    await ctx.close();
+  }
+  for (const plat of process.argv.includes('--version1') ? [] : [true, false]) {
+    const nom = 'versions 1 et 2, ' + (plat ? 'sans 3D' : 'en 3D'), ctx = await nav.newContext({ viewport: { width: 1000, height: 640 } }), pg = await ctx.newPage(), err = []; let version = 1;
+    pg.setDefaultTimeout(120000); pg.on('pageerror', e => err.push(e.message)); pg.on('console', m => { if (/error|warning/.test(m.type()) && !/Failed to load resource|ERR_|GPU stall|WebGL|GL Driver/.test(m.text())) err.push(m.text()); });
+    await pg.route(/supabase\.co/, r => r.abort()); if (plat) await pg.route(/three\.min\.js|OrbitControls/, r => r.abort());
+    // le seul changement entre les deux versions : l'interrupteur
+    await pg.route(/js\/economy\.js/, async r => { const x = await r.fetch(), t = await x.text(); if (!/version: [12],/.test(t)) throw new Error('interrupteur introuvable'); r.fulfill({ response: x, body: t.replace(/version: [12],/, `version: ${version},`) }); });
+    const pret = () => pg.waitForFunction(() => document.getElementById('load').hidden), ouvrir = async v => { version = v; await pg.reload(); await pret(); verifie(await pg.evaluate(() => DOMX.version) === v, 'version ' + v + ' attendue'); };
+    const annees = n => pg.evaluate(n => { speed = 20; for (let i = 0; i < n * 720; i++) { const r = rates(); G.seve += r.S * 5; G.total += r.S * 5; agrTick(5, r.h); G.time += 5; seasonTick(); tipTick(5); } speed = 1; saveLocal(); return JSON.parse(localStorage.getItem('sylve-save-v1')); }, n), dit = t => console.log(`  ${nom} : ${t}`);
+    try {
+      const NEUF = ['friche', 'prairie', 'mare', 'bocage', 'foret', 'ripisylve', 'tourbiere', 'marais', 'montagne'], P = Object.assign({}, PARTIE, { unl: NEUF, agr: Object.assign({}, PARTIE.agr, { mem: Object.fromEntries(NEUF.map(b => [b, { m: 85, an: 2, prov: 0, n: 85 }])) }) });
+      await pg.addInitScript(p => { localStorage.setItem('sylve-tuto', 'done'); if (!localStorage.getItem('sylve-save-v1')) localStorage.setItem('sylve-save-v1', JSON.stringify({ ...p, t: Date.now() })); }, P);
+      await pg.goto(url + '/?q=0&debug'); await pret();
+      await pg.evaluate(() => { domAccueillir(); domRegler('prairie', { methode: 'prairie-trad', crans: 2 }); domRegler('mare', { methode: 'mare-trad', crans: 1 }); }); const s1 = await annees(2);
+      verifie(s1.v === 5 && !s1.agr.suite && Object.keys(s1.agr.dom.terres).length === 3 && await pg.evaluate(() => domTerritoire('foret') === null && !domRegler('foret', { methode: 'foret-trad', crans: 1 }).ok), 'version 1 : rien de la version 2');
+      // la même partie, en version 2
+      await ouvrir(2); const a = await pg.evaluate(() => ({ dom: G.agr.dom, f: domTerritoire('foret'), plus: G.plus }));
+      verifie(a.dom.niv === s1.agr.dom.niv && a.dom.terres.prairie.met === 'prairie-trad' && a.dom.terres.prairie.dep === s1.agr.dom.terres.prairie.dep && a.dom.terres.tourbiere.tb === 100 && a.f.verrou.niveau === 3 && a.plus === null, 'sauvegarde de version 1 ouverte en version 2 : ' + JSON.stringify(a).slice(0, 700)); dit('partie de version 1 ouverte en version 2, forêt fermée jusqu’au niveau 3');
+      const b = await pg.evaluate(() => { const d = G.agr.dom; d.niv = 5; d.viv = 290; G.humus = 5000; const L = {}; for (const id in DOMX.savoirs) L[id] = domAcheter(id).ok;
+        const non = [domRegler('bocage', { methode: 'foret-trad', crans: 1 }), domBatir('foret', 'talus'), domBatir('marais', 'recul')].map(r => r.ok ? 'permis' : r.texte), ap = domApercu({ b: 'tourbiere', methode: 'tourbiere-trad', crans: 1 }), r = [];
+        for (const [b, m, c] of [['bocage', 'agro', 1], ['foret', 'int', 1], ['ripisylve', 'trad', 1], ['tourbiere', 'trad', 1], ['marais', 'int', 1], ['montagne', 'int', 1]]) r.push(domRegler(b, { methode: b + '-' + m, crans: c }).ok); for (const [b, q] of [['bocage', 'talus'], ['ripisylve', 'seuil'], ['foret', 'boismort']]) r.push(domBatir(b, q).ok);
+        return { L, non, ap: ap.avertit, r, lecture: ORDER.map(b => domMilieu(b).lecture.length), vides: ORDER.flatMap(b => domTerritoire(b).methodes.filter(m => !m.nom).map(m => m.id)) }; });
+      verifie(Object.values(b.L).every(x => x) && b.non.every(t => t && t !== 'permis') && b.ap.length === 1 && b.r.every(x => x) && b.lecture.every(n => n <= 6) && !b.vides.length, 'réglages de version 2 : ' + JSON.stringify(b));
+      if (!plat) for (const m of ['foret', 'marais', 'montagne']) { await pg.evaluate(m => visit(m), m); await pg.waitForFunction(m => SylveScene.current() === m && !busy, m); await pg.evaluate(() => visit('ile')); await pg.waitForFunction(() => SylveScene.current() === 'ile' && !busy); }
+      const s2 = await annees(2), c = await pg.evaluate(() => ({ dom: JSON.parse(JSON.stringify(G.agr.dom)), si: domSituations(), ca: domCauses('marais.azote').length, cb: domCauses('marais.eau').map(x => x.nom), t: domTourbe(), co: domConditions(), g: domGrandeur('tourbiere.azote'), b: domBilans()[0], res: domResume() }));
+      verifie(s2.v === 6 && s2.agr.dom.niv === 3 && s2.agr.suite.niv === 5 && Object.keys(s2.agr.dom.terres).length === 3 && c.dom.terres.tourbiere.tb < 93 && c.t.reste === c.dom.terres.tourbiere.tb && c.ca && c.cb.includes('Digue') && c.g && c.si.some(x => x.id === 'loup') && c.b.produits.tourbe > 0 && c.co.conditions.some(x => x.id === 'etat' && x.texte), 'deux années en version 2 : ' + JSON.stringify([s2.v, c]).slice(0, 1500)); dit(`six milieux travaillés deux années, tourbe ${c.t.reste.toFixed(0)}, situations : ${c.si.map(x => x.id).join(', ')}`);
+      const e = await pg.evaluate(() => [domRepondre('loup', 'chiens').ok, domRegler('tourbiere', { methode: 'tourbiere-agro', crans: 1 }).ok, domSituations().some(x => x.id === 'phosphore'), domBatir('tourbiere', 'fosses').ok, domBatir('marais', 'recul').ok, G.agr.dom.terres.marais]); await pg.evaluate(() => saveLocal());
+      verifie(e.slice(0, 5).every(x => x) && e[5].dg === 0 && e[5].cr === 0, 'réponses et aménagements : ' + JSON.stringify(e)); const avant = await pg.evaluate(() => JSON.parse(JSON.stringify(G.agr.dom)));
+      // retour en version 1 : trois territoires, niveau 3, le reste gardé dans le bagage ; puis de nouveau la version 2
+      await ouvrir(1); const f = await pg.evaluate(() => ({ dom: JSON.parse(JSON.stringify(G.agr.dom)), plus: G.plus, n: domResume().niveau, F: domFertilite(), k: Object.keys(domFacteurs().seve).length })); verifie(f.n === 3 && Object.keys(f.dom.terres).length === 3 && !f.dom.si.loup && f.F <= 1.8 && f.plus.v === 6 && f.plus.agr.suite.terres.tourbiere, 'version 2 rouverte en version 1 : ' + JSON.stringify(f).slice(0, 900));
+      const s4 = await annees(1); verifie(s4.v === 5 && s4.plus.agr.suite, 'enregistrement de version 1 avec le bagage');
+      await ouvrir(2); const g = await pg.evaluate(() => ({ dom: G.agr.dom, plus: G.plus })); verifie(g.dom.niv === 5 && g.plus === null && JSON.stringify(g.dom.terres) === JSON.stringify(avant.terres) && g.dom.sav.length === avant.sav.length && g.dom.si.phosphore, 'retour en version 2 : ' + JSON.stringify([g.dom.niv, g.dom.terres, avant.terres])); dit('retour en version 1, une année jouée, puis version 2 : niveau, territoires, tourbe et savoirs intacts');
+      // Renouveau au niveau 5 : huit milieux gardés, domaine entier conservé, même relu ensuite par la version 1
+      await pg.evaluate(() => { G.total = 4e8; G.proj = null; renew(); }); await pg.waitForFunction(() => renewEtat() === 'pret'); await pg.evaluate(() => renew()); await pg.waitForFunction(() => typeof document.getElementById('renouvPasse').onclick === 'function');
+      const brut = await pg.evaluate(() => localStorage.getItem('sylve-save-v1')); await Promise.all([pg.waitForEvent('framenavigated'), pg.evaluate(() => document.getElementById('renouvPasse').click())]); await pg.waitForLoadState('load'); await pret();
+      verifie((x => x.v === 6 && x.agr.suite.niv === 5 && x.agr.dom.niv === 3 && Object.keys(x.agr.dom.terres).length === 3)(JSON.parse(brut)), 'le Renouveau doit écrire le domaine en deux parts');
+      const h = await pg.evaluate(b => ({ unl: G.unl.length, niv: G.agr.dom.niv, tb: G.agr.dom.terres.tourbiere.tb }), brut); verifie(h.unl === 8 && h.niv === 5 && h.tb <= avant.terres.tourbiere.tb && h.tb > avant.terres.tourbiere.tb - .1, 'Renouveau en version 2 : ' + JSON.stringify(h));
+      version = 1; await pg.evaluate(b => { noSave = true; localStorage.setItem('sylve-save-v1', b); }, brut); await ouvrir(1); verifie(await pg.evaluate(() => G.plus && G.plus.agr.suite.niv === 5 && G.agr.dom.niv === 3), 'sauvegarde écrite par le Renouveau de la version 2, relue en version 1'); dit('Renouveau en version 2 : huit milieux gardés, relu sans perte par la version 1');
+      await pg.waitForTimeout(800); verifie(!err.length, [...new Set(err)].join(' | ')); console.log('réussi : domaine, ' + nom);
     } catch (x) { rate++; console.error('ÉCHEC  : domaine, ' + nom + ' : ' + x.message + (err.length ? ' | ' + [...new Set(err)].join(' | ') : '')); }
     await ctx.close();
   }

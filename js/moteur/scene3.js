@@ -280,7 +280,7 @@
   // ---------- les parcelles et la seconde rivière (parcelles.js) : rien n'existe tant que le jeu n'appelle pas SylveScene.foncier() ----------
   function definirFoncier(etat) {
     const r = worlds.ile; if (!G.parcelles || !r || !r.decor || !r.decor.pays) return false;
-    if (!r.parc) { try { r.parc = G.parcelles(r, { qualite: quality, flore: floreDe }); } catch (x) { avert('les parcelles', x); return false; } }
+    if (!r.parc) { try { r.parc = G.parcelles(r, { qualite: quality, flore: floreDe }); if (r.ouv) r.ouv.refaire(); } catch (x) { avert('les parcelles', x); return false; } }
     if (r.parc.definir(etat && etat.parcelles || {})) { r.lodPos.set(1e9, 0, 0); demande(6); } return true;
   }
 

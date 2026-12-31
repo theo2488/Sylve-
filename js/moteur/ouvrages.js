@@ -22,7 +22,7 @@
     filtre: { p: [-25, 35.1, 0, 3.1, 1.7] }, maisons: { p: [-10.3, 37, 0, 2.5, 1.7], suite: [[-21.6, 35.6, .08, 2.5, 1.75], [-21.9, 32.6, -.06, 2.4, 1.75]] }, eglise: { p: [-15, 36.3, 0, 5.2, 2.5] }, chaufferie: { p: [-10.4, 34.4, 0, 2.5, 1.8] },
     ecole: { p: [21.2, 29, 0, 4.3, 2.4] }, cooperative: { p: [20.6, 33, 0, 4.2, 2.6] }, remise: { p: [26.3, 27.7, 0, 4.1, 2.4] }, epicerie: { p: [16, 30.4, 0, 2.7, 2] }, halle: { p: [4.4, 35.2, 0, 7.4, 4.2] },
     gites: { p: [-15, 23, 0, .9, .7], suite: [[8.4, 22.8, 0, .9, .7]] },
-    lavoir: { p: [-19.2, 37.35, .1, 2.4, 1.5], exception: 'eau' }, vannerie: { p: [-2, 38.8, 0, 3, 1.4], exception: 'eau' }, abreuvoir: { p: [14.2, 36.6, -.1, 2.7, 1.6], exception: 'eau' }, pont: { p: [9.2, 40.9, 0, 1.9, 6.2], exception: 'eau parcelle' },
+    lavoir: { p: [-19.2, 37.35, .1, 2.4, 1.5], exception: 'eau' }, vannerie: { p: [-2, 38.8, 0, 3, 1.4], exception: 'eau' }, abreuvoir: { p: [14.2, 36.6, -.1, 2.7, 1.6], exception: 'eau' }, pont: { p: [9.2, 41.2, 0, 1.9, 7.6], exception: 'eau parcelle' },
     crapauduc: { p: [-32.3, 26.05, -.37, 1.9, 2], exception: 'chemin' }, observatoire: { p: [-31.7, 21.9, -PI / 2, 1.7, 1.7], exception: 'eau' }, ponton: { p: [-33.2, 17.6, 0, 6, 1.1], exception: 'eau' }, port: { p: [-39.6, 24.2, -.1, 9, 4.6], exception: 'eau' },
     saline: { p: [-38, 50.6, 0, 5, 3.6], exception: 'parcelle', lieux: { A5: [-38, 50.6, 0, 5, 3.6], B1: [-2, -25.6, 0, 5, 3.6] } },
     moulin: { p: [8.7, -11.6, 0, 3, 3.6], degage: [[1.4, 4.2, 6, 8]], milieu: 'ripisylve', exception: 'eau' }, passe: { p: [5.5, -10, .2, 3.2, 1.5], milieu: 'ripisylve', exception: 'eau' },
@@ -137,10 +137,10 @@
       for (let i = 0; i < n; i++) { const t = i / n * TAU, u = (i + 1) / n * TAU; [.26, -.26].forEach(w => { const F = [P(t, R * .8, w), P(t, R, w), P(u, R, w), P(u, R * .8, w)]; w > 0 ? double(L, F, BOIS) : q && double(L, F, BOIS); }); double(L, [P(t, R * .72, .26), P(t, R * 1.08, .26), P(t, R * 1.08, -.26), P(t, R * .72, -.26)], CLAIR); if (i % (q ? 2 : 3) === 0) { const c = Math.cos(t + PI / 2) * .05, s = Math.sin(t + PI / 2) * .05; L.face([[.55 - c, cy - s, z + .27], [P(t, R * .82, .27)[0] - c, P(t, R * .82, 0)[1] - s, z + .27], [P(t, R * .82, .27)[0] + c, P(t, R * .82, 0)[1] + s, z + .27], [.55 + c, cy + s, z + .27]], BOIS2); } }
       L.mat = UNI; L.f.g = .4; poutre(L, [.55, cy, .1], [.55, cy, 1.25], .14, .14, BOIS2); },
     passe(L, q, e) { for (let i = 0; i < 4; i++) { const x = -1.2 + i * .8, y = Math.max(e.sol(x, 0), G.EAU - L.f.y) - .05 + i * .06; pose(L, MUR, UNI, null, i * .2); bassin(L, x, 0, .76, 1.1, y, .4, mulC(PIERRE, .95 + .06 * (i % 2)), !q); L.f.o = 0; } },
-    pont(L, q, e) { // une arche de pierre dans le sens de z
-      const n = q ? 10 : 6, l = 3.1, w = .82, yb = Math.max(e.sol(0, -l), e.sol(0, l)), haut = z => yb + .12 + .72 * (1 - (z / l) * (z / l)), arc = z => { const k = 1 - Math.pow(z / 2.05, 2); return k > 0 ? yb - 1.35 + 1.62 * Math.sqrt(k) : -9; };
-      pose(L, MUR); for (let i = 0; i < n; i++) { const a = -l + 2 * l * i / n, b = a + 2 * l / n, ya = haut(a), yz = haut(b), f = z => Math.max(arc(z), Math.min(e.sol(0, z), yb) - 1.5);
-        L.face([[-w, ya, a], [-w, yz, b], [w, yz, b], [w, ya, a]], C('#8f8468')); [1, -1].forEach(s => { const F = [[s * w, f(b), b], [s * w, f(a), a], [s * w, ya + .3, a], [s * w, yz + .3, b]]; L.face(s > 0 ? F : F.slice().reverse(), p => mulC(PIERRE, p[1] > yb ? 1 : .85)); const I = [[s * (w - .13), ya, a], [s * (w - .13), yz, b], [s * (w - .13), yz + .3, b], [s * (w - .13), ya + .3, a]]; L.face(s > 0 ? I.slice().reverse() : I, mulC(PIERRE, .8)); const H = [[s * (w - .13), ya + .3, a], [s * (w - .13), yz + .3, b], [s * w, yz + .3, b], [s * w, ya + .3, a]]; L.face(s > 0 ? H : H.slice().reverse(), mulC(PIERRE, 1.15)); });
+    pont(L, q, e) { // une arche de pierre dans le sens de z ; chaque bout se pose sur sa rive, l'une peut être plus haute que l'autre
+      const n = q ? 10 : 6, l = 3.8, w = .82, y0 = e.sol(0, -l), y1 = e.sol(0, l), yb = (y0 + y1) / 2, haut = z => y0 + (y1 - y0) * (z / l + 1) / 2 + .06 + .62 * (1 - (z / l) * (z / l)), arc = z => { const k = 1 - Math.pow(z / 2.05, 2); return k > 0 ? Math.min(y0, y1) - 1.1 + 1.45 * Math.sqrt(k) : -9; };
+      pose(L, MUR); for (let i = 0; i < n; i++) { const a = -l + 2 * l * i / n, b = a + 2 * l / n, ya = haut(a), yz = haut(b), f = z => Math.max(arc(z), Math.min(e.sol(0, z), yb) - .9);
+        L.face([[-w, ya, a], [-w, yz, b], [w, yz, b], [w, ya, a]], C('#8f8468')); [1, -1].forEach(s => { const F = [[s * w, f(b), b], [s * w, f(a), a], [s * w, ya + .3, a], [s * w, yz + .3, b]]; L.face(s > 0 ? F : F.slice().reverse(), p => mulC(PIERRE, p[1] > yb ? 1 : .85)); const I = [[s * (w - .13), ya, a], [s * (w - .13), yz, b], [s * (w - .13), yz + .3, b], [s * (w - .13), ya + .3, a]]; L.face(s > 0 ? I : I.slice().reverse(), mulC(PIERRE, .8)); const H = [[s * (w - .13), ya + .3, a], [s * (w - .13), yz + .3, b], [s * w, yz + .3, b], [s * w, ya + .3, a]]; L.face(s > 0 ? H : H.slice().reverse(), mulC(PIERRE, 1.15)); });
         if (arc((a + b) / 2) > -8) L.face([[-w, f(b), b], [-w, f(a), a], [w, f(a), a], [w, f(b), b]], mulC(PIERRE2, .6)); } },
     vannerie(L, q) { pose(L, MUR); [[-1.35, .45], [-.25, .45], [-1.35, -.5], [-.25, -.5]].forEach(p => L.boite(p[0], .5, p[1], .09, 1.2, .09, BOIS, 'hb')); toit(L, { a: .6, b: .52, h: 1.02, ht: .5, x: -.8, col: K.chaume, mat: CHAUME, ep: .12, leger: !q, d: .16, e: .14 }); pose(L, PETIT); L.fut(-.95, 0, .1, .13, .22, .3, q ? 7 : 5, K.neuf); L.fut(-.6, 0, .28, .1, .17, .24, q ? 7 : 5, K.ocre); L.boite(-.75, .32, -.25, .7, .2, .24, K.osier, 'b');
       for (let i = 0; i < (q ? 20 : 8); i++) touffe(L, .05 + (i % (q ? 5 : 4)) * (q ? .27 : .36) + (i * .37 % 1) * .1, -.05, -.5 + Math.floor(i / (q ? 5 : 4)) * (q ? .3 : .5), q ? .09 : .16, .95 + (i * .61 % 1) * .45, [K.osier, C('#8f7a3a'), C('#a1813c')][i % 3], i * .8, true); },
@@ -229,7 +229,7 @@
   // =====================================================================
   const FIXE = 1, LIBRES = [2, 3, 4, 5]; // cases de uP : 1 = bâti ; 2 à 5 = en chantier (quatre à la fois ; au-delà, l'objet attend son tour) ; 6 = mises en scène (niveaux.js)
   function creer(r, o) {
-    const M = matieres(), sol = (x, z) => r.terrain.hauteur(x, z), P = UO.uP.value, grp = new T.Group(); grp.name = 'ouvrages'; r.grp.add(grp); P.fill(0); P[FIXE] = 1;
+    const M = matieres(), sol = (x, z) => r.parc && r.geo.sdBox(x, z) > 1 ? r.parc.sol(x, z) : r.terrain.hauteur(x, z), P = UO.uP.value, grp = new T.Group(); grp.name = 'ouvrages'; r.grp.add(grp); P.fill(0); P[FIXE] = 1;
     let Q = o.qualite, mesh = null, cache = {}, objets = new Map(), sale = false, masque = {}, arbresSale = true, saison = 1, roue = 0, rayon = 0; // objets : cle -> { d (description), v (voulu 0 ou 1), k (avancée), c (case) }
     const dehors = {}; // objets fournis par niveaux.js, à part de la liste des ouvrages
     let liste = {}, opt = {};
@@ -307,6 +307,7 @@
         }
         if (sale) assembler(); return ch;
       },
+      refaire() { cache = {}; assembler(); }, // le relief dessiné a changé (seconde rivière)
       qualite(q) { if ((q > 0) === (Q > 0)) { Q = q; return; } Q = q; cache = {}; assembler(); },
       poids: () => mesh ? mesh.geometry.index.count / 3 : 0, objets: () => [...objets.keys()],
       // étendue de ce qui est bâti hors du domaine : les bornes de la caméra du joueur s'y élargissent. null : rien dehors

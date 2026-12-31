@@ -52,6 +52,17 @@ function vivre({ sec, saison }) {
     await pg.goto(url + '/?q=0'); await pg.waitForFunction(() => document.getElementById('load').hidden, null, { polling: 100 }); if (o.nuit) await pg.evaluate(() => SylveScene.setNight(true)); return { ctx, pg, err };
   };
   const jouer = async (nom, f) => { if (CAS && !nom.includes(CAS)) return; const t = Date.now(); try { const x = await f(); console.log(`ok   ${nom} (${Math.round((Date.now() - t) / 1000)} s)${x ? '\n' + x : ''}`); } catch (e) { rate++; console.log(`RATÉ ${nom} : ${e.message}`); } };
+  // Six cents chemins tirés de la même graine : aucun animal à pied ne met la patte dans l'eau, même en coin de berge.
+  await jouer('chemins au sec', async () => {
+    const { ctx, pg } = await ouvrir({ n: 9 }); const x = await pg.evaluate(() => {
+      const r = SylveGfx.debug.monde(), E = r.mob.essai, g = r.geo, it = r.species.chevreuil.inst[0]; let sd = 5, n = 0, m = 0; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+      for (let q = 0; q < 9000 && n < 600; q++) {
+        const x0 = (R() * 2 - 1) * g.W, z0 = (R() * 2 - 1) * g.DP, a = R() * 6.28, l = 4 + R() * 14, x1 = x0 + Math.cos(a) * l, z1 = z0 + Math.sin(a) * l; if (![[x0, z0], [x1, z1]].every(p => { const c = E.lire(...p); return c && !c.eau && !c.hors && E.libre(it.mob, ...p); })) continue;
+        const C = E.route(it, x0, z0, x1, z1); n++; if (!C) continue; let k = false;
+        for (let i = 1; i < C.n && !k; i++) for (let j = 0; j < 60; j++) { const X = C.X[i - 1] + (C.X[i] - C.X[i - 1]) * j / 60, Z = C.Z[i - 1] + (C.Z[i] - C.Z[i - 1]) * j / 60, c = E.lire(X, Z); if (c && c.eau && r.terrain.hauteur(X, Z) < c.niv) k = true; } if (k) m++;
+      } return { n, m };
+    }); await ctx.close(); verifie(x.n >= 500 && !x.m, `${x.m} chemins mouillés sur ${x.n}`); return `       ${x.n} chemins, aucun dans l’eau`;
+  });
   for (const n of [3, 6, 9]) for (const s of [0, 1, 2, 3]) await jouer(`${n}/${s} : ${n} milieux, ${SAISONS[s]}, ${DUREE} s, jour puis nuit`, async () => {
     let bilan = ''; for (const nuit of [false, true]) {
       const { ctx, pg, err } = await ouvrir({ n, s, nuit }), R = await pg.evaluate(vivre, { sec: DUREE / 2, saison: s }); await ctx.close(); verifie(!err.length, err.slice(0, 3).join(' | '));

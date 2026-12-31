@@ -128,12 +128,20 @@
         X[0] = J.x0; Z[0] = J.z0; X[m - 1] = J.x1; Z[m - 1] = J.z1; J.fini(tracer(J.M, X, Z, true)); return; // le reste attend l'image suivante
       }
     }
+    // sec : le segment reste hors de l'eau dans toutes les mailles qu'il traverse, même en coin. Un virage arrondi coupait sinon un bout de berge.
+    const mouille = (x, z) => { const c = cel(x, z); if (c < 0) return true; lire(c); return !!(dr[c] & EAU); }, TR = [];
+    function sec(M, x, z, a, b) {
+      if (M.F.k === 3) return true; TR.length = 0; TR.push(0, 1);
+      for (const [p, q, o] of [[x, a, W], [z, b, DP]]) { const u = (p + o) / PAS, v = (q + o) / PAS; for (let n = Math.ceil(Math.min(u, v)); n <= Math.max(u, v); n++) if (u !== v) TR.push((n - u) / (v - u)); } // là où il change de maille
+      TR.sort((m, n) => m - n); for (let i = 1; i < TR.length; i++) { const k = (TR[i] + TR[i - 1]) / 2; if (mouille(x + (a - x) * k, z + (b - z) * k)) return false; } return true;
+    }
+    const voie = (M, x, z, a, b) => libre(M, (x + a) / 2, (z + b) / 2) && sec(M, x, z, a, b);
     // Des mailles à une courbe : quelques passes de lissage, refusées là où elles mèneraient dans un obstacle. S : distance parcourue ; Y : hauteur du vol.
     function tracer(M, X, Z, liss) {
       const n = X.length; if (n < 2) return null;
-      if (liss) for (let p = 0; p < 10; p++) for (let i = 1; i < n - 1; i++) { const x = (X[i - 1] + X[i] * 2 + X[i + 1]) / 4, z = (Z[i - 1] + Z[i] * 2 + Z[i + 1]) / 4; if (M.F.k === 4 || libre(M, x, z) && libre(M, (x + X[i - 1]) / 2, (z + Z[i - 1]) / 2) && libre(M, (x + X[i + 1]) / 2, (z + Z[i + 1]) / 2)) { X[i] = x; Z[i] = z; } }
+      if (liss) for (let p = 0; p < 10; p++) for (let i = 1; i < n - 1; i++) { const x = (X[i - 1] + X[i] * 2 + X[i + 1]) / 4, z = (Z[i - 1] + Z[i] * 2 + Z[i + 1]) / 4; if (M.F.k === 4 || libre(M, x, z) && voie(M, x, z, X[i - 1], Z[i - 1]) && voie(M, x, z, X[i + 1], Z[i + 1])) { X[i] = x; Z[i] = z; } }
       if (M.F.k < 4) for (let p = 0; p < 2; p++) for (let i = 1; i < n - 1; i++) { // passe au large des troncs, au plus juste
-        const c = cel(X[i], Z[i]), t = c >= 0 && bois[c]; if (!t) continue; const dx = X[i] - t.x, dz = Z[i] - t.z, d = Math.hypot(dx, dz) || .01, m = t.r + (M.F.k < 2 ? .14 : .06); if (d >= m) continue; const x = t.x + dx / d * m, z = t.z + dz / d * m; if (libre(M, x, z)) { X[i] = x; Z[i] = z; }
+        const c = cel(X[i], Z[i]), t = c >= 0 && bois[c]; if (!t) continue; const dx = X[i] - t.x, dz = Z[i] - t.z, d = Math.hypot(dx, dz) || .01, m = t.r + (M.F.k < 2 ? .14 : .06); if (d >= m) continue; const x = t.x + dx / d * m, z = t.z + dz / d * m; if (libre(M, x, z) && sec(M, x, z, X[i - 1], Z[i - 1]) && sec(M, x, z, X[i + 1], Z[i + 1])) { X[i] = x; Z[i] = z; }
       }
       const S = new Float32Array(n), C = { X, Z, S, Y: null, n, L: 0, i: 0 }; for (let i = 1; i < n; i++) S[i] = S[i - 1] + Math.hypot(X[i] - X[i - 1], Z[i] - Z[i - 1]); C.L = S[n - 1]; if (C.L < .05) return null;
       if (M.F.k >= 4) { // altitude : au-dessus du relief et de la végétation, puis adoucie
@@ -258,7 +266,7 @@
     // Le chemin a été calculé depuis le point de pose, l'animal est un peu à côté : il y entre par le premier point qu'il atteint sans obstacle.
     function entrer(M, C) {
       const p = M.it.o.position, m = Math.min(C.n - 1, 14); let q = 0, d0 = 1e9; for (let i = 0; i <= m; i++) { const d = Math.hypot(C.X[i] - p.x, C.Z[i] - p.z); if (d < d0) { d0 = d; q = i; } }
-      const clair = i => { if (M.F.k >= 4) return true; for (let k = 1; k <= 6; k++) if (!libre(M, lerp(p.x, C.X[i], k / 6), lerp(p.z, C.Z[i], k / 6))) return false; return true; };
+      const clair = i => { if (M.F.k >= 4) return true; for (let k = 1; k <= 6; k++) if (!libre(M, lerp(p.x, C.X[i], k / 6), lerp(p.z, C.Z[i], k / 6))) return false; return sec(M, p.x, p.z, C.X[i], C.Z[i]); };
       for (let i = Math.min(m, q + 1), n = 0; n < 6 && i <= m; i++, n++) if (clair(i)) { q = i; break; }
       const k = Math.max(1, Math.ceil(Math.hypot(C.X[q] - p.x, C.Z[q] - p.z) / PAS)), n = C.n - q + k, X = new Float32Array(n), Z = new Float32Array(n);
       for (let i = 0; i < k; i++) { X[i] = lerp(p.x, C.X[q], i / k); Z[i] = lerp(p.z, C.Z[q], i / k); } X.set(C.X.subarray(q), k); Z.set(C.Z.subarray(q), k); return tracer(M, X, Z, true) || tracer(M, new Float32Array([p.x, p.x + .06]), new Float32Array([p.z, p.z]), false); // déjà arrivé

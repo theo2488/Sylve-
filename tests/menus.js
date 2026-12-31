@@ -112,7 +112,7 @@ async function jouer(nav, url, j) {
     await agir('guide 2, planter', '#shopList .buy:not([disabled])'); await exige('premier achat', () => Object.keys(G.bought).length > 0);
     await exige('guide 3', () => $('tutoN').textContent.startsWith('3')); await pg.waitForTimeout(500); await agir('guide 3, Compris', '#tutoOk'); await exige('guide : carte vue', () => tutoStep === 3);
     await barre('onglet Arbre', 't-arbre'); await exige('vue Arbre', () => view === 'arbre'); await pause(350);
-    dit('terreau sans savoir', await lit(() => $('terreauL').hidden ? $('ninfo').querySelector('.go').textContent : $('terreauL').textContent)); await barre('onglet Parcelle', 't-parcelle');
+    dit('terreau sans savoir', await lit(() => ($('terreauL') || $('ninfo')).textContent)); await barre('onglet Parcelle', 't-parcelle');
 
     // ---------- milieu de partie ----------
     await ouvrir('milieu', MILIEU);

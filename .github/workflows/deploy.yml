@@ -46,8 +46,8 @@ jobs:
         lot:
           - navigateur lumiere sauvegarde connexion domaine jetons enquete lynx foncier essai
           - domaine-interface domaine-parcours mythes guide neuf-milieux
-          - mobilite menus
-          - cadastre ouvrages navigateur:v2 domaine-interface:v2 domaine-parcours:v2 jetons:v2
+          - mobilite menus domaine-parcours:v2 jetons:v2
+          - cadastre ouvrages navigateur:v2 domaine-interface:v2
           - guide:v2 navigateur:foncier domaine-interface:foncier guide:foncier sauvegarde:foncier menus:foncier
     steps:
       - uses: actions/checkout@v4

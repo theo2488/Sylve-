@@ -13,11 +13,11 @@ const serveur = http.createServer((q, r) => { let u = decodeURIComponent(new URL
 global.window = {}; for (const f of ['data', 'data-ouvrages']) require(path.join(racine, 'js', f + '.js')); const F = window.SYLVE.foncier, IDS = Object.keys(F.ouvrages);
 
 (async () => {
-  await new Promise(f => serveur.listen(0, f)); const base = 'http://localhost:' + serveur.address().port, nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  await new Promise(f => serveur.listen(0, f)); const base = 'http://localhost:' + serveur.address().port, lancer = () => chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let nav = await lancer();
   const page = async (o, avant) => {
-    const ctx = await nav.newContext({ viewport: { width: o.w || 800, height: o.h || 500 }, reducedMotion: o.rm ? 'reduce' : 'no-preference' }), pg = await ctx.newPage(); OUVERTES.push(ctx); pg.err = []; pg.setDefaultTimeout(120000);
+    const ctx = await nav.newContext({ viewport: { width: o.w || 800, height: o.h || 500 }, reducedMotion: o.rm ? 'reduce' : 'no-preference' }), pg = await ctx.newPage(); OUVERTES.push(ctx); pg.err = []; pg.setDefaultTimeout(240000);
     pg.on('pageerror', e => pg.err.push(e.message)); pg.on('console', m => { if (/error|warning/.test(m.type()) && !/Failed to load resource|ERR_|GPU stall|GL Driver/.test(m.text())) pg.err.push(m.text().slice(0, 500)); });
-    await pg.route(o.plat ? /supabase\.co|three\.min\.js|OrbitControls/ : /supabase\.co/, r => r.abort()); await pg.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.SYLVE_CONFIG = {}' })); if (avant) await pg.addInitScript(...avant); await pg.goto(base + o.url); return pg;
+    await pg.route(o.plat ? /supabase\.co|three\.min\.js|OrbitControls/ : /supabase\.co/, r => r.abort()); await pg.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.SYLVE_CONFIG = {}' })); if (avant) await pg.addInitScript(...avant); await pg.goto(base + o.url, { waitUntil: 'domcontentloaded' }); return pg;
   };
   const essai = async (x, o) => { const pg = await page(Object.assign({ url: '/essais/ouvrages.html?q=0&nu=1' + (x || '') }, o)); await pg.waitForFunction(() => window.ESSAI); return pg; };
   const fin = async pg => { verifie(!pg.err.length, [...new Set(pg.err)].join(' | ')); await pg.context().close(); }, photo = async (pg, n) => { if (CAP) await pg.screenshot({ path: path.join(CAP, n + '.png') }); };
@@ -91,6 +91,9 @@ global.window = {}; for (const f of ['data', 'data-ouvrages']) require(path.join
     const max = Math.max(...r.saisons.map(x => x[0])); console.log(`  qualité ${q} : ${max} triangles au plus, ${Math.max(...r.saisons.map(x => x[1]))} appels ; bâti ${r.bati} ; scènes ${r.scenes.join(', ')} ; ${r.L.join(', ')}`); await photo(pg, 'budget-q' + q);
     verifie(r.cultures === 9 && r.niveau === 6, `${r.cultures} cultures, niveau ${r.niveau}`); verifie(max > plafond * .7 && max <= plafond, `${max} triangles, plafond ${plafond}`); verifie(r.scenes.every(x => x <= plafond), 'scènes : ' + r.scenes); await fin(pg);
   });
+
+  // Navigateur neuf après les mesures : sur une machine lente, le rendu logiciel finit encore leurs images et bloque la page suivante.
+  await nav.close(); nav = await lancer();
 
   // ---------- le jeu ----------
   await cas('jeu livré (version 1) : rien n’existe et rien ne se dit', async () => {

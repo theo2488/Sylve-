@@ -22,7 +22,7 @@ async function ouvrir(nav, base, o = {}) {
   await pg.route(/supabase\.co/, async r => {
     const q = r.request(), u = new URL(q.url()), rep = (status, corps) => r.fulfill({ status, headers: TETES, contentType: 'application/json', body: JSON.stringify(corps) });
     if (q.method() === 'OPTIONS') return rep(200, {});
-    if (u.pathname.endsWith('/settings')) return rep(200, { external: { email: true, github: !!o.github } });
+    if (u.pathname.endsWith('/settings')) return rep(200, { external: { email: true, github: !!o.github, google: !!o.google } });
     if (u.pathname.endsWith('/otp')) { vus.push({ otp: q.postDataJSON() }); return rep(200, {}); }
     if (u.pathname.endsWith('/verify')) {
       const d = q.postDataJSON(); vus.push({ verify: d });
@@ -70,6 +70,12 @@ const CAS = {
     await j.pg.waitForFunction(() => /Code refusé/.test(acct.textContent)); exige(await j.pg.inputValue('#acctCode') === '00000000', 'saisie perdue');
     await saisir(j, 'bonjour'); await j.pg.waitForFunction(() => /ni un code ni un lien/.test(acct.textContent));
     await j.pg.click('[data-act=autre]'); await j.pg.waitForSelector('#acctForm'); return j;
+  },
+  'Google éteint : aucun bouton ; activé : en premier, et il part bien vers Google': async (n, b) => {
+    let j = await ouvrir(n, b); await j.compte(); await j.pg.waitForTimeout(400); exige(await j.pg.locator('[data-prov=google]').count() === 0, 'bouton vers une page d’erreur'); await j.ctx.close();
+    j = await ouvrir(n, b, { google: true }); await j.pg.waitForFunction(() => acctProv.includes('google')); await j.compte(); const g = j.pg.locator('[data-prov=google]'); exige(await g.count() === 1, 'bouton absent'); const c = await g.boundingBox(); exige(c.height >= 44, 'bouton trop petit');
+    exige(await j.pg.evaluate(() => acct.querySelector('[data-prov=google]').compareDocumentPosition(document.getElementById('acctForm')) & 4), 'pas en premier'); if (process.env.CAPTURES) await j.pg.screenshot({ path: process.env.CAPTURES + '/google.png' });
+    const vers = await j.pg.evaluate(async () => { let v = null; const f = Cloud.loginProvider; Cloud.loginProvider = async p => { v = p; }; acct.querySelector('[data-prov=google]').click(); await new Promise(r => setTimeout(r, 100)); Cloud.loginProvider = f; return v; }); exige(vers === 'google', 'mauvais fournisseur : ' + vers); return j;
   },
   'GitHub éteint : aucun bouton ; GitHub activé : le bouton revient': async (n, b) => {
     let j = await ouvrir(n, b); await j.compte(); await j.pg.waitForTimeout(400); exige(await j.pg.locator('[data-prov=github]').count() === 0, 'bouton vers une page d’erreur'); await j.ctx.close();

@@ -351,7 +351,7 @@ Mesures : neuf milieux en culture, tous les aménagements, hameau de niveau 6, 8
 | Qualité | Sans la place | Avec | Plafond |
 |---|---:|---:|---:|
 | 0 | 133 846 | 123 987 | 125 000 |
-| 1 | 312 505 | environ 298 000 à 304 000 | 300 000 |
+| 1 | 312 505 | 297 525 au repos ; un geste ajoute environ 2 000 | 300 000 |
 | 2 | 383 562 | inchangé | 400 000 |
 
 La même parcelle sans pratique pèse déjà environ 122 000 triangles en qualité 0. `tests/neuf-milieux.js` contrôle le plafond de la qualité 0.

@@ -538,7 +538,7 @@
      PROCHE_LIG = [0, 38000, 58000], PROCHE_HERBE = [0, 24000, 44000], LOIN_LIG = [18000, 42000, 56000];
   // Qualités basse et moyenne : les objets, le bétail et les houppiers des six milieux d'agraire-bois.js et d'agraire-eau.js paient leur place. Chaque milieu en culture retire
   // un peu d'herbe de fond et rapproche les arbres très simplifiés : l'image reste sous 125 000 et 300 000 triangles (docs/moteur.md). Sans eux (version 1 du domaine), rien ne change.
-  const PLACE_PRAT = [{ herbe: 1900, lig: 1000 }, { herbe: 3400, lig: 900 }, { herbe: 0, lig: 0 }];
+  const PLACE_PRAT = [{ herbe: 1900, lig: 1000 }, { herbe: 3900, lig: 900 }, { herbe: 0, lig: 0 }];
   let enCulture = 0; // milieux du bois et de l'eau en culture, sur la parcelle
   function compterCultures() {
     let n = 0; if (quality < 2) for (const b in PRAT) if (auBois(b) || EAUX.indexOf(b) >= 0) n++;

@@ -49,7 +49,7 @@
     chene: 7, hetre: 5, lierre: 20, ail: 22, saule: 4, aulne: 4, peuplier: 3, reine: 16,
     sphaigne: 26, linaigrette: 22, canneberge: 12, drosera: 12, scirpe: 22, obione: 20, salicorne: 26, limonium: 18, sapin: 9, myrtille: 5, gentiane: 12, arnica: 14,
     paon: 1, chardonneret: 1, azure: 1, crapaud: 1, rougegorge: 1, pic: 1, cerf: 1, martin: 1, calopteryx: 1, rousse: 1, nacre: 1, chamois: 1, apollon: 1, pelodyte: 1, avocette: 1, leste: 1,
-    machaon: 1, bourdon: 2, libellule: 1, grenouille: 1, herisson: 1, mesange: 1, chevreuil: 1
+    machaon: 1, bourdon: 2, libellule: 1, grenouille: 1, herisson: 1, mesange: 1, chevreuil: 1, lynx: 1
   };
   // Renouveau (prestige) : on repart de la friche avec de l'Humus, calculé sur la sève récoltée pendant le cycle.
   // Il devient possible dès qu'il rapporte au moins 1 Humus et que la haie est plantée.
@@ -119,6 +119,7 @@
     herisson: { b: ['friche', 'prairie'], m: 1.25, d: 600, txt: 'Friche et prairie +25 % pendant 10 min' },
     machaon: { b: ['prairie'], m: 1.4, d: 600, emerv: 600, txt: 'Prairie +40 % pendant 10 min et 10 min d’Émerveillement' },
     chevreuil: { seed: 5, txt: '5 jeunes pieds plantés dans chaque milieu, parmi les espèces les plus rares' },
+    lynx: { b: ['foret', 'montagne'], m: 1.6, d: 900, emerv: 1200, txt: 'Forêt et montagne +60 % pendant 15 min et 20 min d’Émerveillement' },
     paon: { b: ['friche'], m: 1.2, d: 300, txt: 'Friche +20 % pendant 5 min' },
     chardonneret: { b: ['friche', 'prairie'], m: 1.2, d: 600, txt: 'Friche et prairie +20 % pendant 10 min' },
     azure: { b: ['prairie'], m: 1.15, d: 300, txt: 'Prairie +15 % pendant 5 min' },

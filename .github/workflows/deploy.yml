@@ -38,7 +38,7 @@ jobs:
           npx playwright install --with-deps chromium
           # tous les essais tournent, même après un échec : une seule exécution dit tout
           rate=''
-          for t in navigateur lumiere sauvegarde connexion domaine domaine-interface domaine-parcours mobilite mythes jetons enquete menus guide; do
+          for t in navigateur lumiere sauvegarde connexion domaine domaine-interface domaine-parcours mobilite mythes jetons enquete menus guide lynx; do
             echo "=== $t"; node tests/$t.js || rate="$rate $t"
           done
           if [ -n "$rate" ]; then echo "::error::Essais en échec :$rate"; exit 1; fi

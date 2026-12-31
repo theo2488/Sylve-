@@ -68,7 +68,8 @@ const liens = pg => pg.evaluate(() => { domUiOuvrir(true, 'hameau'); const lu = 
     const c = await contexte({ adresse: AVIS }), pg = await page(c), t = Date.now(); await pg.waitForTimeout(8000); verifie(!await ouverte(pg), 'dès l’arrivée');
     await pg.evaluate(() => document.body.classList.add('cine')); verifie(await jamais(pg), 'pendant une cinématique'); await pg.evaluate(() => document.body.classList.remove('cine'));
     await pg.evaluate(() => { enqDes = 0; enqGeste = -1e6; toast('Un message', 'à lire', 'Compris', null); }); await pg.waitForTimeout(1200); verifie(!await ouverte(pg), 'par-dessus un message');
-    await calme(pg); await pg.evaluate(() => { enqGeste = performance.now(); }); await pg.waitForTimeout(1200); verifie(!await ouverte(pg), 'juste après un geste'); verifie(await vient(pg), 'jamais venue'); await image(pg, 'ordinateur');
+    // le geste est daté avant de fermer le message : sur une machine lente, l'invitation profitait de l'instant entre les deux
+    await pg.evaluate(() => { enqGeste = performance.now() + 6e4; }); await calme(pg); await pg.evaluate(() => { enqGeste = performance.now(); }); await pg.waitForTimeout(1200); verifie(!await ouverte(pg), 'juste après un geste'); verifie(await vient(pg), 'jamais venue'); await image(pg, 'ordinateur');
     await pg.close(); const p2 = await page(c); verifie(await vient(p2), 'pas de relance à la visite suivante'); await p2.keyboard.press('Tab'); verifie(await p2.evaluate(() => document.activeElement.id === 'enqGo'), 'ordre du clavier'); await p2.click('#enqNon'); verifie(await etat(p2) === 'non', 'état');
     await p2.close(); const p3 = await page(c); verifie(await jamais(p3), 'revient après « Non merci »'); verifie(!c.err.length, c.err.join(' | ')); await c.close();
   });

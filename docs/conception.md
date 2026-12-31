@@ -581,9 +581,11 @@ Une saison dure 15 min de jeu. Chacune apporte un avantage, aucune ne pénalise 
 
 Trois objectifs à la fois, 1 Humus chacun. Quand les trois sont tenus, une nouvelle série deux fois plus exigeante apparaît, sans fin. Une fois la montagne révélée, la carte d'objectif du HUD les suit. Règles : `GOALS` et `goalSet` dans `js/economy.js`.
 
-## Animaux : 23 espèces
+## Animaux : 24 espèces
 
 Treize espèces s'ajoutent le 25 décembre 2026 (références TAXREF relevées ce jour via GBIF). En 3D, ce sont des déclinaisons (couleurs, taille, bois) des sept modèles existants, dessinées à moins de 26 unités de la caméra. Une espèce jamais vue passe une fois sur deux devant les autres au tirage.
+
+**Le lynx boréal, seul légendaire** (31 déc. 2026, choix du créateur d'en ajouter un ; espèce retenue : seul grand félin sauvage de l'Hexagone, en danger, fragile dans les Vosges). Forêt, 0,2 % des rencontres. Il n'est ni dessiné, ni visable tant qu'il n'a pas été rencontré (`SylveScene.inconnus`) ; ensuite il vit dans la forêt et sur la montagne. Il ne compte pas dans la part de faune observée du domaine (`agrFaune`) : on ne pénalise pas un milieu pour un tirage aussi rare. Sources : fiche espèce et Lynx flash info n° 13 (OFB, 2026), TAXREF 60612.
 
 Le marais en ajoute trois : pélodyte ponctué, avocette élégante et leste à grands stigmas. Source principale du milieu : livret du LIENSs (La Rochelle Université) sur le carbone bleu et les marais littoraux.
 
@@ -677,7 +679,7 @@ Sylve a beaucoup de systèmes qui arrivent sur des dizaines d'heures : le cas o�
 - **Ce qui n'est pas ouvert** : une page peut annoncer sans dévoiler (`avant`), ne pas être listée mais comptée (le hameau), ou rester secrète (`secret` : arbres d'idées, grande accélération), même pour la recherche. La page des mythiques ne donne ni nom, ni condition.
 - **À la prochaine mise à jour** (bâtiments, parcelles, niveaux 4 à 6) : ajouter les pages quand les systèmes existent, pas avant. Le tableau des niveaux s'allonge tout seul.
 
-**À trancher par le propriétaire** : la rareté « Légendaire » est annoncée (0,2 %) mais aucun des 23 animaux ne la porte ; ce tirage donne un animal épique, avec le gain d'une rencontre épique. Le guide le dit. Il faudrait soit un animal légendaire, soit retirer la ligne.
+La rareté « Légendaire », longtemps annoncée sans animal, a le sien depuis le 31 décembre 2026 : le lynx boréal. Tant que la forêt est fermée, ce tirage donne encore un animal épique.
 
 ## Mises en scène
 

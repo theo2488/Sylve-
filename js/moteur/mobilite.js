@@ -17,7 +17,7 @@
     mesange: { k: 5, v: 2.7, alt: 1.8, lieu: 'perche' }, chardonneret: { k: 5, v: 2.7, alt: 2, lieu: 'perche' }, pic: { k: 5, v: 2.9, alt: 2.4, lieu: 'perche' }, rougegorge: { k: 4, v: 2.3, alt: .7, lieu: 'perche' }, martin: { k: 4, v: 3.4, alt: .45, lieu: 'perche', eau: true },
     avocette: { k: 5, v: 2.7, alt: 2.2, lieu: 'sol' },
     grenouille: { k: 3, v: .42, r: .55, lieu: 'sol' }, rousse: { k: 3, v: .42, r: .5, lieu: 'sol' }, pelodyte: { k: 3, v: .36, r: .4, lieu: 'sol' }, crapaud: { k: 3, v: .26, r: .55, lieu: 'sol' },
-    herisson: { k: 2, v: .5, r: .75, lieu: 'sol' }, chevreuil: { k: 0, v: .85, r: .9, lieu: 'sol' }, cerf: { k: 0, v: .95, r: 1, lieu: 'sol' }, chamois: { k: 1, v: .8, r: .8, lieu: 'sol' }
+    herisson: { k: 2, v: .5, r: .75, lieu: 'sol' }, chevreuil: { k: 0, v: .85, r: .9, lieu: 'sol' }, lynx: { k: 1, v: .8, r: .8, lieu: 'sol' }, cerf: { k: 0, v: .95, r: 1, lieu: 'sol' }, chamois: { k: 1, v: .8, r: .8, lieu: 'sol' }
   };
   const PAS = .4, EAU = 1, HORS = 2, LIS = 4, SENT = 8;    // maille ; drapeaux du sol : eau, hors de la parcelle, lisière entre deux milieux, chemin
   const TRONC = 1, GRAND = 2, DUR = 4, CULT = 8;          // drapeaux des obstacles : tronc, houppier bas (grands animaux), objet, culture haute

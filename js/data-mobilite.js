@@ -90,6 +90,16 @@
         f('Dans les Bauges, 11 % des 25 chevreuils équipés d’un collier changeaient d’altitude avec la saison.', 'Gaudry et al., Faune sauvage n° 316, ONCFS, 2017', 'https://www.trameverteetbleue.fr/sites/default/files/references_bibliographiques/faunesauvage316_2017_art4-1.pdf', 'etude', 'oui')],
       sansSource: 'Les sorties de l’aube et du crépuscule, et l’usage des haies et des friches.'
     },
+    lynx: {
+      milieux: { foret: 1, montagne: .5, bocage: .1 },
+      trajets: [...ar('foret', 'montagne', [0, 1, 2, 3], 'crepuscule', 'chasse', .3)],
+      presence: p(A, A, A, A), raison: {},
+      moment: 'crepuscule', allure: 'marche', portee: null,
+      resume: 'Solitaire, il parcourt toute l’année un domaine immense, bien plus grand que cette parcelle. Tu n’en vois ici qu’un passage.',
+      faits: [f('Dans le Jura, le domaine d’un mâle couvre en moyenne de 260 à 280 km², celui d’une femelle de 150 à 180 km².', 'Fiche espèce, Office français de la biodiversité', 'https://ofb.gouv.fr/doc-fiches-especes/lynx-boreal-lynx-lynx', 'synthese', 'oui'),
+        f('Il attaque en moyenne à moins de 20 m de sa proie, et la poursuit sur moins de 45 m.', 'Fiche espèce, Office français de la biodiversité', 'https://ofb.gouv.fr/doc-fiches-especes/lynx-boreal-lynx-lynx', 'synthese', 'oui')],
+      sansSource: 'Le passage entre la forêt et la montagne de la parcelle est une image de ses longs trajets.'
+    },
     paon: {
       milieux: { friche: 1, prairie: .7, bocage: .5 },
       trajets: [t('friche', 'prairie', [1, 2], 'jour', 'nourriture', .5), t('prairie', 'friche', [0, 1], 'jour', 'reproduction', .5), t('friche', 'bocage', [2], 'jour', 'hivernage', .6), t('prairie', 'bocage', [2], 'jour', 'hivernage', .3), t('bocage', 'friche', [0], 'jour', 'reproduction', .6)],

@@ -44,7 +44,7 @@ $('back').addEventListener('click', () => visit('ile'));
 // ---------- herbier ----------
 let herbB = 'friche';
 const animIcon = c => `<svg width="40" height="40" viewBox="0 0 38 38" aria-hidden="true"><ellipse cx="19" cy="24" rx="8" ry="6" fill="${c}"/><circle cx="11" cy="14" r="3.4" fill="${c}"/><circle cx="19" cy="11" r="3.4" fill="${c}"/><circle cx="27" cy="14" r="3.4" fill="${c}"/></svg>`;
-const ACOL = { machaon: '#f6d34a', bourdon: '#f2c230', libellule: '#4fa9d6', grenouille: '#7dbe4a', herisson: '#b08a64', mesange: '#f2d34a', chevreuil: '#c98a5a', paon: '#c2482e', chardonneret: '#d9a441', azure: '#6f9ff0', crapaud: '#a08257', rougegorge: '#e2743a', pic: '#d9d4c8', cerf: '#a8693f', martin: '#2f9fd6', calopteryx: '#3f63c9', rousse: '#b5763f', nacre: '#e08a34', chamois: '#8c6a4a', apollon: '#f3efe4' };
+const ACOL = { machaon: '#f6d34a', bourdon: '#f2c230', libellule: '#4fa9d6', grenouille: '#7dbe4a', herisson: '#b08a64', mesange: '#f2d34a', chevreuil: '#c98a5a', lynx: '#b98a5c', paon: '#c2482e', chardonneret: '#d9a441', azure: '#6f9ff0', crapaud: '#a08257', rougegorge: '#e2743a', pic: '#d9d4c8', cerf: '#a8693f', martin: '#2f9fd6', calopteryx: '#3f63c9', rousse: '#b5763f', nacre: '#e08a34', chamois: '#8c6a4a', apollon: '#f3efe4' };
 function buildHerb() {
   const all = D.plantes.concat(D.animaux), seen = all.filter(o => isOpen(o.biome)).length;
   $('herbCount').textContent = `${seen} espèces découvertes sur ${all.length}. Rencontres : ${RAR.map(x => x[2] + ' ' + x[0].toLowerCase() + ' ' + fr(x[1] * 100, 1) + ' %').join(', ')}. Rare garanti dans ${pityMax() - G.enc.pity} rencontres au plus.`;

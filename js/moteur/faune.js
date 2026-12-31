@@ -495,6 +495,50 @@
     return { corps, cou: c.geo(), tete: h.geo(), oreille: o.geo(), mCorps: matPoil(.88, .0035), mPattes: articuler(matPoil(.88, .0035), [.68, .42, .07]) };
   };
 
+  // ----- lynx boréal : haut sur pattes, queue courte à bout noir, favoris et pinceaux noirs aux oreilles -----
+  MODELES.lynx = function () {
+    const dos = C('#94704b'), flanc = C('#b98f63'), clair = C('#d9bf98'), creme = C('#efe6d6'), tache = C('#33241a'), no = C('#14110f'), ambre = C('#c9962e'), nez = C('#a5695a'), gris = C('#8f8272');
+    // taches de la robe : semées une fois, plus serrées sur les flancs et les cuisses
+    const r = RNG(53), T0 = []; for (let i = 0; i < 90; i++) T0.push([(r() < .5 ? -1 : 1) * (.02 + r() * .12), .3 + r() * .34, -.42 + r() * .82, .013 + r() * .013]);
+    const tachete = p => { for (let i = 0; i < T0.length; i++) { const t = T0[i]; if (Math.sign(p[0]) === Math.sign(t[0]) && Math.hypot(p[1] - t[1], p[2] - t[2]) < t[3] && (p[1] > .57 || Math.abs(p[0]) > .05)) return true; } return false; };
+    const robe = (sa, p) => sa < -.6 ? creme : tachete(p) ? tache : mixC(mixC(flanc, dos, smooth(.2, .9, sa)), clair, smooth(-.1, -.6, sa));
+    const b = new B(); b.grain = .1;
+    // le tronc : (z, y, demi-largeur, dos, ventre) ; la croupe est plus haute que le garrot
+    const an = [[-.43, .5, .03, .03, .04], [-.4, .5, .085, .09, .1], [-.31, .505, .118, .118, .13], [-.17, .492, .112, .102, .125], [0, .478, .106, .098, .125], [.15, .482, .11, .104, .14], [.27, .5, .11, .118, .145], [.35, .535, .092, .108, .12], [.41, .575, .066, .075, .09]];
+    b.loft(affiner(an, 34).map(a => ({ c: [0, a[1], a[0]], rx: a[2], ry: a[3], ryb: a[4] })), S(30), (k, sa, ca, p) => robe(sa, p), { uvk: 12 });
+    // la queue : courte, d'un même jet, le bout noir
+    b.loft([{ c: [0, .54, -.41], rx: .034, ry: .034 }, { c: [0, .5, -.47], rx: .033, ry: .034 }, { c: [0, .44, -.51], rx: .031, ry: .032 }, { c: [0, .385, -.525], rx: .022, ry: .022 }], S(8), k => k > .5 ? no : flanc, { ref: [1, 0, 0] });
+    const jambe = (q, rows, s) => { q.loft(affiner(rows, 13).map(a => ({ c: [a[0], a[1], a[2]], rx: a[3], ry: a[4] })), S(11), (k, sa, ca, p) => ca * s < -.55 ? creme : tachete(p) || (p[1] < .3 && h3(Math.round(p[1] * 38), Math.round(ca * 2.4), s + 4) > .8) ? tache : p[1] < .12 ? clair : flanc, { uvk: 12 }); };
+    const pied = (q, x, z) => q.ell([x, .026, z + .03], [.042, .027, .062], (dx, dy, dz) => dz > .86 && dy < 0 ? no : clair, S(9), S(6));
+    const av = new B(), ar = new B(), as = new B(); av.grain = ar.grain = as.grain = .1;
+    [-1, 1].forEach(s => {
+      jambe(av, [[s * .05, .585, .27, .02, .03], [s * .068, .54, .265, .042, .07], [s * .078, .47, .26, .05, .08], [s * .078, .36, .27, .044, .056], [s * .074, .22, .262, .033, .037], [s * .072, .1, .262, .03, .032], [s * .072, .025, .268, .034, .038]], s); pied(av, s * .072, .268);
+      jambe(ar, [[s * .05, .6, -.29, .02, .035], [s * .068, .56, -.29, .05, .095], [s * .08, .48, -.285, .062, .12], [s * .088, .38, -.27, .058, .092], [s * .084, .25, -.345, .032, .042], [s * .08, .12, -.335, .027, .029], [s * .08, .025, -.31, .032, .036]], s); pied(ar, s * .08, -.31);
+      // la même jambe, repliée quand il est assis : la cuisse contre le flanc, le pied à plat devant
+      as.ell([s * .1, .125, -.2], [.062, .125, .145], (dx, dy, dz, p) => dx * s < -.4 ? creme : h3(Math.round(p[1] * 26), Math.round(p[2] * 26), 3) > .86 ? tache : flanc, S(14), S(10));
+      as.loft([{ c: [s * .11, .035, -.2], rx: .034, ry: .034 }, { c: [s * .112, .03, -.1], rx: .032, ry: .03 }, { c: [s * .112, .026, -.02], rx: .034, ry: .027 }], S(8), clair); pied(as, s * .112, -.02);
+    });
+    // la tête : ronde, museau court et clair, favoris
+    const h = new B(); h.grain = .09;
+    h.ell([0, 0, 0], [.09, .083, .088], (dx, dy, dz) => dy < -.45 ? creme : Math.abs(dx) > .2 && Math.abs(dx) < .62 && dy > -.1 && dy < .12 && dz > .4 ? creme : Math.abs(Math.abs(dx) - .32) < .07 && dy > .42 ? tache : Math.abs(dx) > .72 && dy < .05 && dy > -.12 ? tache : mixC(flanc, gris, smooth(.1, .8, dy) * .5), S(24), S(16));
+    h.ell([0, -.03, .07], [.046, .036, .042], (dx, dy) => dy > .5 && Math.abs(dx) < .5 ? flanc : creme, S(12), S(8));
+    h.ell([0, -.012, .108], [.014, .01, .009], nez, S(7), S(5));
+    h.tube([[0, -.024, .111], [0, -.036, .109]], .0035, 4, no); [-1, 1].forEach(s => h.tube([[0, -.036, .109], [s * .02, -.043, .1]], .003, 4, no));
+    [-1, 1].forEach(s => {
+      h.ell([s * .037, .018, .072], [.0165, .0125, .0125], no, S(9), S(6)); h.ell([s * .0375, .018, .0755], [.0128, .0095, .0115], ambre, S(8), S(6)); h.ell([s * .038, .018, .0845], [.0048, .0062, .004], no, S(6), S(4));
+      // favoris : longs poils clairs, bordés de noir
+      for (let i = 0; i < (Q === 0 ? 5 : 11); i++) { const k = i / (Q === 0 ? 4 : 10), y = .01 - k * .085; h.pic([s * (.076 - k * .03), y, -.002 + k * .016], [s * (.55 - k * .3), -.75, -.12], .062 - k * .014, .017, i % 4 === 1 ? tache : clair, i % 4 === 1 ? no : creme); }
+      // moustaches, au plus près seulement
+      if (Q > 1) for (let i = 0; i < 3; i++) h.pic([s * .034, -.03 - i * .006, .09], [s, -.12 - i * .16, .1], .07, .0014, creme, creme);
+    });
+    // une oreille (côté +X), base à l'origine : triangle, revers sombre, pinceau noir
+    const o = new B(); o.grain = .06;
+    o.loft([{ c: [0, -.012, 0], rx: .034, ry: .016 }, { c: [.004, .03, 0], rx: .028, ry: .011 }, { c: [.009, .066, 0], rx: .014, ry: .007 }, { c: [.012, .088, 0], rx: .005, ry: .004 }], S(9), (k, sa, ca) => sa > .25 ? (k > .75 ? no : creme) : k > .55 || Math.abs(ca) > .8 ? no : gris, { ref: [1, 0, 0] });
+    for (let i = 0; i < 4; i++) o.pic([.012, .082, 0], [.18 + (i - 1.5) * .09, 1, -.1], .056 - i * .005, .0042, no, no);
+    const mCorps = matPoil(.9, .0045);
+    return { corps: b.geo(), av: av.geo(), ar: ar.geo(), assis: as.geo(), tete: h.geo(), oreille: o.geo(), mCorps, mPattes: articuler(matPoil(.9, .0045), [.46, .3, .06]) };
+  };
+
   function modele(id) { const k = VAR ? VAR.id : id; if (!cache[k]) { cache[k] = MODELES[id](); if (VAR && VAR.aile) cache[k].mAile = matAilePapillon(VAR.aile); if (VAR && VAR.tache) { const w = cache[k].mAile; w.color = new T.Color(VAR.tache); w.opacity = 1.6; w.emissive = new T.Color(.01, .02, .06); } if (VAR && VAR.bois) ajouteBois(cache[k], VAR.bois); } return cache[k]; }
   // aile de papillon : fond, bordure, taches ; dessin volontairement simple
   function matAilePapillon(a) {
@@ -1198,6 +1242,55 @@
     return { objet, corps, rayonClic: .85, maj, materiaux: [m.mCorps, m.mPattes], E, pret: () => true, depart() { s.x = s.z = 0; E.fond = ACTIF; s.mode = 2; E.tF = 6; }, arrivee() { sol.caler(); s.x = s.z = 0; E.fond = REPOS; s.mode = 0; E.tF = 6; } };
   };
 
+  // Lynx (légendaire) : il se tient assis et guette, avance au pas, se tapit d'un coup et fixe un point ; en alerte, debout, oreilles dressées.
+  FABRIQUES.lynx = function (opt) {
+    const m = modele('lynx'), objet = new T.Group(), corps = new T.Group(); objet.add(corps);
+    const tronc = new T.Group(), av = maille(m.av, m.mPattes), ar = maille(m.ar, m.mPattes), assis = maille(m.assis, m.mCorps), PIV = new T.Vector3(0, .5, .27);
+    tronc.position.copy(PIV); const mt = maille(m.corps, m.mCorps); mt.position.copy(PIV).negate(); tronc.add(mt); corps.add(tronc, av, ar, assis); assis.visible = false;
+    const PU = m.mPattes.userData.pattes.uPas.value, tete = new T.Group(); tete.position.set(0, .665, .455); corps.add(tete); tete.add(maille(m.tete, m.mCorps));
+    const oreilles = [-1, 1].map(sg => { const p = new T.Group(); p.position.set(sg * .05, .066, -.012); if (sg < 0) p.scale.x = -1; p.add(maille(m.oreille, m.mCorps)); tete.add(p); return p; });
+    const E = esprit(opt, 9), sol = appuis(objet, opt), R = .9, ASSIS = 0, PAS = 1, TAPI = 2, DEBOUT = 3;
+    const s = { x: 0, z: 0, cap: (hache(4, E.g) - .5) * .9, m: 0, pas: hache(5, E.g) * 9, mode: E.fond === REPOS ? ASSIS : PAS, as: { x: 0, v: 0 }, ta: { x: 0, v: 0 }, lacet: { x: 0, v: 0 }, tang: 0, or0: 0, or1: 0, orT: 1.5, ph: hache(6, E.g) * TAU };
+    if (s.mode === ASSIS) s.as.x = 1;
+    // a : assise, de 0 à 1 ; b : tapi, de 0 à 1. Les épaules restent au-dessus des pattes avant, la croupe descend.
+    function poser(a, b, lacet, tang) {
+      const k = 1 - .46 * b; av.scale.y = k; ar.scale.y = Math.max(.35, k * (1 - .62 * a)); ar.visible = a < .62; assis.visible = !ar.visible;
+      tronc.position.y = PIV.y - .225 * b; tronc.rotation.x = -.74 * a + .04 * b;
+      if (assis.visible) { const q = smooth(.62, 1, a); assis.scale.set(1, mix(1.2, 1, q), 1); assis.position.set(0, 0, mix(-.03, .03, q)); }
+      tete.position.set(0, .665 - .31 * b + .055 * a, .455 + .03 * b - .1 * a); tete.rotation.set(tang + .1 * b, lacet, 0, 'YXZ');
+    }
+    function maj(t, dt, survol, ctx) {
+      dt = Math.min(dt, .1); penser(E, t, dt, survol, ctx); sol.caler();
+      if (RM()) {
+        pente(sol, 0, 0, 0, .3); corps.position.set(0, PEN.y, 0); corps.rotation.set(clamp(PEN.tang * .7, -.3, .3), 0, 0, 'YXZ'); PU.set(0, 0, 0);
+        poser(E.obs ? 0 : 1, 0, E.obs ? clamp(ecart(capAlerte(E, 0, 0, .6)), -1.2, 1.2) : .35, .04); for (let i = 0; i < 2; i++) oreilles[i].rotation.set(0, 0, -.12); return;
+      }
+      const V = E.voy; if (V) { if (basculer(E, dt, 1.5, 3.5, 7, 14)) s.mode = E.fond === REPOS ? (tir(E) < .5 ? ASSIS : DEBOUT) : PAS; } else
+      if (basculer(E, dt, 6, 14, 3, 6)) { const q = tir(E); s.mode = E.fond === REPOS ? ASSIS : q < .55 ? PAS : q < .8 ? TAPI : DEBOUT; }
+      const haut = Math.max(E.al, E.rc), viens = !V && approche(E) && Math.hypot(s.x, s.z) > .15;
+      const capC = V ? V.cap : s.bute > 0 ? Math.atan2(-s.x, -s.z) : capErrance(E, s.x, s.z, s.cap, R, .05), ec = Math.abs(ecart(capC - s.cap));
+      // assis ou tapi, il se relève avant de repartir
+      const veut = viens || !(E.ev === 1 || V && V.attend) && s.mode === PAS, leve = smooth(.35, .08, Math.max(s.as.x, s.ta.x)), envie = (veut ? 1 : 0) * leve;
+      if (envie > .05) s.cap = virer(s.cap, capC, dt, V ? 1.5 : .9).cap;
+      s.m = vers(s.m, envie * (1 - E.al) * smooth(1, .35, ec), dt, 3);
+      if (V) V.v = V.vit * s.m; else pasLibre(objet, opt, s, .22 * s.m * dt, dt);
+      const d = Math.hypot(s.x, s.z); if (d > R) { s.x *= R / d; s.z *= R / d; }
+      const AMP = .17; s.pas += V ? dt * V.v / AMP : dt * (.22 / .08 * s.m); PU.set(s.pas, (V ? AMP : .08) * s.m, 0);
+      ressort(s.as, !veut && haut < .15 && s.mode === ASSIS && s.m < .1 ? 1 : 0, dt, haut > .15 ? 7 : 3.4); ressort(s.ta, !veut && haut < .15 && s.mode === TAPI && s.m < .1 ? 1 : 0, dt, 5);
+      const a = clamp(s.as.x, 0, 1), b = clamp(s.ta.x, 0, 1);
+      // regard : lent et large quand il est assis, fixe quand il est tapi
+      const lacetC = haut > .15 ? clamp(ecart(capAlerte(E, s.x, s.z, s.cap + .6) - s.cap), -1.25, 1.25) : s.mode === TAPI ? 0 : s.mode === PAS ? 0 : Math.round(br(E, .2, 7) * 2.3) * .42;
+      ressort(s.lacet, lacetC, dt, haut > .15 ? 8 : 3.6); poser(a, b, s.lacet.x, .05 + Math.sin(s.pas * 2) * .025 * s.m);
+      s.orT -= dt * (1 + E.pluie * 2); if (s.orT <= 0) { if (tir(E) < .5) s.or0 = 1; else s.or1 = 1; s.orT = entre(E, 1.2, 4.5); }
+      s.or0 = Math.max(0, s.or0 - dt * 6); s.or1 = Math.max(0, s.or1 - dt * 6);
+      for (let i = 0; i < 2; i++) oreilles[i].rotation.set(-.3 * b - E.pluie * .3 * (1 - haut), (i ? 1 : -1) * s.lacet.x * .2, -.14 - .22 * b - Math.sin((i ? s.or1 : s.or0) * PI) * .4);
+      pente(sol, s.x, s.z, s.cap, .3); s.tang = vers(s.tang, clamp(PEN.tang * .7, V ? -.6 : -.3, V ? .6 : .3), dt, 5);
+      const sw = Math.sin(s.pas), res = Math.sin(t * 1.5 + s.ph) * .003; tronc.position.y += res;
+      corps.position.set(s.x, PEN.y + Math.abs(sw) * .008 * s.m, s.z); corps.rotation.set(s.tang, s.cap, sw * .018 * s.m, 'YXZ');
+    }
+    return { objet, corps, rayonClic: .7, maj, materiaux: [m.mCorps, m.mPattes], E, pret: () => s.as.x < .1 && s.ta.x < .1, depart() { s.x = s.z = 0; E.fond = ACTIF; s.mode = PAS; E.tF = 7; }, arrivee() { sol.caler(); s.x = s.z = 0; E.fond = REPOS; s.mode = ASSIS; E.tF = 8; } };
+  };
+
   // ---------- interface ----------
   window.SylveFaune = {
     // repères pour le socle : où poser l'origine, et jusqu'où l'animal s'en écarte
@@ -1205,7 +1298,7 @@
       machaon: { appui: 'sol', rayon: 1.6, hauteur: 1.4 }, bourdon: { appui: 'sol', rayon: 1, hauteur: .75 },
       libellule: { appui: 'eau', rayon: 1.6, hauteur: .85 }, grenouille: { appui: 'eau ou berge', rayon: .35, hauteur: .2 },
       herisson: { appui: 'sol', rayon: .9, hauteur: .32 }, mesange: { appui: 'perchoir', rayon: .8, hauteur: .3 },
-      chevreuil: { appui: 'sol', rayon: .7, hauteur: 1.4 }, avocette: { appui: 'vase', rayon: .8, hauteur: .7 }
+      chevreuil: { appui: 'sol', rayon: .7, hauteur: 1.4 }, lynx: { appui: 'sol', rayon: .7, hauteur: .8 }, avocette: { appui: 'vase', rayon: .8, hauteur: .7 }
     },
     variantes: Object.keys(VARIANTES),
     init(three, o) { T = three || window.THREE; Q = o && o.qualite != null ? o.qualite : 2; RMF = !!(o && o.mouvementReduit); for (const k in cache) delete cache[k]; _poil = _aileClaire = _aileMachaon = null; },

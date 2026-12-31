@@ -1,5 +1,5 @@
 // Données des animaux mythiques et des arbres d'idées : textes, sources, dessins. Aucun nombre du jeu ici : ils sont dans MYTHES et IDEES (js/economy.js).
-// Le mythe et la science ne se mêlent jamais : « mythe » dit ce qu'on raconte, « sait » ce que l'on sait. Aucun de ces animaux ne compte parmi les 23 espèces.
+// Le mythe et la science ne se mêlent jamais : « mythe » dit ce qu'on raconte, « sait » ce que l'on sait. Aucun de ces animaux ne compte parmi les 24 espèces.
 // Une source : { src, lien, relu }. relu : 'oui' si la page, son résumé ou l’extrait qui porte l’affirmation a été consulté les 30 et 31 décembre 2026 ;
 // 'non' si le lien a seulement été trouvé par une recherche, ou si la page ne montrait pas le passage : la fiche le signale alors au joueur.
 // Tous les textes sont écrits pour Sylve. Les idées sont résumées, jamais citées mot pour mot (sauf la formule de Marx sur les besoins).

@@ -12,6 +12,7 @@ function start() {
   let flat = !window.THREE || !THREE.OrbitControls;
   if (!flat) {
     try { SylveScene.init($('scene'), { hover: onHover, pick: h => { toggleList(false); openFiche(h.id); }, suivi: onSuivi }, [...unlocked]);
+      SylveScene.inconnus(id => byId[id].rarete === 'Légendaire' && !G.enc.seen[id]); // un légendaire n'entre dans l'image qu'une fois rencontré
       // la migration du crapaud commence à la fin de l'hiver
       SylveScene.avanceeSaison(() => G.agr.accueil ? agrHorloge(G.agr.h).part : G.time % SEASON_T / SEASON_T); }
     catch (err) { console.error(err); flat = true; }

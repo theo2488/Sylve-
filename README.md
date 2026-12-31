@@ -6,7 +6,7 @@ Sylve est un jeu incrémental en 3D, jouable dans le navigateur. Tu fais d'une f
 - des chantiers humains (semer, creuser une mare, planter une haie, renaturer une rivière…) restaurent un à un neuf milieux, à partir de terres abîmées ;
 - la montagne, elle, naît d'une cinématique sur le temps géologique.
 
-- **Univers** : nature de France tempérée, 9 biomes, 37 plantes et 23 animaux, chacun avec sa fiche écologique.
+- **Univers** : nature de France tempérée, 9 biomes, 37 plantes et 24 animaux, chacun avec sa fiche écologique.
 - **Technique** : site statique, HTML, CSS et JavaScript sans étape de build, avec three.js r128 fourni dans le dépôt.
 - **Comptes** (facultatifs) : Supabase, pour la connexion par lien e-mail, Google ou GitHub, la sauvegarde en ligne et le classement.
 - **Hébergement** : GitHub Pages, déployé automatiquement à chaque push sur `main`.
@@ -226,7 +226,7 @@ Durées actuelles (`node tools/simulate.js`, un joueur prudent, sans rencontres 
 - [x] Qualité 3D automatique, polices et bibliothèques hébergées dans le dépôt, politique de sécurité du contenu
 - [x] Fiches avec nomenclature TAXREF, famille et liens vers l'INPN et GBIF pour les 60 espèces
 - [ ] Textes écologiques détaillés, sourcés phrase par phrase (INPN, Tela Botanica, publications)
-- [x] Saisons, objectifs du cycle, 23 animaux, arbre de classement
+- [x] Saisons, objectifs du cycle, 24 animaux, arbre de classement
 - [x] Guide de départ refait, conseils au bon moment, page « Guide » avec recherche
 - [ ] Extensions vers des biomes du monde
 

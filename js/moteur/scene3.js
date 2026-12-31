@@ -668,6 +668,7 @@
     }
     return L.sort((a, b) => a.d - b.d).slice(0, 8);
   }
+  let NON_VU = null; // f(id) : vrai si le joueur n'a pas encore rencontré cet animal rare ; il n'est alors ni dessiné, ni visable
   function animal(r, id, x, y, z, yaw, graine) {
     // l'animal reçoit la surface où il peut se tenir (l'eau de la mare comprise) et des cibles réelles : fleurs, nénuphars, branches de son milieu
     const s = spOf(r, id, 'animal'), g = r.geo, opt = { hauteurSol: (px, pz) => { const h = r.terrain.hauteur(px, pz); return g.pond && g.dPond(px, pz) < 2.6 ? Math.max(h, WATER_Y) : h; }, graine, cibles: ciblesPour(r, id, x, z) };
@@ -748,6 +749,7 @@
     perche('martin', 'ripisylve', 'saule'); pose('calopteryx', 'ripisylve', (x, z) => g.dStream(x, z) < 1.1);
     pose('pelodyte', 'marais', (x, z, h) => g.rive(x, z) < 8.5 && h > -.36); pose('avocette', 'marais', (x, z, h) => h > -.56 && h < -.38); pose('leste', 'marais', (x, z, h) => g.rive(x, z) < 9 && h > -.4);
     pose('rousse', 'tourbiere'); pose('nacre', 'tourbiere'); pose('chamois', 'montagne', (x, z, h) => h > g.hm && h < 2.6 * g.hm); pose('apollon', 'montagne', (x, z, h) => h > .8 * g.hm && h < 2.4 * g.hm);
+    pose('lynx', 'foret', (x, z, h) => h > -.2 && Math.hypot(x - g.clear.x, z - g.clear.z) < 4.5 && Math.hypot(x - g.clear.x, z - g.clear.z) > 1.8); // en dernier : les autres gardent leur place
   }
 
   // ---------- terres abîmées : l'état de départ des milieux fermés, puis leur restauration ----------
@@ -868,7 +870,7 @@
           for (let k = 0; k < n; k++) { const t = sphere(o, d, it.x, it.y + (n > 1 ? lerp(y0, y1, k / (n - 1)) : (y0 + y1) / 2), it.z, rad); if (t >= 0 && t < tBest) { tBest = t; best = { sp: s, it, idx: i }; } }
         }
       } else if (visOf(R, s.bio) > .5) for (const it of s.inst) {
-        if (it.kc < .4) continue; // caché dans son abri
+        if (it.kc < .4 || NON_VU && NON_VU(it.sp.id)) continue; // caché dans son abri, ou jamais rencontré
         it.corps.getWorldPosition(_v).sub(R.grp.position);
         const dist = _v.distanceTo(o), t = sphere(o, d, _v.x, _v.y, _v.z, Math.max(it.rc * it.o.scale.x / it.s0, Math.min(.6, dist * px * 13)));
         if (t >= 0 && t < tBest) { tBest = t; best = { sp: s, it }; }
@@ -1284,6 +1286,7 @@
     majMobilite(r, dt);
     const gi = (night ? .5 : .32) * (RM ? 1 : .8 + .2 * Math.sin(t * 6));
     for (const it of r.animaux) {
+      if (NON_VU && NON_VU(it.sp.id)) { it.o.visible = false; continue; }
       const s = it.sp, bv = r.bvis[s.bio], vb = !bv ? 1 : RM ? (bv.t ? 1 : 0) : pousseY(clamp(bv.v * 4 - 3, 0, 1));
       const kc = it.kc == null ? 1 : it.kc; it.o.visible = vb * kc > .005 && (!it.variante || it.ht > 0 || it.vu2 > temps || PISTE && PISTE.it === it || it.o.position.distanceToSquared(camL) < 900); if (!it.o.visible) continue; // les déclinaisons, petites, ne sont dessinées qu'à moins de 30 unités
       const om = it.o.position.distanceToSquared(camL) < 484; // au-delà de 22 unités, l'ombre d'un animal ne se voit plus
@@ -1456,7 +1459,7 @@
       flyTo(new T.Vector3(c[0], id === 'montagne' ? 2.5 * R.geo.hm : 0, c[1]), 15 * R.geo.unite, null, 1.5); select({ x: c[0], y: R.terrain.hauteur(c[0], c[1]), z: c[1] }, 2.6 * R.geo.unite);
     },
     focus(id) {
-      const s = R.species[id]; if (!s || !s.inst.length || locked(s.bio)) return false;
+      const s = R.species[id]; if (!s || !s.inst.length || locked(s.bio) || NON_VU && NON_VU(id)) return false;
       vueAvant = retour ? retour.v : vueActuelle(); retour = null;
       let p = s.inst[0]; const bete = s.kind === 'animal' ? p : null; if (bete && R.mob) R.mob.montrer(bete);
       if (s.kind === 'animal') { p.corps.getWorldPosition(_v).sub(R.grp.position); p = { x: _v.x, y: surface(_v.x, _v.z), z: _v.z }; }
@@ -1469,7 +1472,7 @@
     // ---- déplacements des animaux ---- (contrat dans docs/moteur.md)
     // suivre(id) : la caméra accompagne l'animal jusqu'au premier geste ; suivre(null) l'arrête. Faux s'il n'est pas visible. Rappel : callbacks.suivi(id ou null, motif).
     suivre(id) {
-      if (!id) { lacher('bouton'); return false; } const s = R.species[id]; if (!R.mob || !s || s.kind !== 'animal' || locked(s.bio) || oro) return false;
+      if (!id) { lacher('bouton'); return false; } const s = R.species[id]; if (!R.mob || !s || s.kind !== 'animal' || locked(s.bio) || oro || NON_VU && NON_VU(id)) return false;
       const L = s.inst.filter(i => i.mob), it = L.find(i => i.mob.etat === 'route') || L.find(i => i.mob.kc > .5); if (!it) return false;
       const d = controls.minDistance = Math.min(controls.minDistance, it.rc > .7 ? 7 : 5), dist = clamp(camera.position.distanceTo(controls.target), d, it.rc > .7 ? 10 : 6.5); lieuDe(it, _v);
       const dir = camera.position.clone().sub(controls.target).normalize(); dir.y = Math.max(dir.y, it.rc > .7 ? .6 : it.mob.F.k < 4 ? 1.05 : .7); // un peu en plongée : ni l'herbe ni les arbres ne le cachent
@@ -1477,7 +1480,9 @@
     },
     suivi() { return PISTE && PISTE.t === Infinity ? PISTE.it.sp.id : null; },
     // où est l'animal : { milieu, vers, etat, visible, presence } ; null si les déplacements ne sont pas chargés
-    deplacement(id) { const s = R.species[id], it = s && s.inst && (PISTE && PISTE.it.sp === s ? PISTE.it : s.inst.find(i => i.kc > .5) || s.inst[0]); return it && R.mob ? R.mob.etat(it) : null; },
+    deplacement(id) { if (NON_VU && NON_VU(id)) return null; const s = R.species[id], it = s && s.inst && (PISTE && PISTE.it.sp === s ? PISTE.it : s.inst.find(i => i.kc > .5) || s.inst[0]); return it && R.mob ? R.mob.etat(it) : null; },
+    // f(id) : vrai pour un animal que le joueur n'a pas encore rencontré et qui reste donc invisible
+    inconnus(f) { NON_VU = f; demande(6); },
     // f() rend l'avancée de la saison, de 0 à 1 (null si elle est inconnue) : elle règle la migration de fin d'hiver
     avanceeSaison(f) { partSaison = f; },
     home() { flyTo(homeT(), homeDist(), homeDir, 1.4); select(null); controls.autoRotate = false; },

@@ -61,7 +61,8 @@ function sceneRenouveau(gain) {
 // Les règles et la formule sont dans js/economy.js ; ici, seulement la mesure pendant le jeu et le bilan au Renouveau.
 const agrArr = x => Math.round(x * 1000) / 1000; // au millième de seconde : la sauvegarde reste courte
 const agrAchats = b => AGR_ESP[b].map(id => G.bought[id] || 0);
-const agrFaune = (b, vus) => { const L = D.animaux.filter(a => a.biome === b); return L.length ? L.filter(a => vus && vus[a.id]).length / L.length : 1; };
+const agrFaune = (b, vus) => { const L = D.animaux.filter(a => a.biome === b && a.rarete !== 'Légendaire'); // un légendaire est trop rare pour compter ici
+  return L.length ? L.filter(a => vus && vus[a.id]).length / L.length : 1; };
 function agrMilieu(b) { return G.agr.m[b] || (G.agr.m[b] = agrVide()); }
 // Appelé à chaque tic, avant les aléas : dt en secondes de jeu, h = health() du tic.
 // Le temps compté suit le jeu (mode démonstration compris), mais un tic ne compte jamais plus de AGR.gel secondes réelles :

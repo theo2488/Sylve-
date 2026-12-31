@@ -31,7 +31,7 @@ Style « naturaliste réaliste », lumière cinématographique claire et dorée.
 | `secours.js` | Remplaçants simples, utilisés si la flore, la faune ou les effets échouent |
 | `ciel.js`, `terrain.js`, `eau.js` | Ciel et lumière (dont la nuit, `SylveScene.setNight` : réservée aux cinématiques et aux pages d'essai, le jeu ne l'appelle pas), relief et géographie, plans d'eau |
 | `decor.js` | Paysage autour de la parcelle : anneau de relief continu, carte peinte du pays, étang et mer, massif, arbres en silhouettes (photos des vrais modèles, 2 triangles chacun). `definirMontagne(k)` fait monter le massif |
-| `flore.js`, `faune.js` | Les 37 plantes, les 23 animaux |
+| `flore.js`, `faune.js` | Les 37 plantes, les 24 animaux |
 | `mobilite.js` | Déplacements des animaux entre milieux voisins : carte des passages, chemins, présence selon la saison, tracé au sol. Se charge avant `scene3.js` |
 | `effets.js` | Outils communs des mises en scène (`SylveGfx.effets`) et façade `SylveEffets` |
 | `avant.js` | Terres abîmées : relief, matière et objets de chaque milieu avant sa restauration |
@@ -102,7 +102,7 @@ window.SylveEffets = {
 | libellule, caloptéryx, leste | points de surplace (elle se tient 0,18 au-dessus) | 1,9 | points tirés au-dessus de la surface |
 | grenouille, pélodyte, crapaud, rousse | nénuphars, pierres (surface où sauter) | 1 | quatre points au ras de la surface ; moins de 3 cibles : on complète |
 | mésange, rouge-gorge, chardonneret, pic, martin | perchoirs **dégagés** (sommet d'arbuste, branche) ; le point de pose reste un perchoir | 1,5 | trois points serrés (0,25) autour du point de pose |
-| hérisson, avocette, chevreuil, cerf, chamois | aucune (ignorées) | | errance bruitée autour du point de pose |
+| hérisson, avocette, chevreuil, cerf, chamois, lynx | aucune (ignorées) | | errance bruitée autour du point de pose |
 
 - **`maj(t, dt, survol, contexte)`** : `survol` de 0 à 1 ; `contexte` = `{ nuit, pluie }` de 0 à 1 (objet réutilisable, lu à chaque appel). Pluie au-delà de 0,3 ou nuit au-delà de 0,55 : les papillons restent posés, ailes fermées, le bourdon reste sur sa fleur, les oiseaux perchés ne s'envolent plus la nuit (tête rentrée) et moins sous la pluie ; les grenouilles sautent plus souvent sous la pluie ; les cervidés couchent les oreilles.
 - **États** (`etat()` rend `'repos'`, `'actif'`, `'alerte'` ou `'rencontre'`) : repos et actif alternent selon des durées tirées de la graine (posé / en vol, butine / trajet, flaire / trottine, broute / guette ou marche…). L'**alerte** se déclenche quand `survol` dépasse 0,5 ou par `evenement('alerte')` : l'animal se fige, tête levée, puis reprend ; les mises en valeur propres au survol (hérisson en boule, sacs vocaux, plumes gonflées) sont conservées.

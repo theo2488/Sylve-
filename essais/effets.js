@@ -73,9 +73,9 @@
   window.SylveEffets.init(T, { qualite: Q, mouvementReduit: RM });
 
   // les 7 animaux alignés ; la grenouille sur une feuille, la mésange sur un piquet
-  const IDS = ['machaon', 'bourdon', 'libellule', 'grenouille', 'herisson', 'mesange', 'chevreuil'];
-  const NOMS = { machaon: 'Machaon', bourdon: 'Bourdon terrestre', libellule: 'Anax empereur', grenouille: 'Grenouille verte', herisson: "Hérisson d'Europe", mesange: 'Mésange charbonnière', chevreuil: 'Chevreuil' };
-  const PLACES = { machaon: [-9.5, 7], bourdon: [-6.2, 7.6], libellule: [-2.6, 7], grenouille: [-.4, 7.4], herisson: [3.4, 7.6], mesange: [6.4, 7.4], chevreuil: [9.6, 6.6] };
+  const IDS = ['machaon', 'bourdon', 'libellule', 'grenouille', 'herisson', 'mesange', 'chevreuil', 'lynx'];
+  const NOMS = { machaon: 'Machaon', bourdon: 'Bourdon terrestre', libellule: 'Anax empereur', grenouille: 'Grenouille verte', herisson: "Hérisson d'Europe", mesange: 'Mésange charbonnière', chevreuil: 'Chevreuil', lynx: 'Lynx boréal' };
+  const PLACES = { machaon: [-9.5, 7], bourdon: [-6.2, 7.6], libellule: [-2.6, 7], grenouille: [-.4, 7.4], herisson: [3.4, 7.6], mesange: [6.4, 7.4], chevreuil: [9.6, 6.6], lynx: [12, 7] };
   const animaux = [];
   IDS.forEach((id, i) => {
     const auSol = id !== 'libellule' && id !== 'grenouille' && id !== 'mesange';
@@ -154,7 +154,7 @@
     chantier: [CH.x + 2.2, 4.4, CH.z + 8.2, CH.x, .7, CH.z], orogenese: [ORO.x + 6, 7, 58, ORO.x - 2, -3.5, 0]
   };
   // gros plans : décalage de la caméra et hauteur visée, par rapport à la partie mobile de l'animal
-  const GROS = { machaon: [.75, .55, 1.0, 0], bourdon: [.42, .22, .5, 0], libellule: [.8, .6, 1.0, -.02], grenouille: [.62, .34, .8, .09], herisson: [.95, .5, 1.1, .14], mesange: [.62, .25, .8, .14], chevreuil: [2.3, .5, 2.9, .72] };
+  const GROS = { machaon: [.75, .55, 1.0, 0], bourdon: [.42, .22, .5, 0], libellule: [.8, .6, 1.0, -.02], grenouille: [.62, .34, .8, .09], herisson: [.95, .5, 1.1, .14], mesange: [.62, .25, .8, .14], chevreuil: [2.3, .5, 2.9, .72], lynx: [1.5, .42, 1.2, .1] };
   const _c = new T.Vector3();
   function allerVue(nom) { const v = VUES[nom] || VUES.large; camera.position.set(v[0], v[1], v[2]); controls.target.set(v[3], v[4], v[5]); controls.update(); sale = true; }
   function grosPlan(id) {

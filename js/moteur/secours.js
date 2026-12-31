@@ -93,7 +93,7 @@
     };
   }
   function fauneSimple() {
-    const COL = { machaon: ['#f6d34a', '#1d1a16', .16], bourdon: ['#f2c230', '#1f1a14', .1], libellule: ['#2a78d6', '#3ac0e8', .14], grenouille: ['#6aab3c', '#c9df8a', .14], herisson: ['#6e5236', '#d7b28a', .22], mesange: ['#f2d34a', '#1d1d1d', .11], chevreuil: ['#a8653a', '#f3ede2', .5] };
+    const COL = { machaon: ['#f6d34a', '#1d1a16', .16], bourdon: ['#f2c230', '#1f1a14', .1], libellule: ['#2a78d6', '#3ac0e8', .14], grenouille: ['#6aab3c', '#c9df8a', .14], herisson: ['#6e5236', '#d7b28a', .22], mesange: ['#f2d34a', '#1d1d1d', .11], chevreuil: ['#a8653a', '#f3ede2', .5], lynx: ['#a97f55', '#efe6d6', .3] };
     return {
       simple: true, init() {},
       creer(id, opt) {

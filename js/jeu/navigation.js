@@ -10,9 +10,9 @@ function setView(v) {
   view = v;
   document.querySelectorAll('.tab').forEach(t => { if (t.dataset.v === v) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
   document.body.classList.toggle('hors-parcelle', v !== 'parcelle'); // téléphone : seule la barre des ressources reste en haut (css/interface.css)
-  if (v === 'arbre') { treeSel = treePremier() || treeSel; buildTree(); if (treeTab === 'rang') drawRank(true); 
+  if (v === 'arbre') { treeSel = treePremier() || (terreauOk() ? 'terreau' : treeSel); buildTree(); if (treeTab === 'rang') drawRank(true); 
     else if (innerWidth < 1000) { const c = $('tree').querySelector('[aria-pressed=true]'); if (c) setTimeout(() => { const V = $('vTree'), r = c.getBoundingClientRect(), t = V.getBoundingClientRect(); V.scrollTop += r.top - t.top - V.clientHeight * .4; }, 60); } } // sur petit écran, on arrive sur le savoir à acquérir
-  tutoTick();
+  tutoTick(); toastPlace();
   for (const k in views) views[k].classList.toggle('on', k === v);
   if (v !== 'parcelle') { closeFiche(); toggleList(false); shopOpen(false); domUiOuvrir(false); }
   if (v === 'herbier') { const here = SylveScene.current(); if (here !== 'ile') herbB = here; counts = SylveScene.counts(); buildHerb(); }

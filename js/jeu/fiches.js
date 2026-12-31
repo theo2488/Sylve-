@@ -123,6 +123,7 @@ let ficheFrom = null;
 function onOpenFiche() { // sur petit écran, la fiche remplace la pépinière au lieu de s'y superposer
   if (!fiche.contains(document.activeElement)) ficheFrom = document.activeElement;
   if (innerWidth <= 700 && shop.classList.contains('on')) shopOpen(false);
+  acctOpen(false); if (petitEcran()) { toggleList(false); bioPop(false); } // ils passeraient devant la fiche
   if (petitEcran()) $('toast').classList.remove('on');
 }
 function openFiche(id, opts) {

@@ -187,7 +187,7 @@ h1,h2,h3{font-family:var(--chalk);font-weight:700;line-height:1.05;margin:0;lett
 .node.lock .rond{border-style:dashed;opacity:.8}.node.lock .nomn{color:var(--ink2)}
 .node.piv .rond{border-radius:.75rem;width:2.625rem;height:2.625rem}
 .node[aria-pressed=true] .rond{outline:3px solid var(--ink);outline-offset:3px}
-.node.core{color:var(--gold);transform:translate(-50%,-50%)}.node.core .rond{width:3.75rem;height:3.75rem}
+.node.core{color:var(--gold);transform:translate(-50%,-1.875rem)}.node.core .rond{width:3.75rem;height:3.75rem}.node.core .nomn{white-space:nowrap}
 .node.neuf .rond{animation:eclot var(--t-4) var(--e-rebond)}
 @keyframes eclot{0%{transform:scale(.4)}60%{transform:scale(1.25)}}
 .blab{position:absolute;top:0;transform:translate(-50%,-50%);font-family:var(--chalk);font-size:1.375rem;font-weight:700;white-space:nowrap}
@@ -229,6 +229,8 @@ h1,h2,h3{font-family:var(--chalk);font-weight:700;line-height:1.05;margin:0;lett
 .go:disabled{background:rgba(246,236,214,.14)!important;color:var(--ink2)!important;cursor:not-allowed}
 .go.arm{background:var(--gold);color:var(--dark)}
 .ninfo{max-width:32.5rem;margin:.875rem auto 0;padding:.875rem 1.125rem;border-radius:1rem;background:var(--panel2);border:1px solid var(--line);min-height:5.25rem}
+/* La ligne du terreau, sous le détail du savoir choisi. */
+#terreauL{margin-top:.625rem}#terreauL .tag{width:100%;padding:.375rem .25rem;border-color:var(--gold);line-height:1.2}#terreauL .note{margin:0}
 .ninfo b{font-size:1.0625rem}
 .ninfo p{margin:.3em 0 0;color:var(--ink2)}
 
@@ -388,7 +390,9 @@ body.flat #scene,body.flat #hint{display:none}
 .pf,.float{text-shadow:0 0 3px #1f3326,0 1px .25rem #000}
 @media(min-width:1000px){#vTree{display:grid;grid-template-columns:minmax(0,1fr) 22.5rem;column-gap:1.75rem;align-content:start}#vTree .vtete{grid-column:1/-1}.tside .ninfo,.tside .renew{margin:0 0 .875rem;max-width:none}}
 @media(max-width:999px){.tside .ninfo{position:sticky;bottom:-1.5rem;z-index:3;box-shadow:var(--sh)}.tside{display:contents}.tree{height:36rem}.rside{max-width:35rem;margin:0 auto}}
-@media(max-width:620px){.node{width:5.5rem}.node .rond{width:2.75rem;height:2.75rem}.node.piv .nomn{display:none}.blab{font-size:1rem}.vtete{margin-bottom:1.25rem}.tree{height:46rem}.node .nomn{background:none}}
+@media(max-width:620px){.node{width:5.5rem}.node .rond{width:2.75rem;height:2.75rem}.node.piv .nomn{display:none}.blab{font-size:1rem}.vtete{margin-bottom:1.25rem}.tree{height:46rem}.node .nomn{background:none}.node.core .nomn{background:rgba(31,51,38,.82)}
+/* Le détail reste collé en bas de la vue : resserré, il laisse voir l'arbre et le terreau derrière lui. */
+.tside .ninfo{padding:.625rem .875rem}.ninfo p{font-size:.875rem;line-height:1.35}.ninfo .go{margin-top:.5rem;min-height:2.75rem}#terreauL{margin-top:.5rem}}
 .modes{border:1px solid var(--line);border-radius:.875rem;padding:.5rem .75rem;margin:.75rem 0}
 .modes legend{font-weight:700;padding:0 .25rem}
 .modes label{display:block;padding:.375rem 0;min-height:2.75rem;cursor:pointer}
@@ -509,6 +513,8 @@ button:active:not(:disabled):not([aria-disabled=true]){scale:none;opacity:.8}
 #shopX{display:none}
 /* Téléphone, hors de la vue Parcelle : seule la barre des ressources reste en haut. */
 @media(max-width:700px),(max-height:480px){body.hors-parcelle .pills,body.hors-parcelle .goal{display:none}}
+/* Un panneau fermé ne capte plus aucun geste, même pendant sa sortie : en mouvement réduit, il en captait encore jusqu'à une demi-seconde. */
+.fiche:not(.on),.shop:not(.on),.list:not(.on),.bpop:not(.on),.view:not(.on),.view:not(.on) .node *,.domaine:not(.on){pointer-events:none}
 /* « Lancer » ne recouvre pas les achats ni un panneau. */
 body.panneau .ready{display:none}
 /* Téléphone couché, un panneau ouvert : la barre du bas s'efface, le panneau prend sa place. */

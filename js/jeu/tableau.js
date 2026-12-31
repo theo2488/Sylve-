@@ -119,6 +119,12 @@ function toastHide() { clearTimeout(toast.t); toast.t = setTimeout(() => { const
 // Il n'y a qu'un emplacement de message. Un message affiché a droit à TOAST_MIN millisecondes de lecture : celui qui arrive entre-temps
 // attend son tour dans une file courte (TOAST_FILE messages au plus, les plus anciens cèdent), au lieu de l'effacer aussitôt.
 const TOAST_MIN = 4000, TOAST_FILE = 5;
+// La place du message sur petit écran. En haut, sur les ressources, quand un panneau ou une vue occupe l'écran ; en bas quand le panneau commence
+// tout en haut (domaine, téléphone couché) : jamais sur son titre ni sa croix. Revue à chaque message, et quand une vue ou un panneau s'ouvre ou se ferme.
+function toastPlace() {
+  const t = $('toast'), on = x => x.classList.contains('on'), bas = petitEcran() && document.body.classList.contains('panneau') && (innerHeight <= 480 || domUiOuvert());
+  t.classList.toggle('bas', bas); t.classList.toggle('haut', !bas && innerWidth <= 700 && (view !== 'parcelle' || [fiche, shop, acct, list].some(on)));
+}
 const toastFile = [];
 function toastSuite() { clearTimeout(toast.s); const m = toastFile.shift(); if (m) { toast.vu = -TOAST_MIN; toast(...m); } }
 function toast(title, sub, label, fn, niveau) {
@@ -132,10 +138,7 @@ function toast(title, sub, label, fn, niveau) {
   const pose = () => {
     $('toastN').textContent = title; $('toastP').textContent = sub; $('toastGo').textContent = label; toast.fn = fn; t.classList.toggle('long', String(title).length + String(sub || '').length > 70);
     t.classList.remove('change'); t.querySelectorAll('.lisere').forEach(x => x.remove());
-    // petit écran, fiche ou pépinière ouverte en tiroir, herbier ou arbre affiché : le message se pose tout en haut, sur les ressources,
-    // pas sur ce que le joueur lit
-    t.classList.toggle('haut', (innerWidth <= 700 && (view !== 'parcelle' || fiche.classList.contains('on') || shop.classList.contains('on'))));
-    t.classList.toggle('bas', petitEcran() && document.body.classList.contains('panneau') && (innerHeight <= 480 || domUiOuvert())); // un panneau commence tout en haut : le message se pose en bas, jamais sur son titre ni sa croix
+    toastPlace();
     if (t.liberer) t.liberer();
     t.classList.add('on'); clearTimeout(toast.t); toastHide();
     clearTimeout(toast.f); if (niveau) toast.f = setTimeout(() => { if (t.classList.contains('on')) celebrer(niveau, t); }, mouv('t3') + (document.body.classList.contains('cine') ? MOUV.t5 : 0));

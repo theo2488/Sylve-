@@ -40,6 +40,9 @@ const nodeState = id => has(id) ? 'got' : NODE[id].need.every(has) ? (G.humus >=
 let treeSel = null;
 // le premier savoir achetable, du moins cher au plus cher
 const treePremier = () => Object.keys(NODE).filter(id => nodeState(id) === 'dispo').sort((x, y) => NODE[x].cost - NODE[y].cost)[0];
+// Terreau achetable : assez d'Humus pour la couche suivante, et au moins un savoir acquis.
+const terreauOk = () => G.nodes.length > 0 && G.humus >= terreauCost(G.terreau);
+const couches = n => `${fr(n)} Humus`;
 function buildTree() {
   const n = G.nodes.length, tout = Object.keys(NODE).length;
   // feuillage : il s'épaissit à chaque savoir acquis
@@ -55,17 +58,25 @@ function buildTree() {
     return `<button class="node ${st}${N.piv ? ' piv' : ''}" type="button" style="left:${N.x}%;top:${N.y}%;color:${N.col}" data-n="${id}" aria-pressed="${id === treeSel}" aria-label="${esc(N.nom)}, ${esc(N.br)}, ${LAB[st]}${st === 'got' ? '' : ', ' + N.cost + ' Humus'}"><span class="rond">${st === 'got' ? '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="#1f3326" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>' : N.cost}</span><span class="nomn">${esc(N.nom)}</span></button>`;
   }).join('');
   h += Object.keys(BRANCHES).map(k => `<span class="blab" style="left:${BRANCHES[k][1]}%;color:${SV[k]}">${BRANCHES[k][0]}</span>`).join('');
-  h += `<button class="node core got" type="button" style="left:50%;top:92%" data-n="terreau" aria-pressed="${treeSel === 'terreau'}" aria-label="Terreau, profondeur ${G.terreau}"><span class="rond"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-8M12 13c-4 0-7-3-7-7 4 0 7 3 7 7zM12 11c0-4 3-6 6-6 0 4-3 6-6 6z" fill="#1f3326" stroke="#1f3326" stroke-width="1.6" stroke-linecap="round"/></svg></span></button>`;
+  h += `<button class="node core got${terreauOk() ? ' dispo' : ''}" type="button" style="left:50%;top:92%" data-n="terreau" aria-pressed="${treeSel === 'terreau'}" aria-label="Terreau, profondeur ${G.terreau}, ${!G.nodes.length ? 'demande un premier savoir' : terreauOk() ? 'couche à ajouter' : 'Humus insuffisant'}, ${couches(terreauCost(G.terreau))}"><span class="rond"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-8M12 13c-4 0-7-3-7-7 4 0 7 3 7 7zM12 11c0-4 3-6 6-6 0 4-3 6-6 6z" fill="#1f3326" stroke="#1f3326" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="nomn">Terreau · ${couches(terreauCost(G.terreau))}</span></button>`;
   $('tree').innerHTML = svg + h;
   if (!treeSel) { treeSel = treePremier() || 'terreau'; const b = $('tree').querySelector(`[data-n="${treeSel}"]`); if (b) b.setAttribute('aria-pressed', 'true'); }
   info(treeSel); drawRenew(); drawHumusTab(); buildIdees();
 }
-const manque = c => `Il manque ${fr(c - G.humus)} Humus`;
+const manque = c => `Il manque ${couches(Math.ceil(c - G.humus))}`;
+// La ligne du terreau reste sous le détail de n'importe quel savoir. Avant, le bouton n'existait qu'une fois le terreau choisi dans l'arbre :
+// il s'ouvrait seul pour un joueur sans savoir à acquérir, et jamais pour les autres.
+function terreauLigne() {
+  const c = terreauCost(G.terreau), ici = treeSel === 'terreau';
+  $('terreauL').hidden = ici; if (ici) return;
+  const t = `Terreau : ${terreauOk() ? `une couche · ${couches(c)}` : !G.nodes.length ? 'acquiers d’abord un savoir' : `${manque(c).replace('Il', 'il')} (coût ${fr(c)})`}`;
+  $('terreauL').innerHTML = terreauOk() ? `<button class="tag" type="button" data-buy-node="terreau">${t}</button>` : `<p class="note">${t}</p>`;
+}
 function info(id) {
-  treeSel = id;
+  treeSel = id; terreauLigne();
   if (id === 'terreau') {
-    const c = terreauCost(G.terreau), ok = G.humus >= c && G.nodes.length > 0;
-    $('ninfo').innerHTML = `<b>Terreau</b> <small class="nst">Profondeur ${G.terreau}</small><p>Le sol qui nourrit l’arbre. Chaque couche ajoute ${fr(TERREAU * 100)} % de sève pour toujours, sans limite.${G.terreau ? ` Aujourd’hui : +${fr(G.terreau * TERREAU * 100)} %.` : ''}</p><button class="go" type="button" data-buy-node="terreau" ${ok ? '' : 'disabled'}>${G.nodes.length ? ok ? `Ajouter une couche · ${c} Humus` : manque(c) + ` (coût ${c})` : 'Acquiers d’abord un savoir'}</button>`;
+    const c = terreauCost(G.terreau), ok = terreauOk();
+    $('ninfo').innerHTML = `<b>Terreau</b> <small class="nst">Profondeur ${G.terreau}</small><p>Le sol qui nourrit l’arbre. Chaque couche ajoute ${fr(TERREAU * 100)} % de sève pour toujours, sans limite.${G.terreau ? ` Aujourd’hui : +${fr(G.terreau * TERREAU * 100)} %.` : ''}</p><button class="go" type="button" data-buy-node="terreau" ${ok ? '' : 'disabled'}>${G.nodes.length ? ok ? `Ajouter une couche · ${couches(c)}` : manque(c) + ` (coût ${fr(c)})` : 'Acquiers d’abord un savoir'}</button>`;
     return;
   }
   const N = NODE[id], st = nodeState(id), need = N.need.filter(x => !has(x)).map(x => NODE[x].nom);
@@ -79,19 +90,19 @@ $('tree').addEventListener('click', e => {
   info(n.dataset.n);
   if (e.detail === 0) { const b = $('ninfo').querySelector('.go:not([disabled])'); if (b) b.focus(); } // au clavier, on arrive droit sur le bouton
 });
-$('ninfo').addEventListener('click', e => {
-  const b = e.target.closest('[data-buy-node]'); if (!b || b.disabled) return;
+$('ninfoC').addEventListener('click', e => {
+  const b = e.target.closest('[data-buy-node]'); if (!b || b.disabled) return; const ligne = $('terreauL').contains(b);
   const id = b.dataset.buyNode;
-  if (id === 'terreau') { const c = terreauCost(G.terreau); if (G.humus < c || !G.nodes.length) return; G.humus -= c; G.terreau++; announce(`Terreau, profondeur ${G.terreau}.`); }
+  if (id === 'terreau') { const c = terreauCost(G.terreau); if (!terreauOk()) return; G.humus -= c; G.terreau++; announce(`Terreau, profondeur ${G.terreau} : +${fr(G.terreau * TERREAU * 100)} % de sève.`); }
   else { if (nodeState(id) !== 'dispo') return; G.humus -= NODE[id].cost; G.nodes.push(id); announce(`${NODE[id].nom} acquis.`); }
   saveLocal(); buildTree(); buildShop(); draw();
-  const nb = $('tree').querySelector(`[data-n="${id}"]`); if (nb) { nb.classList.add('neuf'); nb.focus({ preventScroll: true }); celebrer(id === 'terreau' ? 1 : 3, nb.querySelector('.rond')); }
+  const nb = $('tree').querySelector(`[data-n="${id}"]`); if (nb) { nb.classList.add('neuf'); ((ligne && $('terreauL').querySelector('button')) || nb).focus({ preventScroll: true }); celebrer(id === 'terreau' ? 1 : 3, nb.querySelector('.rond')); }
 });
 $('renewBtn').addEventListener('click', renew);
-// point doré sur l'onglet : il reste de l'Humus pour un savoir accessible (sans nombre : il se lisait comme des messages non lus)
+// point doré sur l'onglet : il reste de l'Humus pour un savoir accessible ou, à défaut, pour une couche de terreau (sans nombre : il se lisait comme des messages non lus)
 function drawHumusTab() {
-  const n = Object.keys(NODE).filter(id => nodeState(id) === 'dispo').length, el = $('humusTab');
-  el.hidden = !n; el.title = n ? `${n} savoir${n > 1 ? 's' : ''} à acquérir` : ''; $('t-arbre').setAttribute('aria-label', n ? `Arbre, ${n} savoir${n > 1 ? 's' : ''} à acquérir` : 'Arbre');
+  const n = Object.keys(NODE).filter(id => nodeState(id) === 'dispo').length, el = $('humusTab'), t = n ? `${n} savoir${n > 1 ? 's' : ''} à acquérir` : terreauOk() ? 'une couche de terreau à ajouter' : '';
+  el.hidden = !t; el.title = t; $('t-arbre').setAttribute('aria-label', t ? 'Arbre, ' + t : 'Arbre');
 }
 
 // ---------- arbre de classement ----------

@@ -7,7 +7,7 @@ const Cloud = window.SylveCloud || { enabled: false, init: async () => false };
 const acct = $('acct');
 let cloudOn = false, cloudVu = false, eraseArm = false, acctMsg = '';
 const discovered = () => D.plantes.concat(D.animaux).filter(o => isOpen(o.biome)).length;
-function acctOpen(on) { on = on == null ? !acct.classList.contains('on') : on; acct.classList.toggle('on', on); $('acctBtn').setAttribute('aria-expanded', on); if (on) { renderAcct(); toggleList(false); bioPop(false); shopOpen(false); closeFiche(); } }
+function acctOpen(on) { on = on == null ? !acct.classList.contains('on') : on; acct.classList.toggle('on', on); $('acctBtn').setAttribute('aria-expanded', on); toastPlace(); if (on) { renderAcct(); toggleList(false); bioPop(false); shopOpen(false); closeFiche(); } }
 $('acctBtn').addEventListener('click', () => acctOpen());
 // Le panneau s'affiche tout de suite, sans attendre le serveur : le pseudo et le classement le complètent quand ils arrivent.
 // acctProfil : dernier pseudo lu { id, pseudo } ; acctTour : numéro de l'affichage en cours (une réponse arrivée pour un

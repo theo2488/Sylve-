@@ -124,9 +124,12 @@ function aideOuvrir(id) {
   setView('aide'); $('aideQ').value = ''; const p = id && guidePage(id); if (p && guideListee(p.p)) { aideId = id; aideLire(true); } else { aideLire(!!guidePage(aideId) && innerWidth > 760); aideFocus1($('hAide')); }
 }
 // La vue peut n'être visible qu'à l'image suivante, et un panneau qui se ferme peut emporter le focus : tant qu'il n'est pas dans le guide, il est redonné.
+// Une seule demande à la fois : la dernière annule la précédente, et reprend le focus que celle-ci avait posé.
+let aideVise = null, aideVant = null;
 function aideFocus1(el, n) {
-  n = n || 0; if (view !== 'aide' || !el.isConnected) return; const la = $('vAide').contains(document.activeElement); if (!n || !la) el.focus({ preventScroll: true });
-  if (n < 6 || (!la && n < 25)) setTimeout(aideFocus1, 60, el, n + 1);
+  if (!n) { n = 0; if (aideVise !== el) aideVant = aideVise; aideVise = el; } else if (aideVise !== el) return;
+  if (view !== 'aide' || !el.isConnected) return; const act = document.activeElement, la = $('vAide').contains(act) && act !== aideVant; if (!n || !la) el.focus({ preventScroll: true });
+  if (n < 6 || (!la && n < 25)) setTimeout(aideFocus1, 60, el, n + 1); else aideVant = null;
 }
 // Fermé par le joueur : retour à la vue d'avant, le focus revient d'où il venait.
 function aideFermer() { const f = aideFocus; setView(aideDe === 'aide' ? 'parcelle' : aideDe); (guideVisible(f) && f !== document.body ? f : guideVisible($('aideBtn')) ? $('aideBtn') : $('t-' + view)).focus({ preventScroll: true }); }

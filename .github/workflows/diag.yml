@@ -1,0 +1,16 @@
+name: Diagnostic lumière (temporaire)
+on: { push: { branches: [diag-lumiere] } }
+permissions: { contents: read }
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+          mkdir -p cap; CAPTURES=cap node tests/lumiere.js || true
+          for i in 1 2 3; do node tests/guide.js | grep -v réussi || true; done
+      - uses: actions/upload-artifact@v4
+        with: { name: cap, path: cap }

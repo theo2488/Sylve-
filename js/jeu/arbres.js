@@ -98,8 +98,17 @@ function drawHumusTab() {
 // Les joueurs sont posés sur un arbre : plus la sève récoltée en tout est grande, plus la branche est haute.
 // Le classement montre les scores inscrits sur le serveur. Quand celui du joueur est en retard sur sa partie (rattrapage,
 // refus, serveur muet : voir sendScore dans compte.js), la place est celle du score inscrit, et une phrase le dit sous son total.
-const PALIERS = [['Graine', 0], ['Plantule', 3000], ['Arbrisseau', 1.2e6], ['Arbre', 3e8], ['Arbre remarquable', 1e10]];
-const court = x => x >= 1e9 ? fr0(x / 1e9) + ' Md' : x >= 1e6 ? fr0(x / 1e6) + ' M' : x >= 1e4 ? fr0(x / 1e3) + ' k' : fr(Math.floor(x)), fr0 = x => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 }).replace(/\u202f/g, '\u00a0');
+// Quinze paliers : une graine devient un arbre, puis l'arbre devient une forêt. Seuils calés sur des parties simulées (docs/conception.md) ;
+// les cinq d'origine gardent leur nom et leur seuil : personne ne redescend.
+const PALIERS = [['Graine', 0], ['Germe', 250], ['Plantule', 3000], ['Jeune plant', 6e4], ['Arbrisseau', 1.2e6], ['Baliveau', 3e7], ['Arbre', 3e8], ['Arbre remarquable', 1e10],
+  ['Arbre vénérable', 5e11], ['Bosquet', 1e13], ['Bois', 1.5e14], ['Forêt', 1e15], ['Massif forestier', 5e15], ['Vieille forêt', 2e16], ['Canopée', 1e17]];
+// Un palier franchi en jouant se dit une fois. Au chargement, rien : on part du palier où l'on est.
+let palierLa = -1;
+function palierMaj() {
+  const i = palierDe(score(G)); if (palierLa >= 0 && i > palierLa && i > 1) toast(`Nouveau palier : ${PALIERS[i][0]}`, PALIERS[i + 1] ? `Prochain : ${PALIERS[i + 1][0]}, dès ${court(PALIERS[i + 1][1])} sève.` : 'C’est la plus haute branche.', 'Voir', () => { setView('arbre'); setTreeTab('rang'); }, 2);
+  palierLa = i;
+}
+const court = x => x >= 1e18 ? fr0(x / 1e18) + ' Tn' : x >= 1e15 ? fr0(x / 1e15) + ' Brd' : x >= 1e12 ? fr0(x / 1e12) + ' Bn' : x >= 1e9 ? fr0(x / 1e9) + ' Md' : x >= 1e6 ? fr0(x / 1e6) + ' M' : x >= 1e4 ? fr0(x / 1e3) + ' k' : fr(Math.floor(x)), fr0 = x => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 }).replace(/\u202f/g, '\u00a0');
 const palierDe = x => PALIERS.reduce((m, p, i) => x >= p[1] ? i : m, 0), PAR_PALIER = 8;
 let treeTab = 'savoirs', rankData = null, rankAt = 0;
 function setTreeTab(k) {
@@ -128,12 +137,14 @@ async function drawRank(charger) {
   if (!vu) { const L = lignes[i0], k = L.findIndex(x => x.t <= moi); L.splice(k < 0 ? L.length : k, 0, { n: R && u ? R.place.devant + 1 : null, p: 'Toi', t: moi, j: domJetons(), m: true }); }
   $('rankTree').innerHTML = PALIERS.map((p, i) => {
     const L = lignes[i], mi = L.findIndex(x => x.m), V = L.slice(0, PAR_PALIER); if (mi >= PAR_PALIER) V[PAR_PALIER - 1] = L[mi];
-    return `<li class="etage e${i}${i === i0 ? ' ici' : ''}"><h3>${p[0]}<small>${i ? 'dès ' + court(p[1]) + ' sève' : 'premiers pas'}</small></h3><div class="feuilles">${V.map(x => `<span class="feuille${x.m ? ' moi' : ''}${x.n === 1 ? ' tete' : ''}">${x.n ? `<i>${fr(x.n)}</i>` : ''}<b>${esc(x.p)}</b><small>${court(x.t)}${x.j > 0 ? ' · ' + jetonsTxt(x.j) : ''}</small></span>`).join('') || '<span class="vide">Branche libre</span>'}${L.length > V.length ? `<span class="vide">et ${L.length - V.length} autres</span>` : ''}</div></li>`;
+    const seul = !L.length && i !== i0 && i !== i0 + 1; // branche vide et lointaine : une ligne
+    return `<li class="etage e${i}${i === i0 ? ' ici' : ''}${seul ? ' mince' : ''}"><h3>${p[0]}<small>${i ? 'dès ' + court(p[1]) + ' sève' : 'premiers pas'}</small></h3>${seul ? '' : '<div class="feuilles">'}${V.map(x => `<span class="feuille${x.m ? ' moi' : ''}${x.n === 1 ? ' tete' : ''}">${x.n ? `<i>${fr(x.n)}</i>` : ''}<b>${esc(x.p)}</b><small>${court(x.t)}${x.j > 0 ? ' · ' + jetonsTxt(x.j) : ''}</small></span>`).join('') || (seul ? '' : '<span class="vide">Branche libre</span>')}${L.length > V.length ? `<span class="vide">et ${L.length - V.length} autres</span>` : ''}${seul ? '' : '</div>'}</li>`;
   }).reverse().join('');
   const nx = PALIERS[i0 + 1], dev = R && R.rows.filter(r => r.total > ref && r.pseudo !== R.pseudo).pop();
   $('rankMe').innerHTML = `<b>${u && R ? `${fr(R.place.devant + 1)}${R.place.devant ? 'e' : 're'} place sur ${fr(Math.max(R.place.total, R.place.devant + 1))}` : PALIERS[i0][0]}</b>
     <p>${big(moi)} sève récoltée en tout, tous cycles compris.</p>${domJetons() ? `<p>${jetonsTxt(domJetons())} du hameau.</p>` : ''}${note ? `<p class="note">${esc(note)}</p>` : ''}
     ${nx ? `<div class="bar"><i style="transform:scaleX(${Math.max(.02, Math.min(1, (moi - PALIERS[i0][1]) / (nx[1] - PALIERS[i0][1]))).toFixed(3)});background:var(--gold)"></i></div><p class="note">Encore ${big(nx[1] - moi)} sève pour devenir ${nx[0]}.</p>` : '<p class="note">Tu es sur la plus haute branche.</p>'}
+    ${moi >= 1e12 ? '<p class="note">Bn : billion, mille milliards. Brd : billiard, un million de milliards.</p>' : ''}
     ${dev ? `<p class="note">Juste devant toi : ${esc(dev.pseudo)}, à ${big(dev.total - ref)} sève.</p>` : ''}
     ${u ? '' : `<button class="go" type="button" id="rankLogin">${cloudOn ? 'Me connecter pour être classé' : 'Voir mon compte'}</button>`}`;
   if (R) $('rankMsg').textContent = R.rows.length ? '' : 'Aucun joueur classé pour l’instant : la cime est libre.';

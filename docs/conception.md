@@ -468,7 +468,28 @@ Limites voulues : un champ inconnu ailleurs (dans `enc`, `obj`…) est perdu ; u
 
 ## Arbre des naturalistes (classement, 25 déc. 2026)
 
-- Même vue que l'arbre des savoirs, onglet « Classement ». Les joueurs sont posés sur cinq étages selon la sève récoltée en tout : Graine, Plantule (3 000, la haie), Arbrisseau (1,2 M, la rivière), Arbre (300 M, la montagne), Arbre remarquable (10 Md).
+- Même vue que l'arbre des savoirs, onglet « Classement ». Les joueurs sont posés sur quinze étages selon la sève récoltée en tout (31 déc. 2026 ; cinq avant). Une graine devient un arbre, puis l'arbre une forêt. Les cinq étages d'origine gardent leur nom et leur seuil : personne ne redescend.
+
+| Palier | Sève en tout | Petites pauses | Marathon | Régulier | Assidu |
+|---|---|---|---|---|---|
+| Graine | 0 | départ | départ | départ | départ |
+| Germe | 250 | 6 min | 4 min | 6 min | 4 min |
+| Plantule | 3000 | 8 min | 6 min | 10 min | 6 min |
+| Jeune plant | 60 k | 8 min | 11 min | 15 min | 11 min |
+| Arbrisseau | 1,2 M | 16 min | 27 min | 30 min | 23 min |
+| Baliveau | 30 M | 40 min | 58 min | 1,0 h | 1,6 h |
+| Arbre | 300 M | 1,1 h | 1,5 h | 2,5 h | 4,9 h |
+| Arbre remarquable | 10 Md | 2,7 h | 2,2 h | 4,0 h | 7,0 h |
+| Arbre vénérable | 500 Md | 4,4 h | 3,6 h | 6,5 h | 8,0 h |
+| Bosquet | 10 Bn | 6,7 h | 7,3 h | 9,0 h | 14 h |
+| Bois | 150 Bn | 11 h | 19 h | 16 h | 32 h |
+| Forêt | 1 Brd | 18 h | 47 h | 27 h | ~74 h |
+| Massif forestier | 5 Brd | 28 h | ~113 h | 51 h | ~157 h |
+| Vieille forêt | 20 Brd | 53 h | ~238 h | ~93 h | ~300 h |
+| Canopée | 100 Brd | ~116 h | ~568 h | ~182 h | ~638 h |
+
+  Heures de jeu actif, médiane de deux parties par profil (`tools/paliers.js`), hameau traditionnel, sans mythiques, parcelles ni bâtiments ; `~` : prolongé d'après la pente des dernières heures. Les premiers paliers viennent toutes les quelques minutes, les derniers demandent des centaines d'heures. Le plafond du serveur (1 000 milliards par minute d'âge du compte) permet Canopée au plus tôt 70 jours après la création du compte.
+- Au-delà de mille milliards, les nombres s'écrivent en Bn (billion), Brd (billiard) et Tn (trillion), l'échelle longue du français.
 - On voit au plus 8 joueurs par étage, sa propre place, l'écart avec le suivant et les dix premiers. Hors connexion, on voit sa hauteur sans être classé.
 - Aucun joueur fictif : une branche sans joueur affiche « Branche libre ».
 - Le classement montre les scores inscrits sur le serveur. Quand celui du joueur est en retard sur sa partie, une phrase le dit sous son total, la même que dans le panneau Compte : « Ton score rejoint le classement petit à petit : … inscrits pour l'instant, sur …. Rien n'est perdu : ta partie est enregistrée à part. » Le montant inscrit est relu sur le serveur, et la place affichée est alors celle de ce montant, pas celle du score réel (29 déc. 2026).

@@ -216,7 +216,7 @@
   }
   function definirPratique(b, etat) {
     if (!auBois(b)) if (!G.agraire || G.agraire.MILIEUX.indexOf(b) < 0) return false;
-    if (etat) PRAT[b] = { methode: etat.methode, emprise: etat.emprise, saison: etat.saison, betail: etat.betail, amenagements: (etat.amenagements || []).slice() }; else delete PRAT[b];
+    if (etat) PRAT[b] = { methode: etat.methode, emprise: etat.emprise, saison: etat.saison, betail: etat.betail, amenagements: (etat.amenagements || []).slice() }; else delete PRAT[b]; compterCultures();
     for (const k in worlds) { const r = worlds[k]; if ((r.geo.ile || r.mode === b) && ((auBois(b) ? r.agb : r.agr) || etat || r.agrFile)) { if (r === R && !G.RM && !(etat && etat.net)) { const F = r.agrFile || (r.agrFile = []); if (F.indexOf(b) < 0) F.push(b); continue; } /* à vue : un milieu par image, voir filePratiques */ const a = pratiqueDe(r, b); if (a) a.definir(b, PRAT[b] || null, !!(etat && etat.net) || r !== R); } }
     demande(6); return true;
   }
@@ -536,6 +536,14 @@
   // Les distances où un modèle se simplifie suivent la taille de la parcelle (UL) : à cadrage égal, le détail reste le même qu'avant l'agrandissement.
   const UL = (G.ECH || 1.4) / 1.4, D_LOIN = [16 * UL, 24 * UL, 32 * Math.min(UL, 1.25)], // en qualité 2, un peu moins loin : le total reste sous celui de l'ancienne carte
      PROCHE_LIG = [0, 38000, 58000], PROCHE_HERBE = [0, 24000, 44000], LOIN_LIG = [18000, 42000, 56000];
+  // Qualité basse : les objets, le bétail et les houppiers des six milieux d'agraire-bois.js et d'agraire-eau.js paient leur place. Chaque milieu en culture retire
+  // un peu d'herbe de fond et rapproche les arbres très simplifiés : l'image reste sous 125 000 triangles. Sans eux (version 1 du domaine), rien ne change.
+  const PLACE_PRAT = { herbe: 1900, lig: 1000 };
+  let enCulture = 0; // milieux du bois et de l'eau en culture, sur la parcelle
+  function compterCultures() {
+    let n = 0; if (quality === 0) for (const b in PRAT) if (auBois(b) || EAUX.indexOf(b) >= 0) n++;
+    if (n === enCulture) return; enCulture = n; for (const k in worlds) { const r = worlds[k]; for (const s of r.liste) s.sale = true; for (const b in r.herbes) r.herbes[b].sale = true; r.lodPos.set(1e9, 0, 0); }
+  }
   const TR = 64, T0L = new Float32Array(TR), T0H = new Float32Array(TR), T1L = new Float32Array(TR), PORTEE = { lig: 1, herbe: 1, loin: 1 };
   function part(t, budget) { // part de la distance maximale (0 à 1) à laquelle le budget est épuisé
     let s = 0; for (let i = 0; i < TR; i++) { if (s + t[i] > budget) return (i + (budget - s) / t[i]) / TR; s += t[i]; } return 1;
@@ -553,7 +561,7 @@
     for (const s of r.liste) if (vue(s) && D0de(s)) pese(s, D0de(s), 0, estLigneux(s) ? T0L : T0H, s.F.tris[0]);
     PORTEE.lig = part(T0L, PROCHE_LIG[quality]); PORTEE.herbe = part(T0H, PROCHE_HERBE[quality]);
     for (const s of r.liste) if (vue(s) && s.lods.length > 2) pese(s, D_LOIN[quality], D0de(s) * PORTEE.lig, T1L, s.F.tris[1]); // sans les pieds déjà pris par le modèle proche
-    PORTEE.loin = part(T1L, LOIN_LIG[quality]);
+    PORTEE.loin = part(T1L, LOIN_LIG[quality] - enCulture * PLACE_PRAT.lig);
     // la fonte finit un peu avant le changement de modèle : les listes ne sont refaites que tous les 0,6 unité
     if (Flore.fonte) { const f = Math.max(2, PORTEE.loin * D_LOIN[quality]) - .7; Flore.fonte.value.set(f * .82, f); }
   }
@@ -564,7 +572,7 @@
   const ECLAIRCIE = [[18, 40, .5], [22, 46, .56], [26, 52, .7]].map(a => [a[0] * UL, a[1] * UL, a[2]]);
   const ECART = { r: 0, x: 1e9, z: 0 };
   function majHerbe(r, cam, force) {
-    const hb = HB, base = Math.min(1, HERBE_TRI[quality][0] / hb.tris[1] / Math.max(1, r.herbeN)), [e0d, e1d, pMin] = ECLAIRCIE[quality];
+    const hb = HB, base = Math.min(1, (HERBE_TRI[quality][0] - enCulture * PLACE_PRAT.herbe) / hb.tris[1] / Math.max(1, r.herbeN)), [e0d, e1d, pMin] = ECLAIRCIE[quality];
     let reste = Math.floor(HERBE_TRI[quality][1] / hb.tris[0]); const dn = D_HERBE[quality], dn2 = dn * dn;
     for (const b in r.herbes) {
       const H = r.herbes[b], v = r.bvis[b], anime = v && v.sale;
@@ -1155,7 +1163,7 @@
     quality = clamp(q, 0, rendu.qMax);
     rendu.definirQualite(quality); cadrerOmbres(true); ciel.qualite();
     if (quality === 0) for (const k in worlds) worlds[k].eau.sansReflet();
-    reglerModeles(); allegerFaune();
+    reglerModeles(); allegerFaune(); compterCultures();
     for (const k in worlds) { const r = worlds[k]; r.terrain.qualite(quality); monterOmbres(r); if (r.agr) r.agr.qualite(quality); if (r.agb) r.agb.qualite(quality); if (r.ham) r.ham.qualite(quality); for (const s of r.liste) if (s.prox) { if (quality) s.prox.geometry = modeleReflet(s); else { r.grp.remove(s.prox); s.prox.dispose(); s.prox = null; } }
       r.lodPos.set(1e9, 0, 0); if (r.ambiance) r.ambiance.objet.visible = quality > 0; }
     scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });

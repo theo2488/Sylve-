@@ -242,3 +242,7 @@ Durées actuelles (`node tools/simulate.js`, un joueur prudent, sans rencontres 
 ## Licence
 
 À choisir avant de rendre le dépôt public : par exemple MIT pour le code et CC BY-SA pour les textes.
+
+## Essayer la prochaine mise à jour
+
+Ajoute `?essai=1` à l'adresse du jeu. Les interrupteurs `DOMAINE.version` et `FONCIER.ouvert` s'allument dans cet onglet seulement (`js/essai.js`), la partie d'essai a sa propre sauvegarde, et rien n'est envoyé au classement. Le bouton « Essai » donne un village de niveau 3, des jetons, des niveaux. À retirer à l'ouverture (`js/essai.js`, `js/jeu/essai.js`, `tests/essai.js`).

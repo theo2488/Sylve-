@@ -63,7 +63,7 @@ let rate = 0; const cas = async (nom, f) => { try { const r = await f(); console
     const jour = await etat(), t = [];
     for (const [id, passe] of [['gevaudan', false], ['gevaudan', true], ['oiseaufeu', true], ['gaia', false]]) {
       verifie(await pg.evaluate(id => SylveScene.mythe(id, { net: true, fin: () => { window.finie = true; } }), id), id + ' ne part pas');
-      await pg.evaluate(() => { window.finie = false; SylveGfx.mythes.allerA(.5); }); await pg.waitForTimeout(1500); const n = +(await etat())[1].toFixed(2); t.push(`${id} ${n}`); if (id !== 'gaia') verifie(n > .5, `${id} : la nuit ne tombe pas (${n})`);
+      await pg.evaluate(() => { window.finie = false; SylveGfx.mythes.allerA(.5); }); if (id === 'gaia') await pg.waitForTimeout(1500); else await pg.waitForFunction(() => SylveGfx.u.uNuit.value > .5, null, { timeout: 60000 }).catch(() => 0); /* une machine lente dessine la première image tard */ const n = +(await etat())[1].toFixed(2); t.push(`${id} ${n}`); if (id !== 'gaia') verifie(n > .5, `${id} : la nuit ne tombe pas (${n})`);
       await pg.evaluate(p => { if (p) SylveScene.mytheStop(); else SylveGfx.mythes.allerA(1); }, passe); await pg.waitForFunction(() => window.finie); await pg.waitForTimeout(500);
       const a = await etat(); verifie(pareil(a, jour), `${id} : la lumière du jour ne revient pas : ${a} au lieu de ${jour}`);
     }

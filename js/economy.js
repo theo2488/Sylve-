@@ -1078,7 +1078,7 @@
     niveau: 3,                                   // niveau du hameau à partir duquel on dépense des jetons
     // passages 3→4, 4→5, 5→6 : années tenues (chacune avec DOMAINE.jeton.actif secondes de jeu), saisons de chantier, jetons offerts aux niveaux 3 à 6
     annees: [3, 5, 8], chantier: [3, 4, 6], dons: [3, 3, 4, 5],
-    part: .5,                                    // jeton à dépenser par année tenue hors du mode Exigeant ; seul Exigeant donne un jeton entier, et le classement (D.jet)
+    part: .6,                                    // jeton à dépenser par année tenue hors du mode Exigeant ; seul Exigeant donne un jeton entier, et le classement (D.jet)
     jetonsMax: .25,                              // part ajoutée par les ouvrages, par année qui donne déjà un jeton
     places: [0, 0, 0, 6, 9, 12, 15],             // ouvrages permis selon le niveau
     parcelles: [0, 0, 0, 2, 5, 9, 14],           // parcelles permises selon le niveau
@@ -1089,7 +1089,7 @@
     pose: 4,                                     // années pendant lesquelles les points d'un ouvrage s'ajoutent, puis s'effacent après son retrait
     parts: 2,                                    // parts cultivées au plus sur une parcelle, chacune de la taille d'une part du même milieu dans le domaine
     ouverture: [2, 5],                           // saisons de chantier d'une parcelle : milieu facile, milieu à chantier
-    seve: .01, sauvage: .5, emerv: .01,          // parcelle : part de sève en plus (travaillée), fraction gardée si elle est sauvage, Émerveillement en plus si elle est sauvage
+    seve: .0075, sauvage: .5, emerv: .01,          // parcelle : part de sève en plus (travaillée), fraction gardée si elle est sauvage, Émerveillement en plus si elle est sauvage
     repete: [1, .85, .7, .55, .5],               // le même milieu choisi plusieurs fois : la part de sève et d'Émerveillement de chacun diminue
     marge: 75,                                   // état à partir duquel une parcelle donne tout son bonus de sève
     neutre: .5,                                  // part de ce qui la traverse que retient une terre jamais achetée
@@ -1141,7 +1141,7 @@
       platelage: { n: 4, j: 3, m: 20, bras: -.25, bes: 1, em: .04, pts: { tourbiere: { sol: .5, aux: -.25 } } },
       station: { n: 5, j: 4, m: 25, bras: -.5, bes: .5, hu: .03, seve: { tourbiere: .02 }, pts: { tourbiere: { eau: .75 } } },
       ponton: { n: 2, j: 2, m: 10, bras: 0, bes: .5, em: .02, prod: { poisson: .04 }, pts: { marais: { aux: -.25 } } },
-      port: { n: 4, j: 9, m: 60, bras: 1.5, bes: 8, prod: { poisson: .1 }, jet: .04, kraken: .0002, pts: { marais: { eau: -1.25, aux: -.75, az: .25 } } },
+      port: { n: 4, j: 9, m: 60, bras: 1.5, bes: 8, prod: { poisson: .1 }, jet: .03, kraken: .0002, pts: { marais: { eau: -1.25, aux: -.75, az: .25 } } },
       saline: { n: 5, j: 6, m: 40, bras: -1, bes: 2.5, viv: 7, jet: .02, seve: { marais: .02 }, terreFaut: ['A5', 'B1'], pts: { marais: { aux: .5, sol: -.75, pay: .5 } } },
       observatoire: { n: 4, j: 3, m: 20, bras: -.25, bes: 1, em: .04, pts: { marais: { aux: .5 } } },
       refuge: { n: 4, j: 5, m: 35, bras: -.5, bes: 4, em: .04, terre: { montagne: .03 }, pts: { montagne: { aux: -.75, ph: .25 } } },
@@ -1151,7 +1151,7 @@
       remise: { n: 3, j: 6, m: 35, bras: 2, bes: 6, pts: { friche: { sol: -.75, aux: -.25 }, prairie: { sol: -.5 } } },
       eglise: { n: 4, j: 5, m: 45, bras: 0, bes: 2, em: .05, pts: { bocage: { aux: .25 } } },
       ecole: { n: 4, j: 6, m: 40, bras: 1.75, bes: 6.5, hu: .03, pts: {} },
-      halle: { n: 4, j: 8, m: 45, bras: -.5, bes: 6, prod: { tous: .04 }, jet: .04, pts: { friche: { az: .25 }, prairie: { az: .25 } } },
+      halle: { n: 4, j: 8, m: 45, bras: -.5, bes: 6, prod: { tous: .04 }, jet: .03, pts: { friche: { az: .25 }, prairie: { az: .25 } } },
       cooperative: { n: 6, j: 8, m: 50, bras: 2, bes: 7.5, prod: { grain: .05, lait: .05 }, gr: .15, pts: { friche: { aux: -.5, pay: -.25 } } },
       epicerie: { n: 3, j: 3, m: 20, bras: .5, bes: 2.5, prod: { tous: .01 }, em: .02, pts: {} },
       filtre: { n: 4, j: 5, m: 35, bras: -.25, bes: .5, seve: { ripisylve: .02, mare: .02 }, pts: { mare: { ph: -.5, az: -.15 }, ripisylve: { ph: -.75, az: -.25 } } },

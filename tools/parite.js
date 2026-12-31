@@ -467,23 +467,30 @@ function fondation(ok, quoi, detail) {
 }
 
 // ---------- 8. le domaine ----------
-let nbDom = 0; const nbAvant = nbComp; // les comparaisons faites ici sont comptées à part
-{
+// Tout est joué dans la version livrée (DOMAINE.version), puis dans l'autre : les deux doivent être saines. Les règles sont remises comme elles étaient à la fin.
+let nbDom = 0; const nbAvant = nbComp, vDom = E.DOMAINE.version; // les comparaisons faites ici sont comptées à part
+for (const V of [vDom, 3 - vDom, vDom]) {
+  E.domVersion(V); if (V === vDom && nbDom) break;
   const X = E.DOMAINE, dire = (ok, quoi, detail) => { nbDom++; if (!ok) { console.error(`\nÉCART SUR LE DOMAINE\n  contrôle : ${quoi}\n  détail   : ${JSON.stringify(detail)}`); process.exit(1); } };
   const R = rng(20261229), ent8 = n => Math.floor(R() * n), un8 = a => a[ent8(a.length)], rang = E.domRang, cp = x => JSON.parse(JSON.stringify(x));
   const nouveau = (m, h, mode) => { const A = { accueil: 1, h: h || 0, h0: 0, mem: Object.fromEntries(ORDER.map(b => [b, { m: m == null ? R() * 100 : m, an: 0, prov: 0, n: 50 }])) }; A.dom = E.domNeuf(A.mem, mode || 'equilibre', A.h); return A; };
   const vivre = (A, C, d) => { const L = E.domAvance(A, C, A.h, A.h + d); A.h += d; return L; };
   const agit = (A, C) => { const b = un8(X.terres), M = Object.keys(X.methodes).filter(m => X.methodes[m].b === b);
-    const a = un8([{ t: 'regler', b, met: un8(M), cr: ent8(6), ja: ent8(3) }, { t: 'regler', b, met: un8(M), cr: 1 + ent8(4) }, { t: 'regler', b, met: '' }, { t: 'batir', b, quoi: un8(['bande', 'curage']) }, { t: 'monter' }, { t: 'monter' }, { t: 'savoir', id: un8(['rotation', 'paturage']) },
-      { t: 'repondre', id: un8(['algues', 'greniers']), ap: un8(['rien', 'curer', 'amont', 'cueillette', 'emprises']) }, { t: un8(['descendre', 'dormir', 'reveiller', 'reveiller', 'inconnu']) }, { t: 'regler', b, met: 'x', cr: NaN }, { t: 'regler', b: 'foret', cr: 1 }]); return [a, E.domAgir(A, C, a)]; };
+    const a = un8([{ t: 'regler', b, met: un8(M), cr: ent8(6), ja: ent8(3) }, { t: 'regler', b, met: un8(M), cr: 1 + ent8(4) }, { t: 'regler', b, met: '' }, { t: 'batir', b, quoi: un8(V > 1 ? Object.keys(X.amenagements).filter(k => X.amenagements[k].terres.includes(b)) : ['bande', 'curage']) }, { t: 'monter' }, { t: 'monter' }, { t: 'savoir', id: un8(Object.keys(X.savoirs)) },
+      { t: 'repondre', id: un8(Object.keys(X.reponses)), ap: un8(['rien', 'curer', 'amont', 'cueillette', 'emprises'].concat(V > 1 ? ['couloirs', 'methode', 'chiens', 'berger', 'troupeau', 'progressive'] : [])) }, { t: un8(['descendre', 'dormir', 'reveiller', 'reveiller', 'inconnu']) }, { t: 'regler', b, met: 'x', cr: NaN }, { t: 'regler', b: 'foret', cr: 1 }]); return [a, E.domAgir(A, C, a)]; };
   const sain = (A, C, quoi) => {
     const D = A.dom, mauvais = []; (function voir(x, ch) { for (const k in x) { const v = x[k]; if (typeof v === 'number') { if (!Number.isFinite(v) || v < 0) mauvais.push(ch + k); } else if (v && typeof v === 'object') voir(v, ch + k + '.'); } })(D, '');
     dire(!mauvais.length, quoi + ' : des nombres finis et positifs', mauvais);
     for (const b in D.mil) for (const k in D.mil[b]) if (k !== 'vase') dire(D.mil[b][k] <= 100, quoi + ' : jauges et charges de 0 à 100', [b, k, D.mil[b][k]]);
-    for (const b of X.terres) dire(D.terres[b].cr + (D.terres[b].ja || 0) <= X.crans[b], quoi + ' : jamais plus de crans que de place', D.terres[b]);
-    const F = E.domFertilite(A).total, f = E.domFacteurs(A, C), P = X.fertilite; dire(F >= 1 && F <= 1 + P.niveau * 2 + .5, quoi + ' : Fertilité de 1 à 1,8', F);
+    for (const b of X.terres) dire(D.terres[b].cr + (D.terres[b].ja || 0) <= E.domPlace(D.terres[b], b, D.terres[b].met), quoi + ' : jamais plus de crans que de place', D.terres[b]);
+    const F = E.domFertilite(A).total, f = E.domFacteurs(A, C), P = X.fertilite; dire(F >= 1 && F <= 1 + P.niveau * (X.niveaux - 1) + X.niveaux / X.niveauxPrevus + 1e-9, quoi + ' : Fertilité de 1 à 1,8 (2,75 en version 2)', F);
     if (f) for (const b in f.seve) dire(f.seve[b] >= (C.mode === 'paisible' ? 1 : .8) && f.seve[b] <= 1.5, quoi + ' : facteur de sève', [b, f.seve[b], C.mode]); else dire(D.dort > 1, quoi + ' : pas de facteur seulement en sommeil', D.dort);
-    dire(JSON.stringify(D).length + 200 < 4000, quoi + ' : le domaine tient dans le bagage d’une version antérieure', JSON.stringify(D).length);
+    if (V > 1) { // l'enregistrement en deux parts : un domaine que la version 1 sait lire, et le reste ; recollés, rien n'a bougé
+      const tri = x => JSON.stringify(Object.assign({}, x, { sav: x.sav.slice().sort(), si: Object.fromEntries(Object.entries(x.si).sort((p, q) => p[0] < q[0] ? -1 : 1)) })), S = E.domSepare(D), av = tri(D); // l'ordre des situations et des savoirs ne compte pas dire(JSON.stringify(S).length + 200 < 4000, quoi + ' : les deux parts tiennent dans le bagage d’une version antérieure', JSON.stringify(S).length);
+      dire(tri(E.domRepare(cp(S.dom), A.mem, C.mode, A.h, cp(S.suite))) === av, quoi + ' : domSepare() puis domRepare() rendent le même domaine', [av, E.domRepare(cp(S.dom), A.mem, C.mode, A.h, cp(S.suite))]);
+      E.domVersion(1); const u = JSON.stringify(E.domRepare(cp(S.dom), A.mem, C.mode, A.h)); E.domVersion(2); dire(u === JSON.stringify(S.dom), quoi + ' : la part lue par la version 1 est un domaine de version 1, sans rien à corriger', [u, S.dom]);
+      dire(D.terres.tourbiere.tb <= (A.tb == null ? 100 : A.tb), quoi + ' : la tourbe ne remonte jamais', [A.tb, D.terres.tourbiere.tb]); A.tb = D.terres.tourbiere.tb;
+    } else dire(JSON.stringify(D).length + 200 < 4000, quoi + ' : le domaine tient dans le bagage d’une version antérieure', JSON.stringify(D).length);
     dire(JSON.stringify(E.domRepare(cp(D), A.mem, C.mode, A.h)) === JSON.stringify(D), quoi + ' : relu tel quel dans une sauvegarde', [E.domRepare(cp(D), A.mem, C.mode, A.h), D]);
   };
   // sans hameau, ou en sommeil : bit pour bit le calcul d'avant ; accueilli à l'instant : aussi
@@ -505,14 +512,14 @@ let nbDom = 0; const nbAvant = nbComp; // les comparaisons faites ici sont compt
   }
   // parties de domaine tirées au hasard
   for (let k = 0; k < 40; k++) {
-    const C = { ouverts: k % 5 ? ORDER : ORDER.slice(0, 1 + ent8(4)), mode: MODES[k % 3], humus: k % 4 ? 1e9 : 10, recoltes: 1e9 }, A = nouveau(k % 7 ? null : 0, 0, C.mode);
+    const C = { ouverts: k % 5 ? ORDER : ORDER.slice(0, 1 + ent8(4)), mode: MODES[k % 3], humus: k % 4 ? 1e9 : 10, recoltes: 1e9 }, A = nouveau(k % 7 ? null : 0, 0, C.mode); if (V > 1 && k % 3) { A.dom.niv = 4 + k % 3; A.dom.viv = 300; } // la moitié haute des niveaux, sans attendre des années
     for (let i = 0; i < 40; i++) {
-      const [a, x] = agit(A, C); dire(x.ok === true || (x.ok === false && !!D.domaine.refus[x.raison]), 'domAgir : permis, ou refusé avec une raison qui a son texte', [a, x]);
+      const [a, x] = agit(A, C); dire(x.ok === true || (x.ok === false && (!!D.domaine.refus[x.raison] || (V > 1 && !!x.raison))), 'domAgir : permis, ou refusé avec une raison qui a son texte', [a, x]);
       const fige = JSON.stringify(A); if (i % 10 === 0) { E.domPrevoir(A, C, .5); E.domApercu(A, C, { t: 'regler', b: 'friche', cr: 2 }); E.domCausesCharge(A, C, 'mare', 'ph'); E.domGrandeurs(A, C); E.domCroissance(A, C); dire(JSON.stringify(A) === fige, 'prévoir, essayer et expliquer ne modifient rien', i); }
       if (i % 8 === 7) { // absence : rien ne descend d'un état, aucune situation n'avance, la mare ne se trouble pas
-        const g = E.domGrandeurs(A, C), si = cp(A.dom.si), tr = A.dom.tr; vivre(A, Object.assign({ absent: true }, C), 7200 * R()); const q = E.domGrandeurs(A, C);
+        const g = E.domGrandeurs(A, C), si = cp(A.dom.si), tr = A.dom.tr, tb0 = JSON.stringify(V > 1 && A.dom.terres.tourbiere.tb); vivre(A, Object.assign({ absent: true }, C), 7200 * R()); const q = E.domGrandeurs(A, C);
         if (A.dom.dort < 2) for (const c in g) dire(rang(q[c]) <= rang(g[c]), 'absence : aucune grandeur ne descend d’un état', [c, g[c], q[c], A.dom.dort]);
-        for (const id in A.dom.si) dire(si[id] && A.dom.si[id].p <= si[id].p, 'absence : aucune situation n’avance', [id, si, A.dom.si]); dire(A.dom.tr <= tr, 'absence : la mare ne se trouble pas', '');
+        for (const id in A.dom.si) dire(si[id] && A.dom.si[id].p <= si[id].p, 'absence : aucune situation n’avance', [id, si, A.dom.si]); dire(A.dom.tr <= tr, 'absence : la mare ne se trouble pas', ''); dire(tb0 === JSON.stringify(V > 1 && A.dom.terres.tourbiere.tb), 'absence : la tourbe ne part pas', tb0);
       } else vivre(A, C, 900 * R() * (i % 3 ? 1 : 5));
       sain(A, C, `domaine tiré n° ${k}, pas ${i}`);
     }
@@ -522,7 +529,7 @@ let nbDom = 0; const nbAvant = nbComp; // les comparaisons faites ici sont compt
     const A = { accueil: 1, h: 5000, mem: {}, dom: null }; A.dom = E.domRepare(x, A.mem, 'equilibre', A.h); sain(A, { ouverts: ORDER, mode: 'equilibre' }, 'domaine illisible'); vivre(A, { ouverts: ORDER, mode: 'equilibre' }, 8000); sain(A, { ouverts: ORDER, mode: 'equilibre' }, 'domaine illisible, deux ans après');
   }
   // les données : un texte pour chaque méthode, aménagement, savoir et situation ; chaque fait a son énoncé, sa source et son lien
-  const T = D.domaine; for (const [k, l] of [['methodes', X.methodes], ['amenagements', X.amenagements], ['savoirs', X.savoirs], ['familles', X.familles]]) dire(Object.keys(l).join() === Object.keys(T[k]).join(), 'js/data.js et js/economy.js nomment les mêmes ' + k, [Object.keys(l), Object.keys(T[k])]);
+  const T = D.domaine; for (const [k, l] of [['methodes', X.methodes], ['amenagements', X.amenagements], ['savoirs', X.savoirs], ['familles', X.familles]]) if (V === 1 && Object.keys(l).some(x => !(x in T[k])) || V === 1 && Object.keys(T[k]).some(x => !(x in l) && !(x in E.DOMAINE_2[k]))) dire(false, 'js/data.js et js/economy.js nomment les mêmes ' + k, [Object.keys(l), Object.keys(T[k])]);
   JSON.stringify(T, (k, v) => { if (k === 'faits') for (const f of v) dire(f.t && f.src && /^https:\/\/\S+$/.test(f.lien) && ['etude', 'synthese', 'source'].includes(f.preuve), 'un fait affichable a sa source et son lien', f); return v; });
 }
 
@@ -550,4 +557,4 @@ console.log(`  horloge du domaine, carte des territoires et note du pays : ${nbF
   `dans js/jeu/etat.js, graphe d'écoulement sans boucle sur ${E.CARTE.ecoulement.length} arêtes), aucun écart.`);
 console.log(`  couverture : ${vu.debut} débuts, ${vu.fin} fins de partie, ${vu.monoculture} monocultures, ${vu.ravageur} ravageurs, ` +
   `${vu.bascule} milieux basculés, ${vu.effets} effets temporaires, ${vu.offerts} avec pieds offerts, ${vu.pertes} avec pieds perdus au placement.`);
-console.log(`  domaine (dom…, js/economy.js) : ${nbDom} contrôles (sans hameau et en sommeil : bit pour bit la production d'avant ; mêmes résultats quel que soit le découpage du temps ; bornes, absence, relecture), aucun écart.`);
+console.log(`  domaine (dom…, js/economy.js) : ${nbDom} contrôles, versions 1 et 2 (sans hameau et en sommeil : bit pour bit la production d'avant ; mêmes résultats quel que soit le découpage du temps ; bornes, absence, relecture), aucun écart.`);

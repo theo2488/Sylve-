@@ -437,6 +437,38 @@ Fichiers : `js/jeu/domaine-interface.js` (ouverture, essais, décisions, annonce
 - **Gestes d'engins** (`pratiqueGeste`, `js/jeu/domaine.js`) : semis au printemps et moisson à l'automne sur la friche, fauche à l'automne sur la prairie (sauf pâturage tournant), curage quand il vient d'être fait. Toujours après l'envoi de `pratique` ; jamais au chargement, au retour d'une visite, après une absence, onglet caché ou en « moins d'animations ».
 - **Coût.** La prévision (`domGrandeur`) se refait à l'ouverture, après une action et une fois par minute de jeu ; entre-temps, l'horloge ne lit que `domResume`. Le panneau garde le focus, le défilement et les replis quand il se redessine, et attend si un doigt est posé ou un texte sélectionné.
 
+## Le domaine, version 2 : neuf territoires, niveaux 1 à 6 (29 déc. 2026, fermée)
+
+**L'interrupteur.** `DOMAINE.version` (`js/economy.js`), livré à **1** : le jeu est alors celui de la section précédente, au bit près. À 2, les valeurs de `DOMAINE_2` s'ajoutent. `domVersion(v)` les pose ; le jeu ne l'appelle qu'au chargement, les outils et les tests s'en servent pour essayer l'autre version (`node tools/domaine.js --version 2`, `node tools/parties.js 2 --domaine --version 2`). `tools/parite.js` joue les deux.
+
+**L'ouverture.** Niveau 3 : bocage, forêt, ripisylve. Niveau 4 : tourbière, montagne. Niveau 5 : marais. Les bras, la variété, les milieux gardés (7, 8, 9), les années couvertes, l'état exigé (25, 45, 60) et les territoires exigés (4, 6, 8) suivent VI.2.3. Besoins : 100, 150, 210 Vivres (VI : 44, 64, 90), dans la suite des 24 et 60 de la version 1.
+
+**Les méthodes.** Une activité par milieu, trois méthodes, ajustées à partir de la matrice IV.16.2 ; la colonne « preuve » de `DOMAINE_2.methodes` porte sur le sens et l'ordre de grandeur, jamais sur le nombre. Écarts avec la matrice :
+
+| Sujet | Matrice | Ici | Pourquoi |
+|---|---|---|---|
+| Bois, tourbe, roseau | Matières | Vivres, à valeur d'échange | pas de seconde réserve à suivre |
+| Taillis sous futaie, Sol vivant | 0 | −1 | VI.2.5 |
+| Estive gardée | Sol +1, terre 0,2 | 0 et 0,6 | VI.2.5 |
+| Estive par quartiers | Sol +2, Vie auxiliaire +3, terre 0,2 | +1, +2, 0,5 | la source juge la garde permanente plus favorable, et ne voit pas de tendance nette sur l'érosion |
+| Extraction de tourbe | famille « historique » | clé `tourbiere-trad`, part nature 0 | sa récolte ne dépend pas de l'état du milieu |
+| Pré-salé par secteurs | absent | brut 1,6, preuve A/A/A | troisième méthode, sans source propre |
+| Polder | −20 d'Eau par cran cultivé | −20 par cran **endigué** | la digue reste quand la culture cesse |
+
+**Ce qui est propre à un milieu.** *Tourbière* : 100 unités de tourbe ancienne ; l'extraction en retire 4 par cran et par an, la culture drainée 1 ; elle ne remonte jamais, et chaque unité perdue retire 0,15 point d'Eau pour de bon. Rien ne part pendant l'absence (l'extraction s'arrête). *Marais* : un cran endigué n'accepte que le polder, jusqu'au recul de digue. *Bocage, ripisylve* : la coupe à blanc et la peupleraie font perdre une part de la rétention.
+
+**Aménagements** (deux au plus par milieu) : haie sur talus (effet immédiat), couloirs, îlot de vieux bois, effacement d'un seuil, fossés bouchés, recul de digue, parc de nuit et chiens, reboisement. **Situations** : phosphore après remise en eau, sol tassé, loup, estive qui se referme. Aucune ne s'ouvre sur un territoire que le joueur n'a jamais touché.
+
+**Six grandeurs au plus.** `domMilieu(b).lecture` donne la liste à montrer. L'azote se lit aussi en tourbière et au marais, où il compte dans l'état.
+
+**Sauvegarde.** En version 2, `SAVE_V` vaut 5. `agr.dom` reste un domaine que la version 4 sait lire (niveau 3 au plus, trois territoires, 120 Vivres au plus) et `agr.suite` porte tout le reste (`domSepare`, `domReunit`). Le code de la version 4 garde `suite` dans son bagage ; au retour, niveau, territoires, tourbe, savoirs et réserve reviennent. Si le hameau a été réduit entre-temps, ce choix l'emporte. Le Renouveau écrit encore le domaine d'un bloc (`js/jeu/renouveau.js`) : ce code-ci sait le relire en version 1, la version en ligne avant lui perdrait les six milieux pendant ces quelques secondes. À corriger avant d'ouvrir la version 2 : enregistrer `saveAgr(n.agr)`.
+
+**Mesures.** Objectifs écrits avant les essais, dans `tools/domaine.js` (`OBJECTIFS_2`) : 15 tenus sur 16. **Manqué** : sur mauvais héritage figé, la version 2 n'apporte que 6 % de plus que la version 1 après l'an 12 (seuil 15 %) ; ailleurs de 24 à 40 %. Le seuil est laissé, l'écart déclaré dans `CONNUS`. À l'échelle des parties, l'Humus cumulé à 30 h est multiplié par 4,4 à 5,9 pour une bonne conduite sur bon ou moyen héritage, **au-dessus** des 2 à 4 visés en VI.10.
+
+**Classement en version 2** (30 h de jeu, 2 parties par ligne, 6 pour « Petites pauses » et « Marathonien »). Besoin « âge » au pire : 1,3 × 10¹¹, 13 % du plafond : tenu. Besoin « écart » : jusqu'à 2,1 × 10¹³ (plafond 10¹³) : dépassé comme en version 1 ; l'envoi plafonné le rattrape en deux minutes, moins de 0,1 % des envois. Mesure à 60 h à faire avant l'ouverture.
+
+**Laissé dehors** : pesticides, nappe et vue en coupe, climat, côte, sel, huîtres, verger, glandée, pêche, Matières, échanges, fêtes, aléas des saisons.
+
 ## Aspect des milieux : un seul point d'envoi (29 déc. 2026)
 
 `SylveScene.usure(milieu, état)` remplace tout l'état visuel d'un milieu : deux appelants s'effaceraient l'un l'autre, et le moteur ne lit pas la partie. Côté jeu, tout passe donc par `usureEnvoi()` (`js/jeu/aleas.js`), et par rien d'autre ; `node tools/verifier.js` échoue si un second appel apparaît dans `js/jeu/`.

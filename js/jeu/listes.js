@@ -1,5 +1,5 @@
 // Sylve, le jeu : listes.
-// Liste des espèces, milieux, thème clair ou sombre.
+// Liste des espèces, milieux.
 'use strict';
 
 // ---------- liste et biomes ----------
@@ -52,13 +52,6 @@ addEventListener('keydown', e => {
 
 // hauteur réelle du HUD, pour placer les panneaux juste dessous
 if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--hud-h', (document.querySelector('.hud').offsetTop + document.querySelector('.hud').offsetHeight) + 'px')).observe(document.querySelector('.hud'));
-
-// ---------- thème ----------
-const dm = matchMedia('(prefers-color-scheme: dark)');
-const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : dm.matches; };
-const applyTheme = () => SylveScene.setNight(isDark());
-if (dm.addEventListener) dm.addEventListener('change', applyTheme);
-new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
 // l'aide disparaît dès qu'on manipule la vue
 const hideHint = () => $('hint').classList.add('off');

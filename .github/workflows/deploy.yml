@@ -37,6 +37,7 @@ jobs:
           npm install --no-save --no-package-lock playwright@1
           npx playwright install --with-deps chromium
           node tests/navigateur.js
+          node tests/lumiere.js
           node tests/sauvegarde.js
           node tests/connexion.js
           node tests/domaine.js

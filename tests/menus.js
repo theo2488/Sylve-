@@ -65,9 +65,12 @@ function sonde(e) {
   const p = document.elementFromPoint(x, y); if (e.contains(p) || (p && p.contains(e) && p.tagName === 'LABEL')) return ''; const q = p && p.closest('[id]');
   return 'recouvert par ' + (q ? '#' + q.id : p && p.tagName);
 }
+// Le bouton ne bouge plus : un défilement en douceur doit être fini avant d'appuyer, sinon le geste tombe à côté (machine lente). Quatre secondes au plus.
+const immobile = e => new Promise(f => { let av = '', n = 0; const t0 = performance.now(), voir = () => { const r = e.getBoundingClientRect(), k = r.left + ',' + r.top; n = k === av ? n + 1 : 0; av = k; if (n >= 3 || performance.now() - t0 > 4000) f(); else setTimeout(voir, 40); }; voir(); });
 async function jouer(nav, url, j) {
   const fautes = [], vu = {}, err = [];
   const ctx = await nav.newContext({ viewport: { width: j.w, height: j.h }, hasTouch: j.g === 'doigt', isMobile: j.g === 'doigt' && NAVIGATEUR !== 'firefox', deviceScaleFactor: j.zoom ? 2 : 1, reducedMotion: j.reduit ? 'reduce' : 'no-preference', colorScheme: j.sombre ? 'dark' : 'light' }), pg = await ctx.newPage();
+  if (process.env.LENT && NAVIGATEUR === 'chromium') await (await ctx.newCDPSession(pg)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.LENT }); // imite une machine lente
   pg.setDefaultTimeout(j.d3 ? 60000 : 12000); pg.on('pageerror', e => err.push(e.message));
   pg.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) err.push(m.text()); });
   await pg.route(/supabase\.co/, r => j.compte ? fauxServeur(r) : r.abort()); if (!j.d3) await pg.route(/three\.min\.js|OrbitControls/, r => r.abort());
@@ -83,7 +86,7 @@ async function jouer(nav, url, j) {
     const e = pg.locator(sel).first();
     try { await e.waitFor({ state: 'attached', timeout: 4000 }); } catch (x) { await faute(`${k} : absent (${sel})`); return false; }
     let s = 'invisible';
-    for (const block of ['nearest', 'center', 'start', 'end', 'nearest', 'center']) { await e.evaluate((x, block) => x.scrollIntoView({ block }), block); s = await e.evaluate(sonde); if (!s) break; if (/#toast/.test(s)) await calme(); await pause(130); }
+    for (const block of ['nearest', 'center', 'start', 'end', 'nearest', 'center']) { await e.evaluate((x, block) => x.scrollIntoView({ block }), block); await e.evaluate(immobile); s = await e.evaluate(sonde); if (!s) break; if (/#toast/.test(s)) await calme(); await pause(130); }
     if (s) { await faute(`${k} : ${s}`); await e.evaluate(x => x.click()); return false; }
     if (await e.evaluate(x => x.disabled === true)) { await faute(`${k} : grisé`); return false; }
     if (j.g === 'clavier') { await e.focus(); if (!await e.evaluate(x => x === document.activeElement)) await faute(`${k} : pas atteignable au clavier`); await pg.keyboard.press(await e.evaluate(x => x.type === 'radio') ? 'Space' : 'Enter'); }
@@ -182,7 +185,7 @@ async function jouer(nav, url, j) {
     for (const a in P) for (const b in P) if (a !== b) {
       await lit(() => { domUiOuvrir(false); domUi.shop = false; closeFiche(); shopOpen(false); bioPop(false); toggleList(false); acctOpen(false); }); await pg.waitForTimeout(40); await lit(a => $(a).click(), P[a][0]); await pause(360);
       if (await pg.locator('#' + P[b][0]).evaluate(sonde)) continue; // la barre est effacée ou couverte : ce passage n'existe pas sur cet écran
-      await agir(`${b} par-dessus ${a}`, '#' + P[b][0]); await pg.waitForTimeout(j.d3 ? 420 : 120); await calme(); let s; for (let i = 0; i < 12; i++) { s = await pg.locator(P[b][1]).first().evaluate((e, s) => { e.scrollIntoView({ block: 'nearest' }); return new Function('return ' + s)()(e); }, sonde.toString()); if (!s) break; await pg.waitForTimeout(150); } if (s) await faute(`${b} ouvert par-dessus ${a} : ${s}`);
+      await agir(`${b} par-dessus ${a}`, '#' + P[b][0]); await pg.waitForTimeout(j.d3 ? 420 : 120); await calme(); let s; for (let i = 0; i < 12; i++) { s = await pg.locator(P[b][1]).first().evaluate((e, s) => { e.scrollIntoView({ block: 'nearest' }); return new Function('return ' + s)()(e); }, sonde.toString()); if (!s) break; if (/#toast/.test(s)) await calme(); await pg.waitForTimeout(150); } if (s) await faute(`${b} ouvert par-dessus ${a} : ${s}`);
     }
     await lit(() => { acctOpen(false); domUiOuvrir(false); }); await pause(250);
     // Renouveau, jusqu'au bout

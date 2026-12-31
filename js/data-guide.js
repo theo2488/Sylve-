@@ -210,7 +210,7 @@ window.SYLVE.guide = {
         p: ['Il compte toute la sève récoltée, tous cycles compris : un Renouveau ne te fait jamais redescendre. Ta hauteur se voit sans compte ; pour être classé, il en faut un.', 'Si ton score affiché est en retard sur ta partie, il la rejoint tout seul, petit à petit.'],
         va: [['classement', 'Voir ta hauteur']] },
       { id: 'sauvegarde', titre: 'Compte et sauvegarde', mots: 'enregistrer sauver connexion email code appareil synchroniser effacer pseudo',
-        p: ['Ta partie s’enregistre toute seule sur cet appareil, toutes les dix secondes. Effacer les données du navigateur l’efface aussi.', 'Un compte est facultatif et gratuit : une adresse e-mail, un code reçu, pas de mot de passe. Il permet de reprendre ta partie sur un autre appareil. Si deux parties diffèrent, tu choisis laquelle garder.'],
+        p: ['Ta partie s’enregistre toute seule sur cet appareil, toutes les dix secondes. Effacer les données du navigateur l’efface aussi.', 'Un compte est facultatif et gratuit : une adresse e-mail, un code ou un lien reçu, pas de mot de passe. Il permet de reprendre ta partie sur un autre appareil. Si deux parties diffèrent, tu choisis laquelle garder.'],
         va: [['compte', 'Ouvrir le compte']] },
       { id: 'reglages', titre: 'Les réglages', mots: 'parametres option conseils notifications gestion complete ecran',
         l: ['Le mode de jeu se change dans le panneau Compte.', 'Les conseils pendant le jeu se coupent en haut de ce guide.', 'Sur un petit écran, le panneau du hameau montre l’essentiel. « Gestion complète », en bas du panneau, montre tout.', 'La finesse de l’image s’adapte toute seule à ton appareil.'],

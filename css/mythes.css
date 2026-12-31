@@ -83,4 +83,4 @@
 a.go{display:flex;align-items:center;justify-content:center;text-decoration:none}.enqbts a.go{grid-column:1/-1}
 .enqlien a{display:inline-flex;align-items:center;min-height:2.75rem;font-weight:600}.enqlien span{display:block}
 @media(max-height:480px) and (min-width:560px){.enq[open]{width:min(44rem,calc(100% - 1.5rem));padding:1rem 1.25rem}.enq h2{margin:0}.enq p{margin-top:.375rem;font-size:.9375rem}.enq .note{margin-top:.375rem;font-size:.8125rem}.enqbts{grid-template-columns:1.4fr 1fr 1fr;margin-top:.625rem}.enqbts a.go{grid-column:auto}.enqbts .go{min-height:2.75rem}}
-@media(max-height:480px){.enqbulle{padding:.5rem .875rem}.enq .enqbulle{margin-top:.5rem}}
+@media(max-height:480px){.enqbulle{padding:.5rem .875rem}.enq .enqbulle{margin-top:.375rem}.enq.attente .enqbts{margin-top:.375rem}.enq.attente[open]{padding:.75rem 1.25rem}}

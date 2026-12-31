@@ -11,7 +11,7 @@ const serveur = http.createServer((q, r) => { const p = path.join(racine, decode
 let nav, url; const domaine3 = (() => { const { A } = W.domaineSeul('trad', W.HERITAGES['Très bon'], 6, { mode: 'exigeant' }); return { h: A.h, mem: A.mem, dom: A.dom }; })();
 // Un navigateur neuf, une partie au niveau demandé. o : { adresse, niv, w, h, stockage : false pour refuser d'écrire la réponse }
 async function contexte(o) {
-  const c = await nav.newContext({ viewport: { width: o.w || 1280, height: o.h || 800 } }), dom = JSON.parse(JSON.stringify(domaine3.dom)); if (o.niv) { dom.niv = o.niv; dom.viv = 500; }
+  const c = await nav.newContext({ viewport: { width: o.w || 1280, height: o.h || 800 } }), dom = JSON.parse(JSON.stringify(domaine3.dom)); if (o.niv) { dom.niv = o.niv; dom.viv = 500; dom.plein = 9; }
   c.recu = []; await c.route(/supabase\.co|three\.min\.js|OrbitControls/, r => r.abort());
   await c.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.SYLVE_CONFIG = ' + JSON.stringify({ supabaseUrl: '', supabaseAnonKey: '', enquete: o.adresse }) }));
   await c.route(/avis\.exemple\.test/, r => { c.recu.push({ url: r.request().url(), ref: r.request().headers().referer || '', corps: r.request().postData() }); r.fulfill({ contentType: 'text/html', body: '<title>avis</title>' }); });

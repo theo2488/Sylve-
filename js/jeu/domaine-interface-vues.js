@@ -270,7 +270,7 @@ function domUiVueMilieu(b) {
 // Ce qui est propre à un milieu, en version 2 : la tourbe ancienne, les digues.
 function domUiVuePropre(m) {
   const t = m.tourbe, n = m.endigues;
-  return (t ? `<ul class="dlignes"><li><span>${esc(t.nom)}</span><b class="dn">${domUiPart(t.reste / 100)}</b></li></ul><p class="note">Elle ne revient jamais.${t.parAn > .05 ? ` Au réglage présent, il en part ${fr(t.parAn, 1)} % par an : plus rien dans ${domUiAns(t.annees)} environ.` : ' Rien n’en part en ce moment.'}</p>` : '')
+  return (t ? `<ul class="dlignes"><li><span>${esc(t.nom)}</span><b class="dn">${domUiPart(t.reste / 100)}</b></li></ul><p class="note">Elle ne revient jamais.${t.parAn > .05 ? ` Au réglage présent, il en part ${domUiN(t.parAn)}\u00a0% par an : plus rien dans ${domUiAns(t.annees)} environ.` : ' Rien n’en part en ce moment.'}</p>` : '')
     + (n ? `<p class="note">${n > 1 ? `${n} parts sont endiguées` : 'Une part est endiguée'} : seul le polder s’y cultive, jusqu’au recul de la digue.</p>` : '');
 }
 // Le réglage en cours d'essai s'il porte sur ce territoire, sinon celui qui est en place.

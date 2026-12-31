@@ -341,6 +341,21 @@ Le module lui-même ne dessine jamais plus de 9 appels ; les autres viennent des
 
 **Limites** : vue de loin, une forêt ou une ripisylve agroécologique ressemble beaucoup à un milieu sans pratique ; les anneaux des arbres réservés et les distances aux grands arbres sont calculés à la pose de la pratique, pas à chaque achat ; en visite, une seule rangée de haies (la plus proche) porte les tas et la machine.
 
+### Les neuf milieux en culture ensemble (31 décembre 2026)
+
+- **File** (`filePratiques`) : le bois passe par la même file que les autres milieux, après eux ; seul, il n'a pas besoin des variantes `AGRAIRE`.
+- **Place** (`PLACE_PRAT`, `scene3.js`) : en qualités 0 et 1, chaque milieu du bois ou de l'eau en culture retire un peu d'herbe de fond et rapproche les arbres très simplifiés. Sans eux, rien ne change.
+
+Mesures : neuf milieux en culture, tous les aménagements, hameau de niveau 6, 80 pieds achetés par plante, 1280 × 720, au pire des saisons, gestes et chantier du hameau compris.
+
+| Qualité | Sans la place | Avec | Plafond |
+|---|---:|---:|---:|
+| 0 | 133 846 | 123 987 | 125 000 |
+| 1 | 312 505 | environ 298 000 à 304 000 | 300 000 |
+| 2 | 383 562 | inchangé | 400 000 |
+
+La même parcelle sans pratique pèse déjà environ 122 000 triangles en qualité 0. `tests/neuf-milieux.js` contrôle le plafond de la qualité 0.
+
 ## Le hameau : `SylveScene.hameau` (30 décembre 2026)
 
 Principe : **le joueur a accueilli des gens, il doit les voir.** Le hameau s'installe dans la plaine, devant la parcelle, le long du chemin qui en sort. Il est dehors : il ne prend la place d'aucun milieu ni d'aucune plante. Murs clairs, toits de tuile ou de chaume, sans région ni époque précises.

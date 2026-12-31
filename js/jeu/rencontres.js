@@ -4,9 +4,9 @@
 
 // ---------- rencontres (butin d'animaux) ----------
 // Raretés affichées au joueur : nom, probabilité, symbole, secondes de production offertes, bonus permanent à la 1re observation.
-const { RAR, ENC } = window.SYLVE_ECO;
+const { RAR, ENC, RENC } = window.SYLVE_ECO;
 const RIDX = Object.fromEntries(RAR.map((x, i) => [x[0], i]));
-const pityMax = () => has('oeil') ? SKILL.oeil : 40;
+const pityMax = () => has('oeil') ? SKILL.oeil : RENC.pitie;
 // Effet de chaque animal : milieux renforcés (b), multiplicateur (m), durée en secondes (d), Émerveillement offert, plants offerts.
 // Un effet marqué « my » est l'explosion d'un animal mythique : elle ne se multiplie pas avec les autres (mytheEffets, js/economy.js). calme : sans elle.
 function buffMap(calme) {
@@ -17,7 +17,7 @@ function buffMap(calme) {
 const mytheEnCours = () => (G.enc.buffs || []).find(x => x.my && x.until > G.time) || null;
 // La sève par seconde sans l'explosion en cours : ce que comptent les rencontres, les sorties et l'absence. r : rates().
 const seveCalme = r => mytheEnCours() ? window.SYLVE_ECO.production(PROD_CAT, Object.assign(prodEtat(), { effets: buffMap(true) }), prodFacteursJeu()).S : r.S;
-const outingCost = () => Math.round(30 * idee('sortie') * Math.pow(has('carnet') ? SKILL.sortie : 1.25, G.enc.outings));
+const outingCost = () => Math.round(RENC.sortie[0] * idee('sortie') * Math.pow(has('carnet') ? SKILL.sortie : RENC.sortie[1], G.enc.outings));
 function rollEnc() {
   const pool = r => D.animaux.filter(a => isOpen(a.biome) && RIDX[a.rarete] === r);
   if (!D.animaux.some(a => isOpen(a.biome))) return null;
@@ -37,7 +37,7 @@ function encTick(dt) {
   if (document.hidden || G.enc.pending || G.mythes.att) return;
   G.enc.next -= dt;
   if (G.enc.next > 0) return;
-  G.enc.next = (120 + Math.random() * 120) * (has('floraison') ? SKILL.floraison : 1) * (saison().enc || 1) * idee('rencontre');
+  G.enc.next = (RENC.attente[0] + Math.random() * (RENC.attente[1] - RENC.attente[0])) * (has('floraison') ? SKILL.floraison : 1) * (saison().enc || 1) * idee('rencontre');
   const e = rollEnc(); if (!e) return;
   G.enc.pending = e; drawEnc();
   const o = byId[e.id], R0 = RAR[e.r];
@@ -48,7 +48,7 @@ function observe() {
   G.enc.pending = null; G.obj.obs++;
   const o = byId[e.id], R0 = RAR[e.r], fx = ENC[e.id] || {}, gain = seveCalme(rates()) * R0[3];
   G.seve += gain; G.total += gain;
-  if (fx.b) G.enc.buffs = G.enc.buffs.filter(x => x.until > G.time).concat([{ b: fx.b, m: fx.m, until: G.time + fx.d * ((G.enc.seen[e.id] || 0) >= 5 ? 1.5 : 1) * (has('oeil') ? SKILL.bonusDuree : 1) }]);
+  if (fx.b) G.enc.buffs = G.enc.buffs.filter(x => x.until > G.time).concat([{ b: fx.b, m: fx.m, until: G.time + fx.d * ((G.enc.seen[e.id] || 0) >= RENC.fidele[0] ? RENC.fidele[1] : 1) * (has('oeil') ? SKILL.bonusDuree : 1) }]);
   if (fx.emerv) G.emerv += rates().C * fx.emerv;
   if (fx.seed) D.biomes.filter(b => isOpen(b.id)).forEach(b => {
     const ps = D.plantes.filter(p => p.biome === b.id).sort((x, y) => (counts[x.id] || 0) - (counts[y.id] || 0));

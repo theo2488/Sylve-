@@ -24,6 +24,7 @@ function start() {
   counts = SylveScene.counts();
   usureEnvoi(false, true); // aspect des milieux déjà basculés dans la sauvegarde : posé tel quel, sous l'écran de chargement
   if ((G.total > 2000 || G.runs) && tutoStep === 0) tutoStep = TUTO.length; // joueur déjà avancé : pas de guide
+  conseilConnus(); // ce que le joueur sait déjà faire n'a pas besoin de conseil
   offline(away);
   buildHerb(); buildMythes(); buildTree(); buildList(); buildChips(); buildShop(); draw(); drawEnc(); drawPest(); tutoTick();
   if (G.runs && G.total < 1 && Object.keys(NODE).some(id => nodeState(id) === 'dispo')) setTimeout(() => toast('Un nouveau cycle commence', `Tu as ${fr(G.humus)} Humus à dépenser dans l’arbre des savoirs.`, 'Ouvrir l’arbre', () => setView('arbre')), 900);

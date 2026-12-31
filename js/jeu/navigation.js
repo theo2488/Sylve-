@@ -4,7 +4,7 @@
 
 // ---------- vues ----------
 let view = 'parcelle';
-const views = { herbier: $('vHerb'), arbre: $('vTree') };
+const views = { herbier: $('vHerb'), arbre: $('vTree'), aide: $('vAide') }; // aide : le guide (js/jeu/aide.js), sans onglet
 function setView(v) {
   if (v === view) return;
   view = v;

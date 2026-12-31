@@ -29,7 +29,7 @@ function projFiche(b) {
   const P = PROJ[b], st = projState(b);
   let act = '';
   if (st === 'run') act = `<div class="bar" style="margin-top:.75rem"><i style="transform:scaleX(${G.proj.p.toFixed(3)});background:linear-gradient(90deg,#8fd05a,#c6e06a)"></i></div><p class="note">Travaux en cours : ${fr(G.proj.p * 100)} %</p>`;
-  else if (st === 'hidden') act = `<p class="note">Ce chantier se lance à ${big(projSeuil(b))} sève récoltée depuis le début de la partie (${big(G.total)} pour l'instant). Il ne coûte rien.</p>`;
+  else if (st === 'hidden') act = `<p class="note">Ce chantier se lance à ${big(projSeuil(b))} sève récoltée depuis le début ${G.runs ? 'du cycle' : 'de la partie'} (${big(G.total)} pour l'instant). Il ne coûte rien.</p>`;
   else if (st === 'ready') act = `<button class="go" type="button" data-start="${b}" ${canStart(b) ? '' : 'disabled style="opacity:.5;cursor:not-allowed"'}>${P.cine ? 'Remonter le temps' : 'Lancer les travaux'}</button>`;
   else if (st === 'wait') act = `<p class="note">Termine d'abord le chantier précédent.</p>`;
   return `<h2 id="fN">${esc(P.t)}</h2><p class="latin">Pour révéler : ${esc(bName(b))}</p>
@@ -165,7 +165,7 @@ function openFiche(id, opts) {
     if (o.kind === 'plante') {
       // rôle tiré du profil, tel que le calcule l'économie : rien d'annoncé qui ne soit codé
       const best = ['S', 'A', 'R', 'C'].reduce((m, q) => o[q] > o[m] ? q : m, 'S');
-      const what = { S: 'beaucoup de sève', A: 'des récoltes, utiles aux chantiers', R: 'de la stabilité, qui freine les ravageurs', C: 'de l’Émerveillement, qui paie les sorties naturalistes' }[best];
+      const what = { S: 'beaucoup de sève', A: 'des récoltes, qui paient les soins et les restaurations', R: 'de la stabilité, qui freine les ravageurs', C: 'de l’Émerveillement, qui paie les sorties naturalistes' }[best];
       body += `<div class="sec"><h3>Rôle dans le jeu</h3><p>Son point fort (${SN[best]}) : elle apporte ${what}.</p></div>`;
       body += `<div class="sec"><h3>Sensible à</h3><p class="warn">${esc(pestName(id))}, si l’espèce dépasse la moitié du couvert de son milieu (un arbre compte pour quatre herbacées).</p></div>`;
     }

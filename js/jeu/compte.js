@@ -47,6 +47,7 @@ function renderAcct() {
   }
   if (acctMsg) h += `<p class="note" role="status">${esc(acctMsg)}</p>`;
   h += `<fieldset class="modes"><legend>Mode de jeu</legend>${Object.entries(MODES).map(([k, m]) => `<label><input type="radio" name="mode" value="${k}" ${G.mode === k ? 'checked' : ''}> <b>${m.nom}</b><small>${esc(m.d)}</small></label>`).join('')}</fieldset>`;
+  h += '<button class="go alt" type="button" data-act="guide">Guide du jeu</button>';
   h += `<p class="note">${lastSave ? 'Partie enregistrée sur cet appareil à ' + lastSave.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '.' : 'La partie s’enregistre toutes les 10 secondes sur cet appareil.'}</p>
     <button class="go danger" type="button" data-act="erase">${eraseArm ? 'Confirmer : tout effacer' : 'Effacer ma partie'}</button>
     ${enqLien()}<p class="note"><a href="confidentialite.html">Données et confidentialité</a></p>`;
@@ -115,6 +116,7 @@ acct.addEventListener('click', async e => {
   if (p) { try { await Cloud.loginProvider(p.dataset.prov); } catch (err) { acctMsg = err.message; renderAcct(); } return; }
   if (!b) return;
   const act = b.dataset.act, repose = () => { const x = acct.querySelector(`[data-act="${act}"]`); if (x && acct.classList.contains('on')) x.focus({ preventScroll: true }); }; // le panneau est redessiné : le bouton retrouve le focus
+  if (act === 'guide') { aideOuvrir(); return; }
   if (act === 'sync') {
     if (syncEnCours) return;
     if (cloudHold) { await pullCloud(); return; }
@@ -132,7 +134,7 @@ acct.addEventListener('click', async e => {
     if (cloudOn && Cloud.user()) {
       try { await Cloud.eraseMyData(); } catch (err) { eraseArm = false; acctMsg = 'Effacement impossible pour le moment : ' + err.message + '. Rien n’a été supprimé sur cet appareil.'; renderAcct(); return; }
     }
-    try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* rien */ }
+    try { for (const k of [SAVE_KEY, 'sylve-tuto', CONSEIL_KEY]) localStorage.removeItem(k); } catch (err) { /* rien */ }
     noSave = true; location.reload();
   }
 });

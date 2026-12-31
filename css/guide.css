@@ -1,0 +1,92 @@
+/* Le guide : bouton d'aide, conseils, page « Guide » (js/jeu/guide.js, conseils.js, aide.js). Mêmes règles que css/interface.css :
+   tailles en rem, aucun texte sous .8125rem, cibles de 2.75rem, jetons de mouvement. */
+
+/* Le bouton d'aide flotte sur la parcelle : à gauche sur un écran large (la pépinière est à droite), à droite sinon, au-dessus de la place
+   du bouton « Lancer ». Un panneau ouvert passe devant lui. */
+.aideb{position:absolute;z-index:9;left:.625rem;bottom:.625rem;width:3rem;height:3rem;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:var(--panel);color:var(--gold);box-shadow:var(--sh)}
+.aideb svg{width:1.75rem;height:1.75rem}
+@media(hover:hover){.aideb:hover{background:var(--panel2)}}
+@media(max-width:900px){.aideb{left:auto;right:.625rem;bottom:calc(var(--dock) + 3.25rem)}body.panneau .aideb{display:none}}
+@media(max-height:480px) and (orientation:landscape) and (max-width:900px){.aideb{bottom:calc(var(--dock) + .125rem)}}
+body.cine .aideb,body.hors-parcelle .aideb{display:none}
+
+/* conseil : la bulle du guide, avec un bouton de plus. « sans » : aucune flèche, la bulle est à droite de ce qu'elle montre. */
+.tuto small{font-size:.875rem}
+.tuto.sans::before{display:none}
+.conseil .lnk{font-weight:600;font-size:.9375rem}
+.conseil>.lnk{display:block;padding:0;font-size:.875rem;color:#4a4a2e}
+.tuto button:focus-visible{outline-color:#8a5a00}
+
+/* ce que « Me montrer » désigne */
+[data-gvise]{outline:3px solid var(--gold)!important;outline-offset:2px;animation:gvise var(--t-5) var(--e-io) 3}
+@keyframes gvise{50%{outline-color:transparent}}
+
+/* la page : la liste à gauche, la page à droite ; sur petit écran, l'une puis l'autre */
+.aide{display:flex;flex-direction:column;overflow:hidden;padding:0;background:#1f3326}
+.atete{flex:none;display:flex;align-items:center;gap:.75rem;padding:.875rem .875rem .625rem 1.25rem}
+.aide .atete h2{flex:none;font-size:1.875rem}.atete h2:focus{outline:0}
+#aideForm{flex:1 1 auto;max-width:24rem;margin-left:auto}
+#aideQ{width:100%;min-height:2.75rem;padding:0 .875rem;border:1px solid rgba(246,236,214,.45);border-radius:.75rem;background:var(--panel2);color:var(--ink);font:500 1rem var(--ui)}
+#aideQ::placeholder{color:var(--ink2);opacity:1}#aideQ:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.atete .x{flex:none}
+.acorps{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(15rem,20rem) minmax(0,1fr);border-top:1px solid var(--line)}
+.anav,.apage{overflow:auto;overscroll-behavior:contain;padding:.75rem 1rem 1.25rem}
+.anav{border-right:1px solid var(--line)}
+.anav ul{list-style:none;margin:0;padding:0 0 .5rem}
+.anav li button{display:block;width:100%;min-height:2.75rem;padding:.375rem .75rem .375rem 2.625rem;border:0;border-radius:.625rem;background:none;text-align:left;font-weight:600;font-size:.9375rem;line-height:1.25}
+.anav li button[aria-current]{background:var(--gold);color:var(--dark)}
+.anav li small{color:var(--ink2);font-size:.8125rem;white-space:nowrap}.anav li [aria-current] small{color:inherit}
+@media(hover:hover){.anav li button:hover:not([aria-current]){background:var(--panel2)}}
+.anav summary{display:flex;align-items:center;gap:.625rem;min-height:2.75rem;padding:.25rem .5rem;border-radius:.625rem;font-weight:700;cursor:pointer;list-style:none}
+.anav summary::-webkit-details-marker{display:none}
+.anav summary svg{width:1.375rem;height:1.375rem;flex:none;color:var(--gold)}
+.anav summary::after{content:"";width:.4375rem;height:.4375rem;margin:0 .25rem .25rem auto;border:solid var(--ink2);border-width:0 2px 2px 0;rotate:45deg}
+.anav details[open]>summary::after{rotate:225deg;margin-bottom:-.25rem}
+.anav summary:focus-visible{outline:3px solid var(--gold);outline-offset:-2px}
+.anav .note{margin:0;padding:0 .5rem .75rem 2.625rem}
+.atrouve{font:700 .9375rem/1.3 var(--ui);color:var(--gold);padding:.5rem .75rem}
+.atrouve~ul button{padding-left:.75rem!important}.atrouve~.note{padding-left:.75rem}
+.aoutils{display:flex;flex-wrap:wrap;gap:.5rem;padding:0 0 .625rem}.aoutils .tag{flex:1 1 auto}
+.apage{padding:1rem 1.5rem 1.5rem}
+.apage>*{max-width:42rem}
+.apage h3{font-size:1.75rem;color:var(--ink);margin-bottom:.5rem}.apage h3:focus{outline:0}
+.apage h4{font:700 .9375rem/1.3 var(--ui);color:var(--gold);margin:0 0 .25rem}
+.apage p{margin:.625rem 0}.apage .note{margin:.5rem 0}
+.apage .atheme{margin:0 0 .125rem;font-size:.875rem;font-weight:700;color:var(--gold)}
+.apage .dpuces{margin:.625rem 0;padding-left:1.25rem}.apage .dpuces li+li{margin-top:.375rem}
+.aretour{display:none;margin-bottom:.625rem}
+.ava{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}
+.ava .go{width:auto;margin:0;padding:.375rem 1.125rem;text-align:left;line-height:1.2}.ava .go small{display:block;font-size:.875rem;font-weight:600}
+.asuite{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:1.25rem;padding-top:.875rem;border-top:1px solid var(--line)}
+.asuite .tag{border-radius:.875rem;text-align:left;line-height:1.25}.asuite .tag:last-child{text-align:right}.asuite small{display:block;font-size:.8125rem;color:var(--ink2)}
+
+/* schémas et tableaux */
+.gbloc{margin:.875rem 0;padding:.75rem .875rem;border:1px solid var(--line);border-radius:1rem;background:var(--panel2)}
+.gbloc small{font-size:.8125rem;color:var(--ink2);font-weight:600}
+.gbloc ul,.gbloc ol{margin:0;padding:0;list-style:none}
+.gtab{overflow-x:auto}
+.gtab table{width:100%;border-collapse:collapse;font-size:.9375rem;line-height:1.3}
+.gtab th,.gtab td{padding:.4375rem .5rem;text-align:left;vertical-align:top;font-variant-numeric:tabular-nums}
+.gtab thead th{font-size:.8125rem;color:var(--ink2);font-weight:700}.gtab tbody tr{border-top:1px solid var(--line)}
+.gtab .ici,.gsais .ici,.grangs .ici{background:rgba(242,179,61,.16)}.gtab .ici small,.gsais .ici small,.grangs .ici small{color:var(--ink)}
+.gboucle{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem;text-align:center;font-size:.875rem;font-weight:600;line-height:1.25}
+.gboucle li{position:relative}.gboucle svg{display:block;width:2.5rem;height:2.5rem;margin:0 auto .375rem;fill:currentColor}
+.gboucle li+li::before{content:"";position:absolute;left:-.5625rem;top:1rem;width:.5rem;height:.5rem;border:solid var(--gold);border-width:2px 2px 0 0;rotate:45deg}
+.gres{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.75rem}.gres li{display:flex;gap:.625rem;font-size:.9375rem;line-height:1.35}.gres svg{width:2rem;height:2rem;flex:none}
+.gmarches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.375rem;align-items:end;height:8.5rem}
+.gmarches li{display:flex;flex-direction:column;justify-content:space-between;align-items:center;height:calc(3.25rem + var(--h)*5rem);padding:.375rem .125rem;border-radius:.625rem .625rem .25rem .25rem;background:#38553f;font-size:.8125rem;text-align:center;line-height:1.2}.gmarches b{font-size:1rem;color:var(--gold)}
+.gduel{display:grid;grid-template-columns:1fr 1fr;gap:.875rem}.gduel figure{margin:0;font-size:.875rem;line-height:1.3}.gduel svg{display:block;width:min(100%,7rem);margin-bottom:.375rem}
+.gsais{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.375rem}.gsais li{display:flex;gap:.625rem;align-items:center;padding:.375rem .5rem;border-radius:.625rem;font-size:.9375rem;line-height:1.3}.gsais i{width:1.125rem;height:1.125rem;flex:none;border-radius:50% 0 50% 50%;transform:rotate(-45deg)}
+.gdeux{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.875rem;font-size:.9375rem;line-height:1.35}.gdeux ul{list-style:disc;padding-left:1.125rem}
+.gcout{display:grid;grid-template-columns:repeat(auto-fit,minmax(4.75rem,1fr));gap:.5rem;text-align:center;font-size:.8125rem;line-height:1.25}.gcout b{display:grid;place-items:center;width:2.75rem;height:2.75rem;margin:0 auto .25rem;border:2px solid var(--gold);border-radius:50%;font-size:1rem}
+.gdl{margin:0}.gdl dt{font-weight:700}.gdl dd{margin:0 0 .5rem;color:var(--ink2);font-size:.9375rem;line-height:1.35}.gdl dd:last-child{margin:0}
+.gpente{display:block;width:min(100%,26rem);height:auto}
+.grangs{columns:2 11rem;column-gap:1rem;font-size:.9375rem}.grangs li{break-inside:avoid;padding:.1875rem .5rem;border-radius:.5rem}
+
+@media(max-width:760px){
+.acorps{grid-template-columns:minmax(0,1fr)}.anav{border-right:0}
+.acorps:not(.lit) .apage,.acorps.lit .anav{display:none}
+.aretour{display:inline-block}
+.apage{padding:.75rem 1rem 1.25rem}.atete{padding:.875rem .625rem .5rem 1rem;gap:.5rem}
+}
+@media(max-height:480px) and (orientation:landscape){.atete{padding:.375rem .5rem .375rem 1rem}.aide .atete h2{font-size:1.5rem}}

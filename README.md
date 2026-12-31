@@ -130,6 +130,10 @@ enquete: 'https://adresse-du-questionnaire'
 
 En attendant, `enquete: 'bientot'` montre l'annonce avec une bulle « Patientez », sans lien ; l'invitation complète est proposée à tous quand l'adresse arrive. Vide ou invalide : rien ne s'affiche. L'annonce promet un questionnaire anonyme de 7 minutes : règle le questionnaire en conséquence, sans collecte de l'adresse IP ni de l'e-mail. Le jeu n'ajoute rien à l'adresse et ne sait pas ce qui a été répondu. Essai : `node tests/enquete.js`.
 
+## Corriger ou compléter le guide
+
+Tous les textes d'aide sont dans `js/data-guide.js`, et se corrigent sans toucher au code. Un nombre du jeu s'y écrit entre accolades (`{pestDuree}`) : sa valeur vient de `js/economy.js`. Pour un système nouveau : une page dans ce fichier, une ligne dans `INVENTAIRE` (`tests/guide.js`) et, s'il le faut, un conseil avec son déclencheur (`CONSEILS`, `js/jeu/conseils.js`) et un « Me montrer » (`GUIDE_VA`, `js/jeu/aide.js`). `node tests/guide.js` signale ce qui manque.
+
 ## Structure
 
 ```
@@ -139,6 +143,7 @@ css/                    interface.css (tout le style), polices.css
 js/
   config.js             configuration Supabase (vide = jeu hors ligne), adresse du questionnaire
   data.js               milieux, plantes, animaux : profils A/R/S/C et textes écologiques
+  data-guide.js         tous les textes d'aide : bulles de départ, conseils, page « Guide »
   economy.js            règles économiques, partagées avec tools/
   cloud.js              comptes, sauvegarde en ligne, classement
   jeu/                  le jeu, un fichier par sujet
@@ -158,7 +163,9 @@ js/
     compte.js             compte et partie en ligne
     scene-plate.js        remplaçant quand la 3D est indisponible
     gestes.js             glisser un menu vers le bas pour le fermer
-    guide.js              premiers pas, gains hors ligne
+    guide.js              guide de départ (sept bulles), gains hors ligne
+    conseils.js           une courte bulle la première fois qu'un système apparaît
+    aide.js               page « Guide » : pages par thème, recherche, « Me montrer », nombres tirés des règles
     enquete.js            invitation à donner son avis, au niveau 3 du hameau
     demarrage.js          lance tout, en dernier
   moteur/               moteur 3D (détail dans docs/moteur.md)
@@ -175,6 +182,7 @@ tools/
 tests/
   navigateur.js         joue au jeu dans un navigateur : ordinateur, téléphone, sans 3D
   lumiere.js            même lumière et mêmes couleurs, que l'appareil soit en thème clair ou sombre
+  guide.js              guide de départ, conseils, page « Guide » : chaque système a sa page, chaque « Me montrer » ouvre sa cible
   sauvegarde.js         aucun champ de la partie ne se perd à l'enregistrement, au chargement ni au Renouveau
 essais/                 pages d'essai, non mises en ligne : flore.html, effets.html, etats.html (états des milieux)
 docs/                   conception, moteur 3D, matrices de valeurs (générées)
@@ -190,6 +198,7 @@ npm install --no-save playwright && npx playwright install chromium
 node tests/navigateur.js                                 # quatre parties jouées pour de vrai
 node tests/lumiere.js                                    # le jeu reste clair pour tous
 node tests/sauvegarde.js                                 # onze contrôles de la sauvegarde
+node tests/guide.js                                      # le guide et les conseils
 ```
 
 Les mêmes contrôles tournent sur GitHub à chaque push sur `main` : si l'un échoue, le site en ligne ne change pas.
@@ -218,6 +227,7 @@ Durées actuelles (`node tools/simulate.js`, un joueur prudent, sans rencontres 
 - [x] Fiches avec nomenclature TAXREF, famille et liens vers l'INPN et GBIF pour les 60 espèces
 - [ ] Textes écologiques détaillés, sourcés phrase par phrase (INPN, Tela Botanica, publications)
 - [x] Saisons, objectifs du cycle, 23 animaux, arbre de classement
+- [x] Guide de départ refait, conseils au bon moment, page « Guide » avec recherche
 - [ ] Extensions vers des biomes du monde
 
 ## Crédits

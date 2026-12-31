@@ -16,7 +16,7 @@ concurrency:
 jobs:
   verifier:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -48,6 +48,7 @@ jobs:
           node tests/jetons.js
           node tests/enquete.js
           node tests/menus.js
+          node tests/guide.js
 
   deployer:
     needs: verifier

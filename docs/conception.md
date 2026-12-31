@@ -142,7 +142,7 @@ Précisions du 29 décembre 2026 (corrections du contrôle de la version 0) :
 - compteur de pitié : un objet Rare ou mieux est garanti en 40 rencontres au plus ;
 - pas de « presque gagné » truqué ;
 - pas de punition à l'absence ;
-- rappel de pause après 2 h, désactivable.
+- rappel de pause après 2 h, désactivable (prévu, pas encore dans le jeu).
 
 Raretés : Commune 70 % ●, Peu commune 22 % ◆, Rare 6,5 % ★, Épique 1,3 % ⬢, Légendaire 0,2 % ✿.
 
@@ -313,7 +313,7 @@ Voir la feuille de route dans le [README](../README.md#feuille-de-route).
 
 ## Renouveau, Humus et Arbre des savoirs (déc. 2026)
 
-- Le Renouveau devient possible une fois la haie plantée, s'il rapporte au moins 1 Humus. Humus = ⌊(sève récoltée pendant le cycle / 3 000)^0,4⌋ : 1 à la haie, 3 à la forêt, 10 à la ripisylve, 37 à la tourbière, 100 à la montagne.
+- Le Renouveau devient possible une fois la haie plantée, s'il rapporte au moins 1 Humus. Humus = ⌊(sève récoltée pendant le cycle / 3 000)^0,4⌋ : 3 quand la haie s'ouvre, 7 à la forêt, 17 à la ripisylve, 49 à la tourbière, 103 au marais, 124 à la montagne.
 - On repart de la friche. On garde l'Humus, les savoirs, les animaux observés (et leur bonus), le mode, et le score du classement (sève de tous les cycles).
 - **Confirmation en deux gestes séparés** (29 déc. 2026). Le premier clic arme le bouton, qui reste inerte 1,2 s (`RENEW_GARDE`) : un double-clic, ou deux appuis rapprochés sur Entrée, ne lancent plus rien. Le bouton garde le focus (il est marqué `aria-disabled`, pas désactivé) ; une ligne de statut dit d'abord d'attendre, puis de confirmer ou d'annuler ; un bouton « Annuler » apparaît ; sans réponse, la demande s'annule au bout de 12 s. Le délai est le même en « moins d'animations » : rien ne bouge. Au-dessus du bouton, deux phrases disent en permanence ce qui est perdu (sève, Émerveillement, récoltes sans le savoir Greniers, plantations, milieux ouverts, objectifs en cours) et ce qui est gardé.
 - Chaque Humus gagné ajoute 2 % de sève, pour toujours.
@@ -647,6 +647,35 @@ Mesure (`tools/domaine.js`, 20 ans, mode Exigeant) : 15 à 17 jetons avec un pay
 Au niveau 3 du hameau, une fenêtre propose un questionnaire sur un autre site (`js/jeu/enquete.js`, adresse : clé `enquete` de `js/config.js`, essai : `tests/enquete.js`). **Une fenêtre, pas un message** : le message n'a qu'un bouton, s'efface en douze secondes et partage une file où il peut être perdu ; ici il faut trois réponses et le temps de lire qu'on change de site. Pour déranger peu, elle attend que le message du niveau soit parti et un moment calme : ni scène, ni autre fenêtre, ni ravageur, ni geste depuis trois secondes. Un joueur déjà au niveau 3 la voit une fois, vingt secondes au moins après son arrivée.
 
 « Plus tard », Échap ou page fermée : une seule relance, après une saison ou à la visite suivante (un rechargement ne compte pas). « Non merci » ou lien ouvert : plus jamais. Un lien discret reste dans Domaine › Hameau et dans le panneau Compte. La réponse est gardée sur l'appareil (`sylve-enquete`), hors de la sauvegarde ; si l'appareil ne peut pas la retenir, le jeu ne propose que le lien. Aucune récompense, pour ne pas fausser les réponses ; rien de la partie dans l'adresse, aucun suivi.
+
+## Le guide (31 déc. 2026)
+
+Trois niveaux d'aide, du plus court au plus complet : sept bulles de départ, un conseil la première fois qu'un système apparaît, une page « Guide » toujours ouverte. Textes : `js/data-guide.js`. Code : `js/jeu/guide.js`, `conseils.js`, `aide.js`, `css/guide.css`. Essai : `tests/guide.js`.
+
+**Principes.** Apprendre en jouant ; une idée à la fois, au moment où elle sert ; ne jamais bloquer ; tout peut se passer, se couper et se rouvrir. Pas de mur de texte : deux phrases par bulle, moins de 115 mots par page.
+
+**Sur quoi cela s'appuie**, et ce qui a vraiment été lu :
+
+| Travail | Ce qu'on en retient | Niveau de lecture |
+|---|---|---|
+| Andersen et al., « The Impact of Tutorials on Games of Varying Complexity », CHI 2012 ([page](https://grail.cs.washington.edu/projects/game-abtesting/chi2012/), [article](https://grail.cs.washington.edu/projects/game-abtesting/chi2012/chi2012.pdf)) | Plus de 45 000 joueurs, trois jeux. Dans le plus complexe, des consignes données en situation allongent le temps de jeu de 29 % ; données d'avance, de 12 %. Dans les deux jeux simples, presque aucun effet. Restreindre les gestes du joueur n'aide pas. Un simple bouton d'aide a des effets mêlés. | Résultats extraits de l'article par un outil de lecture, pas relus ligne à ligne. Jeux gratuits de 2012 ; le temps de jeu n'est pas l'apprentissage. |
+| Mayer et Moreno, « Nine Ways to Reduce Cognitive Load in Multimedia Learning », 2003 ([article](https://www.uky.edu/~gmswan3/575/9_ways_to_reduce_CL.pdf)) | Découper à un rythme choisi par l'apprenant, retirer l'accessoire, placer les mots près de ce qu'ils décrivent. | Même lecture outillée. Leçons animées, pas des jeux ; le découpage et la proximité ne reposent là que sur une étude chacun. |
+| Carroll, « Minimalist Training », 1984 ([résumé](https://pure.psu.edu/en/publications/minimalist-training/)) | Des consignes réduites au minimum. | Résumé seulement. |
+| Nielsen, « Progressive Disclosure » ([page](https://nngroup.com/articles/progressive-disclosure/)) | L'idée de montrer d'abord l'essentiel, le reste à la demande. | **Page non lue** (accès limité lors de la préparation) : principe connu par ailleurs, à vérifier avant de la citer. |
+
+Sylve a beaucoup de systèmes qui arrivent sur des dizaines d'heures : le cas où l'aide en situation semble payer. Rien ne prouve pour autant que ce guide-ci fonctionne : il faudrait voir de vrais débutants jouer.
+
+**Le départ** (`TUTO`). Sept bulles : sève, planter, carte du prochain milieu, palier, variété, chantier, guide. Les gestes attendus sont de vrais gestes du jeu. Un geste déjà fait n'efface pas l'idée : la bulle la dit autrement, une fois. Si le chantier est prêt avant le palier ou la variété, elles cèdent la place ; un conseil les reprendra. « Revoir le guide de départ » montre les mêmes bulles à lire, sans rien attendre.
+
+**Les conseils** (`CONSEILS`). Vingt-six déclencheurs, du plus pressant au moins pressant. Un conseil vient si le guide de départ est fini, la vue libre (ni scène, ni fenêtre, ni message, ni panneau), et le joueur au repos depuis 1,5 s ; 45 s au moins entre deux, 3 min chez un joueur avancé. Affiché moins de 4 s puis interrompu, il reviendra ; sinon plus jamais. À chaque chargement, ce que la partie montre comme déjà pratiqué est marqué vu (`conseilConnus`) : une vieille partie, ou une partie reprise sur un autre appareil, ne reçoit que le neuf. L'invitation à donner son avis passe avant eux. État : `sylve-conseils`, sur l'appareil, hors de la sauvegarde ; effacé avec la partie, comme `sylve-tuto`.
+
+**La page « Guide »**. C'est une vue, comme l'herbier et l'arbre : mêmes gestes, même Échap, et les messages du jeu restent visibles. Elle n'a pas d'onglet : un bouton rond « ? » flotte sur la parcelle, et le panneau Compte y mène aussi. Dix thèmes, une page par système.
+
+- **Aucun nombre écrit à la main** : `{clé}` est remplacé par `guideValeurs()`, les tableaux et schémas (`GUIDE_BLOCS`) lisent les règles. Les quantités dites en mots (« un tiers de la vase ») sont vérifiées par l'essai. Les constantes des rencontres, qui étaient écrites dans `rencontres.js`, sont passées dans `RENC` (`js/economy.js`), sans changer de valeur.
+- **Ce qui n'est pas ouvert** : une page peut annoncer sans dévoiler (`avant`), ne pas être listée mais comptée (le hameau), ou rester secrète (`secret` : arbres d'idées, grande accélération), même pour la recherche. La page des mythiques ne donne ni nom, ni condition.
+- **À la prochaine mise à jour** (bâtiments, parcelles, niveaux 4 à 6) : ajouter les pages quand les systèmes existent, pas avant. Le tableau des niveaux s'allonge tout seul.
+
+**À trancher par le propriétaire** : la rareté « Légendaire » est annoncée (0,2 %) mais aucun des 23 animaux ne la porte ; ce tirage donne un animal épique, avec le gain d'une rencontre épique. Le guide le dit. Il faudrait soit un animal légendaire, soit retirer la ligne.
 
 ## Mises en scène
 

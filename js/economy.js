@@ -107,6 +107,9 @@
   const seasonAt = t => SEASONS[Math.floor(Math.max(0, t) / SEASON_T) % 4];
   // Rencontres : nom, probabilité, symbole, secondes de production offertes, bonus permanent à la première observation.
   const RAR = [['Commune', .70, '●', 30, .005], ['Peu commune', .22, '◆', 60, .01], ['Rare', .065, '★', 180, .02], ['Épique', .013, '⬢', 480, .04], ['Légendaire', .002, '✿', 1200, .08]];
+  // attente : secondes de jeu entre deux rencontres [au moins, au plus] ; premiere : avant la toute première ; pitie : rencontre rare garantie ;
+  // sortie : prix de la première sortie naturaliste et hausse à chaque fois ; fidele : [observations d'une espèce, durée de ses bonus ensuite].
+  const RENC = { attente: [120, 240], premiere: 150, pitie: 40, sortie: [30, 1.25], fidele: [5, 1.5] };
   // Effet de chaque animal : milieux renforcés (b), multiplicateur (m), durée en secondes (d), Émerveillement offert (emerv, s), plants offerts (seed).
   const ENC = {
     bourdon: { b: ['prairie'], m: 1.15, d: 300, txt: 'Prairie +15 % pendant 5 min' },
@@ -1121,7 +1124,7 @@
     return res;
   }
   root.SYLVE_ECO = { TIER, PROJ, START, yieldS, baseCost, costOf, penalty, WILD, MILES, MS, level, nextMile, effCount, AF, CAP,
-    HUMUS_K, HUMUS_BONUS, RENEW_AT, humusFor, WOODY, cover, DOM, SEASON_T, SEASONS, seasonAt, RAR, ENC, GOALS, goalSet, goalHumus, TREE_IDS, PIVOT_IDS, terreauCost, TERREAU, NODE_COST, PIVOT_COST, SKILL, OFFLINE, PEST, MODES, TIP, DEATH_EVERY,
+    HUMUS_K, HUMUS_BONUS, RENEW_AT, humusFor, WOODY, cover, DOM, SEASON_T, SEASONS, seasonAt, RAR, RENC, ENC, GOALS, goalSet, goalHumus, TREE_IDS, PIVOT_IDS, terreauCost, TERREAU, NODE_COST, PIVOT_COST, SKILL, OFFLINE, PEST, MODES, TIP, DEATH_EVERY,
     AGR, agrPlantations, agrRepartition, agrEquilibre, agrNote, agrPoids, agrAn, agrProvisoire, agrMemoire,
     agrHorloge, agrBorne, agrSousPas, agrAbsence, agrTic, agrAnnee, agrAccueil, agrPays,
     CARTE, carteLongueur, carteVoisins, carteAval, carteAmont, carteOrdre, carteAir, carteControle,

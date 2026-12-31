@@ -21,7 +21,7 @@ const SAVOIRS = {
   recolte: ['Récolte raisonnée', 'Les récoltes augmentent de 50 %.'],
   pepiniere: ['Pépinière', 'Les plantes coûtent 20 % de sève en moins.'],
   pluie: ['Pluie d’été', 'Toutes les 20 min de jeu, une averse multiplie la sève par 5 pendant 1 min.'],
-  greniers: ['Greniers', 'Les récoltes sont conservées au Renouveau : les premiers chantiers du cycle suivant s’enchaînent.'],
+  greniers: ['Greniers', 'Les récoltes sont conservées au Renouveau : tu as de quoi soigner et restaurer dès le début du cycle suivant.'],
   auxiliaires: ['Auxiliaires', 'Chaque point d’Équilibre ajoute 0,3 % de sève. Les pullulations sont 30 % moins probables.'],
   genie: ['Génie écologique', 'Le bonus de diversité augmente de moitié. Les pullulations durent deux fois moins longtemps.'],
   seuils: ['Régénération naturelle', 'Les pieds présents au départ produisent autant que ceux que tu plantes. La concentration ne pénalise qu’à partir de 5 points de plus.'],

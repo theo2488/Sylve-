@@ -80,7 +80,7 @@ const fresh = () => ({ seve: 0, rec: 0, emerv: 0, total: 0, bought: {}, unl: ['f
   mode: 'equilibre', tipT: 0, tipA: 0, deg: {}, agr: agrNeuf(), mythes: mythesNeuf(), plus: null });
 const mode = () => MODES[G.mode] || MODES.equilibre;
 let G = fresh();
-const newEnc = () => ({ next: 150, pending: null, pity: 0, seen: {}, buffs: [], outings: 0, coll: 0 });
+const newEnc = () => ({ next: window.SYLVE_ECO.RENC.premiere, pending: null, pity: 0, seen: {}, buffs: [], outings: 0, coll: 0 });
 G.enc = newEnc();
 let counts = {}, unlocked = new Set(['friche']), speed = 1, qty = 1;
 const isOpen = b => unlocked.has(b);

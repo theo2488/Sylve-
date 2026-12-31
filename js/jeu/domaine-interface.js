@@ -119,6 +119,7 @@ function domUiFaire(a, d) {
   else if (a === 'terre') { domUi.b = v; domUi.tab = 'terres'; domUi.essai = null; domUi.structure = null; domUi.causes.clear(); domUi.haut = true; domUi.focus = domUiLarge() ? 'terre:' + v : 'liste'; domUiDessine(); if (view === 'parcelle' && SylveScene.current() === 'ile' && innerWidth > 900) SylveScene.flyToBiome(v); }
   else if (a === 'cultiver') { domUiFaire('terre', { v }); domUi.structure = v; domUi.focus = 'methode:' + Object.keys(DOMX.methodes).find(k => DOMX.methodes[k].b === v); domUiDessine(); }
   else if (a === 'renouveau') domUiVoirRenouveau();
+  else if (a === 'guide') aideOuvrir('vivres');
   else if (a === 'liste') { const b = domUi.b; domUi.b = null; domUi.essai = null; domUi.structure = null; domUi.focus = 'terre:' + b; domUiDessine(); }
   else if (a === 'cause') { const o = domUi.causes.has(v); if (!domUiComplet()) domUi.causes.clear(); if (o) domUi.causes.delete(v); else domUi.causes.add(v); domUiDessine(); }
   else if (a === 'methode' || a === 'plus' || a === 'moins') {

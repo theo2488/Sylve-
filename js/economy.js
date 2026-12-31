@@ -1089,7 +1089,7 @@
     pose: 4,                                     // années pendant lesquelles les points d'un ouvrage s'ajoutent, puis s'effacent après son retrait
     parts: 2,                                    // parts cultivées au plus sur une parcelle, chacune de la taille d'une part du même milieu dans le domaine
     ouverture: [2, 5],                           // saisons de chantier d'une parcelle : milieu facile, milieu à chantier
-    seve: .02, sauvage: .5, emerv: .01,          // parcelle : part de sève en plus (travaillée), fraction gardée si elle est sauvage, Émerveillement en plus si elle est sauvage
+    seve: .01, sauvage: .5, emerv: .01,          // parcelle : part de sève en plus (travaillée), fraction gardée si elle est sauvage, Émerveillement en plus si elle est sauvage
     repete: [1, .85, .7, .55, .5],               // le même milieu choisi plusieurs fois : la part de sève et d'Émerveillement de chacun diminue
     marge: 75,                                   // état à partir duquel une parcelle donne tout son bonus de sève
     neutre: .5,                                  // part de ce qui la traverse que retient une terre jamais achetée

@@ -11,6 +11,7 @@ const fs = require('fs'), ARG = process.argv.slice(2), opt = n => { const i = AR
 require('../js/data-ouvrages.js');
 const E = window.SYLVE_ECO, X = E.DOMAINE, F = E.FONCIER, ORD = window.SYLVE.biomes.map(b => b.id), AN = E.AGR.an, SAI = E.SEASON_T;
 E.domVersion(2); F.ouvert = 1; // pour cet outil seulement
+for (const e of (opt('--essai') || '').split(',').filter(Boolean)) { const [k, v] = e.split('='), c = k.split('.'), der = c.pop(); c.reduce((o, i) => o[i], F)[der] = +v; } // --essai seve=.01,bornes.humus=.04 : une règle changée pour voir
 const fr = (x, d) => x == null || Number.isNaN(x) ? '—' : Math.abs(x) >= 1e5 ? x.toExponential(1).replace('.', ',').replace('e+', 'e') : x.toFixed(d || 0).replace('.', ','), med = a => { a = a.filter(x => x != null).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; }, moy = L => L.length ? L.reduce((q, x) => q + x, 0) / L.length : 0;
 const table = L => { const w = L[0].map((_, i) => Math.max(...L.map(x => String(x[i]).length)) + 2); L.forEach(x => console.log(x.map((c, i) => String(c).padEnd(w[i])).join(''))); };
 

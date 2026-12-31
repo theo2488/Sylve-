@@ -100,9 +100,9 @@ function partie(P, graine, opt) {
     const X = S.dom; X.C.ouverts = G.open; X.C.absent = absent; X.C.humus = S.nodes.size < Object.keys(NODES).length ? 0 : S.humus; X.C.recoltes = G.rec;
     const s = Math.floor(X.A.h / E.SEASON_T); if (s !== X.saison && !absent) { X.saison = s; X.A.mem = AG.mem; domaine().conduire(X.A, X.C, domaine().STRATEGIES[P.domaine], (quoi, n) => { S.humus -= n || 0; X.humus += n || 0; }); }
     const h0 = X.A.h; E.domAvance(X.A, X.C, h0, h0 + dt); X.A.h = h0 + dt; if (Math.floor(X.A.h / E.DOMAINE.pas) !== Math.floor(h0 / E.DOMAINE.pas)) sale = true;
-    if (X.niv !== X.A.dom.niv) { X.niv = X.A.dom.niv; J.domaine.niveaux[X.niv] = J.domaine.niveaux[X.niv] || X.A.h; }
+    if (X.niv !== X.A.dom.niv) { X.niv = X.A.dom.niv; J.domaine.niveaux[X.niv] = J.domaine.niveaux[X.niv] || X.A.h; J.domaine.actif[X.niv] = J.domaine.actif[X.niv] || { t: S.t, jour: S.reel / 86400 }; }
   }
-  function domAccueil() { const A = Object.assign({ t: S.t }, E.agrAccueil({ t: S.t, mem: AG.mem }, 0)); AG.mem = A.mem; A.dom = E.domNeuf(A.mem, P.mode, A.h); S.dom = { A, C: { ouverts: G.open, mode: P.mode }, saison: -1, humus: 0, niv: 1 }; J.domaine = { t: S.t, niveaux: { 1: 0 }, dom: () => S.dom };
+  function domAccueil() { const A = Object.assign({ t: S.t }, E.agrAccueil({ t: S.t, mem: AG.mem }, 0)); AG.mem = A.mem; A.dom = E.domNeuf(A.mem, P.mode, A.h); S.dom = { A, C: { ouverts: G.open, mode: P.mode }, saison: -1, humus: 0, niv: 1 }; J.domaine = { t: S.t, niveaux: { 1: 0 }, actif: { 1: { t: S.t, jour: S.reel / 86400 } }, dom: () => S.dom };
     for (const b of E.DOMAINE.terres) if (!E.DOMAINE.ouvre[b] && !G.open.includes(b) && AG.mem[b]) G.open.push(b); sale = true; } // comme domAccueillir() (js/jeu/domaine.js) : le hameau rouvre la prairie et la mare
   const neuf = garde => { G = { seve: 0, rec: garde || 0, emerv: 0, total: 0, b: {}, off: {}, open: ['friche'], proj: null, t0: S.t, reel0: S.reel, buffs: [], sorties: 0, next: 150, pest: null, pestT: 0, rain: 0, tip: 0, obs: 0, gs: 0, gd: [], deg: null, dead: 0 }; sale = true; };
   neuf(0);
@@ -266,12 +266,12 @@ function tableauDomaine(nb, un) {
     for (const s of [null].concat(Object.keys(D0.STRATEGIES))) {
       const A = []; for (let i = 0; i < nb; i++) A.push(suivre(Object.assign({}, Q.p, { suite: .25, domaine: s }), 1000 + i * 7919, H));
       const pt = i => A.map(r => r.points[i]), hu = H.map((_, i) => med(pt(i).map(x => x && x.humus))); if (!s) ref = hu;
-      const niv = n => { const m = med(A.map(r => r.j.domaine && r.j.domaine.niveaux[n] != null ? r.j.domaine.niveaux[n] : null)); return m == null ? '—' : v(m / 3600, 1) + ' h'; }, ec = Math.max(...A.map(r => r.ecart)), ag = Math.max(...A.map(r => r.age)); pire = { ecart: Math.max(pire.ecart, ec), age: Math.max(pire.age, ag), retard: Math.max(pire.retard, ...A.map(r => r.retardMax)) };
+      const niv = n => { const a = k => med(A.map(r => r.j.domaine && r.j.domaine.actif[n] ? r.j.domaine.actif[n][k] : null)), m = a('t'); return m == null ? '—' : v(m / 3600, 1) + ' h, j ' + v(a('jour'), 0); }, ec = Math.max(...A.map(r => r.ecart)), ag = Math.max(...A.map(r => r.age)); pire = { ecart: Math.max(pire.ecart, ec), age: Math.max(pire.age, ag), retard: Math.max(pire.retard, ...A.map(r => r.retardMax)) };
       const cyc = med(A.flatMap(r => r.j.cycles.slice(1).map(c => c.duree)));
       L.push([s ? '' : Q.p.nom, s ? D0.STRATEGIES[s].nom : 'Sans domaine (' + Q.d + ')', ...hu.map(e), v(hu[mil] / ref[mil], 2), v(hu[fin] / ref[fin], 2), e(med(pt(mil).map(x => x && x.seve))), e(med(pt(fin).map(x => x && x.seve))), med(A.map(r => r.j.cycles.length)), mi(cyc), v(med(pt(fin).map(x => x && x.fert)), 2), ...NIV.map(niv), e(ec), e(ag), `${v(100 * A.reduce((q, r) => q + r.retards, 0) / A.reduce((q, r) => q + r.envois, 0), 2)} %, ${v(Math.max(...A.map(r => r.retardMax)), 0)} min`]);
     }
   }
-  console.log(`\nLe domaine à l'échelle des parties : ${nb} partie(s) par ligne, ${H[fin]} h de jeu actif, médianes. Niveaux : heures du domaine après l'accueil.\nBesoins du classement (sève par minute, au pire des parties) : « écart » entre deux envois, plafond ${e(CLASSEMENT.ecart)} ; « âge » depuis le début de la partie, plafond ${e(CLASSEMENT.age)}.\n`);
+  console.log(`\nLe domaine à l'échelle des parties : ${nb} partie(s) par ligne, ${H[fin]} h de jeu actif, médianes. Niveaux : heures de jeu actif depuis le début de la partie, puis jour du calendrier.\nBesoins du classement (sève par minute, au pire des parties) : « écart » entre deux envois, plafond ${e(CLASSEMENT.ecart)} ; « âge » depuis le début de la partie, plafond ${e(CLASSEMENT.age)}.\n`);
   const w = L[0].map((_, i) => Math.max(...L.map(x => String(x[i]).length)) + 2); L.forEach(x => console.log(x.map((c, i) => String(c).padEnd(w[i])).join('')));
   console.log(`\nPire besoin mesuré : écart ${e(pire.ecart)} (${v(100 * pire.ecart / CLASSEMENT.ecart, 0)} % du plafond), âge ${e(pire.age)} (${v(100 * pire.age / CLASSEMENT.age, 0)} % du plafond). Avec l'envoi plafonné du jeu, plus long rattrapage : ${v(pire.retard, 0)} min.`);
 }

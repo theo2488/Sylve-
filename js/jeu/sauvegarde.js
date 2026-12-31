@@ -6,7 +6,9 @@
 const SAVE_KEY = 'sylve-save-v1';
 // 6 : la même, quand DOMAINE.version vaut 2 (js/economy.js). agr.dom reste alors un domaine que la version 5 sait lire, et agr.suite porte le reste (domSepare).
 const SAVE_V = window.SYLVE_ECO.DOMAINE.version > 1 ? 6 : 5; // 5 (30 déc. 2026) : animaux mythiques et arbres d'idées (mythes, au premier niveau : un code en version 4 le garde dans son bagage), et grande accélération (agr.acc, gardée de même). 4 (29 déc. 2026) : le hameau peut être accueilli, agr.dom porte le domaine. Une partie en version 3 se lit telle quelle (agr.dom absent : null).
-const snapshot = () => Object.assign({}, G, { v: SAVE_V, t: Date.now() }, SAVE_V > 5 ? { agr: saveAgr(G.agr) } : {});
+// Toute partie écrite passe par ici : enregistrement courant, Renouveau, reprise de la partie du compte. En version 1 du domaine, rien ne change.
+const saveForme = n => SAVE_V > 5 ? Object.assign({}, n, { v: SAVE_V, agr: saveAgr(n.agr) }) : n;
+const snapshot = () => saveForme(Object.assign({}, G, { v: SAVE_V, t: Date.now() }));
 const saveAgr = a => { const x = window.SYLVE_ECO.domSepare(a.dom), r = Object.assign({}, a, { dom: x.dom }); if (x.suite) r.suite = x.suite; else delete r.suite; return r; };
 // ---------- sauvegarde d'une version plus récente (retour à un ancien code, onglet resté ouvert pendant une mise à jour) ----------
 // Une sauvegarde dont le numéro « v » dépasse SAVE_V a été écrite par un code plus récent que celui-ci. Elle est CHARGÉE, jamais mise de côté

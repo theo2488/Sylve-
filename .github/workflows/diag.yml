@@ -10,7 +10,4 @@ jobs:
       - run: |
           npm install --no-save --no-package-lock playwright@1
           npx playwright install --with-deps chromium
-          mkdir -p cap; CAPTURES=cap node tests/lumiere.js || true
-          for i in 1 2 3; do node tests/guide.js | grep -v réussi || true; done
-      - uses: actions/upload-artifact@v4
-        with: { name: cap, path: cap }
+          node diag.js

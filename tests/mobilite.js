@@ -47,6 +47,7 @@ function vivre({ sec, saison }) {
     pg.on('pageerror', e => err.push(e.message)); pg.on('console', m => { if (/error|warning/.test(m.type()) && !/Failed to load|ERR_|GPU stall|GL Driver|Automatic fallback/.test(m.text())) err.push(m.text().slice(0, 300)); });
     await pg.route(/supabase\.co/, r => r.abort()); if (o.plat) await pg.route(/three\.min\.js|OrbitControls/, r => r.abort()); if (o.sans) await pg.route(/data-mobilite\.js/, r => r.fulfill({ contentType: 'text/javascript', body: '' }));
     await pg.addInitScript(p => { localStorage.setItem('sylve-tuto', 'done'); localStorage.setItem('sylve-save-v1', JSON.stringify({ ...p, t: Date.now() })); }, partie(o.n || 9, o.s || 0));
+    if (o.fige) await pg.addInitScript(() => { window.setInterval = () => 0; let g = 7; Math.random = () => (g = g * 16807 % 2147483647) / 2147483647; }); // ni horloge du jeu, ni hasard : seuls les déplacements diffèrent
     if (!o.libre) await pg.addInitScript(() => { const f = window.requestAnimationFrame.bind(window); let n = 0; window.requestAnimationFrame = c => n++ < 5 ? f(c) : 0; }); // le temps n'avance que par debug.pas
     await pg.goto(url + '/?q=0'); await pg.waitForFunction(() => document.getElementById('load').hidden, null, { polling: 100 }); return { ctx, pg, err };
   };
@@ -65,8 +66,8 @@ function vivre({ sec, saison }) {
       const vu = await pg.evaluate(() => { const S = SYLVE.mobilite.chardonneret, F = document.getElementById('fB'); return { r: F.textContent.includes(S.resume), li: F.querySelectorAll('.depl-a li').length, bt: document.getElementById('fSuivre').getBoundingClientRect().height, doute: S.faits.some(f => f.doute && F.textContent.includes(f.doute)), lien: [...F.querySelectorAll('.depl .srcs')].every(e => e.querySelector('a[href^="https"]')) }; });
       verifie(vu.r && vu.li === 4 && vu.bt >= 44 && !vu.doute && vu.lien, 'fiche : ' + JSON.stringify(vu));
       await pg.locator('#fSuivre').scrollIntoViewIfNeeded(); await (tel ? pg.tap('#fSuivre') : pg.click('#fSuivre')); verifie(await pg.evaluate(() => SylveScene.suivi() === 'chardonneret' && !document.getElementById('suivi').hidden), 'le suivi ne part pas');
-      const b = await pg.locator('#suiviNon').boundingBox(); verifie(b.height >= 43.5 && b.width >= 43.5, 'bouton « Arrêter » trop petit'); await pg.waitForTimeout(2500);
-      const loin = await pg.evaluate(() => { const g = SylveGfx.debug, w = new THREE.Vector3(), it = g.monde().animaux.find(a => a.mob.suivi); it.corps.getWorldPosition(w); return w.distanceTo(g.controls().target); }); verifie(loin < 3, 'la caméra est à ' + loin.toFixed(1) + ' unités de l’animal');
+      const b = await pg.locator('#suiviNon').boundingBox(); verifie(b.height >= 43.5 && b.width >= 43.5, 'bouton « Arrêter » trop petit'); const ecart = () => pg.evaluate(() => { const g = SylveGfx.debug, w = new THREE.Vector3(), it = g.monde().animaux.find(a => a.mob.suivi); it.corps.getWorldPosition(w); return w.distanceTo(g.controls().target); }); let loin = 99; for (let i = 0; i < 40 && loin >= 3; i++) { await pg.waitForTimeout(500); loin = await ecart(); } // la caméra avance à chaque image : une machine lente met plus longtemps
+      verifie(loin < 3, 'la caméra est à ' + loin.toFixed(1) + ' unités de l’animal');
       if (tel) await pg.touchscreen.tap(200, 330); else { await pg.mouse.move(300, 330); await pg.mouse.wheel(0, 60); } verifie(await pg.waitForFunction(() => !SylveScene.suivi() && document.getElementById('suivi').hidden, null, { timeout: 5000 }), 'un geste n’arrête pas le suivi');
       if (!tel) { await pg.evaluate(() => openFiche('chardonneret')); await pg.waitForTimeout(500); await pg.focus('#fSuivre'); await pg.keyboard.press('Enter'); verifie(await pg.evaluate(() => SylveScene.suivi() === 'chardonneret'), 'Entrée ne lance pas le suivi'); await pg.keyboard.press('Enter'); verifie(await pg.evaluate(() => !SylveScene.suivi()), 'Entrée n’arrête pas le suivi'); }
       verifie(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'la page déborde'); verifie(!err.length, err.join(' | ')); await ctx.close();
@@ -90,7 +91,7 @@ function vivre({ sec, saison }) {
     verifie(!R.mob && !R.sec && R.h, JSON.stringify(R)); verifie(!err.length, err.join(' | ')); await ctx.close();
   });
   await jouer('économie : la même partie donne les mêmes nombres avec et sans déplacements', async () => {
-    const V = []; for (const sans of [false, true]) { const { ctx, pg } = await ouvrir({ sans }); V.push(await pg.evaluate(() => { SylveGfx.debug.pas(60); return JSON.stringify([SylveScene.counts(), rates().S]); })); await ctx.close(); } verifie(V[0] === V[1], 'les comptes diffèrent');
+    const V = []; for (const sans of [false, true]) { const { ctx, pg } = await ouvrir({ sans, fige: true }); V.push(await pg.evaluate(() => { SylveGfx.debug.pas(60); return JSON.stringify([SylveScene.counts(), rates().S]); })); await ctx.close(); } verifie(V[0] === V[1], 'les comptes diffèrent');
   });
   await nav.close(); serveur.close(); if (rate) { console.error(rate + ' cas en échec'); process.exit(1); } console.log('Déplacements des animaux : tout est en ordre.');
 })();

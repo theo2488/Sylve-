@@ -614,7 +614,7 @@ Mesure (24 parties de 60 h, quatre profils, hameau traditionnel, mêmes graines 
 
 ## Jetons du hameau (30 déc. 2026)
 
-Un jeton se gagne à la clôture d'une année du domaine passée **en entier** au niveau 3, en mode Exigeant, besoins couverts à 98 % sur l'année et sans cueillette de secours, sans qu'aucun milieu ouvert soit tombé à l'état « mauvais » (moins de 25). Règle : `DOMAINE.jeton`, `domJetonFaute` et `domCloture` (`js/economy.js`). Une condition perdue en cours d'année l'est jusqu'à la clôture (`an.jr`) : changer de mode la veille du bilan ne sert à rien. L'absence compte, aux mêmes conditions ; elle avance le domaine de deux heures au plus.
+Un jeton se gagne à la clôture d'une année du domaine passée **en entier** au niveau 3, en mode Exigeant, besoins couverts à 98 % sur l'année et sans cueillette de secours, sans qu'aucun milieu ouvert soit tombé à l'état « mauvais » (moins de 25). Règle : `DOMAINE.jeton`, `domJetonFaute` et `domCloture` (`js/economy.js`). Une condition perdue en cours d'année l'est jusqu'à la clôture (`an.jr`) : changer de mode la veille du bilan ne sert à rien. L'absence fait avancer l'année, mais un jeton demande aussi **30 minutes de jeu actif depuis le précédent** (31 déc. 2026, avant la mise en ligne). Sans cette règle, 100 h de jeu en donnaient 1 016 à un joueur à petites séances, 478 à un joueur régulier et 194 à un marathonien ; avec elle, 196, 192 et 162.
 
 Total dans `agr.dom.jet`, gardé au Renouveau. Il ne se dépense pas et ne recule pas. Il s'affiche dans Domaine › Hameau, dans les bilans et au classement, à côté de la sève : **l'ordre du classement reste celui de la sève**. Serveur : `supabase/migrations/006_jetons.sql`, un jeton par heure au plus.
 

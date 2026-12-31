@@ -381,7 +381,7 @@
     croissance: [null, { annees: 1, terres: 2 }, { annees: 2, terres: 3 }], // passage du niveau n au suivant : années de besoins couverts, territoires travaillés
     dot: .5,           // réserve consommée à l'accueil de nouveaux foyers : part des besoins annuels du niveau visé
     depart: 4,         // Vivres apportés par les premiers foyers : une demi-année
-    jeton: { niveau: 3, mode: 'exigeant' }, // conditions d'un jeton, en plus des besoins couverts et d'aucun milieu en mauvais état (domJetonFaute)
+    jeton: { niveau: 3, mode: 'exigeant', actif: 1800 }, // actif : secondes de jeu, absences exclues, entre deux jetons (sans cela, une absence en valait deux et les petites séances en gagnaient cinq fois plus) ; les autres sont les conditions d'un jeton, en plus des besoins couverts et d'aucun milieu en mauvais état (domJetonFaute)
     plein: .98,        // une année compte comme « besoins couverts » à partir de cette couverture
     anMin: .75,        // une année entamée ne compte que si l'on en a vécu au moins les trois quarts
     grenier: [2, 16],  // plafond des greniers : années de besoins, et minimum en Vivres
@@ -461,7 +461,7 @@
   // an (cumuls de l'année en cours), bil (derniers bilans), terres (met, cr : crans, dep : début de la méthode ; ja : jachère, friche seule ; ban : bande enherbée ;
   // cur : fin de la saison du dernier curage, cp : curage prévu, mare seule), mil (par milieu : trois jauges, paysage, trois charges, vase).
   function domNeuf(mem, mode, h) {
-    const D = { niv: 1, jet: 0, viv: DOMAINE.depart, vit: 0, couv: 1, plein: 0, ch: 0, cue: 0, dort: 0, tr: 0, sav: [], si: {}, an: domAnNeuf(), bil: [], terres: {}, mil: {} };
+    const D = { niv: 1, jet: 0, act: 0, viv: DOMAINE.depart, vit: 0, couv: 1, plein: 0, ch: 0, cue: 0, dort: 0, tr: 0, sav: [], si: {}, an: domAnNeuf(), bil: [], terres: {}, mil: {} };
     for (const b of DOMAINE.terres) D.terres[b] = Object.assign({ met: '', cr: 0, dep: domAr(h || 0) }, b === DOMAINE.jachere.b ? { ja: 0 } : {}, b === 'mare' ? { cur: 0, cp: 0 } : { ban: 0 });
     for (const b of DOM_B) {
       const s = domSocle(mem, b, mode), m = { sol: domAr(s[0]), aux: domAr(s[1]), eau: domAr(s[2]), pay: 0, az: 0, ph: 0, te: 0, vase: 0 };
@@ -707,7 +707,7 @@
       for (const p in N.prod) { const n = p.slice(0, 2); a[n] = domAr(a[n] + N.prod[p] / DOM_AN); }
       const but = N.installe ? couv : 0; if (!(G && but < D.vit)) D.vit = domAr(domCl(D.vit + (but - D.vit) * (C.idees && C.idees.vitalite ? 1 - Math.pow(1 - DOM_VIT, C.idees.vitalite) : DOM_VIT), 0, 1));
       N.couv = couv; const P = domPiliers(D, C, N);
-      a.n++; a.so = domAr(a.so + P.soutien); a.re = domAr(a.re + P.regulation); a.cu = domAr(a.cu + P.culturel); a.va = domAr(a.va + N.variete); a.co = domAr(a.co + couv); a.jr |= domJetonFaute(D, C);
+      a.n++; a.so = domAr(a.so + P.soutien); a.re = domAr(a.re + P.regulation); a.cu = domAr(a.cu + P.culturel); a.va = domAr(a.va + N.variete); a.co = domAr(a.co + couv); a.jr |= domJetonFaute(D, C); if (!G) D.act = Math.min(1e5, D.act + DOMAINE.pas);
       // situations : elles s'ouvrent sur un seuil, avancent tant que la cause dure, et ne bougent pas pendant l'absence
       const S = DOMAINE.situations;
       if (!G) {
@@ -752,7 +752,7 @@
     const b = { an, ok, niv: D.niv, e: r(e), so: r(so), ap: r(ap), re: r(re), cu: r(cu), co: r(co), pr: r(a.pr), pe: r(a.pe), gr: r(a.gr), la: r(a.la), po: r(a.po) };
     D.bil = D.bil.concat([b]).slice(-DOMAINE.bilans); D.couv = r(G ? Math.max(co, D.couv) : co);
     if (ok) D.plein = co >= DOMAINE.plein && !a.cl ? Math.min(99, D.plein + 1) : 0; // les besoins seuls : la variété compte déjà dans l'approvisionnement, et l'écran ne promettait rien d'autre
-    if (ok && co >= DOMAINE.plein && !a.cl && !a.jr) { D.jet++; b.je = 1; }
+    if (ok && co >= DOMAINE.plein && !a.cl && !a.jr && D.act >= DOMAINE.jeton.actif) { D.jet++; D.act = 0; b.je = 1; }
     D.an = domAnNeuf(); E.push({ t: 'annee', bilan: b, h }); if (b.je) E.push({ t: 'jeton', total: D.jet, an, h });
     if (!G && ok && co < DOMAINE.situations.greniers && D.viv < .5 && !D.si.greniers) { D.si.greniers = { p: DOMAINE.situations.depart, ap: 'rien' }; E.push({ t: 'situation', id: 'greniers', palier: 0, ouvre: true, h }); }
   }
@@ -866,7 +866,7 @@
   function domRepare(d, mem, mode, h) {
     const n = domNeuf(mem, mode, h); if (!d || typeof d !== 'object' || Array.isArray(d)) return n;
     const ob = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {}, nb = (x, def, max) => typeof x === 'number' && x >= 0 && x < Infinity ? Math.min(x, max) : def, en = (x, def, max) => Math.floor(nb(x, def, max));
-    n.niv = Math.max(1, en(d.niv, 1, DOMAINE.niveaux)); n.jet = en(d.jet, 0, 1e6); n.viv = nb(d.viv, n.viv, 1e4); n.vit = nb(d.vit, 0, 1); n.couv = nb(d.couv, 1, 1); n.plein = en(d.plein, 0, 99); n.ch = nb(d.ch, 0, AGR.hMax * 2); n.cue = en(d.cue, 0, AGR.hMax); n.dort = en(d.dort, 0, 3); n.tr = d.tr === 1 ? 1 : 0;
+    n.niv = Math.max(1, en(d.niv, 1, DOMAINE.niveaux)); n.jet = en(d.jet, 0, 1e6); n.act = d.act == null ? DOMAINE.jeton.actif : nb(d.act, 0, 1e5); n.viv = nb(d.viv, n.viv, 1e4); n.vit = nb(d.vit, 0, 1); n.couv = nb(d.couv, 1, 1); n.plein = en(d.plein, 0, 99); n.ch = nb(d.ch, 0, AGR.hMax * 2); n.cue = en(d.cue, 0, AGR.hMax); n.dort = en(d.dort, 0, 3); n.tr = d.tr === 1 ? 1 : 0;
     n.sav = (Array.isArray(d.sav) ? d.sav : []).filter((x, i, a) => DOMAINE.savoirs[x] && a.indexOf(x) === i);
     for (const b of DOMAINE.terres) {
       const x = ob(ob(d.terres)[b]), t = n.terres[b], m = DOMAINE.methodes[x.met], max = DOMAINE.crans[b];

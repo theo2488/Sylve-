@@ -63,7 +63,8 @@ function domJetonEtat() {
   return { total: d.jet, neuve: !!(f & 8), dort: d.dort > 1, conditions: [
     { ok: !(f & 1), fixe: true, texte: `Hameau au niveau ${J.niveau} toute l’année` }, { ok: !(f & 2), fixe: true, texte: `Mode ${MODES[J.mode].nom} toute l’année` },
     { ok: co >= DOMX.plein && !d.an.cl, texte: 'Besoins couverts sur l’année', detail: d.an.cl ? 'Une cueillette de secours a eu lieu cette année.' : `${fr(Math.floor(co * 100))} % jusqu’ici, il en faut ${fr(Math.round(DOMX.plein * 100))}.` },
-    { ok: !(f & 4), fixe: true, texte: 'Aucun milieu en mauvais état de toute l’année', detail: mal.length ? `En mauvais état : ${mal.join(', ')}.` : f & 4 ? 'Un milieu l’a été plus tôt cette année.' : '' }] };
+    { ok: !(f & 4), fixe: true, texte: 'Aucun milieu en mauvais état de toute l’année', detail: mal.length ? `En mauvais état : ${mal.join(', ')}.` : f & 4 ? 'Un milieu l’a été plus tôt cette année.' : '' },
+    { ok: d.act >= J.actif, texte: `${J.actif / 60} minutes de jeu depuis le dernier jeton`, detail: d.act >= J.actif ? '' : `Encore ${fr(Math.ceil((J.actif - d.act) / 60))} min, sans compter les absences.` }] };
 }
 // Vue d'ensemble, légère : lisible à chaque tic.
 function domResume() {

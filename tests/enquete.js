@@ -43,6 +43,14 @@ const liens = pg => pg.evaluate(() => { domUiOuvrir(true, 'hameau'); const lu = 
       verifie(!c.err.length, c.err.join(' | ')); await c.close();
     }
   });
+  await cas('« bientot » : la bulle « Patientez », une fois, puis la vraie invitation quand l’adresse arrive', async () => {
+    for (const [w, h] of [[390, 780], [640, 360]]) {
+      const o = { adresse: 'bientot', w, h }, c = await contexte(o), pg = await page(c); verifie(await vient(pg), 'jamais venue'); await image(pg, `patientez-${w}`);
+      const r = await pg.evaluate(() => { const v = x => $(x).getClientRects().length > 0, d = enqEl.getBoundingClientRect(); return { b: v('enqBulle') && /Patientez/.test($('enqBulle').textContent), go: v('enqGo'), non: v('enqNon'), note: v('enqNote'), t: $('enqTard').textContent, haut: enqEl.scrollHeight - enqEl.clientHeight, dedans: d.top >= 0 && d.bottom <= innerHeight, liens: document.querySelectorAll('[data-enq][href]').length }; });
+      verifie(r.b && !r.go && !r.non && !r.note && r.t === 'Compris' && r.haut <= 1 && r.dedans && !r.liens, JSON.stringify(r)); await pg.click('#enqTard'); verifie(await etat(pg) === 'attente' && await jamais(pg), 'revient'); verifie(!(await liens(pg)).h.length && await pg.evaluate(() => /patientez/.test(enqLien())), 'panneau');
+      await c.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.SYLVE_CONFIG = ' + JSON.stringify({ enquete: AVIS }) })); await pg.reload(); await pret(pg); verifie(await vient(pg) && await pg.evaluate(() => $('enqBulle').hidden && $('enqGo').getClientRects().length > 0), 'la vraie invitation ne vient pas'); verifie(!c.err.length, c.err.join(' | ')); await c.close();
+    }
+  });
   await cas('passage au niveau 3 : après le message, Échap vaut « Plus tard », une seule relance', async () => {
     const c = await contexte({ adresse: AVIS, niv: 2 }), pg = await page(c); verifie(await jamais(pg), 'invitation avant le niveau 3');
     await pg.evaluate(() => domUiOuvrir(true, 'hameau')); await pg.click('[data-f="dec:monter"]'); await pg.click('[data-f="appliquer"]'); verifie(await pg.evaluate(() => G.agr.dom.niv === 3 && !$('domFait').hidden), 'le niveau 3 n’est pas atteint');

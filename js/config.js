@@ -10,5 +10,5 @@ window.SYLVE_CONFIG = {
   // Adresse du questionnaire proposé quand le hameau devient un village (niveau 3), par exemple le lien public donné par Sphinx.
   // Elle doit commencer par https://. Vide ou invalide : l'invitation et ses liens n'apparaissent nulle part.
   // Mets l'adresse générale du questionnaire, sans identifiant de joueur : le jeu l'ouvre telle quelle et n'y ajoute rien.
-  enquete: ''
+  enquete: 'bientot'
 };

@@ -195,7 +195,7 @@ function partie(P, graine, opt) {
   }
   const fini = () => J.sommet && J.arbre && J.collec;
   let i = 0;
-  while (S.t < (opt.max || MAX_ACTIF) && S.reel < MAX_JOURS * 86400) {
+  while (S.t < (opt.max || MAX_ACTIF) && S.reel < (opt.jours || MAX_JOURS) * 86400) {
     const [min, abs] = P.seances[i++ % P.seances.length], fin = S.t + min * 60; let act = 0;
     while (S.t < fin) {
       const dt = Math.min(10, P.tic, fin - S.t); agrPas(dt); produit(dt); if (S.dom) domPas(dt, false); S.t += dt; S.reel += dt; act += dt; if (opt.suivi) opt.suivi(S, G, calc, J); if (G.buffs.length || saisonDe(G, S) !== G.sai) { G.sai = saisonDe(G, S); sale = true; }

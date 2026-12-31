@@ -634,13 +634,14 @@
   }
   // Travail : bras disponibles, demandés par saison, et crans réellement travaillés (un cran sans bras ne produit rien, n'émet rien, n'entretient rien).
   function domTravail(D, C, h) {
-    const H = DOMAINE.hameau[D.niv], dem = [0, 0, 0, 0], cre = {}, ja = {};
-    const I = C && C.idees, bras = Math.max(0, H.bras * (I && I.bras || 1) * accBras(C && C.acc) * (DOMAINE.brasMin + (1 - DOMAINE.brasMin) * domCl(D.couv, 0, 1)) - (h < D.ch ? 1 : 0));
+    const H = DOMAINE.hameau[D.niv], dem = [0, 0, 0, 0], cre = {}, ja = {}, fo = D.fo ? foncierEffets(D, h) : null; // fo : ouvrages et actions (null tant que le foncier est fermé)
+    const I = C && C.idees, bras = Math.max(0, (fo ? H.bras + fo.bras : H.bras) * (I && I.bras || 1) * accBras(C && C.acc) * (DOMAINE.brasMin + (1 - DOMAINE.brasMin) * domCl(D.couv, 0, 1)) - (h < D.ch ? 1 : 0));
     for (const b of DOMAINE.terres) {
       const t = domTerre(D, b, C); if (!t) continue;
       let m = DOMAINE.methodes[t.met]; if (m && domArret(t, m, C)) m = null;
       for (let s = 0; s < 4; s++) dem[s] += (m ? (t.am && t.am.chiens != null ? m.bras + DOMAINE.amenagements.chiens.travail : m.bras) * t.cr * m.travail[s] : 0) + DOMAINE.jachere.bras * (t.ja || 0) * DOMAINE.jachere.travail[s];
     }
+    if (fo) for (let s = 0; s < 4; s++) dem[s] += fo.bras4[s];
     const part = dem.map(x => x > bras ? bras / x : 1), moy = T => { let a = 0, n = 0; for (let s = 0; s < 4; s++) { a += part[s] * T[s]; n += T[s]; } return n ? a / n : 1; };
     for (const b of DOMAINE.terres) { const t = domTerre(D, b, C), m = t && DOMAINE.methodes[t.met]; cre[b] = m && !domArret(t, m, C) ? t.cr * moy(m.travail) : 0; ja[b] = t && t.ja ? t.ja * moy(DOMAINE.jachere.travail) : 0; }
     const T = { bras, dem, part, cre, ja, h }; if (C && accActif(C.acc)) { if (C.acc.fe > 0) cre.mare = 0; if (accA(C.acc, 'doser')) T.intensif = ACC.intensif; }
@@ -648,6 +649,7 @@
       const nb = DOMAINE.terres.filter(b => cre[b] > .05).length; T.intensif = (T.intensif || 0) + (I.intensif || 0);
       T.idees = (I.rend || 0) + (I.plein ? (bras > 0 && Math.max(...dem) >= I.plein[0] * bras ? I.plein[1] : I.plein[2]) : 0) + (I.ensemble ? (nb >= I.ensemble[0] ? I.ensemble[1] : I.ensemble[2]) : 0);
     }
+    if (fo) { T.fo = fo; T.parc = parcTravail(D, T); }
     return T;
   }
   // Rendement d'un territoire : une somme bornée de quelques lignes, celles que l'interface montre telles quelles.
@@ -659,12 +661,13 @@
     const age = Math.max(0, h - t.dep) / AGR.an, regime = -(1 - F.regime[0]) * domCl(1 - age / F.regime[1], 0, 1), idees = (T.idees || 0) + (m.fam === 'int' ? T.intensif || 0 : 0), f = domCl(1 + milieu + regime + idees, DOMAINE.rendement[0], DOMAINE.rendement[1]);
     const charges = m.charges * (F.sub ? 1 + DOMAINE.usure * Math.max(0, (DOMAINE.neutre - x.sol) / DOMAINE.neutre) : 1), algues = b === 'mare' && D.si.algues && D.si.algues.p >= DOMAINE.situations.demi ? .5 : 1;
     const pertes = b === 'montagne' && D.si.loup && D.si.loup.p >= DOMAINE.situations.algues ? DOMAINE.suites.loup.pertes : 0, laisse = t.am && t.am.boismort != null ? DOMAINE.amenagements.boismort.place : 0;
-    const arpents = CARTE.arpents[b] * DOMAINE.part * T.cre[b] * (1 - laisse), net = Math.max(0, m.brut * f - charges) * algues * (1 - pertes), terroir = m.terroir ? DOMAINE.terroir : 1;
+    const arpents = CARTE.arpents[b] * DOMAINE.part * T.cre[b] * (1 - laisse), net = Math.max(0, m.brut * f - charges) * algues * (1 - pertes), terroir = m.terroir ? DOMAINE.terroir : 1, fo = T.fo;
+    if (fo) { const p = Math.max(0, 1 + (fo.prod.tous || 0) + (fo.prod[m.produit] || 0) + (fo.terre[b] || 0)); return { met: t.met, produit: m.produit, cle, milieu, regime, idees, foncier: p - 1, f, algues, pertes, brut: m.brut * f, charges, net, arpents, terroir, an: net * arpents * terroir * p }; }
     return { met: t.met, produit: m.produit, cle, milieu, regime, idees, f, algues, pertes, brut: m.brut * f, charges, net, arpents, terroir, an: net * arpents * terroir };
   }
   // Rétention d'un milieu (azote, phosphore dissous, terre) : celle de la table, moins ce que la méthode en place ou la digue lui retire, plus la haie sur talus.
   function domRetient(D, b, T) {
-    const R = DOMAINE.retient[b], t = D.terres[b], m = t && T.cre[b] ? DOMAINE.methodes[t.met] : null, F = t && t.dg ? [1, 1, 1] : m && m.filtre, n = t && t.dg ? t.dg : T.cre[b], a = b === 'bocage' && domAge(D, b, 'talus', T.h) >= 0; if (!F && !a) return R;
+    const R0 = DOMAINE.retient[b], plus = T.fo && T.fo.ret[b], R = plus ? R0.map((x, i) => Math.min(.98, x + plus[i])) : R0, t = D.terres[b], m = t && T.cre[b] ? DOMAINE.methodes[t.met] : null, F = t && t.dg ? [1, 1, 1] : m && m.filtre, n = t && t.dg ? t.dg : T.cre[b], a = b === 'bocage' && domAge(D, b, 'talus', T.h) >= 0; if (!F && !a) return R;
     return R.map((x, k) => (k === 2 && a ? x + DOMAINE.amenagements.talus.retient : x) * (F ? 1 - F[k] * n * DOMAINE.part : 1));
   }
   // Phosphore rendu à l'eau, par saison : seuil effacé sur la rivière (pendant un an, ce que la vase retenait repart) ; tourbière remise en eau (situation « phosphore »).
@@ -677,12 +680,16 @@
   function domFlux(D, C, T, rang, trace) {
     const fin = {}, own = {}, ret = {}, rel = {}, O = trace ? {} : null, OA = trace ? {} : null;
     for (const b of DOM_B) { fin[b] = [0, 0, 0]; own[b] = null; if (O) { O[b] = [{}, {}, {}]; OA[b] = {}; } }
+    if (T.fo) { // parcelles : ce qui descend d'elles entre dans le domaine
+      const P = T.parcFlux = parcFlux(D, C, T, rang); for (const b in P.dom) for (let i = 0; i < 3; i++) { fin[b][i] += P.dom[b][i]; if (O && P.dom[b][i]) O[b][i].parcelles = (O[b][i].parcelles || 0) + P.dom[b][i]; }
+    }
     for (const b of DOMAINE.terres) {
       const m = DOMAINE.methodes[D.terres[b].met], J = DOMAINE.jachere, a = CARTE.arpents[b] * DOMAINE.part, x = m ? T.cre[b] * a : 0, y = T.ja[b] * a; if (!x && !y) continue;
       const A = DOMAINE.amenagements.bande, e = DOM_K.map((k, i) => ((m ? m[k] * x : 0) + J[k] * y) * DOMAINE.fuites[i][rang]);
       e[0] *= 1 - DOMAINE.infiltre[b]; if (D.terres[b].ban) { e[0] *= 1 - A.azote; e[2] *= 1 - A.terre; }
       if (b === 'montagne' && domAge(D, b, 'reboisement', T.h) >= 0) { const Q = DOMAINE.amenagements.reboisement; e[2] *= 1 - Q.terre * Math.min(1, domAge(D, b, 'reboisement', T.h) / (Q.annees * AGR.an)); }
       if (C && C.idees && C.idees.pertes) for (let i = 0; i < 3; i++) e[i] *= C.idees.pertes;
+      if (T.fo && T.fo.emis[b]) for (let i = 0; i < 3; i++) e[i] *= T.fo.emis[b][i];
       const ak = accK(C && C.acc, b); if (ak !== 1) for (let i = 0; i < 3; i++) e[i] *= ak;
       own[b] = e;
       if (m && m.am) for (const v of DOM_AIR[b]) { const q = m.am * x / 4 * v.part * ak; fin[v.vers][0] += q; if (O) OA[v.vers][b] = (OA[v.vers][b] || 0) + q; } // l'ammoniac retombe chez les voisins
@@ -712,8 +719,8 @@
   // Ce que la mare reçoit au réglage présent, dit en charge : le plus haut point du cycle des quatre saisons une fois la charge stabilisée (0 à 100).
   // arrive : sans la vase, donc ce que les territoires envoient ; total : avec ce que la vase relâche. Au-dessus de DOMAINE.situations.algues, la mare reçoit trop.
   function domRecoit(D, C, T) {
-    const v = [], w = [], c = DOM_CO.mare.ph, n = DOM_SAISON, mu = 1 - Math.pow(1 - c[0], n), md = 1 - Math.pow(1 - c[1], n);
-    for (let r = 0; r < 4; r++) { const X = domFlux(D, C, T, r, false), q = domFluxTotal(X, 'mare', 1); v.push(domCible(D, 'mare', 1, q - X.rel.mare, r, C.mode)); w.push(domCible(D, 'mare', 1, q, r, C.mode)); }
+    const v = [], w = [], c = DOM_CO.mare.ph, n = DOM_SAISON, mu = 1 - Math.pow(1 - c[0], n), md = 1 - Math.pow(1 - c[1], n), pt = T.fo && T.fo.pts.mare && T.fo.pts.mare.ph || 0;
+    for (let r = 0; r < 4; r++) { const X = domFlux(D, C, T, r, false), q = domFluxTotal(X, 'mare', 1); v.push(domCible(D, 'mare', 1, q - X.rel.mare, r, C.mode) + pt); w.push(domCible(D, 'mare', 1, q, r, C.mode) + pt); }
     const haut = L => { let y = Math.max(...L), m = y; for (let i = 0; i < 32; i++) { if (i % 4 === 0) m = 0; y += (L[i % 4] - y) * (L[i % 4] > y ? mu : md); m = Math.max(m, y); } return m; };
     return { arrive: haut(v), total: haut(w) };
   }
@@ -738,6 +745,7 @@
       if (b === 'montagne' && D.si.estive) r.aux.situation = -DOMAINE.suites.estive.aux * D.si.estive.p;
       if (D.terres[b].tb != null) r.eau.tourbe = -DOMAINE.tourbe.eau * (DOMAINE.tourbe.depart - D.terres[b].tb);
     }
+    if (T.fo && T.fo.pts[b]) for (const k in r) if (T.fo.pts[b][k]) r[k].foncier = T.fo.pts[b][k];
     for (const k in r) { let q = 0; for (const n in r[k]) q += r[k][n]; r[k].cible = domCl(q, 0, 100); }
     return r;
   }
@@ -748,20 +756,22 @@
   const domCompte = (D, C) => DOM_ORDRE_JEU.filter((b, i) => i < DOMAINE.gardes[D.niv] || (DOMAINE.version > 1 && DOMAINE.ouvre[b] <= D.niv)).filter(b => !C.ouverts || C.ouverts.indexOf(b) >= 0);
   // Ce que le hameau récolte et mange en ce moment. prod : Vivres par an, par produit ; couv : part des besoins servie (le grenier compte) ; variete.
   function domHameau(D, C, h, T) {
-    const H = DOMAINE.hameau[D.niv], vivres = H.vivres * (C && C.idees && C.idees.besoins || 1), L = {}; let tot = 0, ter = 0; // produits : produits différents, au-dessus d'un demi-Vivre par an
+    const H = DOMAINE.hameau[D.niv], vivres = (T.fo ? H.vivres + T.fo.besoins : H.vivres) * (C && C.idees && C.idees.besoins || 1), L = {}, parc = T.fo ? [] : null; let tot = 0, ter = 0; // produits : produits différents, au-dessus d'un demi-Vivre par an
     if (domActif(D)) for (const b of DOMAINE.terres) { const r = domTerre(D, b, C) && domRendement(D, b, h, T); if (!r || !(r.an > 0)) continue; L[r.produit] = (L[r.produit] || 0) + r.an; tot += r.an; if (r.an > .5 && r.terroir > 1) ter++; }
+    if (T.fo && domActif(D)) { tot += T.fo.viv; for (const id in D.fo.p) { const r = parcRendement(D, id, h, T), q = D.fo.p[id]; if (!r || !(r.an > 0)) continue; L[r.produit] = (L[r.produit] || 0) + r.an; tot += r.an; parc.push({ id, b: q.b, x: q.x, a: parcArpents(id, q.b, T.parc.cre[id]), an: r.an }); } }
     let nb = 0; for (const p in L) if (L[p] > .5) nb++;
     const installe = DOMAINE.terres.some(b => T.cre[b] > .05), couv = D.viv > 1e-6 ? 1 : domCl(tot / vivres, 0, 1);
-    return { prod: L, total: tot, couv, variete: domCl(nb / H.variete, 0, 1), produits: nb, terroirs: ter, installe, besoins: vivres };
+    return { prod: L, total: tot, couv, variete: domCl(nb / H.variete, 0, 1), produits: nb, terroirs: ter, installe, besoins: vivres, grenier: T.fo ? T.fo.gr : 0, parc };
   }
   // Plafond des greniers, en Vivres.
-  const domPlafond = (N, C) => Math.max(DOMAINE.grenier[1], DOMAINE.grenier[0] * N.besoins) * (C && C.idees && C.idees.grenier || 1);
+  const domPlafond = (N, C) => Math.max(DOMAINE.grenier[1], DOMAINE.grenier[0] * N.besoins) * (1 + (N.grenier || 0)) * (C && C.idees && C.idees.grenier || 1);
   // Réserve à apporter pour accueillir de nouveaux foyers.
   const domDot = (D, C) => DOMAINE.dot * DOMAINE.hameau[D.niv + 1].vivres * (C && C.idees && C.idees.dot || 1);
   // Les quatre piliers, à l'instant, et l'état du domaine : le plus petit des quatre.
   function domPiliers(D, C, N) {
     let w = 0, so = 0, re = 0, cu = 0, bas = 100, ou = null;
     for (const b of domCompte(D, C)) { const x = D.mil[b], a = CARTE.arpents[b], q = 100 - domPire(x, b); w += a; so += a * x.sol; re += a * (x.eau + x.aux + q) / 3; cu += a * x.pay; if (q < bas) { bas = q; ou = b; } }
+    if (N.parc) for (const z of N.parc) { const x = z.x, a = z.a, q = 100 - domPire(x, z.b); w += a; so += a * x.sol; re += a * (x.eau + x.aux + q) / 3; cu += a * x.pay; if (q < bas) { bas = q; ou = z.id; } } // une parcelle compte pour la surface travaillée
     w = w || 1; const P = DOMAINE.paysage, r = { soutien: so / w, appro: 50 * (N.couv + N.variete), regulation: domCl(Math.min(re / w, bas + DOMAINE.maillon), 0, 100), culturel: domCl(cu / w + Math.min(P.terroirMax, P.terroir * N.terroirs), 0, 100) };
     r.moyenne = re / w; r.maillon = bas + DOMAINE.maillon < re / w ? ou : null; r.etat = Math.min(r.soutien, r.appro, r.regulation, r.culturel); return r;
   }
@@ -772,6 +782,7 @@
     const D = A && A.accueil ? A.dom : null, lisse = D ? domLisse(D) : null;
     if (!D || D.dort > 1) return { total: 1, niveau: 0, etat: 0, vitalite: 0, lisse };
     const F = DOMAINE.fertilite, niveau = F.niveau * (D.niv - 1), etat = lisse == null ? 0 : D.niv / DOMAINE.niveauxPrevus * domInterp(F.etat, lisse), v = domCl(D.vit, 0, 1);
+    if (D.fo) { const savoir = foncierEffets(D, A.h).hu; return { total: (1 + (niveau + etat) * v) * (1 + savoir), niveau, etat, vitalite: v, lisse, savoir }; }
     return { total: 1 + (niveau + etat) * v, niveau, etat, vitalite: v, lisse };
   }
   // Facteur de sève d'un milieu : au-dessus de 1, il demande un hameau nourri ; sous 1 (état « mauvais »), 20 % au plus, et jamais en Paisible.
@@ -780,6 +791,7 @@
   function domFacteurs(A, C) {
     const D = A && A.accueil ? A.dom : null; if (!D || D.dort > 1) return null;
     const seve = {}; for (const b of C.ouverts || DOM_B) if (D.mil[b]) seve[b] = domFacteur(domEtatMilieu(D.mil[b], b), D.vit, C.mode);
+    if (D.fo) { const T = domTravail(D, C, A.h), P = parcBonus(D, T), emerveillement = {}; for (const b in seve) { seve[b] *= (1 + P.seve) * (1 + (T.fo.seve[b] || 0)); emerveillement[b] = 1 + Math.min(FONCIER.bornes.emerv, T.fo.em + P.emerv); } return { seve, emerveillement }; }
     return { seve };
   }
   // Pendant l'absence, rien ne descend d'un état : une valeur s'arrête un point au-dessus du seuil (ou là où elle est, si elle est déjà plus près).
@@ -795,7 +807,7 @@
     for (const b of DOM_B) {
       const x = D.mil[b], co = DOM_CO[b], c = domCibles(A, C, b, T);
       for (let i = 0; i < 3; i++) {
-        const n = DOM_K[i], v = domCible(D, b, i, domFluxTotal(X, b, i), rang, mode); let y = x[n] + (v - x[n]) * (b === 'mare' && v < x[n] && accA(C.acc, 'restaurer') ? 1 - Math.pow(1 - co[n][1], ACC.retour) : co[n][v > x[n] ? 0 : 1]);
+        const n = DOM_K[i], v0 = domCible(D, b, i, domFluxTotal(X, b, i), rang, mode), v = T.fo && T.fo.pts[b] && T.fo.pts[b][n] ? domCl(v0 + T.fo.pts[b][n], 0, 100) : v0; let y = x[n] + (v - x[n]) * (b === 'mare' && v < x[n] && accA(C.acc, 'restaurer') ? 1 - Math.pow(1 - co[n][1], ACC.retour) : co[n][v > x[n] ? 0 : 1]);
         if (mode === 'paisible' && y > 75) y = Math.min(x[n], y); if (G && y > x[n] && y > G[b][n]) y = Math.max(x[n], G[b][n]); x[n] = domAr(domCl(y, 0, 100));
       }
       x.vase = domAr(domCl(x.vase + dt * (X.ret[b][1] + DOMAINE.accroche * X.ret[b][2] - X.rel[b] - DOMAINE.vase.perte * x.vase + (b === 'mare' && C.acc ? accDepot(C.acc, T) : 0)), 0, 1e4));
@@ -804,6 +816,7 @@
       if (G && domEtatMilieu(x, b) < G[b].etat) rend(b);
     }
     if (G) { const P = domPiliers(D, C, domHameau(D, C, h - DOMAINE.pas, T)); if (P.soutien < G.piliers.soutien || P.regulation < G.piliers.regulation || P.culturel < G.piliers.culturel) domCompte(D, C).forEach(rend); }
+    if (T.parcFlux) parcPas(A, C, T, rang, dt, G);
     const ph = D.mil.mare.ph;
     if (!D.tr && ph > DOMAINE.trouble[0] && mode !== 'paisible' && !G) { D.tr = 1; E.push({ t: 'mare', trouble: true, h }); }
     else if (D.tr && (ph < DOMAINE.trouble[1] || mode === 'paisible')) { D.tr = 0; E.push({ t: 'mare', trouble: false, h }); }
@@ -817,7 +830,7 @@
       for (const p in N.prod) { const n = p.slice(0, 2); a[n] = domAr(a[n] + N.prod[p] / DOM_AN); }
       const but = N.installe ? couv : 0; if (!(G && but < D.vit)) D.vit = domAr(domCl(D.vit + (but - D.vit) * (C.idees && C.idees.vitalite ? 1 - Math.pow(1 - DOM_VIT, C.idees.vitalite) : DOM_VIT), 0, 1));
       N.couv = couv; const P = domPiliers(D, C, N);
-      a.n++; a.so = domAr(a.so + P.soutien); a.re = domAr(a.re + P.regulation); a.cu = domAr(a.cu + P.culturel); a.va = domAr(a.va + N.variete); a.co = domAr(a.co + couv); a.jr |= domJetonFaute(D, C); if (!G) { D.act = Math.min(1e5, D.act + DOMAINE.pas); if (a.ac != null) a.ac++; }
+      a.n++; a.so = domAr(a.so + P.soutien); a.re = domAr(a.re + P.regulation); a.cu = domAr(a.cu + P.culturel); a.va = domAr(a.va + N.variete); a.co = domAr(a.co + couv); a.jr |= domJetonFaute(D, C); if (!G) { D.act = Math.min(1e5, D.act + DOMAINE.pas); if (a.ac != null) a.ac++; if (D.fo) D.fo.t = Math.min(1e5, D.fo.t + DOMAINE.pas); }
       // situations : elles s'ouvrent sur un seuil, avancent tant que la cause dure, et ne bougent pas pendant l'absence
       const S = DOMAINE.situations;
       if (!G) {
@@ -836,6 +849,7 @@
     }
     // changements de saison (k tombe sur la grille des saisons)
     if (k % DOM_SAISON === 0) {
+      if (D.fo) foncierSaison(D, h, E);
       accSaison(D, C.acc, h, E, !!G);
       const suite = Math.floor(k / DOM_SAISON) % 4, M = D.terres.mare, Q = DOMAINE.amenagements.curage;
       if (suite === Q.saison && domActif(D)) {
@@ -871,7 +885,7 @@
   function domCure(D, h, E) { const M = D.terres.mare, Q = DOMAINE.amenagements.curage; M.cp = 0; M.cur = h + SEASON_T; D.ch = Math.max(D.ch, h + SEASON_T); D.mil.mare.vase = domAr(D.mil.mare.vase * (1 - Q.vase)); if (E) E.push({ t: 'curage', h }); }
   // Jeton (30 déc. 2026) : un par année entière passée au niveau 3, en mode Exigeant, besoins couverts, sans qu'aucun milieu ouvert soit tombé à l'état « mauvais ».
   // Ce qui l'empêche, en bits, retenu dans an.jr pour toute l'année : 1 niveau, 2 mode, 4 milieu en mauvais état, 8 année commencée avant cette règle.
-  const domCritiques = (D, C) => (C.ouverts || DOM_B).filter(b => D.mil[b] && domRang(domEtatMilieu(D.mil[b], b)) === 3);
+  const domCritiques = (D, C) => { const L = (C.ouverts || DOM_B).filter(b => D.mil[b] && domRang(domEtatMilieu(D.mil[b], b)) === 3); return D.fo ? L.concat(parcCritiques(D)) : L; };
   const domJetonFaute = (D, C) => (D.niv < DOMAINE.jeton.niveau ? 1 : 0) | (C.mode !== DOMAINE.jeton.mode ? 2 : 0) | (domCritiques(D, C).length ? 4 : 0);
   // Fin d'une année agricole : bilan, compteur d'années couvertes, situation « Greniers vides ».
   function domCloture(A, an, h, E, G) {
@@ -881,15 +895,18 @@
     const b = { an, ok, niv: D.niv, e: r(e), so: r(so), ap: r(ap), re: r(re), cu: r(cu), co: r(co), pr: r(a.pr), pe: r(a.pe) }; for (const k of DOMAINE.produits) b[k] = r(a[k]);
     D.bil = D.bil.concat([b]).slice(-DOMAINE.bilans); D.couv = r(G ? Math.max(co, D.couv) : co);
     const R = DOMAINE.croissance[D.niv], vecu = !(R && R.actif) || (a.ac || 0) * DOMAINE.pas >= R.actif; if (!vecu) b.ina = 1; // version 2, à partir du niveau 3
-    if (ok) D.plein = co >= DOMAINE.plein && !a.cl ? Math.min(99, D.plein + (vecu ? 1 : 0)) : 0; // les besoins seuls : la variété compte déjà dans l'approvisionnement, et l'écran ne promettait rien d'autre
+    if (ok && D.fo && D.niv >= FONCIER.niveau) { // une année tenue compte dès que 30 min ont été jouées depuis la dernière comptée ; une année manquée en retire une seule
+      if (!(co >= DOMAINE.plein) || a.cl) D.plein = Math.max(0, D.plein - 1); else if (D.fo.t >= DOMAINE.jeton.actif) { D.plein = Math.min(99, D.plein + 1); D.fo.t = 0; delete b.ina; } else b.ina = 1;
+    } else if (ok) D.plein = co >= DOMAINE.plein && !a.cl ? Math.min(99, D.plein + (vecu ? 1 : 0)) : 0; // les besoins seuls : la variété compte déjà dans l'approvisionnement, et l'écran ne promettait rien d'autre
     if (ok && co >= DOMAINE.plein && !a.cl && !a.jr && D.act >= DOMAINE.jeton.actif) { D.jet++; D.act = 0; b.je = 1; }
+    if (D.fo) { const doux = !b.je && ok && co >= DOMAINE.plein && !a.cl && !(a.jr & ~2) && D.act >= DOMAINE.jeton.actif; if (doux) D.act = 0; const v = foncierAnnee(D, !!b.je, doux, h); if (v) b.jd = r(v); }
     D.an = domAnNeuf(); E.push({ t: 'annee', bilan: b, h }); if (b.je) E.push({ t: 'jeton', total: D.jet, an, h });
     if (!G && ok && co < DOMAINE.situations.greniers && D.viv < .5 && !D.si.greniers) { D.si.greniers = { p: DOMAINE.situations.depart, ap: 'rien' }; E.push({ t: 'situation', id: 'greniers', palier: 0, ouvre: true, h }); }
   }
   // Fait vivre le domaine de h0 à h1 (temps du domaine), pas à pas sur la grille. Modifie A.dom. Rend la liste des événements, dans l'ordre.
   // Le nombre de pas est borné : une absence en demande 480, un tic en ×20 un seul ; au-delà de la borne (jamais atteinte en jeu), le temps est abandonné.
   function domAvance(A, C, h0, h1) {
-    const E = [], D = A && A.dom; if (!D || !A.accueil) return E;
+    const E = [], D = A && A.dom; if (!D || !A.accueil) return E; if (!D.fo && foncierOuvert()) D.fo = foncierNeuf();
     const k0 = Math.floor(agrBorne(h0) / DOMAINE.pas + 1e-9), k1 = Math.min(Math.floor(agrBorne(h1) / DOMAINE.pas + 1e-9), k0 + AGR.sousPasMax * 30); let G = null;
     if (C.absent && k1 > k0) {
       G = {}; for (const b of DOM_B) { const x = D.mil[b]; G[b] = { sol: domPlancher(x.sol), aux: domPlancher(x.aux), eau: domPlancher(x.eau), pay: domPlancher(x.pay), etat: domPlancher(domEtatMilieu(x, b)) }; for (const n of DOM_K) G[b][n] = 100 - domPlancher(100 - x[n]); }
@@ -901,9 +918,9 @@
   }
   // Conditions pour accueillir de nouveaux foyers : [{ id, ok, a (ce que l'on a), faut }], ou null au dernier niveau de cette version.
   function domCroissance(A, C) {
-    const D = A.dom, R = DOMAINE.croissance[D.niv], V = DOMAINE.hameau[D.niv + 1]; if (!R || !V || D.niv >= DOMAINE.niveaux) return null;
+    const D = A.dom, R0 = DOMAINE.croissance[D.niv], R = D.fo && R0 && D.niv >= FONCIER.niveau ? Object.assign({}, R0, { annees: FONCIER.annees[D.niv - FONCIER.niveau] }) : R0, V = DOMAINE.hameau[D.niv + 1]; if (!R || !V || D.niv >= DOMAINE.niveaux) return null;
     const T = domTravail(D, C, A.h), n = DOMAINE.terres.filter(b => T.cre[b] > .05).length, dot = domDot(D, C), ouv = DOMAINE.terres.filter(b => (!C.ouverts || C.ouverts.indexOf(b) >= 0) && !(DOMAINE.ouvre[b] > D.niv)).length;
-    return [Object.assign({ id: 'annees', a: D.plein, faut: R.annees }, R.actif ? { actif: R.actif, joue: (D.an.ac || 0) * DOMAINE.pas } : {}), { id: 'terres', a: n, faut: Math.min(R.terres, ouv) }, { id: 'reserve', a: D.viv, faut: dot }].concat(R.etat ? [{ id: 'etat', a: domLisse(D) || 0, faut: R.etat }] : []).map(x => Object.assign(x, { ok: x.a >= x.faut - 1e-9 }));
+    return [Object.assign({ id: 'annees', a: D.plein, faut: R.annees }, R.actif ? { actif: R.actif, joue: D.fo && D.niv >= FONCIER.niveau ? D.fo.t : (D.an.ac || 0) * DOMAINE.pas } : {}), { id: 'terres', a: n, faut: Math.min(R.terres, ouv) }, { id: 'reserve', a: D.viv, faut: dot }].concat(R.etat ? [{ id: 'etat', a: domLisse(D) || 0, faut: R.etat }] : []).map(x => Object.assign(x, { ok: x.a >= x.faut - 1e-9 }));
   }
   // Agir : la seule écriture des règles d'une décision, pour le jeu, l'aperçu et les simulateurs. Modifie A.dom si l'action est permise.
   // a : { t, … } (voir les cas). Rend { ok } ou { ok: false, raison } ; humus et recoltes : ce que l'appelant doit encaisser (C.humus et C.recoltes : ce dont il dispose).
@@ -941,9 +958,10 @@
       }
       case 'monter': {
         if (!domActif(D)) return non('sommeil'); const K = domCroissance(A, C); if (!K) return non('dernier'); const f = K.find(x => !x.ok); if (f) return non(f.id);
+        if (D.fo && D.niv >= FONCIER.niveau) { if (D.fo.c) return non('chantier'); D.viv = domAr(D.viv - domDot(D, C)); D.dort = 0; D.fo.c = Math.ceil(A.h / SEASON_T - 1e-9) + FONCIER.chantier[D.niv - FONCIER.niveau]; return { ok: true, chantier: D.fo.c }; } // le niveau vient à la fin du chantier (foncierSaison)
         D.viv = domAr(D.viv - domDot(D, C)); D.niv++; D.plein = 0; D.dort = 0; return { ok: true }; // accueillir du monde annule une mise en sommeil demandée
       }
-      case 'descendre': if (D.niv < 2) return non('premier'); D.niv--; D.plein = 0; return { ok: true };
+      case 'descendre': if (D.niv < 2) return non('premier'); if (D.fo && D.fo.c) foncierAgir(A, C, { t: 'annuler' }); D.niv--; D.plein = 0; return { ok: true };
       case 'dormir': if (D.dort) return non('sommeil'); D.dort = 1; return { ok: true };
       case 'reveiller': if (!D.dort || D.dort === 3) return non('eveil'); D.dort = D.dort === 1 ? 0 : 3; return { ok: true };
       case 'savoir': {
@@ -961,6 +979,7 @@
         s.ap = a.ap; return { ok: true };
       }
     }
+    if (foncierOuvert() && FON_ACTIONS.indexOf(a.t) >= 0) return foncierAgir(A, C, a);
     return a.t === 'acc' || a.t === 'appel' ? accAgir(A, C, a) : non('action');
   }
   // Copie du contexte pour une prévision : l'accélération y vit sa propre vie.
@@ -1027,6 +1046,7 @@
     const L = DOMAINE.reponses; for (const id in ob(d.si)) { const x = d.si[id]; if (L[id] && x && typeof x === 'object' && nb(x.p, 0, 100) > 0) n.si[id] = { p: nb(x.p, 0, 100), ap: L[id].indexOf(x.ap) >= 0 ? x.ap : L[id][0] }; if (n.si.phosphore && id === 'phosphore') n.si[id].h = Math.min(nb(x.h, h || 0, AGR.hMax), h || 0); }
     const a = ob(d.an); n.an.n = en(a.n, 0, DOM_AN); for (const k of ['so', 're', 'cu']) n.an[k] = nb(a[k], 0, 100 * n.an.n); for (const k of ['va', 'co']) n.an[k] = nb(a[k], 0, n.an.n); for (const k of ['pr', 'pe'].concat(DOMAINE.produits)) n.an[k] = nb(a[k], 0, 1e5); n.an.cl = a.cl === 1 ? 1 : 0; n.an.jr = typeof a.jr === 'number' ? en(a.jr, 0, 15) : n.an.n ? 8 : 0; if (n.an.ac != null) n.an.ac = en(a.ac, n.an.n, n.an.n); // année commencée en version 1 : comptée comme jouée
     n.bil = (Array.isArray(d.bil) ? d.bil : []).filter(x => x && typeof x === 'object' && Number.isFinite(x.e)).slice(-DOMAINE.bilans).map(x => { const r = { an: en(x.an, 1, AGR.hMax), ok: x.ok === 1 ? 1 : 0, niv: Math.max(1, en(x.niv, 1, DOMAINE.niveaux)) }; for (const k of ['e', 'so', 'ap', 're', 'cu']) r[k] = nb(x[k], 0, 100); r.co = nb(x.co, 0, 1); for (const k of ['pr', 'pe'].concat(DOMAINE.produits)) r[k] = nb(x[k], 0, 1e5); if (x.je === 1) r.je = 1; if (DOMAINE.version > 1 && x.ina === 1) r.ina = 1; return r; });
+    if (foncierOuvert() && d.fo) n.fo = foncierRepare(d.fo, { h: h || 0, mem }, { mode });
     return n;
   }
   // Sauvegarde dans les deux sens. domSepare(D) coupe un domaine de version 2 en { dom, suite } : dom est un domaine de version 1 complet et valide, que le code de la
@@ -1034,6 +1054,7 @@
   // version 1 a changé entre-temps l'emporte. Un domaine sans rien de la version 2 rend suite : null. Aucune des deux ne modifie ce qu'on lui donne.
   function domSepare(D) {
     const ob = x => !!x && typeof x === 'object' && !Array.isArray(x), V = DOM_V1; if (!ob(D) || !ob(D.terres)) return { dom: D, suite: null };
+if (D.fo) { const { fo, ...reste } = D, r = domSepare(reste); return Object.assign(r, { foncier: foncierSerre(fo) }); } // à ranger à part (champ « parc ») quand le foncier sera branché
     const nouv = DOMAINE_2.terres.filter(b => V.terres.indexOf(b) < 0), PS = DOMAINE_2.produits.filter(k => V.produits.indexOf(k) < 0).concat('ac', 'ina'); if (!nouv.some(b => ob(D.terres[b]))) return { dom: D, suite: null };
     const cap = Math.max(DOMAINE.grenier[1], DOMAINE.grenier[0] * V.hameau[V.niveaux].vivres), niv = Math.min(V.niveaux, D.niv), viv = Math.min(D.viv, cap), sans = x => { const r = Object.assign({}, x); for (const k of PS) delete r[k]; return r; }, avec = x => { const r = {}; for (const k of PS) if (x && x[k]) r[k] = x[k]; return r; }, T1 = {}, T2 = {}, choix = (x, f) => Object.fromEntries(Object.entries(ob(x) ? x : {}).filter(e => f(e[0])));
     for (const b in D.terres) (V.terres.indexOf(b) >= 0 ? T1 : T2)[b] = D.terres[b];
@@ -1047,6 +1068,303 @@
     if (dom.niv === DOM_V1.niveaux && S.niv > dom.niv) r.niv = S.niv; // redescendu sous le niveau 3 par la version 1 : on garde ce choix
     r.an = a.n >= sa.n ? Object.assign({}, sa, a) : a; // une année close entre-temps emporte ses produits
     r.bil = L(dom.bil).map(x => { const y = L(S.bil).find(q => q && x && q.an === x.an); return y ? Object.assign({}, y, x, { niv: Math.max(n(y.niv, 1), n(x.niv, 1)) }) : x; }); return r;
+  }
+  // ---------- Le foncier : ouvrages, parcelles, actions, niveaux 4 à 6 (31 déc. 2026, FERMÉ) ----------
+  // L'interrupteur : FONCIER.ouvert, livré à 0. Il demande aussi DOMAINE.version 2. Fermé, D.fo n'existe pas et aucun calcul d'au-dessus ne change (tools/parite.js).
+  // Tout l'état tient dans D.fo (D : le domaine). Textes et faits : js/data-ouvrages.js. Mesures et objectifs : node tools/parcelles.js --controle.
+  // TOUS LES NOMBRES DE CE BLOC SONT DES VALEURS DE JEU, sauf surfaces, voisinages et écoulements des parcelles, mesurés sur la carte (node tools/parcelles-carte.js).
+  const FONCIER = {
+    ouvert: 0,
+    niveau: 3,                                   // niveau du hameau à partir duquel on dépense des jetons
+    // passages 3→4, 4→5, 5→6 : années tenues (chacune avec DOMAINE.jeton.actif secondes de jeu), saisons de chantier, jetons offerts aux niveaux 3 à 6
+    annees: [3, 5, 8], chantier: [3, 4, 6], dons: [2, 3, 4, 5],
+    part: .5,                                    // jeton à dépenser par année tenue hors du mode Exigeant ; seul Exigeant donne un jeton entier, et le classement (D.jet)
+    jetonsMax: .25,                              // part ajoutée par les ouvrages, par année qui donne déjà un jeton
+    places: [0, 0, 0, 6, 9, 12, 15],             // ouvrages permis selon le niveau
+    parcelles: [0, 0, 0, 2, 5, 9, 14],           // parcelles permises selon le niveau
+    // prix de la n-ième parcelle : jetons, minutes de la production de référence, plancher en sève
+    prixJetons: [3, 3, 4, 5, 5, 6, 7, 8, 9, 11, 12, 14, 16, 18],
+    prixMinutes: [30, 35, 40, 50, 55, 65, 75, 90, 105, 125, 145, 170, 195, 230], plancher: [2e6, 3],
+    suite: .5, rend: .5,                         // exemplaire suivant d'un ouvrage : + 50 % du premier prix ; retrait : moitié des jetons rendue
+    pose: 4,                                     // années pendant lesquelles les points d'un ouvrage s'ajoutent, puis s'effacent après son retrait
+    parts: 2,                                    // parts cultivées au plus sur une parcelle, chacune de la taille d'une part du même milieu dans le domaine
+    ouverture: [2, 5],                           // saisons de chantier d'une parcelle : milieu facile, milieu à chantier
+    seve: .02, sauvage: .5, emerv: .01,          // parcelle : part de sève en plus (travaillée), fraction gardée si elle est sauvage, Émerveillement en plus si elle est sauvage
+    repete: [1, .85, .7, .55, .5],               // le même milieu choisi plusieurs fois : la part de sève et d'Émerveillement de chacun diminue
+    marge: 75,                                   // état à partir duquel une parcelle donne tout son bonus de sève
+    neutre: .5,                                  // part de ce qui la traverse que retient une terre jamais achetée
+    prise: { ripisylve: .6, tourbiere: .3, marais: 1, mare: .1 }, priseAutre: .15, // part de la rivière qui passe dans le milieu de la parcelle
+    retour: .15,                                 // part de ce qui rejoint l'étang et que la marée ramène au marais du domaine
+    voisin: { riviere: 3, mosaique: 3, lisiere: 2 }, // points : Eau (deux ripisylves qui se suivent), Vie auxiliaire (trois milieux différents autour ; bois, haie ou rive qui se touchent)
+    lancements: [0, 2, 2, 2, 3, 3, 3],           // actions par an, une seule par milieu
+    plafond: { sol: 10, aux: 10, eau: 10, pay: 8, rend: .2 }, // gains dus aux actions, par milieu ; les pertes ne sont pas bornées
+    bornes: { emerv: .3, humus: .08, prod: .25 }, // au plus, tous ouvrages réunis
+    embacle: 24,                                 // saisons au bout desquelles le bois mort menace le pont
+    // Écoulement mesuré : { vers: part }. riviere : la seconde rivière ; cote : l'étang. air : part du tour qui touche un milieu du domaine.
+    terres: {
+      D1: { ar: 40.3, an: 1, v: ['C1', 'D2', 'B2'], eau: { D2: .57, C1: .25, foret: .18 }, air: { foret: .03 }, b: { montagne: 0, prairie: 1, foret: 1 } },
+      E2: { ar: 33.7, an: 2, v: ['D2', 'E3'], eau: { E3: .7, D2: .19, riviere: .11 }, air: {}, b: { montagne: 0, prairie: 1, foret: 1, tourbiere: 1 } },
+      E4: { ar: 32.3, an: 2, v: ['D4', 'E3'], eau: { E3: .59, D4: .41 }, air: {}, b: { friche: 0, foret: 0, prairie: 1, bocage: 1, montagne: 1 } },
+      C1: { ar: 26.7, an: 1, v: ['B1', 'D1', 'B2'], eau: { B1: 1 }, air: { foret: .18 }, b: { friche: 0, prairie: 0, bocage: 0, foret: 0, mare: 1 } },
+      B1: { ar: 25.8, an: 1, v: ['C1', 'B2', 'A2'], eau: { cote: 1 }, air: { marais: .13, foret: .13 }, b: { marais: 0, prairie: 1 } },
+      E3: { ar: 32, an: 2, v: ['D3', 'E2', 'E4'], eau: { D4: .67, D3: .33 }, air: {}, b: { friche: 0, prairie: 0, bocage: 0, foret: 0, mare: 1 } },
+      D2: { ar: 26.3, an: 1, v: ['D1', 'D3', 'E2', 'B2'], eau: { D3: .81, riviere: .19 }, air: { prairie: .13, foret: .02 }, b: { friche: 0, prairie: 0, foret: 0, ripisylve: 1, mare: 1, bocage: 1, montagne: 1 } },
+      D3: { ar: 24.5, an: 1, v: ['D2', 'D4', 'E3', 'B2'], eau: { riviere: .7, D4: .3 }, air: { friche: .08, prairie: .04 }, b: { friche: 0, prairie: 0, bocage: 0, foret: 0, ripisylve: 0, mare: 1 } },
+      C5: { ar: 40.3, an: 2, v: ['D4', 'B5', 'D5', 'B4'], eau: { riviere: .65, D5: .24, B5: .11 }, air: {}, b: { friche: 0, prairie: 0, mare: 0, bocage: 0, foret: 0, ripisylve: 0 } },
+      D5: { ar: 32.7, an: 2, v: ['D4', 'C5'], eau: { D4: 1 }, air: {}, b: { friche: 0, prairie: 0, mare: 0, bocage: 0, foret: 0 } },
+      D4: { ar: 40.2, an: 1, v: ['D3', 'E4', 'C5', 'D5', 'B2', 'B4'], eau: { riviere: 1 }, air: { friche: .03 }, b: { friche: 0, prairie: 0, bocage: 0, foret: 0, ripisylve: 0, mare: 1 } },
+      B5: { ar: 42, an: 2, v: ['A4', 'A5', 'C5', 'B4'], eau: { A5: .71, riviere: .29 }, air: {}, b: { friche: 0, prairie: 0, ripisylve: 0, bocage: 1, foret: 1, tourbiere: 1 } },
+      A5: { ar: 27, an: 2, v: ['A4', 'B5', 'A2'], eau: { cote: .56, A4: .44 }, air: {}, b: { marais: 0, prairie: 1 } },
+      A4: { ar: 17.1, an: 1, v: ['A5', 'B5', 'B4', 'A2'], eau: { cote: 1 }, air: {}, b: { marais: 0, prairie: 1 } }
+    },
+    riviere: ['E2', 'D2', 'D3', 'D4', 'C5', 'B5', 'A4'], cotieres: ['B1', 'A5', 'A4'], // de l'amont vers l'aval ; bord de l'étang
+    // Ouvrages. n : niveau ; j : jetons ; m : minutes de production ; max ; bras : apportés, entretien compris (net) ; bes : Vivres par an, besoins et entretien ; viv : Vivres fixes ;
+    //   prod : part par produit (tous : toutes les récoltes) ; terre : part par milieu ; seve : par milieu ; em, hu, gr : Émerveillement, Humus, grenier ; jet : jetons par an ;
+    //   pts : { milieu: { sol, aux, eau, pay, az, ph, te } }, points par an pendant « pose » années (az, ph, te : charge, plus = moins bien) ; faut : ouvrage exigé ; terreFaut : parcelles, l'une d'elles
+    ouvrages: {
+      rucher: { n: 1, j: 1, m: 10, bras: -.25, bes: .5, viv: 3, pts: { prairie: { aux: -.5 } } },
+      graines: { n: 2, j: 2, m: 15, bras: -.25, bes: .5, prod: { tous: .02 }, hu: .01, pts: { friche: { aux: .5 }, bocage: { aux: .25 } } },
+      abreuvoir: { n: 2, j: 1, m: 10, bras: 0, bes: .5, seve: { ripisylve: .02 }, pts: { ripisylve: { eau: .75, te: -.5 }, prairie: { sol: -.25 } } },
+      fruitiere: { n: 3, j: 5, m: 30, bras: .5, bes: 4.5, prod: { lait: .1 }, pts: { ripisylve: { ph: .25 } } },
+      vivier: { n: 2, j: 3, m: 15, bras: -.5, bes: 1.5, viv: 4, prod: { poisson: .05 }, pts: { mare: { aux: -1.5, ph: .75 } } },
+      crapauduc: { n: 2, j: 2, m: 15, bras: -.25, bes: 0, em: .02, seve: { mare: .02 }, pts: { mare: { aux: 1.25 }, bocage: { aux: .25 } } },
+      murets: { n: 1, j: 1, m: 10, bras: -.25, bes: 0, seve: { bocage: .02 }, pts: { bocage: { aux: .75, te: -.25 }, montagne: { te: -.25 } } },
+      verger: { n: 3, j: 4, m: 25, bras: -.5, bes: 2, viv: 5, em: .01, pts: { bocage: { aux: .5, pay: .75 } } },
+      chaufferie: { n: 4, j: 5, m: 30, bras: .75, bes: 2, pts: { bocage: { aux: -.5, sol: -.25 } } },
+      scierie: { n: 3, j: 5, m: 30, bras: 1, bes: 4.5, prod: { bois: .1 }, seve: { foret: .02 }, pts: { foret: { sol: -.75, aux: -.75, pay: -.5 } } },
+      gites: { n: 1, j: 1, m: 5, max: 2, bras: 0, bes: 0, em: .01, pts: { foret: { aux: .5 } } },
+      moulin: { n: 3, j: 6, m: 40, bras: .75, bes: 3.5, prod: { grain: .12 }, em: .02, pts: { ripisylve: { eau: -1.75, aux: -1, te: .5 } } },
+      passe: { n: 3, j: 3, m: 20, bras: -.25, bes: 0, faut: 'moulin', em: .01, seve: { ripisylve: .02 }, pts: { ripisylve: { aux: .75, eau: .25 } } },
+      pont: { n: 3, j: 4, m: 25, bras: 1, bes: 2, pts: { ripisylve: { aux: -.25, pay: .5 } } },
+      vannerie: { n: 3, j: 3, m: 15, bras: -.5, bes: 1, prod: { tous: .02, bois: .04 }, pts: { ripisylve: { sol: .25, te: -.25, aux: -.25 } } },
+      lavoir: { n: 1, j: 1, m: 10, bras: 0, bes: .5, em: .02, pts: { ripisylve: { ph: .25, pay: .25 } } },
+      platelage: { n: 4, j: 3, m: 20, bras: -.25, bes: 1, em: .04, pts: { tourbiere: { sol: .5, aux: -.25 } } },
+      station: { n: 5, j: 4, m: 25, bras: -.5, bes: .5, hu: .03, seve: { tourbiere: .02 }, pts: { tourbiere: { eau: .75 } } },
+      ponton: { n: 2, j: 2, m: 10, bras: 0, bes: .5, em: .02, prod: { poisson: .04 }, pts: { marais: { aux: -.25 } } },
+      port: { n: 4, j: 9, m: 60, bras: 1, bes: 7, prod: { poisson: .1 }, jet: .04, kraken: .0002, pts: { marais: { eau: -1.25, aux: -.75, az: .25 } } },
+      saline: { n: 5, j: 6, m: 40, bras: -1, bes: 2.5, viv: 7, jet: .02, seve: { marais: .02 }, terreFaut: ['A5', 'B1'], pts: { marais: { aux: .5, sol: -.75, pay: .5 } } },
+      observatoire: { n: 4, j: 3, m: 20, bras: -.25, bes: 1, em: .04, pts: { marais: { aux: .5 } } },
+      refuge: { n: 4, j: 5, m: 35, bras: -.5, bes: 4, em: .04, terre: { montagne: .03 }, pts: { montagne: { aux: -.75, ph: .25 } } },
+      chalet: { n: 5, j: 5, m: 35, bras: .5, bes: 3.5, viv: 3, prod: { lait: .06 }, pts: { montagne: { aux: .25, az: .5, te: .25 } } },
+      maisons: { n: 2, j: 2, m: 20, max: 3, bras: 1, bes: 3, pts: { friche: { pay: -.25 } } },
+      forge: { n: 3, j: 5, m: 30, bras: 1, bes: 3.5, pts: {} },
+      remise: { n: 3, j: 6, m: 35, bras: 1.5, bes: 5, pts: { friche: { sol: -.75, aux: -.25 }, prairie: { sol: -.5 } } },
+      eglise: { n: 4, j: 5, m: 45, bras: 0, bes: 2, em: .05, pts: { bocage: { aux: .25 } } },
+      ecole: { n: 4, j: 6, m: 40, bras: 1.25, bes: 6, hu: .03, pts: {} },
+      halle: { n: 4, j: 8, m: 45, bras: -.5, bes: 6, prod: { tous: .04 }, jet: .04, pts: { friche: { az: .25 }, prairie: { az: .25 } } },
+      cooperative: { n: 6, j: 8, m: 50, bras: 1.5, bes: 6.5, prod: { grain: .05, lait: .05 }, gr: .15, pts: { friche: { aux: -.5, pay: -.25 } } },
+      epicerie: { n: 3, j: 3, m: 20, bras: .5, bes: 2.5, prod: { tous: .01 }, em: .02, pts: {} },
+      filtre: { n: 4, j: 5, m: 35, bras: -.25, bes: .5, seve: { ripisylve: .02, mare: .02 }, pts: { mare: { ph: -.5, az: -.15 }, ripisylve: { ph: -.75, az: -.25 } } },
+      jardins: { n: 2, j: 2, m: 10, bras: -.5, bes: 0, viv: 3, em: .01, pts: { friche: { sol: .25 } } }
+    },
+    // Actions sur un milieu du domaine. b ; s : saison ; n : niveau ; bras (comptés dans la saison du travail) ; viv : coût en Vivres ; don : Vivres rendus une fois ; repos : années ;
+    //   cult : 1, le milieu doit être cultivé ; sauf : méthodes exclues ; exclut : pas la même année ; cible : { jauge: [points, années] } ; app : points donnés tout de suite ; vase : part retirée ;
+    //   rend : [milieu, part, années] ; emis : [milieu, [az, ph, te], saisons] ; ret : [milieu, rang, points, années, années de montée] ; faut : ouvrage exigé
+    actions: {
+      couvert: { b: 'friche', s: 2, n: 2, bras: 1, viv: 2, repos: 1, cult: 1, app: { sol: .6 }, emis: ['friche', [-.5, 0, -.35], 2], sauf: ['friche-agro'], exclut: 'chaumes' },
+      chaumes: { b: 'friche', s: 3, n: 2, bras: 0, viv: 0, repos: 1, cult: 1, cible: { aux: [9, 1], pay: [3, 1] }, rend: ['friche', -.1, 1], emis: ['friche', [0, 0, .2], 1], exclut: 'couvert' },
+      compost: { b: 'friche', s: 0, n: 2, bras: 2, viv: 4, repos: 2, cult: 1, app: { sol: 2 }, rend: ['friche', .18, 1], emis: ['friche', [.15, .4, 0], 4] },
+      fauche_tard: { b: 'prairie', s: 1, n: 2, bras: .5, viv: 0, repos: 1, cult: 1, cible: { aux: [10, 1], pay: [6, 1] }, rend: ['prairie', -.07, 1], sauf: ['prairie-trad'], exclut: 'bande_refuge' },
+      bande_refuge: { b: 'prairie', s: 1, n: 2, bras: 0, viv: 0, repos: 1, cult: 1, cible: { aux: [5, 1] }, rend: ['prairie', -.03, 1], exclut: 'fauche_tard' },
+      sursemis: { b: 'prairie', s: 0, n: 2, bras: 2, viv: 8, repos: 4, cult: 1, moitie: ['prairie-int'], rend: ['prairie', .06, 3], cible: { aux: [1, 3], pay: [-3, 1] }, emis: ['prairie', [.15, 0, 0], 12] },
+      roseliere: { b: 'mare', s: 2, n: 2, bras: 2, viv: 0, don: 3, repos: 3, app: { ph: -6 }, vase: .1, cible: { aux: [-5, 1], pay: [3, 2] } },
+      rive_claire: { b: 'mare', s: 3, n: 2, bras: 3, viv: 0, don: 1, repos: 6, cible: { aux: [10, 5], pay: [-6, 1] } },
+      assec: { b: 'mare', s: 2, n: 2, bras: 1, viv: 0, don: 10, repos: 5, faut: 'vivier', app: { ph: -4 }, cible: { aux: [-3, 1] }, vivier: 1 },
+      sans_taille: { b: 'bocage', s: 3, n: 3, bras: 0, viv: 0, repos: 3, cult: 1, cible: { aux: [8, 3], pay: [2, 3] }, rend: ['bocage', -.3, 3] },
+      regarnir: { b: 'bocage', s: 3, n: 3, bras: 2, viv: 8, repos: 10, etatMax: 75, ret: ['bocage', 2, .2, 10, 10], cible: { aux: [3, 8], eau: [2, 8] }, rend: ['bocage', -.15, 4] },
+      nichoirs: { b: 'bocage', s: 3, n: 3, bras: 1, viv: 1, repos: 1, rend: ['friche', .04, 1], cible: { aux: [2, 1] }, sauf: ['bocage-trad'] },
+      eclaircie: { b: 'foret', s: 3, n: 3, bras: 2, viv: 0, don: 9, repos: 5, app: { sol: -2 }, cible: { aux: [4, 3], pay: [-4, 1] } },
+      branches: { b: 'foret', s: 3, n: 3, bras: 0, viv: 0, repos: 1, cult: 1, app: { sol: 1 }, emis: ['foret', [0, 0, -.4], 4], rend: ['foret', -.18, 1] },
+      enclos: { b: 'foret', s: 0, n: 3, bras: 2, viv: 6, repos: 8, cult: 1, cible: { aux: [3, 8], pay: [-4, 4] } },
+      embacle: { b: 'ripisylve', s: 2, n: 3, bras: 2, viv: 0, don: 1, repos: 6, faut: 'pont', cible: { aux: [-8, 2], eau: [-3, 2] }, exclut: 'boismort_eau' },
+      boismort_eau: { b: 'ripisylve', s: 1, n: 3, bras: 2, viv: 4, repos: 4, cible: { aux: [9, 4], eau: [6, 4] }, rend: ['prairie', -.02, 4], exclut: 'embacle' },
+      boutures: { b: 'ripisylve', s: 3, n: 3, bras: 2, viv: 3, repos: 6, ret: ['ripisylve', 2, .2, 6, 1], cible: { eau: [5, 6], pay: [3, 6] }, rend: ['ripisylve', -.15, 3] },
+      bouleaux: { b: 'tourbiere', s: 3, n: 4, bras: 2, viv: 0, don: 3, repos: 5, cible: { eau: [3, 4], aux: [-5, 2] } },
+      placettes: { b: 'tourbiere', s: 2, n: 4, bras: 2, viv: 0, repos: 5, app: { sol: -1.5 }, cible: { aux: [4, 4], pay: [3, 3] } },
+      sphaigne: { b: 'tourbiere', s: 0, n: 4, bras: 2, viv: 8, repos: 8, eauMin: 50, cible: { sol: [10, 8] }, rend: ['tourbiere', -.15, 3] },
+      paturage_tard: { b: 'marais', s: 0, n: 5, bras: .5, viv: 0, repos: 1, cult: 1, cible: { aux: [9, 1], pay: [2, 1] }, rend: ['marais', -.15, 1], sauf: ['marais-int'] },
+      baccharis: { b: 'marais', s: 1, n: 5, bras: 3, viv: 0, repos: 2, app: { sol: -.5 }, cible: { aux: [9, 2], pay: [6, 2] } },
+      brulage: { b: 'montagne', s: 3, n: 4, bras: 2, viv: 0, repos: 4, cult: 1, rend: ['montagne', .2, 4], cible: { aux: [-6, 2], pay: [-4, 1] }, emis: ['montagne', [0, 0, .4], 4], exclut: 'debroussailler' },
+      debroussailler: { b: 'montagne', s: 2, n: 4, bras: 3, viv: 4, repos: 3, cult: 1, rend: ['montagne', .1, 3], cible: { aux: [5, 3], pay: [3, 3] }, exclut: 'brulage' },
+      repos_quartier: { b: 'montagne', s: 1, n: 4, bras: .5, viv: 0, repos: 2, cult: 1, app: { sol: 1.8 }, cible: { aux: [3, 1] }, emis: ['montagne', [0, 0, -.4], 8], rend: ['montagne', -.25, 1] }
+    }
+  };
+  const FON_ACTIONS = ['verser', 'ouvrage', 'retirer', 'parcelle', 'reconvertir', 'travailler', 'annuler', 'action'];
+  const FON_ORDRE = Object.keys(FONCIER.terres); // de l'amont vers l'aval : une parcelle vient après toutes celles qui coulent vers elle
+  const foncierOuvert = () => !!FONCIER.ouvert && DOMAINE.version > 1;
+  // État : g jetons à dépenser gagnés hors classement (modes doux, dons, ouvrages) ; d jetons dépensés ; s sève mise de côté ; r production de référence [cycle passé, cycle en cours] ;
+  // t secondes de jeu depuis la dernière année comptée pour un niveau ; nv niveau le plus haut dont le don est tombé ; c fin (saison) du chantier de niveau, ou 0 ;
+  // o { ouvrage: [nombre, années de pose] } ; a { action: saison du dernier lancement } ; p { parcelle: { b, m, cr, fin (saison d'ouverture), ch (reconversions), x (jauges) } }.
+  const foncierNeuf = () => ({ g: 0, d: 0, s: 0, r: [0, 0], t: 0, nv: 0, c: 0, o: {}, a: {}, p: {} });
+  const foncierDispo = D => domAr(D.jet + (D.fo ? D.fo.g - D.fo.d : 0));
+  const foncierRef = F => Math.max(F.r[0], F.r[1]);
+  const foncierNb = F => { let n = 0; for (const id in F.o) n += F.o[id][0]; return n; };
+  // À appeler par le jeu : production de sève par seconde hors effets temporaires ; cycle : 1 au moment d'un Renouveau.
+  const foncierNote = (D, S, cycle) => { const F = D.fo; if (!F) return; if (cycle) F.r = [F.r[1], 0]; if (S > F.r[1]) F.r[1] = S; };
+  const fonPrixOuvrage = (F, id) => { const O = FONCIER.ouvrages[id], n = (F.o[id] || [0])[0]; return { jetons: Math.round(O.j * (1 + FONCIER.suite * n)), seve: O.m * 60 * foncierRef(F) }; };
+  const fonPrixParcelle = F => { const n = Object.keys(F.p).length; return n >= FONCIER.prixJetons.length ? null : { jetons: FONCIER.prixJetons[n], seve: Math.max(FONCIER.plancher[0] * Math.pow(FONCIER.plancher[1], n), FONCIER.prixMinutes[n] * 60 * foncierRef(F)) }; };
+  const fonAjoute = (o, b, k, v) => { const x = o[b] || (o[b] = {}); x[k] = (x[k] || 0) + v; };
+  // Effets réunis des ouvrages et des actions à l'instant h (temps du domaine). null sans foncier.
+  function foncierEffets(D, h) {
+    const F = D.fo; if (!F) return null; const X = FONCIER, k = h / SEASON_T + 1e-9, B = X.bornes, E = { bras: 0, besoins: 0, viv: 0, prod: {}, terre: {}, seve: {}, em: 0, hu: 0, gr: 0, jet: 0, kraken: 0, pts: {}, emis: {}, ret: {}, bras4: [0, 0, 0, 0] };
+    for (const id in F.o) {
+      const O = X.ouvrages[id], n = F.o[id][0], y = F.o[id][1]; let bras = O.bras, viv = O.viv || 0; if (!n && !y) continue;
+      if (id === 'pont' && F.a.embacle != null && k - F.a.embacle >= X.embacle) bras *= .5;
+      if (id === 'vivier' && F.a.assec != null && k - F.a.assec < 4) viv = 0;
+      E.bras += n * bras; E.besoins += n * O.bes; E.viv += n * viv; E.em += n * (O.em || 0); E.hu += n * (O.hu || 0); E.gr += n * (O.gr || 0); E.jet += n * (O.jet || 0); if (n) E.kraken += O.kraken || 0;
+      for (const p in O.prod) E.prod[p] = (E.prod[p] || 0) + n * O.prod[p]; for (const b in O.terre) E.terre[b] = (E.terre[b] || 0) + n * O.terre[b]; for (const b in O.seve) E.seve[b] = (E.seve[b] || 0) + n * O.seve[b];
+      for (const b in O.pts) for (const j in O.pts[b]) fonAjoute(E.pts, b, j, y * O.pts[b][j]);
+    }
+    E.em = Math.min(B.emerv, E.em); E.hu = Math.min(B.humus, E.hu); E.jet = Math.min(X.jetonsMax, E.jet); for (const p in E.prod) E.prod[p] = Math.min(B.prod, E.prod[p]);
+    const plus = {}, moins = {};
+    for (const id in F.a) {
+      const A = X.actions[id], t = k - F.a[id]; if (!A || t < 0 || (id === 'embacle' && !F.a.embaclef)) continue; const demi = A.moitie && D.terres[A.b] && A.moitie.indexOf(D.terres[A.b].met) >= 0 ? .5 : 1;
+      if (t < 4) E.bras4[A.s] += A.bras; // une saison de travail, comptée sur l'année : la récolte est une moyenne des quatre saisons
+      for (const j in A.cible || {}) if (t < A.cible[j][1] * 4) { const v = A.cible[j][0]; fonAjoute(v > 0 ? plus : moins, A.b, j, v); }
+      if (A.rend && t < A.rend[2] * 4) fonAjoute(A.rend[1] > 0 ? plus : moins, A.rend[0], 'rend', A.rend[1] * (A.rend[1] > 0 ? demi : 1));
+      if (A.emis && t < A.emis[2]) { const e = E.emis[A.emis[0]] || (E.emis[A.emis[0]] = [1, 1, 1]); for (let i = 0; i < 3; i++) e[i] *= 1 + A.emis[1][i]; }
+      if (A.ret && t < A.ret[3] * 4) { const r = E.ret[A.ret[0]] || (E.ret[A.ret[0]] = [0, 0, 0]); r[A.ret[1]] += A.ret[2] * Math.min(1, t / (A.ret[4] * 4)); }
+    }
+    for (const b in plus) for (const j in plus[b]) { const v = Math.min(X.plafond[j], plus[b][j]); if (j === 'rend') E.terre[b] = (E.terre[b] || 0) + v; else fonAjoute(E.pts, b, j, v); }
+    for (const b in moins) for (const j in moins[b]) if (j === 'rend') E.terre[b] = (E.terre[b] || 0) + moins[b][j]; else fonAjoute(E.pts, b, j, moins[b][j]);
+    return E;
+  }
+  // Travail des parcelles : elles prennent les bras que le domaine laisse, jamais ceux du domaine. Rend { cre: { parcelle: parts travaillées }, dem, reste }.
+  function parcTravail(D, T) {
+    const F = D.fo, L = {}, dem = [0, 0, 0, 0], reste = T.dem.map(x => Math.max(0, T.bras - x)), k = T.h / SEASON_T + 1e-9, on = {};
+    for (const id in F.p) { const q = F.p[id], m = DOMAINE.methodes[q.m]; L[id] = 0; if (!m || !q.cr || k < q.fin || !domActif(D)) continue; on[id] = m; for (let s = 0; s < 4; s++) dem[s] += m.bras * q.cr * m.travail[s]; }
+    const part = dem.map((x, s) => x > reste[s] ? reste[s] / x : 1);
+    for (const id in on) { let a = 0, n = 0; for (let s = 0; s < 4; s++) { a += part[s] * on[id].travail[s]; n += on[id].travail[s]; } L[id] = F.p[id].cr * (n ? a / n : 1); }
+    return { cre: L, dem, reste };
+  }
+  const parcArpents = (id, b, cre) => Math.min(FONCIER.terres[id].ar, CARTE.arpents[b] * DOMAINE.part * cre); // surface travaillée
+  // Récolte d'une parcelle : la même fonction que pour un territoire du domaine, sur ses propres jauges.
+  function parcRendement(D, id, h, T) {
+    const q = D.fo.p[id], c = T.parc.cre[id]; if (!c || !DOMAINE.methodes[q.m]) return null;
+    return domRendement({ terres: { [q.b]: { met: q.m, dep: q.fin * SEASON_T } }, mil: { [q.b]: q.x }, si: {} }, q.b, h, { cre: { [q.b]: c }, ja: {}, h, fo: T.fo && { terre: {}, prod: T.fo.prod } });
+  }
+  // Écoulement des parcelles pendant une saison (rang), par saison. Rend { fin, own, ret, dom: ce qui entre dans les milieux du domaine, cote }.
+  function parcFlux(D, C, T, rang) {
+    const X = FONCIER, F = D.fo, fin = {}, own = {}, ret = {}, dom = {}, riv = {}, cote = [0, 0, 0], nul = () => [0, 0, 0], vers = (n, o, w) => { const d = n === 'cote' ? cote : n === 'riviere' ? null : X.terres[n] ? fin[n] : dom[n] || (dom[n] = nul()); for (let i = 0; i < 3; i++) d[i] += o[i] * w; };
+    for (const id of FON_ORDRE) { fin[id] = nul(); own[id] = nul(); ret[id] = nul(); riv[id] = nul(); }
+    const filtre = (id, i, f) => { const q = F.p[id]; if (!f) return 0; if (!q || T.h < q.fin * SEASON_T) return f * X.neutre; const R = DOMAINE.retient[q.b][i], P = DOMAINE.capacitePropre[q.b], et = .4 + .006 * (DOMAINE.eauBuf.indexOf(q.b) >= 0 ? q.x.eau : q.x.sol); return f * (1 - DOMAINE.contourne) * domCl(R * et * DOMAINE.tampon[i][rang] / (1 + f / (DOMAINE.capacite[i] * X.terres[id].ar * (P ? P[i] : 1))), 0, 1); };
+    for (const id of FON_ORDRE) {
+      const q = F.p[id], z = X.terres[id], c = T.parc.cre[id], m = c ? DOMAINE.methodes[q.m] : null, out = nul();
+      if (m) { const a = parcArpents(id, q.b, c); for (let i = 0; i < 3; i++) own[id][i] = m[DOM_K[i]] * a * DOMAINE.fuites[i][rang] * (i ? 1 : 1 - DOMAINE.infiltre[q.b]) * (C && C.idees && C.idees.pertes || 1); if (m.am) for (const b in z.air) vers(b, [m.am * a / 4 * z.air[b], 0, 0], 1); }
+      for (let i = 0; i < 3; i++) { ret[id][i] = filtre(id, i, fin[id][i]); out[i] = fin[id][i] - ret[id][i] + own[id][i]; }
+      for (const n in z.eau) if (n === 'riviere') for (let i = 0; i < 3; i++) riv[id][i] += out[i] * z.eau[n]; else vers(n, out, z.eau[n]);
+    }
+    const L = nul(); // la rivière : elle reçoit au passage, et chaque milieu qu'elle traverse en prend une part
+    for (const id of X.riviere) { const q = F.p[id], w = q && T.h >= q.fin * SEASON_T ? (X.prise[q.b] == null ? X.priseAutre : X.prise[q.b]) : 0; for (let i = 0; i < 3; i++) { L[i] += riv[id][i]; if (!w) continue; const f = L[i] * w, r = filtre(id, i, f); fin[id][i] += f; ret[id][i] += r; L[i] -= r; } }
+    for (let i = 0; i < 3; i++) cote[i] += L[i];
+    vers('marais', cote, X.retour); for (const id of X.cotieres) for (let i = 0; i < 3; i++) fin[id][i] += X.retour * cote[i];
+    return { fin, own, ret, dom, cote };
+  }
+  // Un pas des jauges des parcelles, avec les mêmes tables, tolérances et temps de réponse que le domaine. G : garde-fous de l'absence, ou null.
+  function parcPas(A, C, T, rang, dt, G) {
+    const D = A.dom, F = D.fo, X = FONCIER, W = T.parcFlux, wild = id => { const q = F.p[id]; return q ? 100 * (1 - parcArpents(id, q.b, T.parc.cre[id]) / X.terres[id].ar) : 100; };
+    for (const id in F.p) {
+      const q = F.p[id], b = q.b, x = q.x, z = X.terres[id], co = DOM_CO[b], s = domSocle(A.mem, b, C.mode), m = DOMAINE.methodes[q.m], c = T.parc.cre[id]; if (T.h < q.fin * SEASON_T) continue;
+      const e = m && c ? parcArpents(id, b, c) / (z.ar * DOMAINE.part) : 0, P = DOMAINE.paysage, a0 = G ? Object.assign({}, x) : null, et = G ? domEtatMilieu(x, b) : 0; // e : parts de la parcelle entière
+      const V = z.v.filter(v => X.terres[v]); let w = 0; for (const v of V) w += wild(v); w = V.length ? w / V.length : 100;
+      const bois = y => y === 'foret' || y === 'bocage' || y === 'ripisylve', au = V.filter(v => F.p[v]).map(v => F.p[v].b), vz = X.voisin;
+      const cible = {
+        sol: s[0] + (m ? m.sol * e : 0), aux: s[1] + (m ? m.aux * e : 0) + DOMAINE.sauvage[0] * ((wild(id) + w) / 2 - DOMAINE.sauvage[1]) + (new Set(au).size >= 3 ? vz.mosaique : 0) + (bois(b) && au.some(bois) ? vz.lisiere : 0),
+        eau: s[2] + (m ? m.eau * e : 0) + (b === 'ripisylve' && V.some(v => F.p[v] && F.p[v].b === b && X.riviere.indexOf(v) >= 0) ? vz.riviere : 0) - (m && m.digue ? DOMAINE.digue * e : 0),
+        pay: P.base + P.etat * domEtatMilieu(x, b) + (m ? m.pay * e : 0) - P.charge * Math.max(0, domPire(x, b) - 50)
+      };
+      const tol = Math.max(.5, Math.min(2, z.ar / CARTE.arpents[b]));
+      for (let i = 0; i < 3; i++) {
+        const n = DOM_K[i], f = W.fin[id][i] + W.own[id][i] + (i === 1 ? DOMAINE.accroche * W.fin[id][2] : 0), t = DOMAINE.tolere[b][i] * tol * (DOMAINE.tolereMode[C.mode] || 1) * (.5 + x.eau / 100) * (rang === 1 ? DOMAINE.eteDilue : 1), v = f > 0 ? 100 * f / (f + t) : 0;
+        x[n] = domAr(domCl(x[n] + (v - x[n]) * co[n][v > x[n] ? 0 : 1], 0, 100));
+      }
+      for (const n of DOM_J.concat('pay')) { const v = domCl(cible[n], 0, 100); x[n] = domAr(x[n] + (v - x[n]) * co[n][v < x[n] ? 0 : 1]); }
+      if (G && domEtatMilieu(x, b) < domPlancher(et)) Object.assign(x, a0); // absence : aucun état nommé perdu
+    }
+  }
+  // Ce que les parcelles apportent : { seve, emerv }, parts ajoutées. Une terre dont l'état est sous « marge » en donne moins ; le même milieu répété aussi.
+  function parcBonus(D, T) {
+    const F = D.fo, X = FONCIER, n = {}, r = { seve: 0, emerv: 0 }; if (!F) return r; const k = T.h / SEASON_T + 1e-9;
+    for (const id in F.p) { const q = F.p[id]; if (k < q.fin) continue; const i = n[q.b] = (n[q.b] || 0) + 1, w = X.repete[Math.min(i, X.repete.length) - 1] * Math.min(1, domEtatMilieu(q.x, q.b) / X.marge), t = q.cr && DOMAINE.methodes[q.m] ? T.parc.cre[id] / X.parts : 0; r.seve += X.seve * w * (X.sauvage + (1 - X.sauvage) * t); r.emerv += X.emerv * w * (1 - Math.min(1, 2 * t)); }
+    return r;
+  }
+  // Fin de saison : pose et effacement des ouvrages, chantier de niveau.
+  function foncierSaison(D, h, E) {
+    const F = D.fo, k = Math.round(h / SEASON_T);
+    for (const id in F.o) { const o = F.o[id], but = o[0] * FONCIER.pose, pas = .25 * Math.max(1, o[0]); o[1] = domAr(o[1] < but ? Math.min(but, o[1] + pas) : Math.max(but, o[1] - pas)); if (!o[0] && !o[1]) delete F.o[id]; }
+    if (F.c && k >= F.c && domActif(D)) { F.c = 0; D.niv++; D.plein = 0; F.t = 0; if (E) E.push({ t: 'niveau', niv: D.niv, h }); }
+    if (D.niv >= FONCIER.niveau && F.nv < D.niv) foncierDon(D, E, h);
+  }
+  // Jetons offerts à chaque niveau atteint pour la première fois.
+  function foncierDon(D, E, h) { const F = D.fo; for (let n = Math.max(FONCIER.niveau, F.nv + 1); n <= D.niv; n++) { const q = FONCIER.dons[n - FONCIER.niveau] || 0; F.nv = n; F.g = domAr(F.g + q); if (E && q) E.push({ t: 'don', jetons: q, niv: n, h }); } }
+  // Année close : jeton à dépenser des modes doux, part des ouvrages. gagne : l'année a donné un jeton au classement ; permis : elle en aurait donné un hors du mode.
+  function foncierAnnee(D, gagne, permis, h) {
+    const F = D.fo; if (!gagne && !permis) return 0; const p = FONCIER.part, v = (gagne ? 0 : p) + foncierEffets(D, h).jet * (gagne ? 1 : p); F.g = domAr(F.g + v); return v;
+  }
+  // Actions que le joueur peut lancer maintenant : '' ou la raison du refus.
+  function foncierActionRefus(A, C, id) {
+    const D = A.dom, F = D.fo, a = FONCIER.actions[id], H = agrHorloge(A.h), k = Math.floor(A.h / SEASON_T + 1e-9), an0 = k - H.rang, t = a && D.terres[a.b], L = Object.keys(F.a).filter(x => F.a[x] >= an0 && !(x === 'embacle' && !F.a.embaclef) && FONCIER.actions[x]);
+    if (!a) return 'action'; if (!domActif(D)) return 'sommeil'; if (D.niv < a.n || DOMAINE.ouvre[a.b] > D.niv) return 'niveau'; if (C.ouverts && C.ouverts.indexOf(a.b) < 0) return 'ferme'; if (H.rang !== a.s) return 'saison';
+    if (a.faut && !(F.o[a.faut] && F.o[a.faut][0])) return 'ouvrage'; if (id === 'embacle' ? k - F.a.embacle < FONCIER.embacle : F.a[id] != null && k - F.a[id] < a.repos * 4) return 'repos';
+    if (a.cult && !(t && t.cr)) return 'culture'; if (a.sauf && t && t.cr && a.sauf.indexOf(t.met) >= 0) return 'methode'; if (a.exclut && L.indexOf(a.exclut) >= 0) return 'exclut';
+    if (L.length >= FONCIER.lancements[D.niv]) return 'lancements'; if (L.some(x => FONCIER.actions[x].b === a.b)) return 'milieu';
+    if (a.etatMax && domEtatMilieu(D.mil[a.b], a.b) > a.etatMax || a.eauMin && D.mil[a.b].eau < a.eauMin) return 'etat'; return D.viv < a.viv ? 'vivres' : '';
+  }
+  // Décisions du foncier, appelées par domAgir. seve : ce que l'appelant doit encaisser (C.seve : ce dont il dispose).
+  //   annuler (le chantier de niveau : la réserve revient) · verser { seve } · ouvrage { id } · retirer { id } · parcelle { id, b } · travailler { id, m, cr } · reconvertir { id, b } · action { id }
+  function foncierAgir(A, C, a) {
+    const D = A.dom, X = FONCIER, non = raison => ({ ok: false, raison }); if (!foncierOuvert()) return non('foncier'); const F = D.fo || (D.fo = foncierNeuf()), k = Math.ceil(A.h / SEASON_T - 1e-9);
+    if (D.niv >= X.niveau && F.nv < D.niv) foncierDon(D);
+    const payer = p => { if (foncierDispo(D) < p.jetons - 1e-9) return 'jetons'; if (F.s < p.seve * .999) return 'seve'; F.d = domAr(F.d + p.jetons); F.s = Math.max(0, F.s - p.seve); return ''; };
+    switch (a.t) {
+      case 'verser': { const x = Math.min(+a.seve || 0, C.seve || 0); if (!(x > 0)) return non('seve'); F.s += x; return { ok: true, seve: x }; }
+      case 'ouvrage': {
+        const O = Object.prototype.hasOwnProperty.call(X.ouvrages, a.id) && X.ouvrages[a.id]; if (!O) return non('ouvrage'); if (!domActif(D)) return non('sommeil'); if (D.niv < Math.max(O.n, X.niveau)) return non('niveau'); const o = F.o[a.id];
+        if (o && o[0] >= (O.max || 1)) return non('fait'); if (foncierNb(F) >= X.places[D.niv]) return non('place'); if (O.faut && !(F.o[O.faut] && F.o[O.faut][0])) return non('ouvrage'); if (O.terreFaut && !O.terreFaut.some(id => F.p[id] && F.p[id].b === 'marais')) return non('parcelle');
+        const r = payer(fonPrixOuvrage(F, a.id)); if (r) return non(r); F.o[a.id] = [(o ? o[0] : 0) + 1, o ? o[1] : 0]; if (a.id === 'pont') { F.a.embacle = k; delete F.a.embaclef; } return { ok: true };
+      }
+      case 'retirer': {
+        const o = F.o[a.id]; if (!o || !o[0]) return non('ouvrage'); if (Object.keys(F.o).some(x => F.o[x][0] && X.ouvrages[x].faut === a.id) && o[0] < 2) return non('requis');
+        o[0]--; F.d = domAr(F.d - X.rend * fonPrixOuvrage(F, a.id).jetons); if (a.id === 'pont') { delete F.a.embacle; delete F.a.embaclef; } return { ok: true };
+      }
+      case 'parcelle': {
+        const z = X.terres[a.id]; if (!z) return non('parcelle'); if (F.p[a.id]) return non('fait'); if (Object.keys(F.p).length >= X.parcelles[D.niv]) return non('niveau');
+        if (!z.v.some(v => v === 'B2' || v === 'B4' || F.p[v])) return non('voisine'); if (z.b[a.b] == null) return non('milieu'); if (DOMAINE.ouvre[a.b] > D.niv || C.ouverts && C.ouverts.indexOf(a.b) < 0) return non('ferme');
+        const p = fonPrixParcelle(F), r = p ? payer(p) : 'dernier'; if (r) return non(r); F.p[a.id] = parcNeuve(A, C, a.b, k + X.ouverture[z.b[a.b]]); return { ok: true };
+      }
+      case 'reconvertir': { // une seule fois par parcelle, contre un nouveau chantier : ni jeton ni sève
+        const q = F.p[a.id], z = X.terres[a.id]; if (!q) return non('parcelle'); if (q.ch) return non('fait'); if (z.b[a.b] == null || a.b === q.b) return non('milieu'); if (DOMAINE.ouvre[a.b] > D.niv || C.ouverts && C.ouverts.indexOf(a.b) < 0) return non('ferme');
+        F.p[a.id] = Object.assign(parcNeuve(A, C, a.b, k + X.ouverture[1]), { ch: 1 }); return { ok: true };
+      }
+      case 'travailler': {
+        const q = F.p[a.id], m = DOMAINE.methodes[a.m]; if (!q) return non('parcelle'); const cr = Math.round(domCl(a.cr, 0, X.parts)); if (!a.m || !cr) { q.m = ''; q.cr = 0; return { ok: true }; }
+        if (!m || m.b !== q.b || m.extrait) return non('methode'); if (m.savoir && D.sav.indexOf(m.savoir) < 0) return non('savoir'); q.m = a.m; q.cr = cr; return { ok: true };
+      }
+      case 'annuler': if (!F.c) return non('chantier'); F.c = 0; D.viv = domAr(D.viv + domDot(D, C)); return { ok: true };
+      case 'action': {
+        const r = foncierActionRefus(A, C, a.id); if (r) return non(r); const Q = X.actions[a.id], x = D.mil[Q.b]; D.viv = domAr(D.viv - Q.viv + (Q.don || 0));
+        for (const j in Q.app || {}) x[j] = domAr(domCl(x[j] + Q.app[j], 0, 100)); if (Q.vase) x.vase = domAr(x.vase * (1 - Q.vase)); F.a[a.id] = Math.floor(A.h / SEASON_T + 1e-9); if (a.id === 'embacle') F.a.embaclef = 1; return { ok: true };
+      }
+    }
+    return non('action');
+  }
+  // Une parcelle neuve part du socle que la mémoire du pays donne à ce milieu : un pays abîmé donne des terres abîmées.
+  function parcNeuve(A, C, b, fin) { const s = domSocle(A.mem, b, C.mode), x = { sol: domAr(s[0]), aux: domAr(s[1]), eau: domAr(s[2]), pay: 0, az: 0, ph: 0, te: 0 }; x.pay = domAr(DOMAINE.paysage.base + DOMAINE.paysage.etat * domEtatMilieu(x, b)); return { b, m: '', cr: 0, fin, ch: 0, x }; }
+  // Parcelles travaillées tombées en état « mauvais » : elles empêchent un jeton, comme un milieu du domaine. Une parcelle sauvage, jamais.
+  const parcCritiques = D => D.fo ? Object.keys(D.fo.p).filter(id => D.fo.p[id].cr && domRang(domEtatMilieu(D.fo.p[id].x, D.fo.p[id].b)) === 3) : [];
+  // Sauvegarde : forme courte, nombres au centième. foncierSerre(F) → objet JSON ; foncierRepare(x, A, C) → état contrôlé et borné.
+  const FON_X = ['sol', 'aux', 'eau', 'pay', 'az', 'ph', 'te'];
+  function foncierSerre(F) {
+    if (!F) return null; const c = x => Math.round(x * 100) / 100, p = {}, o = {}; for (const id in F.p) { const q = F.p[id]; p[id] = [q.b, q.m ? q.m.split('-')[1] : '', q.cr, q.fin, q.ch].concat(FON_X.map(n => c(q.x[n]))); } for (const id in F.o) o[id] = F.o[id].map(c);
+    return { v: 1, g: c(F.g), d: c(F.d), s: +F.s.toPrecision(6), r: F.r.map(x => +x.toPrecision(6)), t: Math.round(F.t), n: F.nv, c: F.c, o, a: Object.assign({}, F.a), p };
+  }
+  function foncierRepare(x, A, C) {
+    const F = foncierNeuf(), ob = y => y && typeof y === 'object' && !Array.isArray(y) ? y : {}, nb = (y, def, max) => typeof y === 'number' && y >= 0 && y < Infinity ? Math.min(y, max) : def, X = FONCIER, S = ob(x), a = Array.isArray(S.r) ? S.r : [], kMax = Math.ceil((A.h || 0) / SEASON_T); if (x == null) return F;
+    F.g = nb(S.g, 0, 1e6); F.d = nb(S.d, 0, 1e6); F.s = nb(S.s, 0, 1e300); F.r = [nb(a[0], 0, 1e300), nb(a[1], 0, 1e300)]; F.t = nb(S.t, 0, 1e5); F.nv = Math.floor(nb(S.n == null ? S.nv : S.n, 0, DOMAINE.niveaux)); F.c = Math.floor(nb(S.c, 0, kMax + 40));
+    for (const id in ob(S.o)) if (Object.prototype.hasOwnProperty.call(X.ouvrages, id) && Array.isArray(S.o[id])) { const n = Math.floor(nb(S.o[id][0], 0, X.ouvrages[id].max || 1)), y = nb(S.o[id][1], 0, X.pose * (X.ouvrages[id].max || 1)); if (n || y) F.o[id] = [n, y]; }
+    for (const id in ob(S.a)) if (Object.prototype.hasOwnProperty.call(X.actions, id) || id === 'embaclef') F.a[id] = Math.floor(nb(S.a[id], 0, kMax));
+    for (const id in ob(S.p)) { const q = S.p[id], z = Object.prototype.hasOwnProperty.call(X.terres, id) && X.terres[id], l = Array.isArray(q) ? { b: q[0], m: q[1] ? q[0] + '-' + q[1] : '', cr: q[2], fin: q[3], ch: q[4], x: Object.fromEntries(FON_X.map((n, i) => [n, q[5 + i]])) } : ob(q); if (!z || z.b[l.b] == null) continue; const y = parcNeuve(A, C || {}, l.b, Math.floor(nb(l.fin, 0, kMax + 10))), m = DOMAINE.methodes[l.m]; y.ch = l.ch === 1 ? 1 : 0; if (m && m.b === l.b && !m.extrait) { y.m = l.m; y.cr = Math.floor(nb(l.cr, 0, X.parts)); } for (const n of FON_X) y.x[n] = nb(ob(l.x)[n], y.x[n], 100); F.p[id] = y; }
+    return F;
   }
   // ---------- Animaux mythiques (30 déc. 2026) ----------
   // Sept « boss de milieu », quasi introuvables. Textes, sources et indices : js/data-mythes.js ; le jeu : js/jeu/mythes.js ; mesures : node tools/mythes.js.
@@ -1296,6 +1614,7 @@
     CARTE, carteLongueur, carteVoisins, carteAval, carteAmont, carteOrdre, carteAir, carteControle,
     DOMAINE, DOMAINE_2, domVersion, domSepare, domReunit, domAge, domPlace, domCritiques, domJetonFaute, domNeuf, domRepare, domSocle, domRang, domEtatMilieu, domPire, domTravail, domRendement, domFlux, domCibles, domGardes, domCompte, domHameau, domPlafond, domPiliers, domLisse, domFertilite, domFacteur, domFacteurs,
     domRecoit, domAlgues, domAvance, domCroissance, domAgir, domGrandeurs, domPrevoir, domApercu, domCausesCharge,
+    FONCIER, foncierOuvert, foncierNeuf, foncierDispo, foncierRef, foncierNb, foncierNote, fonPrixOuvrage, fonPrixParcelle, foncierEffets, foncierActionRefus, parcTravail, parcFlux, parcRendement, parcBonus, parcArpents, parcCritiques, foncierSerre, foncierRepare,
     ACC, accNeuf, accA, accActif, accTient, accK, accImpose, accDemarre, accRecoit, accRepare,
     MYTHES, MYTHE_IDS, mythePret, mythePrix, mytheCherche, mytheExplosion, mytheEffets, mytheBonus, IDEES, IDEE_ARBRE, ideesActives, ideesEffets, ideesFacteurs,
     EMERV_K, HV_MILIEUX, LISIERES, FACTEUR_MAX, prodPresents, prodCatalogue, prodSante, production };

@@ -18,8 +18,8 @@ async function regles() {
     verifie(annee((A, C, s) => { if (s === 0) A.dom.niv = 2; }).plus === 0, 'niveau 2 une saison'); verifie(annee((A, C, s) => { if (s === 2) { const m = A.dom.mil.marais; m.sol = m.aux = m.eau = 3; m.ph = m.te = 97; } }).plus === 0, 'un milieu en mauvais état');
     verifie(annee(A => { A.dom.viv = 0; for (const b of E.DOMAINE.terres) A.dom.terres[b].cr = 0; }).plus === 0, 'besoins non couverts');
   });
-  await cas('30 minutes de jeu entre deux jetons : une absence ne les donne pas', () => {
-    const absent = annee((A, C) => { C.absent = true; A.dom.act = Math.min(A.dom.act, 0); }); verifie(absent.plus === 0, 'une année passée en absence a donné un jeton'); const deux = annee((A, C, s) => { C.absent = s < 2; if (s === 0) A.dom.act = 0; }); verifie(deux.plus === 1, 'la moitié de l’année en jeu devait suffire');
+  await cas('50 minutes de jeu entre deux jetons : une absence ne les donne pas', () => {
+    const absent = annee((A, C) => { C.absent = true; A.dom.act = Math.min(A.dom.act, 0); }); verifie(absent.plus === 0, 'une année passée en absence a donné un jeton'); const deux = annee((A, C, s) => { C.absent = s < 2; if (s === 0) A.dom.act = 0; }); verifie(deux.plus === 0, 'une demi-heure de jeu a donné un jeton'); const suite = annee((A, C, s) => { C.absent = s < 2; if (s === 0) A.dom.act = 1500; }); verifie(suite.plus === 1, 'le temps de jeu ne se cumule pas d’une année à l’autre');
   });
   await cas('sauvegarde : relu, borné, année déjà entamée', () => {
     const { A } = annee(), d = JSON.parse(JSON.stringify(A.dom)), lu = E.domRepare(d, A.mem, 'exigeant', A.h); verifie(lu.jet === d.jet && lu.bil.slice(-1)[0].je === 1, 'relecture');

@@ -390,7 +390,7 @@
     croissance: [null, { annees: 1, terres: 2 }, { annees: 2, terres: 3 }], // passage du niveau n au suivant : années de besoins couverts, territoires travaillés
     dot: .5,           // réserve consommée à l'accueil de nouveaux foyers : part des besoins annuels du niveau visé
     depart: 4,         // Vivres apportés par les premiers foyers : une demi-année
-    jeton: { niveau: 3, mode: 'exigeant', actif: 1800 }, // actif : secondes de jeu, absences exclues, entre deux jetons (sans cela, une absence en valait deux et les petites séances en gagnaient cinq fois plus) ; les autres sont les conditions d'un jeton, en plus des besoins couverts et d'aucun milieu en mauvais état (domJetonFaute)
+    jeton: { niveau: 3, mode: 'exigeant', actif: 3000 }, // actif : secondes de jeu, absences exclues, entre deux jetons : cinq sixièmes d'une année, pour qu'une heure jouée d'affilée ou en morceaux vaille autant (à 1800, les petites pauses en gagnaient deux fois plus ; sans rien, une absence en valait deux et les petites séances en gagnaient cinq fois plus) ; les autres sont les conditions d'un jeton, en plus des besoins couverts et d'aucun milieu en mauvais état (domJetonFaute)
     plein: .98,        // une année compte comme « besoins couverts » à partir de cette couverture
     anMin: .75,        // une année entamée ne compte que si l'on en a vécu au moins les trois quarts
     grenier: [2, 16],  // plafond des greniers : années de besoins, et minimum en Vivres
@@ -441,7 +441,7 @@
     maillon: 25,                                         // Régulation : au plus la note du milieu le plus chargé + 25
     etats: [75, 50, 25],                                 // bon, moyen, médiocre, puis mauvais
     seve: [[0, .8], [25, 1], [50, 1.15], [75, 1.35], [100, 1.5]], // facteur de sève d'un milieu selon son état
-    fertilite: { niveau: .15, etat: [[25, 0], [50, .3], [75, .7], [100, 1]] },
+    fertilite: { frein: [3, .1, .7], niveau: .15, etat: [[25, 0], [50, .3], [75, .7], [100, 1]] },
     situations: { depart: 15, hausse: 8, grave: 12, baisse: 10, paisible: 49, algues: 50, claire: 45, greniers: .6, demi: 75 }, // points par saison ; claire : charge sous laquelle les algues reculent quand l'eau ne s'est pas troublée
     bilans: 4                                            // bilans d'année gardés
   };
@@ -782,7 +782,8 @@
   function domFertilite(A) {
     const D = A && A.accueil ? A.dom : null, lisse = D ? domLisse(D) : null;
     if (!D || D.dort > 1) return { total: 1, niveau: 0, etat: 0, vitalite: 0, lisse };
-    const F = DOMAINE.fertilite, niveau = F.niveau * (D.niv - 1), etat = lisse == null ? 0 : D.niv / DOMAINE.niveauxPrevus * domInterp(F.etat, lisse), v = domCl(D.vit, 0, 1);
+    // frein : au-delà du niveau 3, la taille du village compte à peine (10 %), l'état des milieux encore beaucoup (70 %) ; le gain se multiplie d'un Renouveau à l'autre (Humus à 60 h : ×6 sans frein)
+    const F = DOMAINE.fertilite, base = Math.min(D.niv, F.frein[0]), plus = D.niv - base, niveau = F.niveau * (base + plus * F.frein[1] - 1), etat = lisse == null ? 0 : (base + plus * F.frein[2]) / DOMAINE.niveauxPrevus * domInterp(F.etat, lisse), v = domCl(D.vit, 0, 1);
     if (D.fo) { const savoir = foncierEffets(D, A.h).hu; return { total: (1 + (niveau + etat) * v) * (1 + savoir), niveau, etat, vitalite: v, lisse, savoir }; }
     return { total: 1 + (niveau + etat) * v, niveau, etat, vitalite: v, lisse };
   }

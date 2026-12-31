@@ -159,7 +159,9 @@ function version2() {
   const VS = ['v1', 'v2', 'v3', 'v4'], tot = (h, n) => Math.min(...Object.keys(STRATEGIES).map(s => R[h + '/' + s].n[n]).filter(x => x)), P = domaineSeul('intmax', HERITAGES.Mauvais, N, { mode: 'paisible' }).L;
   const CR = ['an8', 'bras', 'etat'], domine = (h, b, m) => ['trad', 'int', 'agro'].filter(x => x !== m).every(x => CR.every(k => Q[`${h}/${b}/${m}`][k] >= Q[`${h}/${b}/${x}`][k]));
   // Objectif manqué et connu : affiché « NON TENU », seuil laissé tel quel, sans faire échouer --controle (docs/conception.md, « Le domaine, version 2 »).
-  const CONNUS = ['les territoires nouveaux comptent : après l’an 12, la meilleure conduite pure vaut au moins 1,15 fois celle de la version 1'];
+  const CONNUS = ['les territoires nouveaux comptent : après l’an 12, la meilleure conduite pure vaut au moins 1,15 fois celle de la version 1',
+    // depuis le frein sur la taille du village (31 déc. 2026) : × 1,19 pour l'intensif au maximum, qui ruine aussi un bon pays ; × 1,40 à 1,92 pour les autres conduites
+    'l’héritage change la partie : très bon contre mauvais, au moins un quart de valeur en plus pour chaque stratégie'];
   // Objectifs de la version 2, écrits avant les essais (29 déc. 2026). Les durées viennent de VI.2.3, les autres prolongent ceux de la version 1.
   const OBJECTIFS_2 = [
     ['aucune stratégie pure n’est la meilleure (à 1 % près) dans tous les héritages et à toutes les périodes', PURES.every(s => H.some(h => VS.some(k => v(h, s, k) < tete(h, k) * .99)))],

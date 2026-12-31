@@ -465,7 +465,7 @@ Fichiers : `js/jeu/domaine-interface.js` (ouverture, essais, décisions, annonce
 
 **Six grandeurs au plus.** `domMilieu(b).lecture` donne la liste à montrer. L'azote se lit aussi en tourbière et au marais, où il compte dans l'état.
 
-**Une année ne compte que si elle a été jouée** (31 déc. 2026). À partir du niveau 3, donc pour atteindre les niveaux 4, 5 et 6, il faut trente minutes de jeu depuis la dernière année comptée (`croissance[n].actif`, compteur `D.ac`). Même principe que les jetons : le temps se cumule d'une année à l'autre, l'absence n'en donne pas. Une année couverte mais pas assez jouée ne compte pas et ne fait rien perdre ; une année mal nourrie remet le compte à zéro, comme avant. Le temps est cumulé, et non exigé à l'intérieur de chaque année : une absence de quatre heures fait passer deux années, et un joueur qui vient huit minutes à la fois n'aurait jamais dépassé le niveau 3.
+**Une année ne compte que si elle a été jouée** (31 déc. 2026). À partir du niveau 3, donc pour atteindre les niveaux 4, 5 et 6, il faut cinquante minutes de jeu depuis la dernière année comptée (trente dans la première version) (`croissance[n].actif`, compteur `D.ac`). Même principe que les jetons : le temps se cumule d'une année à l'autre, l'absence n'en donne pas. Une année couverte mais pas assez jouée ne compte pas et ne fait rien perdre ; une année mal nourrie remet le compte à zéro, comme avant. Le temps est cumulé, et non exigé à l'intérieur de chaque année : une absence de quatre heures fait passer deux années, et un joueur qui vient huit minutes à la fois n'aurait jamais dépassé le niveau 3.
 
 **La grande accélération** ne tient que la friche, la prairie et la mare, dans les deux versions (`ACC.terres`) : chacune a la compétence qui la libère.
 
@@ -475,7 +475,7 @@ Fichiers : `js/jeu/domaine-interface.js` (ouverture, essais, décisions, annonce
 
 **Sauvegarde.** En version 2, `SAVE_V` vaut 6 (5 en version 1). `agr.dom` reste un domaine que la version 5 sait lire (niveau 3 au plus, trois territoires, 120 Vivres au plus) et `agr.suite` porte tout le reste (`domSepare`, `domReunit`). Le code de la version 5 garde `suite` dans son bagage ; au retour, niveau, territoires, tourbe, savoirs et réserve reviennent. Si le hameau a été réduit entre-temps, ce choix l'emporte. Toute partie écrite passe par `saveForme()` : enregistrement courant, Renouveau et reprise de la partie du compte. Aucune n'écrit plus le domaine d'un bloc ; ce code sait encore relire une telle sauvegarde.
 
-**Mesures.** Objectifs écrits avant les essais, dans `tools/domaine.js` (`OBJECTIFS_2`) : 15 tenus sur 16. **Manqué** : sur mauvais héritage figé, la version 2 n'apporte que 6 % de plus que la version 1 après l'an 12 (seuil 15 %) ; ailleurs de 24 à 40 %. Le seuil est laissé, l'écart déclaré dans `CONNUS`. À l'échelle des parties, l'Humus cumulé est multiplié par 4,5 à 6,3 à 60 h pour une bonne conduite sur bon ou moyen héritage, **au-dessus** des 2 à 4 visés en VI.10.
+**Mesures.** Objectifs écrits avant les essais, dans `tools/domaine.js` (`OBJECTIFS_2`) : 15 tenus sur 16. **Manqué** : sur mauvais héritage figé, la version 2 n'apporte que 6 % de plus que la version 1 après l'an 12 (seuil 15 %) ; ailleurs de 24 à 40 %. Le seuil est laissé, l'écart déclaré dans `CONNUS`. À l'échelle des parties, l'Humus cumulé est multiplié par 4,5 à 6,3 à 60 h pour une bonne conduite sur bon ou moyen héritage, **au-dessus** des 2 à 4 visés en VI.10. **Corrigé le même jour** : au-delà du troisième niveau, `DOMAINE.fertilite.frein` ne compte que 10 % de la taille du village et 70 % de l'état des milieux. À 30 h, ×1,7 à ×3,7 pour une conduite traditionnelle, agroécologique ou mixte (×1,5 en monoculture traditionnelle). Prix à payer : l'intensif au maximum distingue un peu moins un bon pays d'un mauvais (×1,19, objectif 1,25, déclaré dans `CONNUS`). Rien ne change jusqu'au niveau 3.
 
 **Dates des niveaux** (31 déc. 2026 : `node tools/parties.js 2 --domaine --version 2 --heures 15,30,60`, deux parties par ligne, médianes ; heures de jeu actif depuis le début de la partie, et jour du calendrier). Conduites traditionnelle, agroécologique et mixte ; l'intensif s'arrête au niveau 4 ou 5.
 
@@ -511,7 +511,7 @@ Fichiers : `js/jeu/domaine-interface.js` (ouverture, essais, décisions, annonce
 
 **Jetons.** `D.jet`, le total du classement, ne change pas de règle et ne recule jamais. À dépenser : `foncierDispo(D)` = `D.jet` + `fo.g` − `fo.d`. `fo.g` reçoit 0,6 jeton par année tenue hors du mode Exigeant, les dons de niveau (3, 3, 4, 5) et la part des ouvrages (0,08 par an au plus avec les ouvrages actuels).
 
-**Niveaux 4 à 6 : Grand village, Petit bourg, Bourg.** Trois, cinq puis huit années tenues, comptées par la règle commune (`D.ac`, 30 min de jeu chacune), puis un chantier de trois, quatre et six saisons. La réserve est versée à l'ouverture et revient si l'on annule. Foncier ouvert, une année manquée retire une année au compteur au lieu de tout effacer.
+**Niveaux 4 à 6 : Grand village, Petit bourg, Bourg.** Trois, cinq puis huit années tenues, comptées par la règle commune (`D.ac`, 50 min de jeu chacune), puis un chantier de trois, quatre et six saisons. La réserve est versée à l'ouverture et revient si l'on annule. Foncier ouvert, une année manquée retire une année au compteur au lieu de tout effacer.
 
 **Prix.** Ouvrages : 1 à 9 jetons, 5 à 60 minutes de production, + 50 % par exemplaire suivant ; un retrait rend la moitié des jetons. Parcelles, de la 1re à la 14e : 3, 3, 4, 5, 5, 6, 7, 8, 9, 11, 12, 14, 16, 18 jetons, et 30 à 230 minutes de production avec un plancher de 2 × 10⁶ qui triple. « Production » : la meilleure du cycle ou du précédent, hors effets temporaires (`foncierNote`, à appeler par le jeu). La sève se verse peu à peu (`verser`) et traverse les Renouveaux.
 
@@ -525,6 +525,8 @@ Fichiers : `js/jeu/domaine-interface.js` (ouverture, essais, décisions, annonce
 | Régulier (3) | 4 | 7,5 | 12,5 | 18,5 | 38 | 34 | 197 | 15, 14 (8) |
 | Marathonien (3) | 3 | 6,9 | 12 | 21 | 60 | 51 | 113 | 12, 9 (9) |
 | Week-end (3) | 6 | 9 | 14 | 22 | 63 | 54 | 104 | 12, 8 (8) |
+
+**Refait le même jour avec 50 minutes par jeton et le frein de Fertilité** (deux graines, mode Exigeant ; le tableau ci-dessus date d'avant) : niveau 6 à 17,5 h (petites pauses), 21,5 h (régulier), 22,5 h (marathonien) et 25 h (week-end) ; 104 à 118 jetons dépensés, 12 ou 13 ouvrages, 8 ou 9 parcelles à 100 h ; besoin « âge » 3,2 × 10¹¹. Les modes doux et les pays imposés n'ont pas été rejoués.
 
 En Équilibré et en Paisible, mêmes niveaux à une demi-heure près, 7 à 15 ouvrages et 7 à 9 parcelles.
 
@@ -746,7 +748,7 @@ Mesure (24 parties de 60 h, quatre profils, hameau traditionnel, mêmes graines 
 
 ## Jetons du hameau (30 déc. 2026)
 
-Un jeton se gagne à la clôture d'une année du domaine passée **en entier** au niveau 3, en mode Exigeant, besoins couverts à 98 % sur l'année et sans cueillette de secours, sans qu'aucun milieu ouvert soit tombé à l'état « mauvais » (moins de 25). Règle : `DOMAINE.jeton`, `domJetonFaute` et `domCloture` (`js/economy.js`). Une condition perdue en cours d'année l'est jusqu'à la clôture (`an.jr`) : changer de mode la veille du bilan ne sert à rien. L'absence fait avancer l'année, mais un jeton demande aussi **30 minutes de jeu actif depuis le précédent** (31 déc. 2026, avant la mise en ligne). Sans cette règle, 100 h de jeu en donnaient 1 016 à un joueur à petites séances, 478 à un joueur régulier et 194 à un marathonien ; avec elle, 196, 192 et 162.
+Un jeton se gagne à la clôture d'une année du domaine passée **en entier** au niveau 3, en mode Exigeant, besoins couverts à 98 % sur l'année et sans cueillette de secours, sans qu'aucun milieu ouvert soit tombé à l'état « mauvais » (moins de 25). Règle : `DOMAINE.jeton`, `domJetonFaute` et `domCloture` (`js/economy.js`). Une condition perdue en cours d'année l'est jusqu'à la clôture (`an.jr`) : changer de mode la veille du bilan ne sert à rien. L'absence fait avancer l'année, mais un jeton demande aussi **50 minutes de jeu actif depuis le précédent** (31 déc. 2026 ; 30 minutes le premier jour). Sans cette règle, 100 h de jeu en donnaient 1 016 à un joueur à petites séances, 478 à un joueur régulier et 194 à un marathonien ; avec elle, 196, 192 et 162. Mais une année dure 60 minutes : à 30 minutes, deux courtes séances séparées par une absence valaient deux jetons, une heure d'affilée un seul. Jusqu'au niveau 6, avec ouvrages et parcelles, l'écart allait de 97 à 184. À 50 minutes, les quatre rythmes en gagnent de 94 à 106 en 100 h.
 
 Total dans `agr.dom.jet`, gardé au Renouveau. Il ne se dépense pas et ne recule pas. Il s'affiche dans Domaine › Hameau, dans les bilans et au classement, à côté de la sève : **l'ordre du classement reste celui de la sève**. Serveur : `supabase/migrations/006_jetons.sql`, un jeton par heure au plus.
 

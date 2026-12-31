@@ -29,13 +29,13 @@ const url = () => 'http://localhost:' + serveur.address().port;
     const H = hameau(6, 'exigeant'), D = H.A.dom; H.C.ouverts = NEUF; annee(H); D.jet = 0; // l'année en cours au départ ne prouve rien
     verifie(!E.domCritiques(D, H.C).length, 'milieux critiques au départ : ' + E.domCritiques(D, H.C)); let e = annee(H); verifie(D.jet === 1 && e.some(x => x.t === 'jeton'), 'pas de jeton à neuf milieux : ' + JSON.stringify([D.jet, D.act, D.bil[D.bil.length - 1]]));
     for (const b of SIX) { const av = JSON.parse(JSON.stringify(D.mil[b])), n = D.jet; Object.assign(D.mil[b], { sol: 2, aux: 2, eau: 2 }); verifie(E.domCritiques(D, H.C).includes(b), b + ' devrait être critique'); annee(H); verifie(D.jet === n, 'jeton malgré ' + b + ' en mauvais état'); Object.assign(D.mil[b], av); annee(H); verifie(D.jet === n + 1, 'plus de jeton après ' + b); }
-    const n = D.jet; annee(H, .6); verifie(D.jet === n, 'jeton avec moins de trente minutes de jeu'); annee(H, .6); verifie(D.jet === n + 1, 'le temps de jeu ne se cumule pas');
+    const n = D.jet; annee(H, .5); verifie(D.jet === n, 'jeton avec trop peu de jeu'); annee(H, .5); verifie(D.jet === n + 1, 'le temps de jeu ne se cumule pas');
     D.niv = 2; annee(H); annee(H); verifie(D.jet === n + 1, 'jeton sous le niveau 3');
   });
-  await cas('règles : niveaux 4 à 6, une année ne compte qu’avec trente minutes de jeu', async () => {
+  await cas('règles : niveaux 4 à 6, une année ne compte qu’avec cinquante minutes de jeu', async () => {
     const H = hameau(3), D = H.A.dom; annee(H); D.plein = 0; D.ac = 0; annee(H, 1); verifie(D.plein === 0 && D.bil[D.bil.length - 1].ina === 1, 'année d’absence comptée : ' + JSON.stringify([D.plein, D.bil.slice(-1)]));
-    annee(H); verifie(D.plein === 1 && !D.bil[D.bil.length - 1].ina && D.ac === 0, 'année jouée non comptée'); annee(H, .75); verifie(D.plein === 1, 'quart d’heure compté'); annee(H, .75); verifie(D.plein === 2, 'deux quarts d’heure non cumulés'); annee(H, 1); verifie(D.plein === 2, 'une année d’absence fait perdre l’avance');
-    const K = E.domCroissance(H.A, H.C); verifie(K.some(x => x.id === 'annees' && x.actif === 1800) && K.some(x => x.id === 'etat'), 'conditions du niveau 4'); const N = hameau(1), d = N.A.dom; annee(N); d.plein = 0; d.ac = 0; annee(N, 1); verifie(d.plein === 1, 'la règle ne doit pas toucher les niveaux 1 à 3');
+    annee(H); verifie(D.plein === 1 && !D.bil[D.bil.length - 1].ina && D.ac === 0, 'année jouée non comptée'); annee(H, .5); verifie(D.plein === 1, 'demi-heure comptée'); annee(H, .5); verifie(D.plein === 2, 'deux demi-heures non cumulées'); annee(H, 1); verifie(D.plein === 2, 'une année d’absence fait perdre l’avance');
+    const K = E.domCroissance(H.A, H.C); verifie(K.some(x => x.id === 'annees' && x.actif === E.DOMAINE.jeton.actif) && K.some(x => x.id === 'etat'), 'conditions du niveau 4'); const N = hameau(1), d = N.A.dom; annee(N); d.plein = 0; d.ac = 0; annee(N, 1); verifie(d.plein === 1, 'la règle ne doit pas toucher les niveaux 1 à 3');
   });
   await cas('règles : le domaine coupé en deux parts puis recollé est le même', async () => {
     for (const s of ['int', 'trad', 'agro', 'mixte']) for (const an of [4, 9, 16]) {
@@ -85,7 +85,7 @@ const url = () => 'http://localhost:' + serveur.address().port;
     // cesser de drainer : le phosphore est annoncé, la situation s'ouvre, ses réponses se choisissent
     await pg.evaluate(() => { G.agr.dom.terres.tourbiere.tb = 80; }); await aller('tourbiere'); if (tel) await clic('structure'); await clic('methode:tourbiere-agro'); verifie(/phosphore/i.test(await texte()), 'le phosphore n’est pas annoncé'); await clic('appliquer'); await clic('tab:suivi'); await ecran('suivi'); await clic('rep:phosphore:progressive'); await clic('appliquer');
     verifie(await pg.evaluate(() => G.agr.dom.si.phosphore.ap === 'progressive'), 'réponse au phosphore'); for (const t of ['hameau', 'savoirs', 'bilans']) { await clic('tab:' + t); await ecran(t); } await clic('tab:hameau'); verifie(/Bourg/.test(await texte()) && await pg.evaluate(() => domResume().niveauMax === 6), 'nom du niveau 6');
-    await pg.evaluate(() => { G.agr.dom.niv = 3; domPrevCle = ''; domUiDessine(); }); verifie(/Grand village/.test(await texte()) && /30 min de jeu/.test(await texte()), 'conditions du niveau 4'); await ecran('niveau 3');
+    await pg.evaluate(() => { G.agr.dom.niv = 3; domPrevCle = ''; domUiDessine(); }); verifie(/Grand village/.test(await texte()) && /50 min de jeu/.test(await texte()), 'conditions du niveau 4'); await ecran('niveau 3');
     // enregistré, relu
     await pg.evaluate(() => { G.agr.dom.niv = 6; saveLocal(); }); const av = await pg.evaluate(() => JSON.stringify(G.agr.dom.terres)); await pg.reload(); await pg.waitForFunction(() => document.getElementById('load').hidden); verifie(await pg.evaluate(() => JSON.stringify(G.agr.dom.terres)) === av, 'réglages perdus au rechargement'); await fin(pg);
   });

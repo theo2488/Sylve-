@@ -129,7 +129,7 @@ function actions() {
 
 // ---------- 9 : la sauvegarde ----------
 function sauvegarde() {
-  const Z = pose('Moyen', { parcelles: MOSAIQUE }), D = Z.D, F0 = D.fo; for (const id in F.ouvrages) F0.o[id] = [F.ouvrages[id].max || 1, 3.75]; for (const id in F.actions) F0.a[id] = 4321; F0.a.embaclef = 1; for (const id in F0.p) { F0.p[id].fin = 4321; F0.p[id].ch = 1; for (const n in F0.p[id].x) F0.p[id].x[n] = 57.123456; } F0.r = [1.23456789e15, 1.23456789e15]; F0.s = 1.23456789e18; F0.g = 123.45; F0.d = 123.45; F0.t = 1785;
+  const Z = pose('Moyen', { parcelles: MOSAIQUE }), D = Z.D, F0 = D.fo; for (const id in F.ouvrages) F0.o[id] = [F.ouvrages[id].max || 1, 3.75]; for (const id in F.actions) F0.a[id] = 4321; F0.a.embaclef = 1; for (const id in F0.p) { F0.p[id].fin = 4321; F0.p[id].ch = 1; for (const n in F0.p[id].x) F0.p[id].x[n] = 57.123456; } F0.r = [1.23456789e15, 1.23456789e15]; F0.s = 1.23456789e18; F0.g = 123.45; F0.d = 123.45;
   const s = JSON.stringify(E.foncierSerre(F0)), n = Buffer.byteLength(s), y = JSON.stringify(E.foncierSerre(E.foncierRepare(JSON.parse(s), { h: 4400 * SAI, mem: Z.A.mem }, Z.C))); juge('sauve', n <= 2200 && y === s, `${n} octets au pire (34 ouvrages, quand 15 sont permis)${y === s ? '' : ', relecture différente'}`);
 }
 

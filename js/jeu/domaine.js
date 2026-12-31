@@ -20,10 +20,8 @@ const domCouv = () => { const d = domD(), C = domCtx(); return ECO.domHameau(d, 
 // niveau exigé : r.faut quand il n'est pas de 2 ; une raison sans texte dans les données garde une phrase neutre.
 const domRefus = r => Object.assign({ texte: r.raison === 'niveau' && r.faut > 2 ? `Il faut un hameau de niveau ${r.faut}.` : DOMT.refus[r.raison] || (r.raison ? 'Ce n’est pas possible pour l’instant.' : '') }, r);
 // ---------- version 2 (DOMAINE.version) : neuf territoires, niveaux 4 à 6 ----------
-// Un texte des données, ou un repli neutre s'il n'est pas encore écrit : { nom } au moins.
-const DOM_REPLIS = { produits: { bois: 'Bois', tourbe: 'Tourbe', roseau: 'Roseau', agneau: 'Agneau' }, niveaux: { 4: 'Grand village', 5: 'Petit bourg', 6: 'Bourg' },
-  savoirs: { haies: 'Gestion durable des haies', futaie: 'Futaie irrégulière', rives: 'Soin des rives', nappehaute: 'Cultures humides', estive: 'Conduite d’estive', herbus: 'Conduite des herbus' } };
-const domProduit = p => DOMT.produits[p] || DOM_REPLIS.produits[p] || p, domTexte = (table, id) => (DOMT[table] && DOMT[table][id]) || { nom: (DOM_REPLIS[table] || {})[id] || (table === 'niveaux' ? 'Niveau ' + id : id) };
+// Un texte des données (js/data.js, js/data-domaine2.js), ou un repli neutre s'il manque : { nom } au moins.
+const domProduit = p => DOMT.produits[p] || p, domTexte = (table, id) => (DOMT[table] && DOMT[table][id]) || { nom: table === 'niveaux' ? 'Niveau ' + id : id };
 // Les grandeurs à montrer pour un milieu, six au plus, l'état compris. La tourbière montre l'azote et la tourbe à la place du Sol vivant et du Paysage,
 // qui restent lisibles par domGrandeur() et domCauses() ; le marais montre l'azote à la place du Sol vivant. Le Paysage se lit alors dans le pilier Culturel.
 const domLecture = b => b === 'tourbiere' && DOMX.ouvre[b] ? ['etat', 'eau', 'aux', 'azote', 'terre', 'tourbe'] : b === 'marais' && DOMX.ouvre[b] ? ['etat', 'eau', 'aux', 'pay', 'terre', 'azote'] : b === 'mare' ? ['etat', 'aux', 'eau', 'pay', 'terre', 'azote'] : ['etat', 'sol', 'aux', 'eau', 'pay', 'terre'];
@@ -35,15 +33,15 @@ function domTourbe() {
 // Ce qu'il faut dire AVANT de valider un réglage : [{ id, texte }]. « tourbe » : ce qui part ne revient pas ; « digue » : seul un recul de digue rend le cran ; « remise » : phosphore possible.
 function domAvertit(b, met, crans) {
   const d = domD(), t = d && d.terres[b], m = DOMX.methodes[met], L = []; if (!t) return L; const n = met && m ? crans == null ? t.cr : crans : 0;
-  if (n && m.tourbe) L.push({ id: 'tourbe', texte: `Chaque cran retire ${m.tourbe} unité${m.tourbe > 1 ? 's' : ''} de tourbe ancienne par an, sur 100. Elle ne revient pas.` });
-  if (n && m.digue && n > (t.dg || 0)) L.push({ id: 'digue', texte: 'La digue reste, même sans culture. Chaque cran endigué demande un recul de digue pour redevenir marais.' });
+  if (n && m.tourbe) L.push({ id: 'tourbe', texte: `Chaque part cultivée retire ${m.tourbe} % de la tourbe ancienne par an. Elle ne revient pas.` });
+  if (n && m.digue && n > (t.dg || 0)) L.push({ id: 'digue', texte: 'La digue reste, même sans culture. Chaque part endiguée demande un recul de digue pour redevenir marais.' });
   if (t.tb != null && t.cr && (DOMX.methodes[t.met] || {}).tourbe && !(n && m.tourbe) && t.tb < DOMX.tourbe.depart - 1) L.push({ id: 'remise', texte: 'La tourbière se remet en eau. Du phosphore peut en sortir pendant quelques années.' });
   return L;
 }
 
 // ---------- événements ----------
 // { t: 'annee', bilan } ; { t: 'situation', id, ouvre | palier, monte | ferme } ; { t: 'mare', trouble } ; { t: 'curage' } ; { t: 'sommeil' } ; { t: 'reveil' } ;
-// { t: 'accueil' } ; { t: 'niveau', niveau } ; { t: 'seuil', cle, de, vers } (changement d'état nommé) ; { t: 'action', action }. absent : arrivé pendant l'absence.
+// { t: 'tourbe', reste } (version 2) ; { t: 'accueil' } ; { t: 'niveau', niveau } ; { t: 'seuil', cle, de, vers } (changement d'état nommé) ; { t: 'action', action }. absent : arrivé pendant l'absence.
 const domEcoutes = [];
 let domEtats = null, domVuPas = -1, domAbs = null;
 function domSuivre(f) { domEcoutes.push(f); return () => { const i = domEcoutes.indexOf(f); if (i >= 0) domEcoutes.splice(i, 1); }; }
@@ -161,8 +159,8 @@ function domAnneeEnCours(d) {
 }
 function domConditions() {
   const d = domD(), K = d && ECO.domCroissance(G.agr, domCtx()); if (!K) return null;
-  const T = { annees: n => n > 1 ? `Besoins couverts pendant ${n} années de suite` : 'Besoins couverts pendant une année complète', terres: n => n > 1 ? `${n} territoires travaillés` : 'Un territoire travaillé', reserve: n => `${fr(n)} Vivres de réserve, apportés aux nouveaux foyers`, etat: n => `État du domaine d’au moins ${n}, en moyenne sur deux années` };
-  return { niveau: d.niv + 1, nom: domTexte('niveaux', d.niv + 1).nom, pret: d.dort < 2 && K.every(x => x.ok), conditions: K.map(x => Object.assign({ texte: T[x.id](x.faut), detail: x.id === 'annees' && !x.ok ? domAnneeEnCours(d) : '' }, x)), apporte: { bras: DOMX.hameau[d.niv + 1].bras, besoins: DOMX.hameau[d.niv + 1].vivres * domBesoinK(), variete: DOMX.hameau[d.niv + 1].variete, garde: ECO.domGardes({ niv: d.niv + 1 }).slice(-1)[0], ouvre: DOMX.terres.filter(b => DOMX.ouvre[b] === d.niv + 1) } };
+  const T = { annees: (n, x) => (n > 1 ? `Besoins couverts pendant ${n} années de suite` : 'Besoins couverts pendant une année complète') + (x.actif ? `, avec ${x.actif / 60} min de jeu pour chacune` : ''), terres: n => n > 1 ? `${n} territoires travaillés` : 'Un territoire travaillé', reserve: n => `${fr(n)} Vivres de réserve, apportés aux nouveaux foyers`, etat: n => `État du domaine d’au moins ${n}, en moyenne sur deux années` };
+  return { niveau: d.niv + 1, nom: domTexte('niveaux', d.niv + 1).nom, pret: d.dort < 2 && K.every(x => x.ok), conditions: K.map(x => Object.assign({ texte: T[x.id](x.faut, x), detail: x.id === 'annees' && !x.ok ? (x.actif && x.joue < x.actif ? `Encore ${fr(Math.ceil((x.actif - x.joue) / 60))} min de jeu pour que l’année compte, sans les absences. ` : '') + domAnneeEnCours(d) : '' }, x)), apporte: { bras: DOMX.hameau[d.niv + 1].bras, besoins: DOMX.hameau[d.niv + 1].vivres * domBesoinK(), variete: DOMX.hameau[d.niv + 1].variete, garde: ECO.domGardes({ niv: d.niv + 1 }).slice(-1)[0], ouvre: DOMX.terres.filter(b => DOMX.ouvre[b] === d.niv + 1) } };
 }
 // Fertilité du pays : { total, humus: gain du Renouveau maintenant, sans: le même gain sans hameau, causes }.
 const domFertiliteDetail = () => ({ total: domFertilite(), lisse: ECO.domFertilite(G.agr).lisse, humus: humusGain(), sans: humusFor(G.total), causes: domCauses('fertilite') });
@@ -193,7 +191,7 @@ function domSituations() {
 const domSavoirs = () => Object.keys(DOMX.savoirs).map(id => { const S = DOMX.savoirs[id], d = domD(), acquis = !!d && d.sav.includes(id); return Object.assign({ id, cout: S.cout, niveau: S.niveau, methode: S.methode, acquis, possible: !!d && !acquis && d.niv >= S.niveau && G.humus >= S.cout, refus: acquis ? '' : !d ? DOMT.refus.hameau : d.niv < S.niveau ? domRefus({ raison: 'niveau', faut: S.niveau }).texte : G.humus < S.cout ? DOMT.refus.humus : '' }, domTexte('savoirs', id)); });
 // grenier : une partie des besoins a été prise dans la réserve.
 // Bilans des dernières années (quatre au plus), la plus récente d'abord. compte : l'année compte pour les conditions et l'état lissé.
-const domBilanLu = x => ({ an: x.an, compte: !!x.ok, jeton: !!x.je, niveau: x.niv, etat: { v: domMontre(x.e, x.co), etat: domNomEtat(domMontre(x.e, x.co)) }, piliers: { soutien: x.so, appro: domMontre(x.ap, x.co), regulation: x.re, culturel: x.cu }, couverture: x.co, grenier: !!x.ok && x.pr < .98 * DOMX.hameau[x.niv].vivres * domBesoinK() * Math.min(1, x.co), recolte: x.pr, perdu: x.pe, produits: DOMX.version > 1 ? Object.fromEntries(['grain', 'lait', 'poisson', 'bois', 'tourbe', 'roseau', 'agneau'].map(p => [p, x[p.slice(0, 2)] || 0])) : { grain: x.gr, lait: x.la, poisson: x.po } });
+const domBilanLu = x => ({ an: x.an, compte: !!x.ok, jeton: !!x.je, peuJouee: !!x.ina, niveau: x.niv, etat: { v: domMontre(x.e, x.co), etat: domNomEtat(domMontre(x.e, x.co)) }, piliers: { soutien: x.so, appro: domMontre(x.ap, x.co), regulation: x.re, culturel: x.cu }, couverture: x.co, grenier: !!x.ok && x.pr < .98 * DOMX.hameau[x.niv].vivres * domBesoinK() * Math.min(1, x.co), recolte: x.pr, perdu: x.pe, produits: DOMX.version > 1 ? Object.fromEntries(['grain', 'lait', 'poisson', 'bois', 'tourbe', 'roseau', 'agneau'].map(p => [p, x[p.slice(0, 2)] || 0])) : { grain: x.gr, lait: x.la, poisson: x.po } });
 const domBilans = () => { const d = domD(); return d ? d.bil.map(domBilanLu).reverse() : []; };
 // Bilan écologique de chaque milieu : ce que laisserait un Renouveau fait maintenant. Lisible sans hameau.
 // [{ id, nom, ouvert, note (null : pas encore noté), detail (cinq composantes), memoire, provisoire, memoireApres, socle: [Sol vivant, Petite faune utile, Eau] }]
@@ -238,7 +236,7 @@ const domAcheter = id => domFaire({ t: 'savoir', id });
 // aménagement est posé. Envoyé au démarrage, quand l'état change et à chaque entrée ou retour de visite (appelé par usureEnvoi(), js/jeu/aleas.js).
 function pratiqueCompose(b) {
   const d = domD(), t = d && d.dort < 2 && isOpen(b) && !(DOMX.ouvre[b] > d.niv) ? d.terres[b] : null; if (!t) return null;
-  const H = agrHorloge(G.agr.h), vue = b !== 'mare' && H.rang === 1 && H.part >= .5 ? 2 : H.rang; // la moisson et le foin tombent à la mi-été : le décor passe alors aux champs récoltés
+  const H = agrHorloge(G.agr.h), champ = b === 'friche' || b === 'prairie' || (t.cr && DOMX.methodes[t.met].produit === 'grain'), vue = champ && H.rang === 1 && H.part >= .5 ? 2 : H.rang; // la moisson et le foin tombent à la mi-été : le décor passe alors aux champs récoltés
   const m = t.cr ? DOMX.methodes[t.met] : null, am = (t.ban ? ['bande'] : []).concat(G.agr.h < t.cur ? ['curage'] : []).concat(Object.keys(t.am || {})); if (!m && !am.length) return null;
   return { methode: m ? t.met : null, emprise: m ? Math.round(t.cr * DOMX.part * 100) / 100 : 0, saison: vue, betail: m && H.rang !== 3 ? /* l'hiver, le troupeau est à l'étable */ Math.round(m.betail * t.cr / DOMX.crans[b] * 100) / 100 : 0, amenagements: am };
 }
@@ -246,11 +244,24 @@ let pratiqueVue = {}, pratiqueMuet = false; // pratiqueMuet : du temps vient de 
 // Le geste d'engin qui accompagne un changement, ou '' : semis au printemps et moisson à l'automne sur la friche, fauche à l'automne sur la prairie
 // (sauf en pâturage, qui ne se fauche pas), curage quand il vient d'être fait. av, e : l'état d'avant et le nouveau. Seulement si le joueur a vu les deux.
 function pratiqueGeste(b, av, e) {
+  if (DOMX.ouvre[b]) return e ? pratiqueGeste2(b, av || { amenagements: [] }, e) : '';
   if (!av || !e) return '';
   if (b === 'mare') return e.amenagements.includes('curage') && !av.amenagements.includes('curage') ? 'curage' : '';
   if (!e.methode || av.methode !== e.methode || av.saison === e.saison) return '';
   return b === 'friche' ? ['semis', '', 'moisson', ''][e.saison] : b === 'prairie' && (e.saison === 2 && e.methode !== 'prairie-agro' || e.saison === 1 && e.methode === 'prairie-int') ? 'fauche' : '';
 }
+// Version 2, les six autres milieux. Une digue ou des fossés se creusent quand la méthode est choisie, un seuil s'efface quand il est commandé ; le reste suit la saison.
+function pratiqueGeste2(b, av, e) {
+  if (e.amenagements.includes('seuil') && !av.amenagements.includes('seuil')) return 'effacement';
+  const m = (e.methode || '').split('-')[1], neuve = av.methode !== e.methode; if (!m) return '';
+  if (neuve) return m !== 'int' ? '' : { tourbiere: 'drainage', marais: 'digue' }[b] || '';
+  if (av.saison === e.saison) return '';
+  if (b === 'montagne') return ['', 'montee', 'descente', ''][e.saison];
+  if (b === 'marais') return m !== 'int' && e.saison === 2 ? 'repli' : ''; // les grandes marées d'automne
+  if (b === 'tourbiere') return m === 'agro' && e.saison === 3 ? 'roseau' : '';
+  return e.saison === 3 ? (b === 'bocage' && m === 'trad' ? 'plessage' : 'coupe') : b === 'foret' && m === 'int' && e.saison === 0 ? 'plantation' : '';
+}
+let pratiqueTour = 0; // un seul geste à la fois parmi les six milieux : chacun son tour d'une saison à l'autre
 function pratiqueEnvoi(tout, net) {
   const muet = tout || net || pratiqueMuet || RMq.matches || document.hidden, gestes = []; pratiqueMuet = false;
   for (const b of DOMX.terres) {
@@ -259,7 +270,8 @@ function pratiqueEnvoi(tout, net) {
     if (e) e.net = !!net; scene3('pratique', b, e);
   }
   hameauEnvoi(net);
-  for (const [b, g] of gestes) scene3('geste', b, g); // toujours après l'envoi du nouvel état : le geste part de l'ancien aspect et découvre le nouveau
+  const six = gestes.filter(x => DOMX.ouvre[x[0]]), un = six.length ? six[pratiqueTour++ % six.length] : null;
+  for (const [b, g] of gestes.filter(x => !DOMX.ouvre[x[0]] || x === un)) scene3('geste', b, g); // toujours après l'envoi du nouvel état : le geste part de l'ancien aspect et découvre le nouveau
 }
 
 // ---------- hameau visible : le seul point d'envoi vers SylveScene.hameau (mêmes moments que les pratiques) ----------

@@ -84,7 +84,7 @@ function domUiApercu() {
   const L = [['Récolte, en Vivres par an', domUiN(a.recolte), domUiN(s.recolte), domUiN(v.recolte)], ['Besoins, en Vivres par an', domUiN(a.besoins), domUiN(s.besoins), domUiN(v.besoins)], ['Bras demandés', br(a), br(s), br(v)], ['Grenier, en Vivres', domUiN(a.grenier), domUiN(s.grenier), domUiN(v.grenier)], ['Fertilité du pays', domUiFois(a.fertilite), domUiFois(s.fertilite), domUiFois(v.fertilite)]];
   const li = c => { const g = domGrandeur(c.cle), n = (x, m) => `${fr(x)} <small>${esc(m)}</small>`; return [esc(domUiGrandeurNom(c.cle)), g ? n(g.v, g.etat) : '', n(c.sans, c.etatSans), n(c.avec, c.etatAvec)]; };
   const rang = x => `<tr><th scope="row">${x[0]}</th><td>${x[1]}</td>${large ? `<td>${x[2]}</td>` : ''}<td>${x[3]}</td></tr>`, tete = `<thead><tr><td></td><th scope="col">Maintenant</th>${large ? '<th scope="col">Dans un an, sans changer</th>' : ''}<th scope="col">Dans un an${large ? ', avec' : ''}</th></tr></thead>`;
-  return `<div class="dap" id="domAp" role="group" aria-label="Aperçu"><h4>Aperçu : ${esc(domUiEssaiNom(e))}</h4>${domUiPhrases(e, r).map(t => `<p>${esc(t)}</p>`).join('')}
+  return `<div class="dap" id="domAp" role="group" aria-label="Aperçu"><h4>Aperçu : ${esc(domUiEssaiNom(e))}</h4>${domUiPhrases(e, r).map(t => `<p>${esc(t)}</p>`).join('')}${(r.avertit || []).map(x => `<p class="warn">${esc(x.texte)}</p>`).join('')}
     <div class="dbts">${domUiBtn('appliquer', 'appliquer', esc(domUiEssaiBouton(e)), { cls: 'dbt fort' })}${domUiBtn('annuler', 'annuler', 'Annuler')}</div>
     ${domUiPli('apercu', 'Voir les chiffres', `<table class="dtab">${tete}<tbody>${L.concat(C.map(li)).map(rang).join('')}</tbody></table><p class="note">Prévision si rien d’autre ne change. ${C.length ? 'Les notes absentes bougent de moins de 5 points.' : 'Aucune note ne bouge de plus de 5 points en un an.'}</p>`)}</div>`;
 }
@@ -113,11 +113,11 @@ const domUiApercuSi = x => !domUiLarge() && domUi.essai && domUi.essai.type === 
 // ---------- accueil du hameau ----------
 function domUiVueAccueil() {
   const X = DOMX, n = X.gardes[1], notes = domNotes().filter(x => x.ouvert), prov = notes.some(x => G.agr.mem[x.id] && G.agr.mem[x.id].prov === 2), bas = X.etats[2], perte = domUiPart(1 - X.seve[0][1]), ouvre = domRouvre();
-  const T = X.terres.filter(b => isOpen(b) || ouvre.includes(b)).map(b => 'la ' + bName(b).split(' ')[0].toLowerCase()), terres = T.length > 1 ? T.slice(0, -1).join(', ') + ' et ' + T[T.length - 1] : T[0];
+  const T = X.terres.filter(b => !X.ouvre[b] && (isOpen(b) || ouvre.includes(b))).map(domUiLe), terres = T.length > 1 ? T.slice(0, -1).join(', ') + ' et ' + T[T.length - 1] : T[0];
   return `<div class="dcarte"><h3>Des gens voudraient s’installer</h3>
     <p>Ils demandent à vivre dans le pays que tu as restauré. Tant que tu ne les accueilles pas, le jeu continue comme avant.</p>
     <ul class="dpuces">
-    <li>${ouvre.length ? `Ils rouvrent ${ouvre.map(b => 'la ' + bName(b).split(' ')[0].toLowerCase()).join(' et ')} avec toi, tout de suite et sans chantier.` : `Tu cultives ${terres} pour nourrir le hameau.`}</li>${ouvre.length ? `<li>Tu cultives ensuite ${terres} pour les nourrir.</li>` : ''}
+    <li>${ouvre.length ? `Ils rouvrent ${ouvre.map(domUiLe).join(' et ')} avec toi, tout de suite et sans chantier.` : `Tu cultives ${terres} pour nourrir le hameau.`}</li>${ouvre.length ? `<li>Tu cultives ensuite ${terres} pour les nourrir.</li>` : ''}
     <li>À partir de ton prochain Renouveau, ${n} milieux resteront ouverts d’un cycle à l’autre.</li>
     <li>${G.mode === 'paisible' ? 'En mode Paisible, aucun milieu ne produit moins qu’avant.' : `Un milieu en mauvais état produit moins de sève, ${perte} de moins au plus. Le jeu te prévient avant.`}</li></ul>
     ${domUiPli('accueil-tout', 'Tout ce qui change', `<ul class="dpuces">
@@ -136,7 +136,7 @@ function domUiVueAccueil() {
 // Une seule chose à faire, en tête du Suivi. Elle commence par le premier pas : choisir comment cultiver la friche. Rend { titre, t, bouton } ou null en sommeil.
 function domUiProchaine(R) {
   if (R.sommeil !== 'non') return null;
-  const T = G.agr.dom.terres, K = domConditions(), cul = DOMX.terres.filter(b => isOpen(b) && T[b].cr > 0), libre = DOMX.terres.find(b => isOpen(b) && !T[b].cr), cond = id => K && K.conditions.find(c => c.id === id && !c.ok), nomDe = b => 'la ' + bName(b).split(' ')[0].toLowerCase();
+  const T = G.agr.dom.terres, K = domConditions(), cul = DOMX.terres.filter(b => isOpen(b) && T[b].cr > 0), libre = DOMX.terres.find(b => isOpen(b) && !T[b].cr && !(DOMX.ouvre[b] > R.niveau)), cond = id => K && K.conditions.find(c => c.id === id && !c.ok), nomDe = domUiLe;
   const va = (t, a, v, texte, titre) => ({ titre: titre || 'Prochaine étape', t, a, v, texte });
   if (!cul.length) return va('Choisis comment cultiver la friche. Rien ne s’applique avant que tu confirmes.', 'cultiver', 'friche', 'Choisir pour la friche', 'Premier pas');
   const bras = domUiManqueBras(R.bras.parSaison, R.bras.dispo), manque = R.recolte < R.besoins * .98, ans = manque ? R.vivres / (R.besoins - R.recolte) : 99;
@@ -147,14 +147,17 @@ function domUiProchaine(R) {
   }
   if (K && K.pret) return va(`Le hameau peut grandir : tout est prêt pour le niveau ${K.niveau}, « ${K.nom} ».`, 'tab', 'hameau', 'Accueillir de nouveaux foyers');
   if (libre && (cond('terres') || R.variete.a < R.variete.faut)) return va(`Cultive ${cul.length > 1 ? 'un autre' : 'un deuxième'} territoire : ${nomDe(libre)}. ${R.variete.a < R.variete.faut ? 'Le hameau demande un produit de plus.' : 'Le hameau pourra ensuite grandir.'}`, 'cultiver', libre, `Choisir pour ${nomDe(libre)}`);
-  const m = R.situations.includes('algues') && domAlguesEtat() === 'charge' && domPropositions('algues')[0]; if (m) return va(`La mare reçoit trop de phosphore. Le plus simple : une part cultivée de moins, ${m.b === 'mare' ? 'dans' : 'sur'} ${nomDe(m.b)}.`, 'terre', m.b, `Voir ${nomDe(m.b)}`);
+  const m = R.situations.includes('algues') && domAlguesEtat() === 'charge' && domPropositions('algues')[0]; if (m) return va(`La mare reçoit trop de phosphore. Le plus simple : une part cultivée de moins, ${['friche', 'prairie'].includes(m.b) ? 'sur' : 'dans'} ${nomDe(m.b)}.`, 'terre', m.b, `Voir ${nomDe(m.b)}`);
   const S = domSavoirs().find(x => x.possible); if (S) return va(`Tu as assez d’Humus pour le savoir « ${S.nom} ».`, 'tab', 'savoirs', 'Voir les savoirs');
   if (manque) return va(`Ta récolte ne couvre pas les besoins. ${domUiNourriture(R.recolte, R.besoins, R.vivres)}`, 'tab', 'terres', 'Voir les terres');
   if (cond('reserve')) { const c = cond('reserve'), n = c.faut - c.a, g = R.recolte - R.besoins; return va(`Mets encore ${domUiN(n)} Vivres de côté pour accueillir de nouveaux foyers.${g > .5 ? ` À ce rythme : ${n / g < 1 ? 'moins d’un an' : domUiAns(n / g) + ' environ'}.` : ' Pour cela, récolte plus que les besoins.'}`, 'tab', g > .5 ? 'hameau' : 'terres', g > .5 ? 'Voir les conditions' : 'Voir les terres'); }
-  if (cond('annees')) { const n = Math.max(1, cond('annees').faut - cond('annees').a); return va(`Couvre les besoins encore ${n > 1 ? n + ' années' : 'une année'}, avec assez de produits différents : le hameau pourra grandir.`, 'tab', 'hameau', 'Voir les conditions'); }
+  if (cond('annees')) { const n = Math.max(1, cond('annees').faut - cond('annees').a); return va(`Couvre les besoins encore ${n > 1 ? n + ' années' : 'une année'}, avec assez de produits différents : le hameau pourra grandir.${cond('annees').actif ? ` Une année compte après ${cond('annees').actif / 60} min de jeu.` : ''}`, 'tab', 'hameau', 'Voir les conditions'); }
+  if (cond('etat')) return va(`Le hameau grandira quand l’état du domaine sera à ${fr(cond('etat').faut)} au moins, en moyenne sur deux années : il est à ${fr(cond('etat').a)}. Ce qui le retient : ${domUiPlusBas(R)}.`, 'tab', 'suivi', 'Voir les quatre piliers');
   if (canRenew()) return va(domUiRenouvTexte(), 'renouveau', '', 'Voir le Renouveau');
   return va(domUi.attention.length || R.situations.length ? 'Regarde ce qui demande ton attention, juste dessous.' : 'Rien ne demande ton attention.', '', '', '');
 }
+// « la friche », « le marais », « le bocage ».
+const domUiLe = b => (MILIEU_GENRE[b] === 'f' ? 'la ' : 'le ') + bName(b).split(' ')[0].toLowerCase();
 const domUiRenouvTexte = () => domMilieuxGardes().length ? `Tu peux faire un Renouveau, avec ${fr(humusGain())} Humus de plus. Tes plantations s’effacent ; les milieux gardés restent ouverts.` : `Tu peux faire un Renouveau. Tu repars de la friche, avec ${fr(humusGain())} Humus de plus.`;
 function domUiVueProchaine(R) {
   const x = domUiProchaine(R); if (!x) return ''; const re = x.a !== 'renouveau' && x.titre !== 'Premier pas' && canRenew();
@@ -221,11 +224,11 @@ function domUiJeton() {
 function domUiVueHameau(R) {
   const large = domUiComplet(), K = domConditions(), S = SEASONS.map((s, i) => ({ nom: s.nom, d: R.bras.parSaison[i], m: R.bras.parSaison[i] > R.bras.dispo + .01 })), dort = R.sommeil !== 'non';
   const besoins = `<ul class="dlignes"><li><span>Récolte sur besoins, par an</span><b class="dn">${domUiN(R.recolte)} sur ${domUiN(R.besoins)} Vivres</b></li><li><span>Grenier</span><b class="dn"><span data-vif="vivres">${domUiN(R.vivres)}</span> sur ${domUiN(R.plafond)}</b></li><li><span>Produits différents</span><b class="dn">${R.variete.a} sur ${R.variete.faut}</b></li></ul>
-    <p>${domUiNourriture(R.recolte, R.besoins, R.vivres)}</p><p class="note">${Object.keys(R.produits).length ? 'En ce moment : ' + Object.keys(R.produits).map(p => `${DOMT.produits[p].toLowerCase()} ${domUiN(R.produits[p])}`).join(', ') + '. ' : ''}${R.perduAnnee > .05 ? `Grenier plein : ${domUiN(R.perduAnnee)} Vivre${R.perduAnnee >= 2 ? 's' : ''} perdu${R.perduAnnee >= 2 ? 's' : ''} cette année. ` : ''}La vitalité du hameau, qui fait compter les bonus, est à ${domUiPart(R.vitalite)}.</p>${domUiSurplus(R.perduAnnee, R.recolte * R.part, R.niveau)}`;
+    <p>${domUiNourriture(R.recolte, R.besoins, R.vivres)}</p><p class="note">${Object.keys(R.produits).length ? 'En ce moment : ' + Object.keys(R.produits).map(p => `${domProduit(p).toLowerCase()} ${domUiN(R.produits[p])}`).join(', ') + '. ' : ''}${R.perduAnnee > .05 ? `Grenier plein : ${domUiN(R.perduAnnee)} Vivre${R.perduAnnee >= 2 ? 's' : ''} perdu${R.perduAnnee >= 2 ? 's' : ''} cette année. ` : ''}La vitalité du hameau, qui fait compter les bonus, est à ${domUiPart(R.vitalite)}.</p>${domUiSurplus(R.perduAnnee, R.recolte * R.part, R.niveau)}`;
   const manque = domUiManqueBras(R.bras.parSaison, R.bras.dispo), bras = `${manque ? `<p>${manque}</p>` : ''}<p class="note">${domUiN(R.bras.dispo)} bras disponibles à chaque saison.</p><ul class="dlignes">${S.slice().sort((a, b) => b.m - a.m).map(s => `<li><span>${s.nom}</span><b class="dn">${domUiS(s.d, 'demandé')}${s.m ? ', il en manque' : ''}</b></li>`).join('')}</ul>`;
   let suite = '<p class="note">C’est le niveau le plus haut de cette version.</p>';
   if (K) suite = `<ul class="dcond">${K.conditions.map(c => `<li class="${c.ok ? 'ok' : ''}"><i aria-hidden="true">${c.ok ? '✓' : ''}</i><span>${esc(c.texte)}<small>${c.ok ? 'C’est fait.' : c.id === 'reserve' ? `Il manque ${domUiN(c.faut - c.a)} Vivres.` : `${c.faut > 1 || c.id !== 'annees' ? domUiN(c.a) + ' pour l’instant. ' : ''}${esc(c.detail || '')}`}</small></span></li>`).join('')}</ul>
-    <p class="note">Il apporterait ${fr(K.apporte.bras - DOMX.hameau[R.niveau].bras)} bras de plus${K.apporte.garde ? ` et garderait ouvert un milieu de plus au Renouveau (${esc(bName(K.apporte.garde))})` : ''}. Il demanderait ${fr(K.apporte.besoins)} Vivres par an et ${K.apporte.variete} produits différents.</p>
+    <p class="note">Il apporterait ${fr(K.apporte.bras - DOMX.hameau[R.niveau].bras)} bras de plus${K.apporte.garde ? ` et garderait ouvert un milieu de plus au Renouveau (${esc(bName(K.apporte.garde))})` : ''}. Il demanderait ${fr(K.apporte.besoins)} Vivres par an et ${K.apporte.variete} produits différents.${K.apporte.ouvre.length ? ` Nouvelles terres à travailler : ${K.apporte.ouvre.map(b => esc(domUiLe(b))).join(', ')}.` : ''}</p>
     <div class="dbts">${domUiBtn('decider', 'dec:monter', 'Accueillir de nouveaux foyers', { cls: K.pret ? 'dbt fort' : 'dbt', non: !K.pret, plus: 'data-v="monter"' })}</div>${domUiApercuSi('monter')}`;
   const moins = R.niveau > 1 ? domUiPli('moins', 'Laisser partir des foyers', `<p>Le hameau revient au niveau ${R.niveau - 1} : moins de besoins, moins de bras. Rien d’autre n’est perdu.</p><div class="dbts">${domUiBtn('decider', 'dec:descendre', 'Voir l’aperçu', { plus: 'data-v="descendre"' })}</div>${domUiApercuSi('descendre')}`) : '';
   const som = R.sommeil === 'non' ? `<p>Le domaine s’endort à la fin de l’année : les terres se reposent, et la sève, l’Humus et les milieux gardés redeviennent ceux d’avant l’accueil. Tu peux réveiller le domaine quand tu veux, à la saison suivante.</p><div class="dbts">${domUiBtn('decider', 'dec:dormir', 'Mettre le domaine en sommeil', { plus: 'data-v="dormir"' })}</div>${domUiApercuSi('dormir')}`
@@ -238,6 +241,7 @@ function domUiVueHameau(R) {
 function domUiUsage(b) {
   const t = G.agr.dom.terres[b]; if (!t) return isOpen(b) ? 'Non cultivé' : 'Pas encore ouvert dans ce cycle';
   if (!isOpen(b)) return 'Pas encore ouvert dans ce cycle'; if (G.agr.dom.dort > 1) return 'Au repos pendant le sommeil';
+  if (DOMX.ouvre[b] > G.agr.dom.niv) return `À partir du niveau ${DOMX.ouvre[b]} du hameau`;
   const p = []; if (t.met && t.cr) p.push(`${DOMT.methodes[t.met].nom}, ${domUiParts(t.cr)}`); if (t.ja) p.push(`jachère, ${domUiS(t.ja, 'part')}`); return p.length ? p.join(' ; ') : 'Au repos';
 }
 function domUiCarte(b) {
@@ -255,11 +259,19 @@ function domUiVueMilieu(b) {
   const m = domTerritoire(b) || domMilieu(b), large = domUiComplet(); if (!m) return '';
   if (!m.ouvert) return `<h3 class="dniv">${esc(m.nom)}</h3><p>Ce milieu n’est pas encore ouvert dans ce cycle. Sa terre se repose en attendant, et son réglage est gardé.</p>`;
   const J = DOM_JAUGES.filter(k => k !== 'etat' && m.jauges[k]).map(k => m.jauges[k]), bas = J.filter(x => !/\.pay$/.test(x.cle)).reduce((p, x) => x.v < p.v ? x : p), al = domUi.attention.filter(a => a.id === b);
-  const det = J.map(g => domUiGrandeur(g, { court: !large })).join('') + domUiLigneCause('seve.' + b, 'Sève de ce milieu', domUiFois(m.facteurSeve));
+  // version 2 : en mode suivi, six grandeurs au plus, celles qui comptent ici (domLecture) ; la gestion complète les montre toutes
+  const vues = large || DOMX.version < 2 ? J : m.lecture.filter(k => k !== 'etat' && m.jauges[k]).map(k => m.jauges[k]);
+  const det = vues.map(g => domUiGrandeur(g, { court: !large })).join('') + domUiLigneCause('seve.' + b, 'Sève de ce milieu', domUiFois(m.facteurSeve));
   const etat = domUiPli('jauges', `<span>État du milieu</span><b class="dn">${fr(m.etat.v)} ${esc(m.etat.etat)}${domUiFleche(m.etat.sens)}</b>`, `<p>Note la plus basse : ${esc(bas.nom)}, ${esc(bas.etat)}.</p>` + domUiGrandeur(m.etat, { court: !large }) + `<div class="djauges">${det}</div>`, !m.travaille, 'dnote');
   const mem = domUiPli('memoire', 'Ce que tes Renouveaux ont laissé', `<p>Héritage de ce milieu : ${domUiHeritage(m.memoire)}${m.memoire != null && m.provisoire ? ', provisoire' : ''}. Il fixe le niveau de départ de son sol, de sa petite faune utile et de son eau.</p>`);
-  const usage = m.travaille ? domUiVueReglage(m) + domUiVueAmenagements(m) : '<p class="note">Ce milieu ne se cultive pas dans cette version. Il reçoit ce qui vient des territoires voisins, par l’eau et par l’air.</p>';
+  const usage = m.verrou ? `<p>${esc(m.verrou.texte)} D’ici là, ce milieu vit sans toi, et reçoit ce qui vient des territoires voisins.</p>` : m.travaille ? domUiVuePropre(m) + domUiVueReglage(m) + domUiVueAmenagements(m) : '<p class="note">Ce milieu ne se cultive pas dans cette version. Il reçoit ce qui vient des territoires voisins, par l’eau et par l’air.</p>';
   return `<h3 class="dniv">${esc(m.nom)}</h3>${al.length ? `<div class="dalerte"><p>${esc(domUiAlerteTexte(al[0]))}</p></div>` : ''}${usage}${etat}${mem}${m.travaille ? domUiFaits('sauvage', DOMT.sauvage.faits, DOMT.sauvage.d) : ''}`;
+}
+// Ce qui est propre à un milieu, en version 2 : la tourbe ancienne, les digues.
+function domUiVuePropre(m) {
+  const t = m.tourbe, n = m.endigues;
+  return (t ? `<ul class="dlignes"><li><span>${esc(t.nom)}</span><b class="dn">${domUiPart(t.reste / 100)}</b></li></ul><p class="note">Elle ne revient jamais.${t.parAn > .05 ? ` Au réglage présent, il en part ${fr(t.parAn, 1)} % par an : plus rien dans ${domUiAns(t.annees)} environ.` : ' Rien n’en part en ce moment.'}</p>` : '')
+    + (n ? `<p class="note">${n > 1 ? `${n} parts sont endiguées` : 'Une part est endiguée'} : seul le polder s’y cultive, jusqu’au recul de la digue.</p>` : '');
 }
 // Le réglage en cours d'essai s'il porte sur ce territoire, sinon celui qui est en place.
 const domUiReglage = b => { const e = domUi.essai, t = G.agr.dom.terres[b]; return e && e.type === 'regler' && e.b === b ? e : { methode: t.met || null, crans: t.cr, jachere: t.ja || 0 }; };
@@ -268,18 +280,18 @@ function domUiPas(cle, nom, v, max, non, dit) {
 }
 function domUiMethode(x, r) {
   const act = r.methode === x.id, S = x.savoir && DOMT.savoirs[x.savoir];
-  return `<button type="button" class="dmeth" data-a="methode" data-v="${x.id}" data-f="methode:${x.id}" aria-pressed="${act}"${x.ouverte ? '' : ' aria-disabled="true"'}><span class="dfam">${esc(x.familleNom)}${x.active ? ' · en place' : ''}</span><b>${esc(x.nom)}</b><small>${esc(x.d)}</small><small>${esc(DOMT.produits[x.produit])}${x.terroir ? ' de terroir' : ''} · ${domUiN(x.bras)} bras par part cultivée</small>${x.ouverte ? '' : `<small>Demande le savoir « ${esc(S.nom)} » (rubrique Savoirs).</small>`}</button>`;
+  return `<button type="button" class="dmeth" data-a="methode" data-v="${x.id}" data-f="methode:${x.id}" aria-pressed="${act}"${x.ouverte ? '' : ' aria-disabled="true"'}><span class="dfam">${esc(x.familleNom)}${x.active ? ' · en place' : ''}</span><b>${esc(x.nom)}</b><small>${esc(x.d)}</small><small>${esc(domProduit(x.produit))}${x.terroir ? ' de terroir' : ''} · ${domUiN(x.bras)} bras par part cultivée</small>${x.ouverte ? '' : `<small>Demande le savoir « ${esc(S.nom)} » (rubrique Savoirs).</small>`}</button>`;
 }
 function domUiVueReglage(m) {
-  const b = m.id, r = domUiReglage(b), large = domUiComplet(), struct = large || domUi.structure === b, T = DOMT.methodes[r.methode], M = m.methodes.find(x => x.id === r.methode), plein = r.crans + r.jachere >= m.cransMax, E = domUi.essai && domUi.essai.type === 'regler' && domUi.essai.b === b;
+  const b = m.id, r = domUiReglage(b), large = domUiComplet(), struct = large || domUi.structure === b, T = DOMT.methodes[r.methode], M = m.methodes.find(x => x.id === r.methode), max = Math.max(0, M ? M.cransMax : m.cransMax), plein = r.crans + r.jachere >= max, E = domUi.essai && domUi.essai.type === 'regler' && domUi.essai.b === b;
   const cartes = `<div class="dmeths">${m.methodes.map(x => domUiMethode(x, r)).join('')}<button type="button" class="dmeth" data-a="methode" data-v="" data-f="methode:" aria-pressed="${!r.methode}"><span class="dfam">Sans culture${m.methode ? '' : ' · en place'}</span><b>Laisser au repos</b><small>Rien n’est cultivé ici.${m.jacherePossible ? ' La jachère se règle à part.' : ''}</small></button></div>`;
-  const pas = (r.methode ? domUiPas('crans', 'Parts cultivées', r.crans, m.cransMax, plein, 'une part = un cinquième du milieu') : '') + (m.jacherePossible ? domUiPas('jachere', 'Jachère', r.jachere, m.cransMax, plein, 'terre laissée sans récolte') : '');
+  const pas = (r.methode ? domUiPas('crans', 'Parts cultivées', r.crans, max, plein, 'une part = un cinquième du milieu') : '') + (m.jacherePossible ? domUiPas('jachere', 'Jachère', r.jachere, max, plein, 'terre laissée sans récolte') : '');
   const manque = !E && m.crans && m.travailles < m.crans - .05 ? `<p class="note">Faute de bras, ${domUiS(m.travailles, 'part')} sur ${m.crans} ${m.travailles >= 2 ? 'sont travaillées' : 'est travaillée'} en moyenne.</p>` : '';
-  const rec = m.rendement ? domUiLigneCause(b + '.recolte', `Récolte : ${esc(m.rendement.produit.toLowerCase())}`, `${domUiN(m.rendement.an)} Vivres par an`) + (m.rendement.algues ? '<p class="note">Les algues divisent cette récolte par deux.</p>' : '') : '';
+  const rec = m.rendement ? domUiLigneCause(b + '.recolte', `Récolte : ${esc(m.rendement.produit.toLowerCase())}`, `${domUiN(m.rendement.an)} Vivres par an`) + (m.rendement.algues ? '<p class="note">Les algues divisent cette récolte par deux.</p>' : '') + (m.rendement.pertes ? `<p class="note">Le loup prend ${domUiPart(m.rendement.pertes)} de cette récolte.</p>` : '') : '';
   const fam = M ? `<p class="note"><b>${esc(M.familleNom)}.</b> ${esc(DOMT.familles[M.famille].d)}</p>` : '';
   const corps = `${m.repos ? '<p class="note">Les terres se reposent pendant le sommeil du domaine. Un réglage fait maintenant servira au réveil.</p>' : ''}${struct ? cartes : `<p><b>${M ? esc(M.nom) : 'Au repos'}</b>${M ? ` <span class="dfam">${esc(M.familleNom)}</span>` : ''}<br>${M ? esc(T.d) : 'Rien n’est cultivé ici.'}</p><div class="dbts">${domUiBtn('structure', 'structure', M ? 'Changer ce que tu cultives' : 'Choisir ce que tu cultives', { plus: `data-v="${b}"` })}</div>`}
-    ${struct ? fam : ''}${pas}${plein && (r.methode || r.jachere) ? '<p class="note">Il n’y a plus de place : un cinquième du milieu reste toujours sauvage.</p>' : ''}${manque}${E ? domUiApercu() : struct ? '<p class="note">Change la méthode ou les parts cultivées pour voir l’aperçu. Rien ne s’applique avant ta confirmation.</p>' : ''}${rec}
-    ${M && struct ? domUiFaits(r.methode, T.faits, T.sansSource) : ''}${m.jacherePossible && struct ? domUiFaits('jachere', DOMT.jachere.faits) : ''}`;
+    ${struct ? fam : ''}${pas}${plein && (r.methode || r.jachere) ? `<p class="note">Il n’y a plus de place : ${max < DOMX.crans[b] ? 'une partie est prise par la digue ou les arbres plantés, et ' : ''}un cinquième du milieu${DOMX.crans[b] < 4 ? ' au moins' : ''} reste toujours sauvage.</p>` : ''}${manque}${E ? domUiApercu() : struct ? '<p class="note">Change la méthode ou les parts cultivées pour voir l’aperçu. Rien ne s’applique avant ta confirmation.</p>' : ''}${rec}
+    ${M && struct ? domUiFaits(r.methode, T.faits || [], T.sansSource) : ''}${m.jacherePossible && struct ? domUiFaits('jachere', DOMT.jachere.faits) : ''}`;
   return domUiSec('Ce qu’on y fait', corps);
 }
 function domUiVueAmenagements(m) {
@@ -298,8 +310,8 @@ function domUiVueSavoirs() {
 // ---------- bilans ----------
 const DOMUI_NOTES = [['plant', 'Plantations'], ['rep', 'Répartition'], ['tenue', 'Tenue dans le temps'], ['faune', 'Faune'], ['epreuve', 'Épreuves']];
 function domUiBilan(x) {
-  const P = x.piliers, l = (n, v) => `<li><span>${n}</span><b>${v}</b></li>`, pr = Object.keys(x.produits).filter(p => x.produits[p] > .05).map(p => `${DOMT.produits[p].toLowerCase()} ${domUiN(x.produits[p])}`).join(', ');
-  return domUiPli('an:' + x.an, `Année ${fr(x.an)} : ${esc(x.etat.etat)}`, `${x.compte ? '' : '<p class="note">Année entamée : elle ne compte pas dans les conditions.</p>'}<ul class="dlignes">${x.jeton ? l('Jeton', 'gagné') : ''}${l('État du domaine', `${fr(x.etat.v)} ${esc(x.etat.etat)}`)}${l('Besoins couverts', domUiCouverts(x))}${l('Récolte', domUiN(x.recolte) + ' Vivres')}${x.perdu > .05 ? l('Perdu, grenier plein', domUiN(x.perdu) + ' Vivres') : ''}${pr ? l('Produits', pr) : ''}${DOM_PILIERS.slice(0, 4).map(k => l(DOMT.piliers[k].nom, `${fr(P[k])} ${domNomEtat(P[k])}`)).join('')}</ul>${domUiSurplus(x.perdu, x.recolte, x.niveau)}`);
+  const P = x.piliers, l = (n, v) => `<li><span>${n}</span><b>${v}</b></li>`, pr = Object.keys(x.produits).filter(p => x.produits[p] > .05).map(p => `${domProduit(p).toLowerCase()} ${domUiN(x.produits[p])}`).join(', ');
+  return domUiPli('an:' + x.an, `Année ${fr(x.an)} : ${esc(x.etat.etat)}`, `${x.compte ? '' : '<p class="note">Année entamée : elle ne compte pas dans les conditions.</p>'}${x.peuJouee ? '<p class="note">Moins de trente minutes de jeu : cette année ne rapproche pas du niveau suivant, et ne fait rien perdre.</p>' : ''}<ul class="dlignes">${x.jeton ? l('Jeton', 'gagné') : ''}${l('État du domaine', `${fr(x.etat.v)} ${esc(x.etat.etat)}`)}${l('Besoins couverts', domUiCouverts(x))}${l('Récolte', domUiN(x.recolte) + ' Vivres')}${x.perdu > .05 ? l('Perdu, grenier plein', domUiN(x.perdu) + ' Vivres') : ''}${pr ? l('Produits', pr) : ''}${DOM_PILIERS.slice(0, 4).map(k => l(DOMT.piliers[k].nom, `${fr(P[k])} ${domNomEtat(P[k])}`)).join('')}</ul>${domUiSurplus(x.perdu, x.recolte, x.niveau)}`);
 }
 // Les milieux que le hameau garde ouverts et où rien n'a été planté dans ce cycle : leur note sera basse.
 const domUiNonPlantes = () => { const g = domMilieuxGardes(); return g.filter(b => !agrAchats(b).some(n => n > 0)); };

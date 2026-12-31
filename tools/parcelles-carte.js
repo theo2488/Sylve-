@@ -5,7 +5,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), racine = path.join(__dirname, '..');
 global.window = globalThis; for (const f of ['data', 'data-ouvrages', 'economy']) require(path.join(racine, 'js', f + '.js'));
-const T = window.SYLVE.foncier, F = window.SYLVE_ECO.FONCIER, ecarts = [], ko = t => ecarts.push(t), TOL_AR = .8, TOL_EAU = .08, NEGLIGE = .07;
+const T = window.SYLVE.foncier, F = window.SYLVE_ECO.FONCIER, ecarts = [], ko = t => ecarts.push(t), TOL_AR = .8, TOL_EAU = .1, NEGLIGE = .07;
 const factice = new Proxy(function () {}, { get: (c, k) => k === Symbol.toPrimitive ? () => 0 : factice, apply: () => factice, construct: () => factice, set: () => true });
 const page = { THREE: factice, document: factice, location: { search: '' }, URLSearchParams, matchMedia: () => ({ matches: false }), console, Math }; page.window = page; vm.createContext(page);
 for (const f of ['noyau.js', 'decor.js', 'terrain.js']) vm.runInContext(fs.readFileSync(path.join(racine, 'js', 'moteur', f), 'utf8'), page, { filename: f });

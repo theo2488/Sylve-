@@ -70,7 +70,7 @@ function fautes() {
       await clic('annuler'); verifie((await terre('friche')).cr === 0 && !await pg.locator('#domAp').count(), '« Annuler » n’annule pas');
       await clic('methode:friche-trad'); await clic('appliquer'); let t = await terre('friche'); verifie(t.met === 'friche-trad' && t.cr === 1, 'réglage : ' + JSON.stringify(t));
       await choisir('prairie', 'prairie-int', 0); await clic('appliquer'); await choisir('mare', 'mare-trad', 0); await clic('appliquer');
-      verifie(await pg.evaluate(() => DOMX.terres.every(b => G.agr.dom.terres[b].cr === 1)), 'les trois territoires ne sont pas réglés'); dit('trois territoires réglés, avec aperçu et confirmation');
+      verifie(await pg.evaluate(() => DOMX.terres.filter(b => !DOMX.ouvre[b]).every(b => G.agr.dom.terres[b].cr === 1)), 'les trois territoires ne sont pas réglés'); dit('trois territoires réglés, avec aperçu et confirmation');
       // --- les causes s'ouvrent, et le focus tient quand le panneau se redessine
       await aller('friche'); await clic('pli:jauges'); await clic('cause:friche.etat'); verifie(await pg.locator('#domaine .dcauses li').count() >= 4, 'les causes ne s’ouvrent pas');
       verifie(await pg.evaluate(() => { document.querySelector('#domaine [data-f="cause:friche.etat"]').focus(); domUi.html = ''; domUiDessine(); return document.activeElement.dataset.f; }) === 'cause:friche.etat', 'le focus se perd quand le panneau se redessine'); await ecran('territoire_causes');

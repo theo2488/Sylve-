@@ -118,7 +118,7 @@
     couloirs: { nom: 'Couloirs pour les engins', d: 'Des passages fixes, toujours les mêmes, pour les machines de coupe.', regle: 'Dans le jeu, ils réduisent l’usure du sol à chaque coupe. Ils ne réparent pas un sol déjà tassé.', faits: [
       { t: 'Des couloirs de 4 mètres tous les 20 mètres limitent en théorie la surface roulée à 20 %.', src: 'DRAAF Auvergne-Rhône-Alpes, webinaire de 2024', lien: TASSEMENT, preuve: 'source', relu: 'oui', doute: 'Valeur calculée, pas mesurée.' },
       { t: 'Sans intervention, un sol forestier tassé met plusieurs dizaines d’années à retrouver ses pores.', src: 'DRAAF Auvergne-Rhône-Alpes, webinaire de 2024', lien: TASSEMENT, preuve: 'synthese', relu: 'oui' }] },
-    boismort: { nom: 'Îlot de vieux bois', d: 'Un coin de forêt laissé sans coupe, où les arbres vieillissent et tombent.', regle: 'Dans le jeu, il fait monter la Vie auxiliaire et retire un peu de bois à la récolte.', faits: [
+    boismort: { nom: 'Îlot de vieux bois', d: 'Un coin de forêt laissé sans coupe, où les arbres vieillissent et tombent.', regle: 'Dans le jeu, il fait monter la petite faune utile et retire un peu de bois à la récolte.', faits: [
       { t: 'En Suisse, environ un quart des espèces de la forêt ont besoin de bois mort. La plupart se maintiennent avec 20 à 50 m³ par hectare, les plus exigeantes avec plus de 100.', src: 'Lachat et al., institut WSL, 2019', lien: BOIS_MORT, preuve: 'synthese', relu: 'oui' },
       { t: 'La forêt française compte environ 9 m³ par hectare de bois mort sur pied ou renversé par le vent, et 18 m³ au sol.', src: 'IGN, mémento 2024', lien: IGN, preuve: 'source', relu: 'oui' }] },
     seuil: { nom: 'Effacement d’un seuil', d: 'Un petit barrage retiré du lit. L’eau et les poissons circulent de nouveau.', regle: 'Dans le jeu, l’eau de la rive va mieux. Pendant une année, une partie de la terre retenue repart vers le marais.', faits: [
@@ -128,7 +128,7 @@
     fosses: { nom: 'Fossés bouchés', d: 'Des barrages posés dans les fossés de la tourbière, pour que l’eau remonte.', regle: 'Dans le jeu, l’eau de la tourbière remonte vite. La tourbe déjà perdue ne revient pas.', faits: [
       { t: 'À La Guette, dans le Cher, un drain au bord d’une route a fait baisser l’eau. La tourbière, qui stockait du carbone, en perd désormais.', src: 'BRGM, projet Care-Peat', lien: 'https://www.brgm.fr/fr/projet-cours/care-peat-reduction-emissions-carbone-issues-tourbieres', preuve: 'etude', relu: 'oui', doute: 'Page de projet, de 2022, sans chiffre de flux.' },
       { t: 'Remettre une tourbière en eau fait remonter le méthane. Attendre réchauffe pourtant davantage à long terme, car le gaz carbonique s’accumule.', src: 'Günther et al., 2020', lien: REMISE_EN_EAU, preuve: 'etude', relu: 'oui', doute: 'Résultat de modèle, à l’échelle mondiale.' }] },
-    recul: { nom: 'Recul de digue', d: 'La digue reconstruite plus loin dans les terres. La marée revient sur la bande libérée.', regle: 'Dans le jeu, il rend un cran au marais. La récolte du polder y est perdue.', faits: [
+    recul: { nom: 'Recul de digue', d: 'La digue reconstruite plus loin dans les terres. La marée revient sur la bande libérée.', regle: 'Dans le jeu, il rend une part endiguée au marais. La récolte du polder y est perdue.', faits: [
       { t: 'Les prés salés et les vasières affaiblissent les vagues quand la mer submerge la côte.', src: 'programme LIFE Baie de l’Aiguillon', lien: AIGUILLON, preuve: 'source', relu: 'oui', doute: 'Énoncé général du document, sans mesure sur place.' }] },
     chiens: { nom: 'Parc de nuit et chiens', d: 'Le troupeau regroupé la nuit derrière des filets, avec des chiens de protection.', regle: 'Dans le jeu, il protège le troupeau du loup et demande des bras chaque été.', faits: [
       { t: 'En 2022, plus de 6 500 chiens protégeaient des troupeaux en France, 80 % de plus qu’en 2018.', src: 'Sénat, rapport r25-699', lien: SENAT_LOUP, preuve: 'synthese', relu: 'oui' },
@@ -155,10 +155,19 @@
       faits: [{ t: 'En 2025, l’Office français de la biodiversité a estimé à 4 441 le nombre d’attaques et à près de 13 000 celui des bêtes touchées, surtout des moutons.', src: 'Sénat, rapport r25-699', lien: SENAT_LOUP, preuve: 'synthese', relu: 'oui' }] },
     estive: { nom: 'L’estive se referme', d: 'Plus aucun troupeau ne monte. Les arbrisseaux gagnent sur l’herbe.', paliers: PALIERS.slice(),
       sortie: 'Elle se ferme quand un petit troupeau revient.',
-      approches: { rien: { nom: 'Laisser faire', d: 'La montagne se boise peu à peu. L’herbe et ses fleurs reculent.' }, troupeau: { nom: 'Remettre un petit troupeau', d: 'Un cran d’estive, gardé ou conduit par quartiers.' } },
+      approches: { rien: { nom: 'Laisser faire', d: 'La montagne se boise peu à peu. L’herbe et ses fleurs reculent.' }, troupeau: { nom: 'Remettre un petit troupeau', d: 'Une part cultivée, avec un troupeau gardé ou conduit par quartiers.' } },
       faits: [{ t: 'En Suisse, un peu d’arbustes enrichit la flore des alpages, jusqu’à 30 à 50 % de la surface.', src: 'Académie suisse des sciences naturelles, 2026', lien: SCNAT, preuve: 'synthese', relu: 'oui' },
         { t: 'L’aulne vert fait exception : là où il s’étend, la diversité recule. Le risque d’érosion et d’avalanche peut augmenter.', src: 'Académie suisse des sciences naturelles, 2026', lien: SCNAT, preuve: 'synthese', relu: 'oui' },
         { t: 'Les surfaces d’estivage suisses ont diminué de 7 % depuis le milieu des années 1980.', src: 'Académie suisse des sciences naturelles, 2026', lien: SCNAT, preuve: 'synthese', relu: 'oui' }] }
+  };
+
+  const savoirs = {
+    haies: { nom: 'Gestion durable des haies', d: 'Ouvre la coupe par tronçons dans le bocage.' },
+    futaie: { nom: 'Futaie irrégulière', d: 'Ouvre la futaie irrégulière en forêt.' },
+    rives: { nom: 'Soin des rives', d: 'Ouvre la bande boisée jardinée le long de la rivière.' },
+    nappehaute: { nom: 'Cultures humides', d: 'Ouvre les cultures sur nappe haute dans la tourbière.' },
+    estive: { nom: 'Conduite d’estive', d: 'Ouvre le pâturage par quartiers en montagne.' },
+    herbus: { nom: 'Conduite des herbus', d: 'Ouvre le pâturage léger par secteurs au marais.' }
   };
 
   // Une clé déjà définie dans js/data.js garde sa valeur
@@ -166,4 +175,9 @@
   completer(D.methodes, methodes);
   completer(D.amenagements, amenagements);
   completer(D.situations, situations);
+  completer(D.savoirs, savoirs);
+  completer(D.produits, { bois: 'Bois', tourbe: 'Tourbe', roseau: 'Roseau', agneau: 'Agneau' });
+  completer(D.refus, { etat: 'L’état du domaine n’est pas assez bon, en moyenne sur deux années.' });
+  // Niveaux 4 à 6 : noms fixés par le contrôle scientifique (31 décembre 2026)
+  ['Grand village', 'Petit bourg', 'Bourg'].forEach((nom, i) => { if (!D.niveaux[4 + i]) D.niveaux[4 + i] = { nom }; });
 })();

@@ -458,8 +458,9 @@
     crans: { bocage: 4, foret: 3, ripisylve: 3, tourbiere: 2, marais: 3, montagne: 3 },
     hameau: DOMAINE.hameau.concat([{ bras: 14, vivres: 100, variete: 4 }, { bras: 18, vivres: 150, variete: 5 }, { bras: 22, vivres: 210, variete: 6 }]),
     gardes: DOMAINE.gardes.concat([7, 8, 9]),
-    // etat : état du domaine, moyenne des deux dernières années, au moins égal à
-    croissance: DOMAINE.croissance.concat([{ annees: 2, terres: 4, etat: 25 }, { annees: 3, terres: 6, etat: 45 }, { annees: 4, terres: 8, etat: 60 }]),
+    // etat : état du domaine, moyenne des deux dernières années, au moins égal à ; actif : une année ne compte que si le joueur y a joué autant de secondes,
+    // comme pour un jeton (30 min). Une année passée surtout en absence n'avance pas et ne fait rien perdre.
+    croissance: DOMAINE.croissance.concat([{ annees: 2, terres: 4, etat: 25, actif: DOMAINE.jeton.actif }, { annees: 3, terres: 6, etat: 45, actif: DOMAINE.jeton.actif }, { annees: 4, terres: 8, etat: 60, actif: DOMAINE.jeton.actif }]),
     methodes: {
       'bocage-trad': { b: 'bocage', fam: 'trad', produit: 'bois', terroir: 1, brut: 2, charges: .1, bras: 3, az: 0, ph: 0, te: 0, am: 0, sol: 1, aux: 3, eau: 0, pay: 6, cle: [.5, 0, .5], travail: [0, 0, 0, 1], betail: 0, preuve: 'S/C/S' },
       'bocage-int': { b: 'bocage', fam: 'int', produit: 'bois', brut: 5, charges: 1.5, bras: 1, az: 0, ph: 0, te: 1, am: 0, sol: -3, aux: -6, eau: -1, pay: -4, filtre: [0, 0, .5], cle: [.5, 0, .5], travail: [0, 0, 0, 1], betail: 0, preuve: 'E/A/S' },
@@ -530,7 +531,7 @@
     const S = DOMAINE.socle, x = mem && mem[b], M = x && Number.isFinite(x.m) ? domCl(x.m, 0, 100) : AGR.prov, s = Math.max(S.min, S.base + S.pente * M);
     return DOMAINE.ajust[b].map(a => domCl(mode === 'paisible' ? Math.max(S.paisible, s + a) : s + a, 0, 100));
   };
-  const domAnNeuf = () => { const a = { n: 0, so: 0, re: 0, cu: 0, va: 0, co: 0, pr: 0, pe: 0 }; for (const k of DOMAINE.produits) a[k] = 0; a.cl = 0; a.jr = 0; return a; };
+  const domAnNeuf = () => { const a = { n: 0, so: 0, re: 0, cu: 0, va: 0, co: 0, pr: 0, pe: 0 }; for (const k of DOMAINE.produits) a[k] = 0; a.cl = 0; a.jr = 0; if (DOMAINE.version > 1) a.ac = 0; return a; };
   // État du domaine, rangé dans G.agr.dom. niv, viv (Vivres au grenier), vit (vitalité, 0 à 1), couv (couverture de la dernière année close),
   // plein (années de besoins couverts d'affilée), ch (temps du domaine où finit le dernier chantier), cue (saison de la dernière cueillette, + 1), dort (0 actif, 1 s'endort
   // à la fin de l'année, 2 dort, 3 se réveille à la saison suivante), tr (mare trouble), sav (savoirs agraires), si (situations ouvertes { p, ap }),
@@ -816,7 +817,7 @@
       for (const p in N.prod) { const n = p.slice(0, 2); a[n] = domAr(a[n] + N.prod[p] / DOM_AN); }
       const but = N.installe ? couv : 0; if (!(G && but < D.vit)) D.vit = domAr(domCl(D.vit + (but - D.vit) * (C.idees && C.idees.vitalite ? 1 - Math.pow(1 - DOM_VIT, C.idees.vitalite) : DOM_VIT), 0, 1));
       N.couv = couv; const P = domPiliers(D, C, N);
-      a.n++; a.so = domAr(a.so + P.soutien); a.re = domAr(a.re + P.regulation); a.cu = domAr(a.cu + P.culturel); a.va = domAr(a.va + N.variete); a.co = domAr(a.co + couv); a.jr |= domJetonFaute(D, C); if (!G) D.act = Math.min(1e5, D.act + DOMAINE.pas);
+      a.n++; a.so = domAr(a.so + P.soutien); a.re = domAr(a.re + P.regulation); a.cu = domAr(a.cu + P.culturel); a.va = domAr(a.va + N.variete); a.co = domAr(a.co + couv); a.jr |= domJetonFaute(D, C); if (!G) { D.act = Math.min(1e5, D.act + DOMAINE.pas); if (a.ac != null) a.ac++; }
       // situations : elles s'ouvrent sur un seuil, avancent tant que la cause dure, et ne bougent pas pendant l'absence
       const S = DOMAINE.situations;
       if (!G) {
@@ -879,7 +880,8 @@
     const co = a.co / n, so = m(a.so / n, 'soutien'), ap = m(50 * (co + a.va / n), 'appro'), re = m(a.re / n, 'regulation'), cu = m(a.cu / n, 'culturel'), e = Math.min(so, ap, re, cu);
     const b = { an, ok, niv: D.niv, e: r(e), so: r(so), ap: r(ap), re: r(re), cu: r(cu), co: r(co), pr: r(a.pr), pe: r(a.pe) }; for (const k of DOMAINE.produits) b[k] = r(a[k]);
     D.bil = D.bil.concat([b]).slice(-DOMAINE.bilans); D.couv = r(G ? Math.max(co, D.couv) : co);
-    if (ok) D.plein = co >= DOMAINE.plein && !a.cl ? Math.min(99, D.plein + 1) : 0; // les besoins seuls : la variété compte déjà dans l'approvisionnement, et l'écran ne promettait rien d'autre
+    const R = DOMAINE.croissance[D.niv], vecu = !(R && R.actif) || (a.ac || 0) * DOMAINE.pas >= R.actif; if (!vecu) b.ina = 1; // version 2, à partir du niveau 3
+    if (ok) D.plein = co >= DOMAINE.plein && !a.cl ? Math.min(99, D.plein + (vecu ? 1 : 0)) : 0; // les besoins seuls : la variété compte déjà dans l'approvisionnement, et l'écran ne promettait rien d'autre
     if (ok && co >= DOMAINE.plein && !a.cl && !a.jr && D.act >= DOMAINE.jeton.actif) { D.jet++; D.act = 0; b.je = 1; }
     D.an = domAnNeuf(); E.push({ t: 'annee', bilan: b, h }); if (b.je) E.push({ t: 'jeton', total: D.jet, an, h });
     if (!G && ok && co < DOMAINE.situations.greniers && D.viv < .5 && !D.si.greniers) { D.si.greniers = { p: DOMAINE.situations.depart, ap: 'rien' }; E.push({ t: 'situation', id: 'greniers', palier: 0, ouvre: true, h }); }
@@ -901,7 +903,7 @@
   function domCroissance(A, C) {
     const D = A.dom, R = DOMAINE.croissance[D.niv], V = DOMAINE.hameau[D.niv + 1]; if (!R || !V || D.niv >= DOMAINE.niveaux) return null;
     const T = domTravail(D, C, A.h), n = DOMAINE.terres.filter(b => T.cre[b] > .05).length, dot = domDot(D, C), ouv = DOMAINE.terres.filter(b => (!C.ouverts || C.ouverts.indexOf(b) >= 0) && !(DOMAINE.ouvre[b] > D.niv)).length;
-    return [{ id: 'annees', a: D.plein, faut: R.annees }, { id: 'terres', a: n, faut: Math.min(R.terres, ouv) }, { id: 'reserve', a: D.viv, faut: dot }].concat(R.etat ? [{ id: 'etat', a: domLisse(D) || 0, faut: R.etat }] : []).map(x => Object.assign(x, { ok: x.a >= x.faut - 1e-9 }));
+    return [Object.assign({ id: 'annees', a: D.plein, faut: R.annees }, R.actif ? { actif: R.actif, joue: (D.an.ac || 0) * DOMAINE.pas } : {}), { id: 'terres', a: n, faut: Math.min(R.terres, ouv) }, { id: 'reserve', a: D.viv, faut: dot }].concat(R.etat ? [{ id: 'etat', a: domLisse(D) || 0, faut: R.etat }] : []).map(x => Object.assign(x, { ok: x.a >= x.faut - 1e-9 }));
   }
   // Agir : la seule écriture des règles d'une décision, pour le jeu, l'aperçu et les simulateurs. Modifie A.dom si l'action est permise.
   // a : { t, … } (voir les cas). Rend { ok } ou { ok: false, raison } ; humus et recoltes : ce que l'appelant doit encaisser (C.humus et C.recoltes : ce dont il dispose).
@@ -1023,8 +1025,8 @@
     }
     for (const b of DOM_B) { const x = ob(ob(d.mil)[b]), m = n.mil[b]; for (const k in m) m[k] = nb(x[k], m[k], k === 'vase' ? 1e4 : 100); }
     const L = DOMAINE.reponses; for (const id in ob(d.si)) { const x = d.si[id]; if (L[id] && x && typeof x === 'object' && nb(x.p, 0, 100) > 0) n.si[id] = { p: nb(x.p, 0, 100), ap: L[id].indexOf(x.ap) >= 0 ? x.ap : L[id][0] }; if (n.si.phosphore && id === 'phosphore') n.si[id].h = Math.min(nb(x.h, h || 0, AGR.hMax), h || 0); }
-    const a = ob(d.an); n.an.n = en(a.n, 0, DOM_AN); for (const k of ['so', 're', 'cu']) n.an[k] = nb(a[k], 0, 100 * n.an.n); for (const k of ['va', 'co']) n.an[k] = nb(a[k], 0, n.an.n); for (const k of ['pr', 'pe'].concat(DOMAINE.produits)) n.an[k] = nb(a[k], 0, 1e5); n.an.cl = a.cl === 1 ? 1 : 0; n.an.jr = typeof a.jr === 'number' ? en(a.jr, 0, 15) : n.an.n ? 8 : 0;
-    n.bil = (Array.isArray(d.bil) ? d.bil : []).filter(x => x && typeof x === 'object' && Number.isFinite(x.e)).slice(-DOMAINE.bilans).map(x => { const r = { an: en(x.an, 1, AGR.hMax), ok: x.ok === 1 ? 1 : 0, niv: Math.max(1, en(x.niv, 1, DOMAINE.niveaux)) }; for (const k of ['e', 'so', 'ap', 're', 'cu']) r[k] = nb(x[k], 0, 100); r.co = nb(x.co, 0, 1); for (const k of ['pr', 'pe'].concat(DOMAINE.produits)) r[k] = nb(x[k], 0, 1e5); if (x.je === 1) r.je = 1; return r; });
+    const a = ob(d.an); n.an.n = en(a.n, 0, DOM_AN); for (const k of ['so', 're', 'cu']) n.an[k] = nb(a[k], 0, 100 * n.an.n); for (const k of ['va', 'co']) n.an[k] = nb(a[k], 0, n.an.n); for (const k of ['pr', 'pe'].concat(DOMAINE.produits)) n.an[k] = nb(a[k], 0, 1e5); n.an.cl = a.cl === 1 ? 1 : 0; n.an.jr = typeof a.jr === 'number' ? en(a.jr, 0, 15) : n.an.n ? 8 : 0; if (n.an.ac != null) n.an.ac = en(a.ac, n.an.n, n.an.n); // année commencée en version 1 : comptée comme jouée
+    n.bil = (Array.isArray(d.bil) ? d.bil : []).filter(x => x && typeof x === 'object' && Number.isFinite(x.e)).slice(-DOMAINE.bilans).map(x => { const r = { an: en(x.an, 1, AGR.hMax), ok: x.ok === 1 ? 1 : 0, niv: Math.max(1, en(x.niv, 1, DOMAINE.niveaux)) }; for (const k of ['e', 'so', 'ap', 're', 'cu']) r[k] = nb(x[k], 0, 100); r.co = nb(x.co, 0, 1); for (const k of ['pr', 'pe'].concat(DOMAINE.produits)) r[k] = nb(x[k], 0, 1e5); if (x.je === 1) r.je = 1; if (DOMAINE.version > 1 && x.ina === 1) r.ina = 1; return r; });
     return n;
   }
   // Sauvegarde dans les deux sens. domSepare(D) coupe un domaine de version 2 en { dom, suite } : dom est un domaine de version 1 complet et valide, que le code de la
@@ -1032,7 +1034,7 @@
   // version 1 a changé entre-temps l'emporte. Un domaine sans rien de la version 2 rend suite : null. Aucune des deux ne modifie ce qu'on lui donne.
   function domSepare(D) {
     const ob = x => !!x && typeof x === 'object' && !Array.isArray(x), V = DOM_V1; if (!ob(D) || !ob(D.terres)) return { dom: D, suite: null };
-    const nouv = DOMAINE_2.terres.filter(b => V.terres.indexOf(b) < 0), PS = DOMAINE_2.produits.filter(k => V.produits.indexOf(k) < 0); if (!nouv.some(b => ob(D.terres[b]))) return { dom: D, suite: null };
+    const nouv = DOMAINE_2.terres.filter(b => V.terres.indexOf(b) < 0), PS = DOMAINE_2.produits.filter(k => V.produits.indexOf(k) < 0).concat('ac', 'ina'); if (!nouv.some(b => ob(D.terres[b]))) return { dom: D, suite: null };
     const cap = Math.max(DOMAINE.grenier[1], DOMAINE.grenier[0] * V.hameau[V.niveaux].vivres), niv = Math.min(V.niveaux, D.niv), viv = Math.min(D.viv, cap), sans = x => { const r = Object.assign({}, x); for (const k of PS) delete r[k]; return r; }, avec = x => { const r = {}; for (const k of PS) if (x && x[k]) r[k] = x[k]; return r; }, T1 = {}, T2 = {}, choix = (x, f) => Object.fromEntries(Object.entries(ob(x) ? x : {}).filter(e => f(e[0])));
     for (const b in D.terres) (V.terres.indexOf(b) >= 0 ? T1 : T2)[b] = D.terres[b];
     const bil = Array.isArray(D.bil) ? D.bil : [], sav = Array.isArray(D.sav) ? D.sav : [];

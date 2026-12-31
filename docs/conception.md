@@ -469,6 +469,56 @@ Fichiers : `js/jeu/domaine-interface.js` (ouverture, essais, décisions, annonce
 
 **Laissé dehors** : pesticides, nappe et vue en coupe, climat, côte, sel, huîtres, verger, glandée, pêche, Matières, échanges, fêtes, aléas des saisons.
 
+## Le foncier : ouvrages, parcelles, actions, niveaux 4 à 6 (31 déc. 2026, FERMÉ)
+
+**L'interrupteur.** `FONCIER.ouvert` (`js/economy.js`), livré à **0**, et sans effet tant que `DOMAINE.version` vaut 1. Fermé, `D.fo` n'existe pas et le domaine est celui d'avant au bit près : `node tests/foncier.js --reference <autre copie>` le compare sur 48 parties tirées au hasard, et `tools/parite.js` passe. Rien n'est branché : ni interface, ni 3D, ni sauvegarde.
+
+| Fichier | Rôle |
+|---|---|
+| `js/economy.js`, `FONCIER` | tous les nombres, et les fonctions `foncier…`, `fon…`, `parc…` |
+| `js/data-ouvrages.js`, `SYLVE.foncier` | noms, revers, faits sourcés, contours, raisons par milieu, seconde rivière |
+| `tools/parcelles.js` | mesures et objectifs, écrits avant les essais (`--controle`, `--parties`, `--lire`, `--essai`) |
+| `tools/parcelles-carte.js` | surfaces, voisines et écoulement, mesurés sur le relief |
+| `tests/foncier.js` | règles, refus, relecture, sans navigateur |
+
+**Une parcelle est un vrai territoire.** Elle a ses jauges, sa méthode, une ou deux parts cultivées de la taille d'une part du même milieu dans le domaine, et ce qu'elle laisse partir descend. L'écoulement est **mesuré** : `parcelles-carte.js` suit l'eau de chaque cellule jusqu'à la terre voisine, la seconde rivière ou l'étang. Presque tout l'est et le sud vont à la seconde rivière, qui évite le domaine ; seul le Massif (D1) coule vers sa forêt. Le reste revient par la marée (15 % de ce qui atteint l'étang) et par l'air. Une terre jamais achetée retient la moitié de ce qui la traverse. Quatre sens sont choisis pour éviter une boucle ; l'outil les affiche.
+
+**Les bras.** Les parcelles prennent ceux que le domaine laisse, jamais les siens. Une parcelle sauvage n'en demande aucun : moitié du bonus de sève, un peu d'Émerveillement, et elle filtre. Une parcelle travaillée en mauvais état empêche un jeton, comme un milieu du domaine ; une parcelle sauvage, jamais.
+
+**Jetons.** `D.jet`, le total du classement, ne change pas de règle et ne recule jamais. À dépenser : `foncierDispo(D)` = `D.jet` + `fo.g` − `fo.d`. `fo.g` reçoit 0,6 jeton par année tenue hors du mode Exigeant, les dons de niveau (3, 3, 4, 5) et la part des ouvrages (0,08 par an au plus avec les ouvrages actuels).
+
+**Niveaux 4 à 6 : Grand village, Petit bourg, Bourg.** Trois, cinq puis huit années tenues, comptées par la règle commune (`D.ac`, 30 min de jeu chacune), puis un chantier de trois, quatre et six saisons. La réserve est versée à l'ouverture et revient si l'on annule. Foncier ouvert, une année manquée retire une année au compteur au lieu de tout effacer.
+
+**Prix.** Ouvrages : 1 à 9 jetons, 5 à 60 minutes de production, + 50 % par exemplaire suivant ; un retrait rend la moitié des jetons. Parcelles, de la 1re à la 14e : 3, 3, 4, 5, 5, 6, 7, 8, 9, 11, 12, 14, 16, 18 jetons, et 30 à 230 minutes de production avec un plancher de 2 × 10⁶ qui triple. « Production » : la meilleure du cycle ou du précédent, hors effets temporaires (`foncierNote`, à appeler par le jeu). La sève se verse peu à peu (`verser`) et traverse les Renouveaux.
+
+**Actions.** 26, une par milieu et par an, deux lancements par an puis trois à partir du niveau 4. Elles ne visent que les milieux du domaine.
+
+**Mesures** (31 décembre 2026 ; `node tools/parcelles.js --controle` : 9 objectifs sur 9 ; `--parties` : 5 sur 7). Parties de 100 h, conduite agroécologique, ouvrages, actions, Humus et Émerveillement compris. Heures de jeu actif, médianes.
+
+| Profil (mode Exigeant) | Niv. 3 | 4 | 5 | 6 | 8e ouvrage | 7e parcelle | Jetons dépensés | Ouvrages, parcelles (travaillées) à 100 h |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Petites pauses (6 graines) | 2 | 3,7 | 6,5 | 11,1 | 32 | 27 | 197 | 15, 14 (10) |
+| Régulier (3) | 4 | 7,5 | 12,5 | 18,5 | 38 | 34 | 197 | 15, 14 (8) |
+| Marathonien (3) | 3 | 6,9 | 12 | 21 | 60 | 51 | 113 | 12, 9 (9) |
+| Week-end (3) | 6 | 9 | 14 | 22 | 63 | 54 | 104 | 12, 8 (8) |
+
+En Équilibré et en Paisible, mêmes niveaux à une demi-heure près, 7 à 15 ouvrages et 7 à 9 parcelles.
+
+- **Combien de parcelles se travaillent ?** Au niveau 6 avec quinze ouvrages choisis pour leurs bras et quatre bras gardés pour les actions : 6 en entier en pays moyen ou très bon, 4 en pays médiocre, aucune en mauvais pays. Sans ces bras, ou sans ouvrage : aucune en entier. Ce sont les bras qui limitent, pas la pollution.
+- **Pollution.** Une parcelle de prairie agroécologique coûte au domaine 0,2 point d'état en moyenne au plus, 0,7 sur le milieu le plus touché. En intensif, D1 en coûte 0,8 et 2,7, et abîme deux fois plus de terres que la même en A5. Le contrôle trouvait 2 points en moyenne en agrandissant la prairie du domaine : hors de lui, l'eau part ailleurs.
+- **Pays.** Mauvais : niveau 4 au mieux, avec ou sans foncier. Médiocre : niveau 5. Le foncier aide le mauvais pays à se nourrir (3 % d'années manquées, contre 97 % pour un témoin qui s'entête au niveau 4).
+- **Classement.** Besoin « âge » au pire 4,8 × 10¹¹ (seuil 5 × 10¹¹), sur six graines de petites pauses. À + 2 % de sève par parcelle, il montait à 5,3 × 10¹¹ et la sève doublait ; à + 1 %, 5,1 × 10¹¹. D'où 0,75 %. Besoin « écart » : jusqu'à 7,4 × 10¹³, au-dessus du plafond de 10¹³ comme sans foncier ; l'envoi plafonné doit le rattraper, le délai n'a pas été mesuré ici.
+- **Tout bâti** (les 34 ouvrages, impossible en jeu) : 599 Vivres contre 640 avec quinze ouvrages à bras, Émerveillement + 30 % (borné), Fertilité + 4 % par rapport à aucun ouvrage. Rien ne s'emballe.
+- **Manqués, déclarés dans `CONNUS`** : hors du mode Exigeant, les joueurs à longues séances ont des vides de 10 à 10,5 h entre deux achats (seuil 10), et le week-end 7 ouvrages au lieu de 8. Un jeton tombe par année close : une heure d'affilée en donne un, deux demi-heures séparées par une absence en donnent deux.
+
+**Non démontré.** Un seul joueur simulé par profil, qui achète bien et tôt ; pays imposés, conduites traditionnelle et intensive : une graine. Aucune partie avec le Kraken, les idées du hameau ou une vraie personne. « Utile » se mesure sur huit buts choisis par nous. En conduite traditionnelle, le niveau 6 affame le village 77 % des années (91 % sans foncier) : l'écran doit proposer de redescendre. Trois actions sont faibles (placettes, enclos, bouleaux) : un point ou un Vivre par an au plus.
+
+**Corrections du contrôle scientifique appliquées.** Moulin sur la rivière du domaine ; rive du port (A3) détachée de la Vasière (A4), qui passe de 27 à 17 arpents ; `enclos` sans bois, Vie auxiliaire + 3 ; `regarnir` monte en dix ans ; `assec` réservé au vivier ; `filtre` − 0,25 et − 0,15 d'azote ; `rucher` unique, Vie auxiliaire − 0,5, rien sur le lait ; `embacle` seulement quand le bois mort menace le pont ; `placettes` + 4, `bouleaux` + 3 ; église sans Humus ; ripisylve de D2 en chantier, forêts de D3, D4, C5 et D5 faciles ; `bande_refuge` ; « Marché sous la halle » ; aucune altitude ; saline aux Prés salés ou à la Pointe du nord. En plus : `roseliere` passe de l'hiver à la fin de l'automne, comme le conseille la note nationale sur les mares. Le budget de triangles et la place de la halle relèvent du moteur : rien n'est fait ici.
+
+**Faits.** `relu: 'oui'` : la page a été ouverte et porte l'affirmation, lue par un outil qui en rend un résumé, jamais en entier. À relire à la source avant l'ouverture.
+
+**À faire pour brancher.** Ranger `foncierSerre(D.fo)` dans un champ à part (`domSepare` le rend sous `foncier`) et le relire par `foncierRepare` ; appeler `foncierNote` à chaque calcul de production ; passer `C.seve` et encaisser `seve` ; `domCritiques` et `domPiliers().maillon` peuvent rendre un identifiant de parcelle ; « la cause » d'une charge peut être `parcelles`. Avec l'accélération du Kraken, le foncier n'a pas été essayé.
+
 ## Aspect des milieux : un seul point d'envoi (29 déc. 2026)
 
 `SylveScene.usure(milieu, état)` remplace tout l'état visuel d'un milieu : deux appelants s'effaceraient l'un l'autre, et le moteur ne lit pas la partie. Côté jeu, tout passe donc par `usureEnvoi()` (`js/jeu/aleas.js`), et par rien d'autre ; `node tools/verifier.js` échoue si un second appel apparaît dans `js/jeu/`.

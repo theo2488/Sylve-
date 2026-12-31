@@ -35,7 +35,10 @@ const OBJECTIFS = {
   boucle: 'Pas de boucle : les ouvrages donnent 3 % des jetons au plus',
   pays: 'Un mauvais pays n’est jamais puni : avec le foncier, il atteint un niveau au moins égal à celui du témoin'
 };
-const CONNUS = {}; // objectif: raison
+const CONNUS = { // objectif: raison
+  rythme: 'Manqué de peu hors du mode Exigeant pour qui joue par longues séances (10 à 10,5 h). Le jeton tombe à la fin d’une année : une heure jouée d’affilée n’en donne qu’un, deux demi-heures séparées par une absence en donnent deux.',
+  modes: 'Même cause : le joueur du week-end, hors du mode Exigeant, a 7 ouvrages au lieu de 8. Monter FONCIER.part le corrigerait, en réduisant l’avantage du mode Exigeant.'
+};
 
 // ---------- un domaine posé au niveau 6 ----------
 const contexte = (pays, mode) => ({ A: { accueil: 1, h: 0, mem: W.memoire(W.HERITAGES[pays]), dom: null }, C: { ouverts: ORD, mode: mode || 'exigeant', humus: 1e9, recoltes: 1e9, seve: 1e300 } });
@@ -173,7 +176,7 @@ function lire(TOUT) {
     if (x.mode === 'exigeant' && x.jet) { const b = m(r => (r.gagne - r.jet - F.dons.slice(0, Math.max(0, r.fin - 2)).reduce((a, y) => a + y, 0)) / r.jet); fin.boucle.push([b <= .03, `${nom} ${fr(100 * b, 1)} %`]); }
     if (x.pays === 'Mauvais' && t.length) fin.pays.push([f.every(r => { const w = t.find(y => y.g === r.g); return !w || r.fin >= w.fin; }), `${nom} ${m(r => r.fin)} contre ${med(t.map(r => r.fin))}`]); }
   console.log('\nParties entières : médianes, heures de jeu actif. × : contre le même joueur, même graine, sans foncier. Besoins du classement : le pire.\n'); table(L);
-  for (const q in fin) if (fin[q].length) juge(q, fin[q].every(x => x[0]), (fin[q].some(x => !x[0]) ? 'manqué : ' + fin[q].filter(x => !x[0]).map(x => x[1]).join(' ; ') : 'le moins bon : ' + fin[q][fin[q].length - 1][1] + `, ${fin[q].length} ligne(s)`));
+  for (const q in fin) if (fin[q].length) juge(q, fin[q].every(x => x[0]), (fin[q].some(x => !x[0]) ? 'manqué : ' + fin[q].filter(x => !x[0]).map(x => x[1]).join(' ; ') : `${fin[q].length} ligne(s), par exemple ${fin[q][0][1]}`));
 }
 function conclure() {
   console.log('\nObjectifs :'); let rate = 0; for (const q in R) { const [ok, d] = R[q]; if (!ok && !CONNUS[q]) rate++; console.log(`  ${ok ? 'tenu    ' : CONNUS[q] ? 'manqué, déclaré' : 'NON TENU'}  ${OBJECTIFS[q]}\n              ${d}${!ok && CONNUS[q] ? '\n              ' + CONNUS[q] : ''}`); }

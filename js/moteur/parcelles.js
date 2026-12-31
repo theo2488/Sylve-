@@ -182,6 +182,12 @@
       qualite(q) { if (q === qual) return; qual = q; mEau.defines = q === 0 ? { CIEL_SIMPLE: 1 } : {}; mEau.needsUpdate = true; const L = etats; cle = null; api.definir(L); },
       // le point à viser et la distance, pour la caméra
       centre(id) { const c = C[id]; if (!c) return null; visitee = id; const [x, z] = c.c, y = surface(x, z) - mont(x, z) * (1 - P.uMassif.value); return { x, y, z, dist: Math.max(26, Math.hypot(c.x1 - c.x0, c.z1 - c.z0) * .8) }; },
+      // la parcelle que rencontre un rayon (origine et direction, repère du monde affiché), ou null
+      touche(o, d) {
+        if (d.y >= -.02) return null;
+        for (let t = Math.max(0, (o.y - 9) / -d.y); t < 260; t += .35) { const x = o.x + d.x * t, z = o.z + d.z * t; if (g.sdBox(x, z) < 0) { if (o.y + d.y * t < 0) return null; continue; } if (o.y + d.y * t > Math.max(EAU, surface(x, z))) continue; for (const id in C) { const c = C[id]; if (x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1 && dedans(c.L, x, z)) return id; } return null; }
+        return null;
+      },
       // la caméra peut se poser sur les terres achetées et sur la dernière montrée
       etend(bb) { let q = bb; for (const id of Object.keys(etats).concat(visitee || [])) { const c = C[id]; if (q === bb) q = Object.assign({}, bb); q.x0 = Math.min(q.x0, c.x0 + 4); q.x1 = Math.max(q.x1, c.x1 - 4); q.z0 = Math.min(q.z0, c.z0 + 4); q.z1 = Math.max(q.z1, c.z1 - 4); } return q; },
       quitte() { visitee = null; },

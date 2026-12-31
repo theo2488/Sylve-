@@ -949,7 +949,7 @@
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) { down = null; return; }
     down = null;
     const h = hitAt(e.clientX, e.clientY);
-    if (!h) return;
+    if (!h) { const id = R.parc && cb.parcelle ? R.parc.touche(ray.ray.origin.clone().sub(R.grp.position), ray.ray.direction) : null; if (id) cb.parcelle(id); return; } // une terre autour du domaine
     const a = anchorOf(h), p = { x: a.x, y: a.y || 0, z: a.z };
     select(p, h.biome ? 2.6 * R.geo.unite : h.sp.kind === 'animal' ? 1 : Math.max(.5, (h.sp.def.emprise || .3) * 2.2)); if (h.sp && h.sp.kind === 'animal') R.sel.it = h.it;
     if (cb.pick) cb.pick(h.biome ? { id: h.biome, kind: 'biome', locked: h.locked } : { id: h.sp.id, kind: h.sp.kind });

@@ -536,12 +536,12 @@
   // Les distances où un modèle se simplifie suivent la taille de la parcelle (UL) : à cadrage égal, le détail reste le même qu'avant l'agrandissement.
   const UL = (G.ECH || 1.4) / 1.4, D_LOIN = [16 * UL, 24 * UL, 32 * Math.min(UL, 1.25)], // en qualité 2, un peu moins loin : le total reste sous celui de l'ancienne carte
      PROCHE_LIG = [0, 38000, 58000], PROCHE_HERBE = [0, 24000, 44000], LOIN_LIG = [18000, 42000, 56000];
-  // Qualité basse : les objets, le bétail et les houppiers des six milieux d'agraire-bois.js et d'agraire-eau.js paient leur place. Chaque milieu en culture retire
-  // un peu d'herbe de fond et rapproche les arbres très simplifiés : l'image reste sous 125 000 triangles. Sans eux (version 1 du domaine), rien ne change.
-  const PLACE_PRAT = { herbe: 1900, lig: 1000 };
+  // Qualités basse et moyenne : les objets, le bétail et les houppiers des six milieux d'agraire-bois.js et d'agraire-eau.js paient leur place. Chaque milieu en culture retire
+  // un peu d'herbe de fond et rapproche les arbres très simplifiés : l'image reste sous 125 000 et 300 000 triangles (docs/moteur.md). Sans eux (version 1 du domaine), rien ne change.
+  const PLACE_PRAT = [{ herbe: 1900, lig: 1000 }, { herbe: 3400, lig: 900 }, { herbe: 0, lig: 0 }];
   let enCulture = 0; // milieux du bois et de l'eau en culture, sur la parcelle
   function compterCultures() {
-    let n = 0; if (quality === 0) for (const b in PRAT) if (auBois(b) || EAUX.indexOf(b) >= 0) n++;
+    let n = 0; if (quality < 2) for (const b in PRAT) if (auBois(b) || EAUX.indexOf(b) >= 0) n++;
     if (n === enCulture) return; enCulture = n; for (const k in worlds) { const r = worlds[k]; for (const s of r.liste) s.sale = true; for (const b in r.herbes) r.herbes[b].sale = true; r.lodPos.set(1e9, 0, 0); }
   }
   const TR = 64, T0L = new Float32Array(TR), T0H = new Float32Array(TR), T1L = new Float32Array(TR), PORTEE = { lig: 1, herbe: 1, loin: 1 };
@@ -561,7 +561,7 @@
     for (const s of r.liste) if (vue(s) && D0de(s)) pese(s, D0de(s), 0, estLigneux(s) ? T0L : T0H, s.F.tris[0]);
     PORTEE.lig = part(T0L, PROCHE_LIG[quality]); PORTEE.herbe = part(T0H, PROCHE_HERBE[quality]);
     for (const s of r.liste) if (vue(s) && s.lods.length > 2) pese(s, D_LOIN[quality], D0de(s) * PORTEE.lig, T1L, s.F.tris[1]); // sans les pieds déjà pris par le modèle proche
-    PORTEE.loin = part(T1L, LOIN_LIG[quality] - enCulture * PLACE_PRAT.lig);
+    PORTEE.loin = part(T1L, LOIN_LIG[quality] - enCulture * PLACE_PRAT[quality].lig);
     // la fonte finit un peu avant le changement de modèle : les listes ne sont refaites que tous les 0,6 unité
     if (Flore.fonte) { const f = Math.max(2, PORTEE.loin * D_LOIN[quality]) - .7; Flore.fonte.value.set(f * .82, f); }
   }
@@ -572,7 +572,7 @@
   const ECLAIRCIE = [[18, 40, .5], [22, 46, .56], [26, 52, .7]].map(a => [a[0] * UL, a[1] * UL, a[2]]);
   const ECART = { r: 0, x: 1e9, z: 0 };
   function majHerbe(r, cam, force) {
-    const hb = HB, base = Math.min(1, (HERBE_TRI[quality][0] - enCulture * PLACE_PRAT.herbe) / hb.tris[1] / Math.max(1, r.herbeN)), [e0d, e1d, pMin] = ECLAIRCIE[quality];
+    const hb = HB, base = Math.min(1, (HERBE_TRI[quality][0] - enCulture * PLACE_PRAT[quality].herbe) / hb.tris[1] / Math.max(1, r.herbeN)), [e0d, e1d, pMin] = ECLAIRCIE[quality];
     let reste = Math.floor(HERBE_TRI[quality][1] / hb.tris[0]); const dn = D_HERBE[quality], dn2 = dn * dn;
     for (const b in r.herbes) {
       const H = r.herbes[b], v = r.bvis[b], anime = v && v.sale;

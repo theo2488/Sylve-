@@ -19,7 +19,7 @@
   const TOURBE_BRGM = 'https://mineralinfo.fr/sites/default/files/documents/2021-03/tourbe_rr-40890-fr_1999.pdf';
   const PHOSPHORE_TOURBE = 'https://literatur.thuenen.de/digbib_extern/dn070239.pdf';
   const REMISE_EN_EAU = 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7118086/';
-  const PRE_SALE = 'https://extranet.inao.gouv.fr/fichier/CDCPSMtStMichel-2022PNO.pdf';
+  const PRE_SALE = 'https://info.agriculture.gouv.fr/gedei/site/bo-agri/document_administratif-319cd53c-e6ff-4275-aca1-32b64516045b/telechargement';
   const HARVEY = 'https://www.frontiersin.org/journals/ecology-and-evolution/articles/10.3389/fevo.2019.00151/full';
   const AIGUILLON = 'https://www.parcs-naturels-regionaux.fr/sites/federationpnr/files/document/centre_de_ressources/Marais%20Poitevin%20depolde%CC%81risation.pdf';
   const SCHAFALP = 'https://herdenschutzschweiz.ch/fileadmin/doc/Berichte/Studien/Synthesebericht_SchafAlp.pdf';
@@ -45,7 +45,7 @@
     // ----- Forêt : bois -----
     'foret-trad': { nom: 'Taillis sous futaie', d: 'Des souches coupées souvent pour le bois de feu, sous quelques grands arbres gardés pour la charpente.', faits: [
       { t: 'En 1376, une ordonnance de Charles V demande de garder de jeunes arbres d’avenir lors des coupes.', src: 'Encyclopædia Universalis, « La forêt française »', lien: 'https://www.universalis.fr/encyclopedie/forets-la-foret-un-milieu-naturel-riche-et-diversifie/5-la-foret-francaise/', preuve: 'source', relu: 'oui' },
-      { t: 'Des taillis ont fini par être coupés à moins de dix ans. Leur bois devenait souvent du charbon, pour les forges et les verreries.', src: 'Encyclopædia Universalis, « La forêt française »', lien: 'https://www.universalis.fr/encyclopedie/forets-la-foret-un-milieu-naturel-riche-et-diversifie/5-la-foret-francaise/', preuve: 'source', relu: 'oui', doute: 'Seul le début de l’article est en accès libre : la période exacte n’y a pas été vue.' }],
+      { t: 'À partir du dix-huitième siècle, des taillis sont coupés à moins de dix ans. Leur bois devient souvent du charbon, pour les forges et les verreries.', src: 'Encyclopædia Universalis, « La forêt française »', lien: 'https://www.universalis.fr/encyclopedie/forets-la-foret-un-milieu-naturel-riche-et-diversifie/5-la-foret-francaise/', preuve: 'source', relu: 'oui', doute: 'Seul le début de l’article est en accès libre.' }],
       sansSource: 'Les effets de cette méthode sur le sol et la faune n’ont pas de source chiffrée dans les notes.' },
     'foret-int': { nom: 'Coupe rase et replantation', d: 'Toute la parcelle coupée en une fois, puis replantée d’une seule essence. Les engins roulent partout.', faits: [
       { t: 'En forêt de Chantilly, sans couloirs réservés, les engins ont roulé en moyenne sur 34 % de la surface des chantiers, et jusqu’à 60 % sur certains.', src: 'DRAAF Auvergne-Rhône-Alpes, webinaire de 2024', lien: TASSEMENT, preuve: 'etude', relu: 'oui', doute: 'Une seule forêt ; les chantiers suivis ne sont pas décrits comme des coupes rases.' },
@@ -60,11 +60,11 @@
     // ----- Ripisylve : bois de rive -----
     'ripisylve-trad': { nom: 'Saules têtards et osier', d: 'Des saules coupés en hiver, dont les jeunes tiges servent à la vannerie.', faits: [
       { t: 'Dans le parc Loire-Anjou-Touraine, l’osier se récolte après les premières gelées. Une souche donne pendant quinze à vingt ans.', src: 'Parc naturel régional Loire-Anjou-Touraine', lien: OSIER, preuve: 'source', relu: 'oui' },
-      { t: 'À la fin des années 1960, l’arrivée du plastique a mis le métier en crise. Une trentaine d’osiériculteurs et de vanniers en vivent encore dans ce secteur.', src: 'Parc naturel régional Loire-Anjou-Touraine', lien: OSIER, preuve: 'source', relu: 'oui', doute: 'Page sans date : l’effectif actuel est à vérifier.' }],
+      { t: 'À la fin des années 1960, l’arrivée du plastique a mis le métier en crise. Une trentaine d’osiériculteurs et de vanniers en vivent encore à Villaines-les-Rochers.', src: 'Parc naturel régional Loire-Anjou-Touraine', lien: OSIER, preuve: 'source', relu: 'oui', doute: 'Page sans date : l’effectif actuel est à vérifier.' }],
       sansSource: 'L’effet des saules têtards sur l’eau est une valeur de jeu.' },
     'ripisylve-int': { nom: 'Peupleraie', d: 'Des peupliers plantés en lignes sur toute la rive, récoltés jeunes.', faits: [
       { t: 'Le peuplier produit en moyenne 12 à 15 m³ de bois par hectare et par an. Il sert surtout aux emballages légers et au contreplaqué.', src: 'DRAAF Nouvelle-Aquitaine, 2024', lien: 'https://draaf.nouvelle-aquitaine.agriculture.gouv.fr/IMG/pdf/vf_bd_fiche_essence_peuplier_2024.pdf', preuve: 'source', relu: 'oui', doute: 'Fiche régionale.' },
-      { t: 'Sur un site au bord de la Garonne, l’élimination du nitrate la plus rapide a été mesurée sous la rive naturelle, la plus lente sous les cultures. La peupleraie était entre les deux.', src: 'Sánchez-Pérez et al., 2003', lien: 'https://hess.copernicus.org/articles/7/87/2003/hess-7-87-2003.pdf', preuve: 'etude', relu: 'oui', doute: 'Deux puits par milieu et de fortes variations d’un mois à l’autre : le classement porte sur les valeurs les plus hautes.' }],
+      { t: 'Sur un site au bord de la Garonne, l’élimination du nitrate la plus rapide a été mesurée sous la rive naturelle, devant la peupleraie, puis les cultures. Elle varie beaucoup d’un puits et d’un mois à l’autre.', src: 'Sánchez-Pérez et al., 2003', lien: 'https://hess.copernicus.org/articles/7/87/2003/hess-7-87-2003.pdf', preuve: 'etude', relu: 'oui', doute: 'Deux puits par milieu ; le classement ne porte que sur les valeurs les plus hautes. L’autre puits de la rive naturelle était très lent.' }],
       sansSource: 'La baisse de 30 % de la rétention d’azote sous peupleraie est une valeur de jeu.' },
     'ripisylve-agro': { nom: 'Bande boisée jardinée', d: 'Une bande d’arbres continue le long de l’eau, coupée par petits bouquets.', faits: [
       { t: 'Une bande boisée abaisse d’environ 3 °C la température la plus haute du cours d’eau. Ce résultat vient de dix études d’Amérique du Nord, de Nouvelle-Zélande et du Royaume-Uni.', src: 'revue systématique, Environmental Evidence, 2012', lien: 'https://link.springer.com/article/10.1186/2047-2382-1-3', preuve: 'synthese', relu: 'oui', doute: 'Entre 2,1 et 4,3 °C. Aucune étude française ; l’effet sur la température moyenne n’est pas établi.' },
@@ -86,8 +86,8 @@
 
     // ----- Marais saumâtre : pré-salé -----
     'marais-trad': { nom: 'Agneaux de pré-salé', d: 'Des brebis et leurs agneaux sur l’herbe salée, ramenés à l’abri lors des grandes marées.', faits: [
-      { t: 'Au Mont-Saint-Michel, l’agneau de pré-salé doit passer au moins 70 jours sur l’herbe salée, et au moins la moitié de sa vie.', src: 'Inao, projet de cahier des charges, 2022', lien: PRE_SALE, preuve: 'source', relu: 'oui', doute: 'Projet soumis à opposition : vérifier le texte homologué. Un forfait de 90 jours, retraits compris, est aussi possible.' },
-      { t: 'Le même texte limite le troupeau à 0,9 unité de gros bétail par hectare de marais. Aux grandes marées, les bêtes rentrent sur des parcelles de repli.', src: 'Inao, projet de cahier des charges, 2022', lien: PRE_SALE, preuve: 'source', relu: 'oui', doute: 'Même réserve : projet de 2022.' }] },
+      { t: 'Au Mont-Saint-Michel, l’agneau de pré-salé doit passer au moins 70 jours sur l’herbe salée, et au moins la moitié de sa vie.', src: 'cahier des charges homologué, arrêté du 29 septembre 2022', lien: PRE_SALE, preuve: 'source', relu: 'oui', doute: 'Un forfait de 90 jours, retraits compris, est aussi possible.' },
+      { t: 'Le même texte limite le troupeau à 0,9 unité de gros bétail par hectare de marais. Aux grandes marées, les bêtes rentrent sur des parcelles de repli.', src: 'cahier des charges homologué, arrêté du 29 septembre 2022', lien: PRE_SALE, preuve: 'source', relu: 'oui' }] },
     'marais-int': { nom: 'Polder cultivé', d: 'Une digue ferme le marais à la mer. La terre est drainée et semée en céréales.', faits: [
       { t: 'Dans la baie de l’Aiguillon, une dizaine d’hectares de céréales ont été rendus à la mer pendant l’été 2020, par le recul d’une digue.', src: 'programme LIFE Baie de l’Aiguillon', lien: AIGUILLON, preuve: 'source', relu: 'oui' }],
       sansSource: 'Les notes ne donnent aucun rendement de céréales de polder. Le rendement et les pertes de rétention sont des valeurs de jeu.' },
@@ -113,7 +113,7 @@
 
   const amenagements = {
     talus: { nom: 'Haie sur talus', d: 'Une haie plantée sur une levée de terre, en travers de la pente.', regle: 'Dans le jeu, elle augmente la terre retenue par le bocage. Elle change peu l’azote.', faits: [
-      { t: 'Sans talus, une haie retient la terre aussi bien qu’une barrière de fagots au bout d’une dizaine d’années. Sur un talus, l’effet est immédiat.', src: 'OFB, zones tampons', lien: OFB_TAMPON, preuve: 'source', relu: 'oui', doute: 'La règle proposée en IV.4.11 (pleine efficacité après dix années, avec talus) est à accorder avec ce fait.' },
+      { t: 'Une haie retient la terre aussi bien qu’une barrière de fagots au bout d’une dizaine d’années. Sur un talus, l’effet est immédiat.', src: 'OFB, zones tampons', lien: OFB_TAMPON, preuve: 'source', relu: 'oui', doute: 'La règle proposée en IV.4.11 (pleine efficacité après dix années, avec talus) est à accorder avec ce fait.' },
       { t: 'Entre 2017 et 2021, la France a perdu environ 23 500 kilomètres de haies par an. Les programmes en plantaient environ 3 000.', src: 'Vie-publique, d’après un rapport du CGAAER', lien: 'https://www.vie-publique.fr/en-bref/289261-agriculture-la-haie-un-atout-de-planification-ecologique', preuve: 'synthese', relu: 'oui' }] },
     couloirs: { nom: 'Couloirs pour les engins', d: 'Des passages fixes, toujours les mêmes, pour les machines de coupe.', regle: 'Dans le jeu, ils réduisent l’usure du sol à chaque coupe. Ils ne réparent pas un sol déjà tassé.', faits: [
       { t: 'Des couloirs de 4 mètres tous les 20 mètres limitent en théorie la surface roulée à 20 %.', src: 'DRAAF Auvergne-Rhône-Alpes, webinaire de 2024', lien: TASSEMENT, preuve: 'source', relu: 'oui', doute: 'Valeur calculée, pas mesurée.' },
@@ -134,8 +134,8 @@
       { t: 'En 2022, plus de 6 500 chiens protégeaient des troupeaux en France, 80 % de plus qu’en 2018.', src: 'Sénat, rapport r25-699', lien: SENAT_LOUP, preuve: 'synthese', relu: 'oui' },
       { t: 'L’aide publique à la protection atteignait environ 43 millions d’euros en 2025. Les éleveurs gardent 20 % de la dépense à leur charge.', src: 'Sénat, rapport r25-699', lien: SENAT_LOUP, preuve: 'synthese', relu: 'oui' }] },
     reboisement: { nom: 'Reboisement de protection', d: 'Des arbres plantés sur une pente nue pour tenir la terre. Le troupeau y perd de la place.', regle: 'Dans le jeu, il réduit la terre qui descend de la montagne. L’effet vient lentement.', faits: [
-      { t: 'À Draix, un bassin boisé à 87 % perd environ 5 tonnes de terre par hectare et par an. Un bassin voisin, boisé à 22 %, en perd environ 170 par hectare de sol nu.', src: 'Académie d’agriculture de France', lien: RTM, preuve: 'etude', relu: 'oui', doute: 'Les deux nombres n’ont pas la même base : le second est rapporté à la seule surface dénudée.' },
-      { t: 'À partir de 1860, l’État a reboisé environ 260 000 hectares de montagne. Des éleveurs et des communes s’y sont opposés.', src: 'Académie d’agriculture de France', lien: RTM, preuve: 'synthese', relu: 'oui' }] }
+      { t: 'À Draix, un bassin boisé à 87 % perd environ 5 tonnes de terre par an et par hectare de sol nu. Un bassin voisin, boisé à 22 %, en perd environ 170.', src: 'Académie d’agriculture de France', lien: RTM, preuve: 'etude', relu: 'oui', doute: 'Les deux nombres sont rapportés à la seule surface dénudée (légende de la figure 1).' },
+      { t: 'La restauration des terrains en montagne, encadrée par une loi de 1882, a reboisé environ 260 000 hectares. Elle a provoqué des conflits avec des agriculteurs et des éleveurs.', src: 'Académie d’agriculture de France', lien: RTM, preuve: 'synthese', relu: 'oui' }] }
   };
 
   // Situations prévues en IV.9.1 pour ces milieux, limitées à celles dont la source a été relue
@@ -152,7 +152,7 @@
     loup: { nom: 'Le loup et l’estive', d: 'Le loup est présent dans le massif. Un troupeau sans protection peut perdre des bêtes.', paliers: PALIERS.slice(),
       sortie: 'Elle baisse tant que le troupeau est protégé ou gardé.',
       approches: { rien: { nom: 'Ne rien changer', d: 'Le risque reste le même.' }, chiens: { nom: 'Parc de nuit et chiens', d: 'Le troupeau est protégé. Il faut des bras chaque été.' }, berger: { nom: 'Revenir au troupeau gardé', d: 'Un berger reste avec les bêtes tout l’été.' } },
-      faits: [{ t: 'En 2025, l’Office français de la biodiversité a estimé à 4 441 le nombre d’attaques et à près de 13 000 celui des bêtes touchées, surtout des moutons.', src: 'Sénat, rapport r25-699', lien: SENAT_LOUP, preuve: 'synthese', relu: 'oui' }] },
+      faits: [{ t: 'Le ministère de l’Agriculture a compté 4 441 attaques en 2025, et près de 13 000 bêtes touchées, surtout des moutons.', src: 'ministère de l’Agriculture, cité par le Sénat, rapport r25-699', lien: SENAT_LOUP, preuve: 'synthese', relu: 'oui' }] },
     estive: { nom: 'L’estive se referme', d: 'Plus aucun troupeau ne monte. Les arbrisseaux gagnent sur l’herbe.', paliers: PALIERS.slice(),
       sortie: 'Elle se ferme quand un petit troupeau revient.',
       approches: { rien: { nom: 'Laisser faire', d: 'La montagne se boise peu à peu. L’herbe et ses fleurs reculent.' }, troupeau: { nom: 'Remettre un petit troupeau', d: 'Une part cultivée, avec un troupeau gardé ou conduit par quartiers.' } },

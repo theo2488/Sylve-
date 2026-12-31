@@ -1077,7 +1077,7 @@ if (D.fo) { const { fo, ...reste } = D, r = domSepare(reste); return Object.assi
     ouvert: 0,
     niveau: 3,                                   // niveau du hameau à partir duquel on dépense des jetons
     // passages 3→4, 4→5, 5→6 : années tenues (chacune avec DOMAINE.jeton.actif secondes de jeu), saisons de chantier, jetons offerts aux niveaux 3 à 6
-    annees: [3, 5, 8], chantier: [3, 4, 6], dons: [2, 3, 4, 5],
+    annees: [3, 5, 8], chantier: [3, 4, 6], dons: [3, 3, 4, 5],
     part: .5,                                    // jeton à dépenser par année tenue hors du mode Exigeant ; seul Exigeant donne un jeton entier, et le classement (D.jet)
     jetonsMax: .25,                              // part ajoutée par les ouvrages, par année qui donne déjà un jeton
     places: [0, 0, 0, 6, 9, 12, 15],             // ouvrages permis selon le niveau
@@ -1131,9 +1131,9 @@ if (D.fo) { const { fo, ...reste } = D, r = domSepare(reste); return Object.assi
       murets: { n: 1, j: 1, m: 10, bras: -.25, bes: 0, seve: { bocage: .02 }, pts: { bocage: { aux: .75, te: -.25 }, montagne: { te: -.25 } } },
       verger: { n: 3, j: 4, m: 25, bras: -.5, bes: 2, viv: 5, em: .01, pts: { bocage: { aux: .5, pay: .75 } } },
       chaufferie: { n: 4, j: 5, m: 30, bras: .75, bes: 2, pts: { bocage: { aux: -.5, sol: -.25 } } },
-      scierie: { n: 3, j: 5, m: 30, bras: 1, bes: 4.5, prod: { bois: .1 }, seve: { foret: .02 }, pts: { foret: { sol: -.75, aux: -.75, pay: -.5 } } },
+      scierie: { n: 3, j: 5, m: 30, bras: 1.25, bes: 5, prod: { bois: .1 }, seve: { foret: .02 }, pts: { foret: { sol: -.75, aux: -.75, pay: -.5 } } },
       gites: { n: 1, j: 1, m: 5, max: 2, bras: 0, bes: 0, em: .01, pts: { foret: { aux: .5 } } },
-      moulin: { n: 3, j: 6, m: 40, bras: .75, bes: 3.5, prod: { grain: .12 }, em: .02, pts: { ripisylve: { eau: -1.75, aux: -1, te: .5 } } },
+      moulin: { n: 3, j: 6, m: 40, bras: 1, bes: 4, prod: { grain: .12 }, em: .02, pts: { ripisylve: { eau: -1.75, aux: -1, te: .5 } } },
       passe: { n: 3, j: 3, m: 20, bras: -.25, bes: 0, faut: 'moulin', em: .01, seve: { ripisylve: .02 }, pts: { ripisylve: { aux: .75, eau: .25 } } },
       pont: { n: 3, j: 4, m: 25, bras: 1, bes: 2, pts: { ripisylve: { aux: -.25, pay: .5 } } },
       vannerie: { n: 3, j: 3, m: 15, bras: -.5, bes: 1, prod: { tous: .02, bois: .04 }, pts: { ripisylve: { sol: .25, te: -.25, aux: -.25 } } },
@@ -1141,18 +1141,18 @@ if (D.fo) { const { fo, ...reste } = D, r = domSepare(reste); return Object.assi
       platelage: { n: 4, j: 3, m: 20, bras: -.25, bes: 1, em: .04, pts: { tourbiere: { sol: .5, aux: -.25 } } },
       station: { n: 5, j: 4, m: 25, bras: -.5, bes: .5, hu: .03, seve: { tourbiere: .02 }, pts: { tourbiere: { eau: .75 } } },
       ponton: { n: 2, j: 2, m: 10, bras: 0, bes: .5, em: .02, prod: { poisson: .04 }, pts: { marais: { aux: -.25 } } },
-      port: { n: 4, j: 9, m: 60, bras: 1, bes: 7, prod: { poisson: .1 }, jet: .04, kraken: .0002, pts: { marais: { eau: -1.25, aux: -.75, az: .25 } } },
+      port: { n: 4, j: 9, m: 60, bras: 1.5, bes: 8, prod: { poisson: .1 }, jet: .04, kraken: .0002, pts: { marais: { eau: -1.25, aux: -.75, az: .25 } } },
       saline: { n: 5, j: 6, m: 40, bras: -1, bes: 2.5, viv: 7, jet: .02, seve: { marais: .02 }, terreFaut: ['A5', 'B1'], pts: { marais: { aux: .5, sol: -.75, pay: .5 } } },
       observatoire: { n: 4, j: 3, m: 20, bras: -.25, bes: 1, em: .04, pts: { marais: { aux: .5 } } },
       refuge: { n: 4, j: 5, m: 35, bras: -.5, bes: 4, em: .04, terre: { montagne: .03 }, pts: { montagne: { aux: -.75, ph: .25 } } },
       chalet: { n: 5, j: 5, m: 35, bras: .5, bes: 3.5, viv: 3, prod: { lait: .06 }, pts: { montagne: { aux: .25, az: .5, te: .25 } } },
       maisons: { n: 2, j: 2, m: 20, max: 3, bras: 1, bes: 3, pts: { friche: { pay: -.25 } } },
-      forge: { n: 3, j: 5, m: 30, bras: 1, bes: 3.5, pts: {} },
-      remise: { n: 3, j: 6, m: 35, bras: 1.5, bes: 5, pts: { friche: { sol: -.75, aux: -.25 }, prairie: { sol: -.5 } } },
+      forge: { n: 3, j: 5, m: 30, bras: 1.5, bes: 4.5, pts: {} },
+      remise: { n: 3, j: 6, m: 35, bras: 2, bes: 6, pts: { friche: { sol: -.75, aux: -.25 }, prairie: { sol: -.5 } } },
       eglise: { n: 4, j: 5, m: 45, bras: 0, bes: 2, em: .05, pts: { bocage: { aux: .25 } } },
-      ecole: { n: 4, j: 6, m: 40, bras: 1.25, bes: 6, hu: .03, pts: {} },
+      ecole: { n: 4, j: 6, m: 40, bras: 1.75, bes: 6.5, hu: .03, pts: {} },
       halle: { n: 4, j: 8, m: 45, bras: -.5, bes: 6, prod: { tous: .04 }, jet: .04, pts: { friche: { az: .25 }, prairie: { az: .25 } } },
-      cooperative: { n: 6, j: 8, m: 50, bras: 1.5, bes: 6.5, prod: { grain: .05, lait: .05 }, gr: .15, pts: { friche: { aux: -.5, pay: -.25 } } },
+      cooperative: { n: 6, j: 8, m: 50, bras: 2, bes: 7.5, prod: { grain: .05, lait: .05 }, gr: .15, pts: { friche: { aux: -.5, pay: -.25 } } },
       epicerie: { n: 3, j: 3, m: 20, bras: .5, bes: 2.5, prod: { tous: .01 }, em: .02, pts: {} },
       filtre: { n: 4, j: 5, m: 35, bras: -.25, bes: .5, seve: { ripisylve: .02, mare: .02 }, pts: { mare: { ph: -.5, az: -.15 }, ripisylve: { ph: -.75, az: -.25 } } },
       jardins: { n: 2, j: 2, m: 10, bras: -.5, bes: 0, viv: 3, em: .01, pts: { friche: { sol: .25 } } }
@@ -1161,15 +1161,15 @@ if (D.fo) { const { fo, ...reste } = D, r = domSepare(reste); return Object.assi
     //   cult : 1, le milieu doit être cultivé ; sauf : méthodes exclues ; exclut : pas la même année ; cible : { jauge: [points, années] } ; app : points donnés tout de suite ; vase : part retirée ;
     //   rend : [milieu, part, années] ; emis : [milieu, [az, ph, te], saisons] ; ret : [milieu, rang, points, années, années de montée] ; faut : ouvrage exigé
     actions: {
-      couvert: { b: 'friche', s: 2, n: 2, bras: 1, viv: 2, repos: 1, cult: 1, app: { sol: .6 }, emis: ['friche', [-.5, 0, -.35], 2], sauf: ['friche-agro'], exclut: 'chaumes' },
+      couvert: { b: 'friche', s: 2, n: 2, bras: 1, viv: 1, repos: 1, cult: 1, app: { sol: .9 }, emis: ['friche', [-.5, 0, -.35], 2], sauf: ['friche-agro'], exclut: 'chaumes' },
       chaumes: { b: 'friche', s: 3, n: 2, bras: 0, viv: 0, repos: 1, cult: 1, cible: { aux: [9, 1], pay: [3, 1] }, rend: ['friche', -.1, 1], emis: ['friche', [0, 0, .2], 1], exclut: 'couvert' },
       compost: { b: 'friche', s: 0, n: 2, bras: 2, viv: 4, repos: 2, cult: 1, app: { sol: 2 }, rend: ['friche', .18, 1], emis: ['friche', [.15, .4, 0], 4] },
       fauche_tard: { b: 'prairie', s: 1, n: 2, bras: .5, viv: 0, repos: 1, cult: 1, cible: { aux: [10, 1], pay: [6, 1] }, rend: ['prairie', -.07, 1], sauf: ['prairie-trad'], exclut: 'bande_refuge' },
       bande_refuge: { b: 'prairie', s: 1, n: 2, bras: 0, viv: 0, repos: 1, cult: 1, cible: { aux: [5, 1] }, rend: ['prairie', -.03, 1], exclut: 'fauche_tard' },
       sursemis: { b: 'prairie', s: 0, n: 2, bras: 2, viv: 8, repos: 4, cult: 1, moitie: ['prairie-int'], rend: ['prairie', .06, 3], cible: { aux: [1, 3], pay: [-3, 1] }, emis: ['prairie', [.15, 0, 0], 12] },
-      roseliere: { b: 'mare', s: 2, n: 2, bras: 2, viv: 0, don: 3, repos: 3, app: { ph: -6 }, vase: .1, cible: { aux: [-5, 1], pay: [3, 2] } },
+      roseliere: { b: 'mare', s: 2, n: 2, bras: 2, viv: 0, don: 4, repos: 3, app: { ph: -8 }, vase: .1, cible: { aux: [-3, 1], pay: [3, 2] } },
       rive_claire: { b: 'mare', s: 3, n: 2, bras: 3, viv: 0, don: 1, repos: 6, cible: { aux: [10, 5], pay: [-6, 1] } },
-      assec: { b: 'mare', s: 2, n: 2, bras: 1, viv: 0, don: 10, repos: 5, faut: 'vivier', app: { ph: -4 }, cible: { aux: [-3, 1] }, vivier: 1 },
+      assec: { b: 'mare', s: 2, n: 2, bras: 1, viv: 0, don: 10, repos: 5, faut: 'vivier', app: { ph: -4 }, cible: { aux: [-8, 1] } },
       sans_taille: { b: 'bocage', s: 3, n: 3, bras: 0, viv: 0, repos: 3, cult: 1, cible: { aux: [8, 3], pay: [2, 3] }, rend: ['bocage', -.3, 3] },
       regarnir: { b: 'bocage', s: 3, n: 3, bras: 2, viv: 8, repos: 10, etatMax: 75, ret: ['bocage', 2, .2, 10, 10], cible: { aux: [3, 8], eau: [2, 8] }, rend: ['bocage', -.15, 4] },
       nichoirs: { b: 'bocage', s: 3, n: 3, bras: 1, viv: 1, repos: 1, rend: ['friche', .04, 1], cible: { aux: [2, 1] }, sauf: ['bocage-trad'] },
@@ -1353,9 +1353,10 @@ if (D.fo) { const { fo, ...reste } = D, r = domSepare(reste); return Object.assi
   // Parcelles travaillées tombées en état « mauvais » : elles empêchent un jeton, comme un milieu du domaine. Une parcelle sauvage, jamais.
   const parcCritiques = D => D.fo ? Object.keys(D.fo.p).filter(id => D.fo.p[id].cr && domRang(domEtatMilieu(D.fo.p[id].x, D.fo.p[id].b)) === 3) : [];
   // Sauvegarde : forme courte, nombres au centième. foncierSerre(F) → objet JSON ; foncierRepare(x, A, C) → état contrôlé et borné.
-  const FON_X = ['sol', 'aux', 'eau', 'pay', 'az', 'ph', 'te'];
+  // Milieux et familles y sont des rangs (CARTE.arpents, FON_FAM) : ne jamais changer leur ordre.
+  const FON_FAM = ['trad', 'int', 'agro'], FON_X = ['sol', 'aux', 'eau', 'pay', 'az', 'ph', 'te'];
   function foncierSerre(F) {
-    if (!F) return null; const c = x => Math.round(x * 100) / 100, p = {}, o = {}; for (const id in F.p) { const q = F.p[id]; p[id] = [q.b, q.m ? q.m.split('-')[1] : '', q.cr, q.fin, q.ch].concat(FON_X.map(n => c(q.x[n]))); } for (const id in F.o) o[id] = F.o[id].map(c);
+    if (!F) return null; const c = x => Math.round(x * 100) / 100, p = {}, o = {}; for (const id in F.p) { const q = F.p[id]; p[id] = [DOM_B.indexOf(q.b), q.m ? FON_FAM.indexOf(q.m.split('-')[1]) + 1 : 0, q.cr, q.fin, q.ch].concat(FON_X.map(n => c(q.x[n]))); } for (const id in F.o) o[id] = F.o[id].map(c);
     return { v: 1, g: c(F.g), d: c(F.d), s: +F.s.toPrecision(6), r: F.r.map(x => +x.toPrecision(6)), t: Math.round(F.t), n: F.nv, c: F.c, o, a: Object.assign({}, F.a), p };
   }
   function foncierRepare(x, A, C) {
@@ -1363,7 +1364,7 @@ if (D.fo) { const { fo, ...reste } = D, r = domSepare(reste); return Object.assi
     F.g = nb(S.g, 0, 1e6); F.d = nb(S.d, 0, 1e6); F.s = nb(S.s, 0, 1e300); F.r = [nb(a[0], 0, 1e300), nb(a[1], 0, 1e300)]; F.t = nb(S.t, 0, 1e5); F.nv = Math.floor(nb(S.n == null ? S.nv : S.n, 0, DOMAINE.niveaux)); F.c = Math.floor(nb(S.c, 0, kMax + 40));
     for (const id in ob(S.o)) if (Object.prototype.hasOwnProperty.call(X.ouvrages, id) && Array.isArray(S.o[id])) { const n = Math.floor(nb(S.o[id][0], 0, X.ouvrages[id].max || 1)), y = nb(S.o[id][1], 0, X.pose * (X.ouvrages[id].max || 1)); if (n || y) F.o[id] = [n, y]; }
     for (const id in ob(S.a)) if (Object.prototype.hasOwnProperty.call(X.actions, id) || id === 'embaclef') F.a[id] = Math.floor(nb(S.a[id], 0, kMax));
-    for (const id in ob(S.p)) { const q = S.p[id], z = Object.prototype.hasOwnProperty.call(X.terres, id) && X.terres[id], l = Array.isArray(q) ? { b: q[0], m: q[1] ? q[0] + '-' + q[1] : '', cr: q[2], fin: q[3], ch: q[4], x: Object.fromEntries(FON_X.map((n, i) => [n, q[5 + i]])) } : ob(q); if (!z || z.b[l.b] == null) continue; const y = parcNeuve(A, C || {}, l.b, Math.floor(nb(l.fin, 0, kMax + 10))), m = DOMAINE.methodes[l.m]; y.ch = l.ch === 1 ? 1 : 0; if (m && m.b === l.b && !m.extrait) { y.m = l.m; y.cr = Math.floor(nb(l.cr, 0, X.parts)); } for (const n of FON_X) y.x[n] = nb(ob(l.x)[n], y.x[n], 100); F.p[id] = y; }
+    for (const id in ob(S.p)) { const q = S.p[id], z = Object.prototype.hasOwnProperty.call(X.terres, id) && X.terres[id], l = Array.isArray(q) ? { b: DOM_B[q[0]], m: q[1] ? DOM_B[q[0]] + '-' + FON_FAM[q[1] - 1] : '', cr: q[2], fin: q[3], ch: q[4], x: Object.fromEntries(FON_X.map((n, i) => [n, q[5 + i]])) } : ob(q); if (!z || z.b[l.b] == null) continue; const y = parcNeuve(A, C || {}, l.b, Math.floor(nb(l.fin, 0, kMax + 10))), m = DOMAINE.methodes[l.m]; y.ch = l.ch === 1 ? 1 : 0; if (m && m.b === l.b && !m.extrait) { y.m = l.m; y.cr = Math.floor(nb(l.cr, 0, X.parts)); } for (const n of FON_X) y.x[n] = nb(ob(l.x)[n], y.x[n], 100); F.p[id] = y; }
     return F;
   }
   // ---------- Animaux mythiques (30 déc. 2026) ----------

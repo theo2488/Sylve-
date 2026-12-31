@@ -28,7 +28,10 @@ let rate = 0; const cas = async (nom, f) => { try { const r = await f(); console
     await pg.goto(url + '/?q=' + o.q); await pg.waitForFunction(() => document.getElementById('load').hidden); await pg.waitForTimeout(1500); return { ctx, pg, err };
   };
   // la scène seule : l'interface est masquée le temps de la capture
-  const scene = async pg => { const s = await pg.addStyleTag({ content: 'body *{visibility:hidden!important}#scene{visibility:visible!important}' }), png = await pg.screenshot(); await s.evaluate(e => e.remove()); return luminance(png); };
+  const scene = async pg => { const s = await pg.addStyleTag({ content: 'body *{visibility:hidden!important;transition:none!important;animation:none!important}#scene{visibility:visible!important}' });
+    // l'interface doit avoir quitté l'image dessinée, pas seulement la feuille de style : sur une machine lente, elle restait sur la capture et l'assombrissait
+    await pg.waitForFunction(() => getComputedStyle(document.querySelector('.hud')).visibility === 'hidden'); await pg.evaluate(() => new Promise(f => { let n = 0; const g = () => ++n > 3 ? f() : requestAnimationFrame(g); g(); })); await pg.waitForTimeout(400);
+    const png = await pg.screenshot(); await s.evaluate(e => e.remove()); return luminance(png); };
   const couleurs = pg => pg.evaluate(() => ['html', 'body', '.hud', '.pill', '.dock', '.dock button', '#shop', '#shopList .buy', '#fiche', '#list', '#acct', '#vHerb', '#story', '#toast'].map(s => { const e = document.querySelector(s); if (!e) return s + ' absent'; const c = getComputedStyle(e); return [s, c.colorScheme, c.color, c.backgroundColor, c.backgroundImage, c.borderColor].join(' ; '); }));
 
   for (const nom in TAILLES) await cas(`${nom} : même jeu en thème clair et en thème sombre`, async () => {

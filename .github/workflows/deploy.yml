@@ -16,7 +16,7 @@ concurrency:
 jobs:
   verifier:
     runs-on: ubuntu-latest
-    timeout-minutes: 130
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,27 +34,41 @@ jobs:
       - name: Simulation d'équilibrage
         # --controle : échoue si l'ouverture des premiers milieux sort de sa fourchette (tools/simulate.js, FOURCHETTES)
         run: node tools/simulate.js 12 --controle
-      - name: Essai du jeu dans un vrai navigateur
+
+  # Les essais dans un vrai navigateur, répartis sur plusieurs machines : même contrôle, en trois à quatre fois moins de temps.
+  # « nom » : le jeu livré ; « nom:v2 » : version 2 du domaine ; « nom:foncier » : ouvrages, parcelles et actions ouverts. Ces deux derniers restent fermés pour les joueurs.
+  essais:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        lot:
+          - navigateur lumiere sauvegarde connexion domaine jetons enquete lynx foncier essai
+          - domaine-interface domaine-parcours mythes guide neuf-milieux
+          - mobilite menus
+          - cadastre ouvrages navigateur:v2 domaine-interface:v2 domaine-parcours:v2 jetons:v2
+          - guide:v2 navigateur:foncier domaine-interface:foncier guide:foncier sauvegarde:foncier menus:foncier
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Essais du jeu dans un vrai navigateur
         run: |
           npm install --no-save --no-package-lock playwright@1
           npx playwright install --with-deps chromium
-          # tous les essais tournent, même après un échec : une seule exécution dit tout
+          # tous les essais du lot tournent, même après un échec : une seule exécution dit tout
           rate=''
-          for t in navigateur lumiere sauvegarde connexion domaine domaine-interface domaine-parcours mobilite mythes jetons enquete menus guide lynx neuf-milieux foncier cadastre ouvrages essai; do
-            echo "=== $t"; node tests/$t.js || rate="$rate $t"
-          done
-          # la version 2 du domaine reste fermée pour les joueurs (DOMAINE.version), mais ses règles doivent rester jouables
-          for t in navigateur domaine-interface domaine-parcours jetons guide; do
-            echo "=== $t, version 2"; node -r ./tests/version2.js tests/$t.js || rate="$rate $t(v2)"
-          done
-          # le foncier (ouvrages, parcelles, actions) aussi : FONCIER.ouvert reste à 0 pour les joueurs
-          for t in navigateur domaine-interface guide sauvegarde menus; do
-            echo "=== $t, foncier ouvert"; node -r ./tests/foncier-ouvert.js tests/$t.js || rate="$rate $t(foncier)"
+          for t in ${{ matrix.lot }}; do
+            n=${t%%:*}; mode=''
+            case "$t" in *:v2) mode='-r ./tests/version2.js';; *:foncier) mode='-r ./tests/foncier-ouvert.js';; esac
+            echo "=== $t"; node $mode tests/$n.js || rate="$rate $t"
           done
           if [ -n "$rate" ]; then echo "::error::Essais en échec :$rate"; exit 1; fi
 
   deployer:
-    needs: verifier
+    needs: [verifier, essais]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:

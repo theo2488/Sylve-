@@ -511,6 +511,8 @@ button:active:not(:disabled):not([aria-disabled=true]){scale:none;opacity:.8}
 #shopX{display:none}
 /* Téléphone, hors de la vue Parcelle : seule la barre des ressources reste en haut. */
 @media(max-width:700px),(max-height:480px){body.hors-parcelle .pills,body.hors-parcelle .goal{display:none}}
+/* Un panneau fermé ne capte plus aucun geste, même pendant sa sortie : en mouvement réduit, il en captait encore jusqu'à une demi-seconde. */
+.fiche:not(.on),.shop:not(.on),.list:not(.on),.bpop:not(.on),.view:not(.on),.view:not(.on) .node *,.domaine:not(.on){pointer-events:none}
 /* « Lancer » ne recouvre pas les achats ni un panneau. */
 body.panneau .ready{display:none}
 /* Téléphone couché, un panneau ouvert : la barre du bas s'efface, le panneau prend sa place. */

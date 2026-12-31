@@ -101,7 +101,7 @@ async function jouer(nav, url, j) {
     await pg.goto(url + '/vide'); await lit(([p, neuf]) => { const c = Object.entries(localStorage).filter(x => /^sb-/.test(x[0])); localStorage.clear(); for (const [k, v] of c) localStorage[k] = v; if (!neuf) localStorage['sylve-tuto'] = 'done'; if (p) localStorage['sylve-save-v1'] = JSON.stringify(Object.assign(p, { t: Date.now() })); }, [p && Object.assign({}, p, { v: j.v || p.v, uid: j.compte ? UID : null }), neuf]);
     await pg.goto(url + '/?q=0'); await pg.waitForFunction(() => document.getElementById('load').hidden); await pg.waitForTimeout(j.d3 ? 1100 : 950); await calme();
     // les objectifs du cycle se tiennent pendant le parcours : leur message et leur Humus arrivent quand ils veulent, on les écarte de la comparaison
-    await lit(vif => { goalTick = pestTick = () => {}; if (vif) { const s = document.createElement('style'); s.textContent = '*,*::before,*::after{transition-duration:.01s!important;transition-delay:0s!important}'; document.head.append(s); } }, !j.d3);
+    await lit(vif => { goalTick = pestTick = () => {}; if (vif) { const s = document.createElement('style'); s.textContent = '*,*::before,*::after{transition-property:none!important}'; document.head.append(s); } }, !j.d3);
   }
 
   try {
@@ -196,14 +196,15 @@ async function jouer(nav, url, j) {
 
 (async () => {
   await new Promise(f => serveur.listen(0, f)); if (CAP) fs.mkdirSync(CAP, { recursive: true });
-  const t0 = Date.now(), url = 'http://localhost:' + serveur.address().port, R = [], file = JOUEURS.filter(j => (!j.d3 || process.env.COMPLET) && !process.env.CAS || new RegExp(process.env.CAS).test(j.nom));
-  const nav = await pw[NAVIGATEUR].launch(NAVIGATEUR === 'chromium' ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } : {});
-  await Promise.all(Array.from({ length: +process.env.FILES || 3 }, async () => { while (file.length) { const r = await jouer(nav, url, file.shift()); R.push(r); console.log(`${r.fautes.length ? 'ÉCHEC ' : 'réussi'} : ${r.j.nom} (${Math.round((Date.now() - t0) / 1000)} s)`); r.fautes.forEach(f => console.error('    ' + f)); } }));
+  const t0 = Date.now(), url = 'http://localhost:' + serveur.address().port, R = [], file = JOUEURS.filter(j => (!j.d3 || process.env.COMPLET) && (!process.env.CAS || new RegExp(process.env.CAS).test(j.nom)));
+  // un navigateur par file : un onglet figé n'arrête pas les autres ; au-delà de LIMITE, le joueur est compté en échec
+  const LIMITE = 240000, ouvre = () => pw[NAVIGATEUR].launch(NAVIGATEUR === 'chromium' && process.env.COMPLET ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } : {});
+  await Promise.all(Array.from({ length: +process.env.FILES || 3 }, async () => { while (file.length) { const j = file.shift(), nav = await ouvre(); let fin; const r = await Promise.race([jouer(nav, url, j), new Promise(ok => { fin = setTimeout(() => ok({ j, fautes: ['trop long : le navigateur ne répond plus'], vu: {} }), j.d3 ? LIMITE * 4 : LIMITE); })]); clearTimeout(fin); await Promise.race([nav.close().catch(() => {}), new Promise(ok => setTimeout(ok, 5000))]); R.push(r); console.log(`${r.fautes.length ? 'ÉCHEC ' : 'réussi'} : ${r.j.nom} (${Math.round((Date.now() - t0) / 1000)} s)`); r.fautes.forEach(f => console.error('    ' + f)); } }));
   let rate = R.filter(r => r.fautes.length).length;
   // la comparaison : même partie, même geste, même résultat
   for (const k of new Set(R.flatMap(r => Object.keys(r.vu)))) {
     const c = k.split(' | ')[1], V = {}; for (const r of R) { if (!(k in r.vu)) continue; const v = PREVU[c] ? String(r.vu[k] === PREVU[c](r.j)) : JSON.stringify(r.vu[k]); (V[v] = V[v] || []).push(r.j.nom); }
     if (PREVU[c] ? V.false : Object.keys(V).length > 1) { rate++; console.error(`DIFFÉRENCE : ${k}`); for (const v in V) console.error(`    ${v} : ${V[v].join(' ; ')}`); }
   }
-  console.log(`${R.length} joueurs, ${Math.round((Date.now() - t0) / 1000)} s.`); await nav.close(); serveur.close(); process.exit(rate ? 1 : 0);
+  console.log(`${R.length} joueurs, ${Math.round((Date.now() - t0) / 1000)} s.`); serveur.close(); process.exit(rate ? 1 : 0);
 })();

@@ -1,11 +1,10 @@
 /* Interface de Sylve. Toutes les tailles sont en rem (voir docs/conception.md, § 8 bis) ; l'ordre des blocs suit celui de la page. */
-:root{color-scheme:light dark;--sky:linear-gradient(180deg,#6f9f8f 0%,#a9b98e 30%,#ecc08c 62%,#f2a873 80%,#b7714a 100%);--panel:rgba(31,51,38,.93);--panel2:#2a4031;--paper:#f3e3c3;--ink:#f6ecd6;--ink2:#d9c9a8;--dark:#2b2118;--S:#8fd05a;--A:#f5a94a;--R:#5cb6e2;--C:#bf9bec;--gold:#f2b33d;--poppy:#e8573a;--line:rgba(246,236,214,.16);--sh:0 .625rem 1.875rem rgba(43,33,24,.4);--chalk:'Cabin Sketch','Comic Sans MS',cursive;--ui:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;--dock:4.5rem;
+/* Un seul thème, clair, pour tous : « only light » empêche aussi le navigateur d'assombrir la page de lui-même. */
+:root{color-scheme:only light;--sky:linear-gradient(180deg,#6f9f8f 0%,#a9b98e 30%,#ecc08c 62%,#f2a873 80%,#b7714a 100%);--panel:rgba(31,51,38,.93);--panel2:#2a4031;--paper:#f3e3c3;--ink:#f6ecd6;--ink2:#d9c9a8;--dark:#2b2118;--S:#8fd05a;--A:#f5a94a;--R:#5cb6e2;--C:#bf9bec;--gold:#f2b33d;--poppy:#e8573a;--line:rgba(246,236,214,.16);--sh:0 .625rem 1.875rem rgba(43,33,24,.4);--chalk:'Cabin Sketch','Comic Sans MS',cursive;--ui:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;--dock:4.5rem;
 /* Jetons de mouvement (docs/conception.md, § 8 ter) : durées, courbes, distances. Les mêmes durées existent en JS : MOUV (js/jeu/etat.js). */
 --t-1:.12s;--t-2:.2s;--t-3:.32s;--t-4:.5s;--t-5:.9s;--t-pas:.25s;
 --e-out:cubic-bezier(.2,.8,.2,1);--e-in:cubic-bezier(.5,0,.8,.3);--e-io:cubic-bezier(.6,0,.2,1);--e-rebond:cubic-bezier(.2,1.4,.4,1);
 --d-1:.25rem;--d-2:.75rem;--d-3:1.5rem;--de:calc(-1*var(--d-2));--tr-appui:scale var(--t-1) var(--e-out)}
-:root[data-theme=dark]{--sky:linear-gradient(180deg,#0f1a2b 0%,#1d2a42 45%,#3a3352 78%,#2a2033 100%)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--sky:linear-gradient(180deg,#0f1a2b 0%,#1d2a42 45%,#3a3352 78%,#2a2033 100%)}}
 /* Mouvement réduit : plus aucune animation ni déplacement ; seuls restent des fondus d'opacité très courts (voir aussi la fin du fichier). */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-property:opacity,visibility!important;transition-duration:var(--t-1)!important;transition-delay:0s!important;transition-timing-function:linear!important}}
 *{box-sizing:border-box;min-width:0}
@@ -317,6 +316,7 @@ body.cine .shop,body.cine .toast{opacity:0;pointer-events:none}
 .acct{left:auto;right:.625rem;width:min(20rem,calc(100% - 1.25rem));background:#1f3326}
 .acct label{display:block;font-weight:600;font-size:.875rem;margin-bottom:.375rem}
 .acct input{width:100%;min-height:2.75rem;font-size:1rem;border-radius:.625rem;border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:0 .75rem}
+.acct input::placeholder{color:var(--ink2);opacity:1}
 .acct .go{margin-top:.625rem}
 .acct .go.alt{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
 .acct .go.danger{background:transparent;color:#ffb39e;border:1px solid rgba(255,179,158,.5)}

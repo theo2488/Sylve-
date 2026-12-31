@@ -153,7 +153,7 @@ js/
     renouveau.js          prestige, saisons, objectifs, horloge du jeu
     navigation.js         vues, visite des milieux, herbier
     arbres.js             arbre des savoirs, classement
-    listes.js             liste, milieux, thème
+    listes.js             liste, milieux
     sauvegarde.js         sauvegarde sur l'appareil
     compte.js             compte et partie en ligne
     scene-plate.js        remplaçant quand la 3D est indisponible
@@ -174,6 +174,7 @@ tools/
   carte.js              surfaces, frontières et sens d'écoulement des neuf milieux, mesurés sur la carte du jeu
 tests/
   navigateur.js         joue au jeu dans un navigateur : ordinateur, téléphone, sans 3D
+  lumiere.js            même lumière et mêmes couleurs, que l'appareil soit en thème clair ou sombre
   sauvegarde.js         aucun champ de la partie ne se perd à l'enregistrement, au chargement ni au Renouveau
 essais/                 pages d'essai, non mises en ligne : flore.html, effets.html, etats.html (états des milieux)
 docs/                   conception, moteur 3D, matrices de valeurs (générées)
@@ -187,6 +188,7 @@ node tools/parite.js                                     # production : le jeu e
 node tools/carte.js                                      # carte des territoires
 npm install --no-save playwright && npx playwright install chromium
 node tests/navigateur.js                                 # quatre parties jouées pour de vrai
+node tests/lumiere.js                                    # le jeu reste clair pour tous
 node tests/sauvegarde.js                                 # onze contrôles de la sauvegarde
 ```
 

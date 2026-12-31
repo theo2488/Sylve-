@@ -43,12 +43,12 @@ function vivre({ sec, saison }) {
   await new Promise(f => serveur.listen(+(process.env.PORT || 0), f));
   const url = 'http://localhost:' + serveur.address().port, nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let rate = 0;
   const ouvrir = async (o = {}) => {
-    const ctx = await nav.newContext({ viewport: { width: o.tel ? 390 : 1000, height: o.tel ? 780 : 640 }, isMobile: !!o.tel, hasTouch: !!o.tel, colorScheme: o.nuit ? 'dark' : 'light', reducedMotion: o.rm ? 'reduce' : 'no-preference' }), pg = await ctx.newPage(), err = []; pg.setDefaultTimeout(180000);
+    const ctx = await nav.newContext({ viewport: { width: o.tel ? 390 : 1000, height: o.tel ? 780 : 640 }, isMobile: !!o.tel, hasTouch: !!o.tel, reducedMotion: o.rm ? 'reduce' : 'no-preference' }), pg = await ctx.newPage(), err = []; pg.setDefaultTimeout(180000);
     pg.on('pageerror', e => err.push(e.message)); pg.on('console', m => { if (/error|warning/.test(m.type()) && !/Failed to load|ERR_|GPU stall|GL Driver|Automatic fallback/.test(m.text())) err.push(m.text().slice(0, 300)); });
     await pg.route(/supabase\.co/, r => r.abort()); if (o.plat) await pg.route(/three\.min\.js|OrbitControls/, r => r.abort()); if (o.sans) await pg.route(/data-mobilite\.js/, r => r.fulfill({ contentType: 'text/javascript', body: '' }));
     await pg.addInitScript(p => { localStorage.setItem('sylve-tuto', 'done'); localStorage.setItem('sylve-save-v1', JSON.stringify({ ...p, t: Date.now() })); }, partie(o.n || 9, o.s || 0));
     if (!o.libre) await pg.addInitScript(() => { const f = window.requestAnimationFrame.bind(window); let n = 0; window.requestAnimationFrame = c => n++ < 5 ? f(c) : 0; }); // le temps n'avance que par debug.pas
-    await pg.goto(url + '/?q=0'); await pg.waitForFunction(() => document.getElementById('load').hidden, null, { polling: 100 }); return { ctx, pg, err };
+    await pg.goto(url + '/?q=0'); await pg.waitForFunction(() => document.getElementById('load').hidden, null, { polling: 100 }); if (o.nuit) await pg.evaluate(() => SylveScene.setNight(true)); return { ctx, pg, err };
   };
   const jouer = async (nom, f) => { if (CAS && !nom.includes(CAS)) return; const t = Date.now(); try { const x = await f(); console.log(`ok   ${nom} (${Math.round((Date.now() - t) / 1000)} s)${x ? '\n' + x : ''}`); } catch (e) { rate++; console.log(`RATÉ ${nom} : ${e.message}`); } };
   for (const n of [3, 6, 9]) for (const s of [0, 1, 2, 3]) await jouer(`${n}/${s} : ${n} milieux, ${SAISONS[s]}, ${DUREE} s, jour puis nuit`, async () => {

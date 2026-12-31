@@ -29,7 +29,7 @@ Style « naturaliste réaliste », lumière cinématographique claire et dorée.
 | `textures.js` | Textures peintes : sol, terre, roche, nuages |
 | `rendu.js` | Cibles, post-traitement, définition, détection des capacités de l'appareil |
 | `secours.js` | Remplaçants simples, utilisés si la flore, la faune ou les effets échouent |
-| `ciel.js`, `terrain.js`, `eau.js` | Ciel et lumière, relief et géographie, plans d'eau |
+| `ciel.js`, `terrain.js`, `eau.js` | Ciel et lumière (dont la nuit, `SylveScene.setNight` : réservée aux cinématiques et aux pages d'essai, le jeu ne l'appelle pas), relief et géographie, plans d'eau |
 | `decor.js` | Paysage autour de la parcelle : anneau de relief continu, carte peinte du pays, étang et mer, massif, arbres en silhouettes (photos des vrais modèles, 2 triangles chacun). `definirMontagne(k)` fait monter le massif |
 | `flore.js`, `faune.js` | Les 37 plantes, les 23 animaux |
 | `mobilite.js` | Déplacements des animaux entre milieux voisins : carte des passages, chemins, présence selon la saison, tracé au sol. Se charge avant `scene3.js` |
@@ -359,7 +359,7 @@ SylveScene.avanceeSaison(f)    // f() : avancée de la saison, 0 à 1 ; règle l
 ```
 
 - **Vie d'un animal** : `sejour` (il vit autour de son point de pose, comme avant), `route`, puis `sejour` ailleurs ; hors saison, `entre` (il disparaît au pied d'une plante, ou dans l'eau), `cache`, `sort`. Le lieu suivant et son chemin sont cherchés pendant le séjour, six secondes avant le départ.
-- **Choix** : trajets du milieu présent, de la saison, vers un milieu ouvert, pondérés par `part`, par l'heure et par l'usure du milieu visé (jusqu'à 85 % de passages en moins). Le ciel du jeu suit le thème clair ou sombre de l'appareil, il n'alterne pas : un animal du jour qui vole ne voyage pas la nuit, un marcheur de la nuit voyage aussi le jour, mais trois fois moins.
+- **Choix** : trajets du milieu présent, de la saison, vers un milieu ouvert, pondérés par `part`, par l'heure et par l'usure du milieu visé (jusqu'à 85 % de passages en moins). Dans le jeu, il fait toujours jour : un marcheur de la nuit voyage alors aussi, mais trois fois moins, et un trajet de nuit d'un animal qui vole ne se fait pas. Si le moteur passe en nuit (`SylveScene.setNight`), c'est un animal du jour qui vole qui ne voyage plus.
 - **Carte des passages** : mailles de 0,4 unité, lues seulement quand un chemin les touche. Obstacles : eau (sauf amphibiens), troncs (`TRONCS`, à reporter si `flore.js` change), rochers, objets des champs, milieux fermés. À éviter : cultures hautes, arbres serrés, chemin. Préférés : lisières, et la haie pour le hérisson. Le relevé est refait, une espèce par image, quand une plante, un milieu ou une pratique change.
 - **Chemins** : A* étalé (60 mailles ou 0,5 ms par image), lissé, puis écarté des troncs. Un trajet sans passage est abandonné après trois essais, jusqu'au prochain relevé. En vol : altitude au-dessus du relief et de la végétation, pente bornée.
 - **Contrat avec `faune.js`** : `a.pret()`, `a.partir(voy)`, `a.arriver(y)`. Entre les deux, `mobilite.js` déplace `objet` ; l'animal reste à son origine, joue l'allure du trajet et écrit sa vitesse dans `voy.v`. `opt.libre(x, z)` refuse les pas d'errance qui mèneraient dans un obstacle. Les pattes des cervidés et de l'avocette se plient dans le shader (`articuler`).

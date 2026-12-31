@@ -45,7 +45,7 @@ Le ton est pédagogique et juste sur le plan écologique, sans jamais faire la m
 
 ## Ce que le jeu doit faire
 
-1. **Le paysage** : un décor continu, sans bord. La parcelle descend de la montagne vers un étang littoral, fermé par un cordon de dunes et relié à la mer. Aucun vide dans l'image. Lumière « heure dorée », vent dans la végétation, pollen, nuages qui dérivent, mode nuit avec lucioles.
+1. **Le paysage** : un décor continu, sans bord. La parcelle descend de la montagne vers un étang littoral, fermé par un cordon de dunes et relié à la mer. Aucun vide dans l'image. Lumière « heure dorée », vent dans la végétation, pollen, nuages qui dérivent. Un seul thème, clair, pour tous les joueurs : la nuit ne tombe que dans les cinématiques.
 2. **Les neuf biomes** sur la parcelle, rangés selon l'eau (voir `docs/conception.md`, § 2 bis), chacun avec ses plantes (InstancedMesh pour les plantes basses, Group pour les arbres et arbustes) et ses animaux animés : machaon, bourdons, libellule, grenouille qui saute de nénuphar en nénuphar, hérisson qui longe la haie, mésange qui vole d'arbuste en arbuste, chevreuil qui broute.
 3. **Tout se clique** : plante, animal ou sol d'un biome ouvre une fiche (losange A/R/S/C, rendement, écologie, ravageur, rôle). Au survol : rebond, lueur de toute l'espèce, anneau au sol, réaction de l'animal.
 4. **Les terres abîmées** : un milieu fermé montre l'état dont il part (labour, mare comblée, haie arrachée, coupe rase, rivière canalisée, tourbe drainée, polder). Ses plantes et animaux sont cachés et non cliquables. La montagne reste une simple plaine. La caméra ne cadre que les milieux ouverts.

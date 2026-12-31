@@ -277,6 +277,7 @@ function pratiqueEnvoi(tout, net) {
 // ---------- hameau visible : le seul point d'envoi vers SylveScene.hameau (mêmes moments que les pratiques) ----------
 let hameauVu = '';
 function hameauEnvoi(net) {
+  niveauxEnvoi(net); // halle, alignement, chantier du niveau suivant, ouvrages (js/jeu/niveaux.js) ; rien en version 1
   const d = domD(), e = d ? { niveau: d.niv, saison: agrHorloge(G.agr.h).rang, vitalite: Math.round(d.vit * 10) / 10, sommeil: d.dort > 1 } : { niveau: 0 }, cle = JSON.stringify(e);
   if (cle === hameauVu || (!hameauVu && !d)) return; hameauVu = cle; e.net = !!net; scene3('hameau', e);
 }

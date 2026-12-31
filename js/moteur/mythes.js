@@ -400,7 +400,7 @@ gl_FragColor = vec4( vC.rgb, 1. );${SORTIE} gl_FragColor = vec4( gl_FragColor.rg
         if (!S) return; const D = S.def, t = S.t, k = t / D.duree, L = S.inst.lumiere && S.inst.lumiere(k), c = M.ciel, sc = M.scene, a = S.av, r = S.r; r.selRing.visible = false; r.hoverRing.visible = false;
         if (D.sansFaune) { for (const it of r.animaux) it.o.visible = false; if (r.ambiance && r.ambiance.objet.visible) { S.pose = S.ambPose = true; r.ambiance.objet.visible = false; } }
         S.voile.visible = false; if (!L) return;
-        const w = G.RM || S.net ? 1 : lisse(0, 1.8, t) * (1 - lisse(D.duree - 1.8, D.duree, t)); S.pose = S.lumPose = true;
+        const fo = D.fondu || 1.8, w = G.RM || S.net ? 1 : lisse(0, fo, t) * (1 - lisse(D.duree - fo, D.duree, t)); S.pose = S.lumPose = true;
         a.sol.copy(c.soleil.color); a.iS = c.soleil.intensity; a.hC.copy(c.hemi.color); a.hT.copy(c.hemi.groundColor); a.iH = c.hemi.intensity; a.br.copy(sc.fog.color); a.de = sc.fog.density; a.nuit = u.uNuit.value; a.dir.copy(u.uSoleilDir.value); a.sC.copy(u.uSoleilCouleur.value); a.sT.copy(u.uSoleilTeinte.value); a.vu.copy(u.uSoleilVue.value); a.pl = u.uPluie.value; a.sai.copy(u.uSaison.value); a.on.copy(u.uOnde.value); a.onC.copy(u.uOndeC.value); a.sp.copy(c.soleil.position); a.st.copy(c.soleil.target.position); a.env = sc.environment;
         const ci = L.ciel, O = typeof ci === 'number' ? { nuit: ci } : Array.isArray(ci) || (ci && ci.isColor) ? { bas: ci, haut: ci, voile: .6 } : ci || {}, tab = x => x && x.isColor ? [x.r, x.g, x.b] : x, te = tab(L.teinte) || [1, 1, 1];
         const n = O.nuit == null ? a.nuit : lerp(a.nuit, O.nuit, w), m = (x, d) => 1 + ((x == null ? d : x) - 1) * w; u.uNuit.value = n;

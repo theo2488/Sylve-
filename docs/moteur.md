@@ -41,11 +41,13 @@ Style « naturaliste réaliste », lumière cinématographique claire et dorée.
 | `agraire-eau.js` | Pratiques agricoles de la tourbière, du marais saumâtre et de la montagne ; se charge après `agraire.js`, dont il enveloppe la façade |
 | `agraire-bois.js` | Pratiques du bois : bocage, forêt, ripisylve (même façade) ; se charge après `agraire.js` |
 | `hameau.js` | Le hameau au bord du chemin, devant la parcelle : maisons, grange, puits, potagers, habitants, fumée (`SylveScene.hameau`) |
+| `ouvrages.js` | Les 34 ouvrages du foncier en un seul maillage, bateaux compris (`SylveScene.ouvrages`) ; se charge après `hameau.js` |
+| `niveaux.js` | Ce que chaque niveau du hameau laisse, le chantier du suivant, les six mises en scène de validation (`SylveScene.niveau`, `SylveScene.sceneNiveau`) ; se charge après `ouvrages.js` |
 | `mythes.js` | Cadre des cinématiques des animaux mythiques (`SylveScene.mythe`), aides communes : corps à squelette, particules, foudre, rubans. Voir « Cinématiques des animaux mythiques » |
 | `mythe-<id>.js` | Un animal mythique chacun ; se chargent après `mythes.js` et s'inscrivent dans `SylveMythes` |
 | `scene3.js` | Placement, caméra, sélection, boucle, et la façade `SylveScene` utilisée par le jeu |
 
-Pages d'essai : `essais/flore.html` (présentoir des plantes), `essais/effets.html` (animaux, chantiers, orogenèse) et `essais/etats.html` (états des milieux : un curseur par milieu et par composante, les trois qualités, « moins d'animations », la saison, la visite d'un milieu, les mesures), et `essais/pratiques.html` (pratiques agricoles : méthode, emprise, saison, bétail, aménagements, usure, gestes) avec sa sœur `essais/pratiques-eau.html` (tourbière, marais, montagne) et `essais/pratiques-bois.html` (bocage, forêt, ripisylve), et `essais/hameau.html` (niveau, saison, nuit, sommeil, vitalité), et `essais/mythes.html` (cinématiques des animaux mythiques). Elles ne sont pas mises en ligne.
+Pages d'essai : `essais/flore.html` (présentoir des plantes), `essais/effets.html` (animaux, chantiers, orogenèse) et `essais/etats.html` (états des milieux : un curseur par milieu et par composante, les trois qualités, « moins d'animations », la saison, la visite d'un milieu, les mesures), et `essais/pratiques.html` (pratiques agricoles : méthode, emprise, saison, bétail, aménagements, usure, gestes) avec sa sœur `essais/pratiques-eau.html` (tourbière, marais, montagne) et `essais/pratiques-bois.html` (bocage, forêt, ripisylve), et `essais/hameau.html` (niveau, saison, nuit, sommeil, vitalité), `essais/ouvrages.html` (ouvrages, étapes et mises en scène), et `essais/mythes.html` (cinématiques des animaux mythiques). Elles ne sont pas mises en ligne.
 
 **Vocabulaire** : dans le code, le monde principal garde l'identifiant interne `'ile'`. Il désigne la parcelle dans son paysage. `terrain.rive(x, z)` donne l'avancée vers l'étang : 0 au centre, 6 à l'entrée du marais, 11 en eau libre.
 
@@ -388,7 +390,37 @@ Coût mesuré, neuf milieux, 80 pieds par plante, vue d'accueil 1280 × 720, omb
 | 1 | + 2 180 / 6 | + 4 352 / 6 | + 7 546 / 6 | + 7 860 / 6 | 9 000 / 6 |
 | 2 | + 2 120 / 6 | + 4 072 / 6 | + 7 126 / 6 | + 7 508 / 6 | 9 000 / 6 |
 
-**Limites** : pas de fumée ni d'ombre en qualité 0 ; les habitants se croisent sans s'éviter ; le hameau ne se clique pas (le clic le traverse) ; les niveaux 4 à 6 sont dessinés mais pas réglés.
+**Limites** : pas de fumée ni d'ombre en qualité 0 ; les habitants se croisent sans s'éviter ; le hameau ne se clique pas (le clic le traverse) ; les maisons des niveaux 4 à 6 sont placées avec les ouvrages (voir la section suivante).
+
+## Les ouvrages et les niveaux du hameau : `ouvrages.js`, `niveaux.js` (31 décembre 2026, FERMÉ)
+
+Le jeu livré n'appelle rien de cette section (`DOMAINE.version` 1, `FONCIER.ouvert` 0) : rien n'est créé, l'image est la même au pixel près.
+
+```js
+SylveScene.ouvrages(liste, { net, kraken })      // -> true, ou false sans ouvrages.js. liste : { id: nombre } ou [id | { id, n, lieu }] ; elle remplace la précédente. null : tout se défait
+//   lieu : pour la saline, la parcelle qui la porte ('A5' ou 'B1') ; kraken : le joueur suit la piste du Kraken
+SylveScene.niveau(n, etape, { net, age, rameau }) // ce que le niveau n laisse, et l'étape (0 à 3) du chantier du niveau n + 1. null : rien. À appeler avec hameau(), qui garde les maisons
+//   age : 0,3 à 1, taille de l'alignement ; rameau : la halle vient d'être levée
+SylveScene.sceneNiveau(n, { net, fin })          // -> true si la mise en scène du niveau n (1 à 6) part ; le hameau doit être au moins à ce niveau. mytheStop() l'arrête ; fin({ id, passe })
+```
+
+- **Un maillage, une matière.** Tout le bâti est fondu en un maillage (un appel, deux avec les ombres), dans la matière du hameau. Il est refait quand la liste change, jamais à chaque image. Les mouvements sont dans le shader, choisis par `aX.z` : 8 roue et lame, 9 barque à quai, 10 foyer, 11 bateau en route, 12 cloche, 14 eau. Un sillage et l'ombre sous l'eau s'ajoutent le temps d'une sortie.
+- **Apparition** 6,5 s, **retrait** 2,4 s. `uP` a sept cases : 1 = bâti, 2 à 5 = chantiers (quatre à la fois, les autres attendent), 6 = mises en scène.
+- **Places** (`PLACES`) : une par ouvrage, écrite, donc indépendante de l'ordre des achats. `tests/ouvrages.js` contrôle les chevauchements, les chemins, l'eau, les parcelles et les trajets des habitants. Six ouvrages sont par nature dans un milieu (`milieu`) : ils attendent qu'il soit ouvert ; les plantes s'effacent dessous (`ouv.dedans`) mais comptent toujours. `degage` écarte aussi les arbres qui cacheraient l'ouvrage. `exception` dit ce que l'emprise touche exprès.
+- **Seconde rivière** : les places gardent 1,85 unité au moins entre un bâtiment et l'axe de `riviere2` ; le lavoir, l'oseraie, l'abreuvoir et le pont sont au bord exprès. Les hauteurs sont lues dans le relief à la construction : après un changement de relief, rappeler `ouvrages`.
+- **Bateaux** : premier départ au bout de 45 s, puis toutes les cinq à huit minutes ; à quai l'hiver et en « moins d'animations ». L'ombre : une sortie sur vingt, seulement avec `kraken`.
+- **Caméra** : à partir du niveau 4, la vue d'accueil recule (`HAM_VUE4`). Les bornes du joueur s'étendent aux ouvrages bâtis (`bornes`).
+- **Mises en scène** : `SylveMythes.niveau1` à `niveau6`, dans le cadre des cinématiques. Le village y est ramené au niveau de la scène (`ham.scene({ niveau })`), même si on la revoit plus tard. La variante `SCENE` des shaders du hameau (fenêtres allumées une à une, potager qui verdit) n'existe que pendant les scènes 1, 2 et 6. `fondu` (facultatif) règle la durée du passage de la lumière.
+- **Place dans le budget** (`placeBati`, `scene3.js`) : en qualité 0, ce que le bâti pèse est retiré à l'herbe de fond, 9 000 triangles au plus. Les maisons des niveaux 4 à 6 y sont allégées.
+- **Essais** : `essais/ouvrages.html` ; `SylveGfx.debug.bati()`.
+
+Mesures (neuf milieux cultivés, 80 pieds, niveau 6, les quinze ouvrages les plus lourds, un bateau en route, 1280 × 720 en qualité 1 et 1280 × 800 en qualité 0) : voir `tests/ouvrages.js`, qui contrôle les plafonds.
+
+| Qualité | Au pire des saisons | Au pire des six scènes | Bâti | Plafond |
+|---|---:|---:|---:|---:|
+| 0 | 117 198 | 120 051 | 2 962 | 125 000 |
+| 1 | 284 636 | 285 004 | 6 017 | 300 000 |
+| 2 | 372 470 | 389 614 | 6 017 | 400 000 |
 
 ### Le pays autour (même date)
 

@@ -545,6 +545,17 @@ En Équilibré et en Paisible, mêmes niveaux à une demi-heure près, 7 à 15 o
 
 **À faire pour brancher.** Ranger `foncierSerre(D.fo)` dans un champ à part (`domSepare` le rend sous `foncier`) et le relire par `foncierRepare` ; appeler `foncierNote` à chaque calcul de production ; passer `C.seve` et encaisser `seve` ; `domCritiques` et `domPiliers().maillon` peuvent rendre un identifiant de parcelle ; « la cause » d'une charge peut être `parcelles`. Avec l'accélération du Kraken, le foncier n'a pas été essayé.
 
+## Ouvrages et niveaux à l'écran (31 déc. 2026, FERMÉ)
+
+Moteur : `docs/moteur.md`, « Les ouvrages et les niveaux du hameau ». Jeu : `js/jeu/niveaux.js`, sans effet tant que `DOMAINE.version` vaut 1 ; les ouvrages demandent en plus `FONCIER.ouvert`.
+
+- **Un seul point d'envoi**, `niveauxEnvoi()`, appelé par `hameauEnvoi()`.
+- **L'attente se voit.** L'étape du chantier suivant suit la moyenne des conditions : un tiers, deux tiers, tout est prêt. Elle ne recule jamais.
+- **Une scène par niveau, jouée une fois.** Elle attend un moment calme : vue de la parcelle, aucun panneau ni message. La partie est enregistrée avant. Un joueur qui a déjà un niveau n'en voit rien d'office ; un niveau perdu puis repris ne rejoue que le chantier ; plusieurs niveaux gagnés d'un coup : la scène du plus haut. « Passer » et Échap à tout moment.
+- **« Revoir »** : Domaine › Hameau. Sans 3D : la phrase seule. En « moins d'animations » : une image fixe et la phrase entière.
+- **Mémoire** : clé `sylve-niveaux` sur l'appareil, hors de la sauvegarde. Sur un autre appareil, les niveaux déjà acquis comptent comme vus.
+- **Halle** : offerte au niveau 4, comme abri ; l'ouvrage « Marché sous la halle » y pose les étals.
+
 ## Aspect des milieux : un seul point d'envoi (29 déc. 2026)
 
 `SylveScene.usure(milieu, état)` remplace tout l'état visuel d'un milieu : deux appelants s'effaceraient l'un l'autre, et le moteur ne lit pas la partie. Côté jeu, tout passe donc par `usureEnvoi()` (`js/jeu/aleas.js`), et par rien d'autre ; `node tools/verifier.js` échoue si un second appel apparaît dans `js/jeu/`.

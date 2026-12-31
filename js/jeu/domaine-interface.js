@@ -144,6 +144,7 @@ function domUiFaire(a, d) {
   else if (a === 'accueillir') { const r = domAccueillir(); if (!r.ok) { announce(r.texte); return; } domUi.tab = 'suivi'; domUi.haut = true; domUi.focus = 'suite'; domUiEcrire(DOMUI_INVITE, '1'); domUiControle(); domUiDessine(); const dit = 'Le hameau est accueilli.' + (r.rouverts.length ? ` ${r.rouverts.map((b, i) => (i ? 'la ' : 'La ') + bName(b).split(' ')[0].toLowerCase()).join(' et ')} ${r.rouverts.length > 1 ? 'sont rouvertes' : 'est rouverte'}.` : ''); announce(dit); domUiFait(dit); }
   else if (a === 'plustard') { domUiEcrire(DOMUI_INVITE, '1'); domUiFermer(); announce('Le bouton « Hameau » reste en haut de l’écran si tu changes d’avis.'); }
   else if (a === 'absence') { domAbsence(true); domUi.absence = domUi.absVu = null; domUi.focus = 'tab:suivi'; domUiDessine(); }
+  else if (a === 'revoir') { if (!nivLancer(+v, true)) announce('La scène ne peut pas se jouer maintenant.'); }
   else if (a === 'ecran') { domUi.force = !domUi.force; domUiEcrire(DOMUI_ECRAN, domUi.force ? 'complet' : null); domUi.essai = null; domUi.focus = 'ecran'; domUiDessine(); announce(domUi.force ? 'Gestion complète.' : 'Mode suivi.'); }
 }
 domUiEl.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; if (b.getAttribute('aria-disabled') === 'true') { announce('Pas possible pour l’instant.'); return; } domUiFaire(b.dataset.a, b.dataset); });

@@ -201,7 +201,7 @@ function lancerHorloge() {
     const r = rates(); G.seve += r.S * dt; G.total += r.S * dt; G.rec += r.A * dt; G.emerv += r.C * dt;
     agrTick(dt, r.h); G.time += dt; seasonTick(); encTick(dt); pisteTick(dt); pestTick(dt); tipTick(dt); rainTick(dt);
     stepProject(dt); draw();
-    if (++tick % 2 === 0) { drawShop(); drawEnc(); drawPest(); drawTip(); if (view === 'arbre') drawRenew(); domUiTic(); accTic(); enqTic(); drawHumusTab(); goalTick(); domUiRenouvDit(); tutoTick(); conseilTic(); }
+    if (++tick % 2 === 0) { drawShop(); drawEnc(); drawPest(); drawTip(); if (view === 'arbre') drawRenew(); domUiTic(); accTic(); enqTic(); nivTic(); drawHumusTab(); goalTick(); domUiRenouvDit(); tutoTick(); conseilTic(); }
   }, MOUV.pas);
 
   // petites bulles de sève au-dessus des plantes

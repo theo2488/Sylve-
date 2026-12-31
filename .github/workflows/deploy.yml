@@ -39,7 +39,7 @@ jobs:
           npx playwright install --with-deps chromium
           # tous les essais tournent, même après un échec : une seule exécution dit tout
           rate=''
-          for t in navigateur lumiere sauvegarde connexion domaine domaine-interface domaine-parcours mobilite mythes jetons enquete menus guide lynx neuf-milieux foncier; do
+          for t in navigateur lumiere sauvegarde connexion domaine domaine-interface domaine-parcours mobilite mythes jetons enquete menus guide lynx neuf-milieux foncier ouvrages; do
             echo "=== $t"; node tests/$t.js || rate="$rate $t"
           done
           # la version 2 du domaine reste fermée pour les joueurs (DOMAINE.version), mais ses règles doivent rester jouables

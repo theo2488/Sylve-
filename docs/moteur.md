@@ -395,7 +395,7 @@ Coût mesuré, neuf milieux, 80 pieds par plante, vue d'accueil 1280 × 720, omb
 
 ## Les ouvrages et les niveaux du hameau : `ouvrages.js`, `niveaux.js` (31 décembre 2026, FERMÉ)
 
-Le jeu livré n'appelle rien de cette section (`DOMAINE.version` 1, `FONCIER.ouvert` 0) : rien n'est créé, l'image est la même au pixel près.
+Interrupteurs fermés (`DOMAINE.version` 1, `FONCIER.ouvert` 0), rien de cette section n'est appelé : rien n'est créé, l'image est la même au pixel près.
 
 ```js
 SylveScene.ouvrages(liste, { net, kraken })      // -> true, ou false sans ouvrages.js. liste : { id: nombre } ou [id | { id, n, lieu }] ; elle remplace la précédente. null : tout se défait

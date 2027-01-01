@@ -374,7 +374,7 @@
   // C.acc : état de la grande accélération (G.agr.acc), ou absent.
   // Seules domAvance() et domAgir() modifient A.dom et C.acc, ceux qu'on leur donne. Aucune ne lit la page, l'horloge ni le hasard.
   const DOMAINE = {
-    version: 1,        // L'INTERRUPTEUR. 1 : trois territoires, niveaux 1 à 3. 2 : neuf territoires, niveaux 1 à 6 (les ajouts sont dans DOMAINE_2, plus bas)
+    version: 2,        // L'INTERRUPTEUR (ouvert aux joueurs le 1er janvier 2027). 1 : trois territoires, niveaux 1 à 3. 2 : neuf territoires, niveaux 1 à 6 (les ajouts sont dans DOMAINE_2, plus bas)
     pas: 15,           // secondes du domaine par pas de calcul, sur une grille fixe : le résultat ne dépend pas du découpage des tics (×1, ×20, absence)
     niveaux: 3,        // niveau le plus haut du hameau dans cette version
     niveauxPrevus: 6,  // dénominateur de la Fertilité : la suite des niveaux viendra avec les autres territoires
@@ -1071,12 +1071,12 @@
     r.an = a.n >= sa.n ? Object.assign({}, sa, a) : a; // une année close entre-temps emporte ses produits
     r.bil = L(dom.bil).map(x => { const y = L(S.bil).find(q => q && x && q.an === x.an); return y ? Object.assign({}, y, x, { niv: Math.max(n(y.niv, 1), n(x.niv, 1)) }) : x; }); return r;
   }
-  // ---------- Le foncier : ouvrages, parcelles, actions, niveaux 4 à 6 (31 déc. 2026, FERMÉ) ----------
-  // L'interrupteur : FONCIER.ouvert, livré à 0. Il demande aussi DOMAINE.version 2. Fermé, D.fo n'existe pas et aucun calcul d'au-dessus ne change (tools/parite.js).
+  // ---------- Le foncier : ouvrages, parcelles, actions, niveaux 4 à 6 (ouvert aux joueurs le 1er janvier 2027) ----------
+  // L'interrupteur : FONCIER.ouvert, livré à 1. Il demande aussi DOMAINE.version 2. Fermé, D.fo n'existe pas et aucun calcul d'au-dessus ne change (tools/parite.js).
   // Tout l'état tient dans D.fo (D : le domaine). Textes et faits : js/data-ouvrages.js. Mesures et objectifs : node tools/parcelles.js --controle.
   // TOUS LES NOMBRES DE CE BLOC SONT DES VALEURS DE JEU, sauf surfaces, voisinages et écoulements des parcelles, mesurés sur la carte (node tools/parcelles-carte.js).
   const FONCIER = {
-    ouvert: 0,
+    ouvert: 1,
     niveau: 3,                                   // niveau du hameau à partir duquel on dépense des jetons
     // passages 3→4, 4→5, 5→6 : années tenues (chacune avec DOMAINE.jeton.actif secondes de jeu), saisons de chantier, jetons offerts aux niveaux 3 à 6
     annees: [3, 5, 8], chantier: [3, 4, 6], dons: [3, 3, 4, 5],

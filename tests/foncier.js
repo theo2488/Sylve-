@@ -11,7 +11,7 @@ const PLAN = { friche: 2, prairie: 3, mare: 2, bocage: 1, foret: 1, ripisylve: 1
 const riche = M => { M.passe(1 / 60); const f = M.D.fo; f.g = 500; f.nv = 6; f.r = [0, 1]; f.s = 1e100; return M; };
 
 // 1. fermé : rien n'existe
-ok(F.ouvert === 0, 'le foncier doit être livré fermé'); E.domVersion(2);
+F.ouvert = 0; E.domVersion(2);
 { const M = cultive(monde()); M.passe(4); ok(!('fo' in M.D), 'fermé : D.fo ne doit pas exister'); egal(M.agir({ t: 'ouvrage', id: 'forge' }).ok, false, 'fermé : ouvrage refusé'); ok(!E.domRepare(Object.assign(cp(M.D), { fo: E.foncierNeuf() }), M.A.mem, 'exigeant', M.A.h).fo, 'fermé : D.fo relu est ignoré'); }
 E.domVersion(1); F.ouvert = 1; { const M = monde(90, 3); M.passe(1); ok(!M.D.fo, 'ouvert, mais domaine en version 1 : rien'); } E.domVersion(2);
 

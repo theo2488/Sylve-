@@ -538,6 +538,3 @@ body.panneau .fiche,body.panneau .shop{bottom:.625rem;max-height:calc(100% - 1.2
 .tab[aria-current=page] #humusTab{background:#1f3326;box-shadow:none}
 /* Cibles d'au moins 44 px : la barre du bas prend toute la largeur sur les petits téléphones. */
 @media(max-width:400px){.dock{left:.125rem;right:.125rem;max-width:none;padding:2px 1px;gap:0}.dock>div{gap:0}}
-
-/* partie d'essai (?essai=1, js/jeu/essai.js) */
-#essaiBtn{position:fixed;left:.5rem;top:45%;z-index:30;min-height:2.75rem;min-width:2.75rem;padding:.25rem .75rem;border:1px solid var(--gold,#f2b33d);border-radius:.75rem;background:#5a2a1c;color:#fff;font-family:inherit;font-weight:600;font-size:.875rem;cursor:pointer}.cine #essaiBtn{display:none}#essaiEcran .go{display:block;width:100%;min-height:2.75rem}

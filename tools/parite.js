@@ -468,6 +468,8 @@ function fondation(ok, quoi, detail) {
 
 // ---------- 8. le domaine ----------
 // Tout est joué dans la version livrée (DOMAINE.version), puis dans l'autre : les deux doivent être saines. Les règles sont remises comme elles étaient à la fin.
+// Le foncier est fermé ici : ses achats ont leur part de la sauvegarde (agr.parc, tests/cadastre.js) et leurs mesures (tests/foncier.js, tools/parcelles.js).
+E.FONCIER.ouvert = 0;
 let nbDom = 0; const nbAvant = nbComp, vDom = E.DOMAINE.version; // les comparaisons faites ici sont comptées à part
 for (const V of [vDom, 3 - vDom, vDom]) {
   E.domVersion(V); if (V === vDom && nbDom) break;

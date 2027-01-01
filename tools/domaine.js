@@ -9,6 +9,7 @@
 'use strict';
 global.window = globalThis;
 require('../js/data.js'); require('../js/economy.js');
+window.SYLVE_ECO.FONCIER.ouvert = 0; // le domaine seul : avec les ouvrages et les parcelles, voir tools/parcelles.js
 const D = window.SYLVE, E = window.SYLVE_ECO, V2 = process.argv.includes('--version') ? E.domVersion(+process.argv[process.argv.indexOf('--version') + 1]) > 1 : E.DOMAINE.version > 1, X = E.DOMAINE, ORDER = D.biomes.map(b => b.id), AN = E.AGR.an, SAISON = E.SEASON_T;
 if (process.argv.includes('--surface')) for (const b in E.CARTE.arpents) E.CARTE.arpents[b] *= +process.argv[process.argv.indexOf('--surface') + 1];
 // Part réelle de chaque milieu dans la sève d'une fin de partie (mesure du 28 décembre 2026) : sert à résumer neuf facteurs en un seul nombre.

@@ -87,7 +87,9 @@ const url = () => 'http://localhost:' + serveur.address().port;
     verifie(await pg.evaluate(() => G.agr.dom.si.phosphore.ap === 'progressive'), 'réponse au phosphore'); for (const t of ['hameau', 'savoirs', 'bilans']) { await clic('tab:' + t); await ecran(t); } await clic('tab:hameau'); verifie(/Bourg/.test(await texte()) && await pg.evaluate(() => domResume().niveauMax === 6), 'nom du niveau 6');
     await pg.evaluate(() => { G.agr.dom.niv = 3; domPrevCle = ''; domUiDessine(); }); verifie(/Grand village/.test(await texte()) && /50 min de jeu/.test(await texte()), 'conditions du niveau 4'); await ecran('niveau 3');
     // enregistré, relu
-    await pg.evaluate(() => { G.agr.dom.niv = 6; saveLocal(); }); const av = await pg.evaluate(() => JSON.stringify(G.agr.dom.terres)); await pg.reload(); await pg.waitForFunction(() => document.getElementById('load').hidden); verifie(await pg.evaluate(() => JSON.stringify(G.agr.dom.terres)) === av, 'réglages perdus au rechargement'); await fin(pg);
+    await pg.evaluate(() => { G.agr.dom.niv = 6; saveLocal(); }); const terres = () => pg.evaluate(() => JSON.parse(JSON.stringify(G.agr.dom.terres))), av = await terres(); await pg.reload(); await pg.waitForFunction(() => document.getElementById('load').hidden); const ap = await terres();
+    // la tourbe baisse pendant que le jeu tourne, entre les deux lectures : un cheveu d'écart est permis, sur elle seule
+    const reg = T => JSON.stringify(Object.fromEntries(Object.entries(T).map(([b, t]) => [b, Object.assign({}, t, { tb: undefined })]))); verifie(reg(ap) === reg(av) && Math.abs(ap.tourbiere.tb - av.tourbiere.tb) < .1, 'réglages perdus au rechargement : ' + reg(av) + ' puis ' + reg(ap) + ' ; tourbe ' + av.tourbiere.tb + ' puis ' + ap.tourbiere.tb); await fin(pg);
   });
 
   await cas('gestes : un seul parmi les six milieux, toujours après le nouvel état', async () => {

@@ -45,6 +45,7 @@ window.SYLVE.guide = {
     situation: { t: 'Le hameau rencontre une difficulté. Plusieurs réponses existent, et chacune montre son effet avant que tu décides.', page: 'situations' },
     bilan: { t: 'Une année du hameau vient de finir. Son bilan est dans le panneau Domaine, rubrique Bilans.', page: 'bilans' },
     jeton: { t: 'Ton hameau est au plus haut niveau. Des années bien tenues peuvent maintenant rapporter des jetons.', page: 'jetons', v2: { t: 'Ton hameau est assez grand : des années bien tenues peuvent maintenant rapporter des jetons.' } },
+    foncier: { t: 'Le village peut grandir : dans ce panneau, tes jetons achètent des parcelles autour du domaine et des bâtiments.', page: 'jetons', v3: { page: 'parcelles' } },
     mythiques: { t: 'Ces animaux de légende ne viennent jamais seuls. Suis une piste si l’envie te prend : tant que ses signes ne sont pas réunis, elle ne coûte rien.', page: 'mythiques' },
     mythique: { t: 'Ta piste a abouti. Cette rencontre t’attend aussi longtemps qu’il faut.', page: 'mythiques' },
     idees: { t: 'Un nouvel arbre s’est ouvert à côté de l’arbre des savoirs. Chaque idée a un avantage et une contrepartie.', page: 'idees' }

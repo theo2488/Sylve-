@@ -199,11 +199,10 @@ node tests/navigateur.js                                 # quatre parties jouée
 node tests/lumiere.js                                    # le jeu reste clair pour tous
 node tests/sauvegarde.js                                 # onze contrôles de la sauvegarde
 node tests/guide.js                                      # le guide et les conseils
-node tests/neuf-milieux.js                               # le domaine à neuf milieux (version 2, fermée pour les joueurs)
-node -r ./tests/version2.js tests/guide.js                # n'importe quel essai, en version 2 du domaine
-node tests/cadastre.js                                   # le foncier : sauvegarde, ouvrages, parcelles, plan, 3D (fermé pour les joueurs)
-node tests/foncier-ouvert.js                             # le jeu avec le foncier ouvert, sur cet ordinateur seulement
-node tests/version2.js                                   # le jeu en version 2, sur cet ordinateur seulement
+node tests/neuf-milieux.js                               # le domaine à neuf milieux
+node -r ./tests/ferme.js tests/guide.js                   # n'importe quel essai, interrupteurs fermés : le jeu d'avant le 1er janvier 2027
+node tests/cadastre.js                                   # le foncier : sauvegarde, ouvrages, parcelles, plan, 3D
+node tests/ferme.js                                      # le jeu interrupteurs fermés, sur cet ordinateur seulement
 ```
 
 Les mêmes contrôles tournent sur GitHub à chaque push sur `main` : si l'un échoue, le site en ligne ne change pas.
@@ -243,6 +242,6 @@ Durées actuelles (`node tools/simulate.js`, un joueur prudent, sans rencontres 
 
 À choisir avant de rendre le dépôt public : par exemple MIT pour le code et CC BY-SA pour les textes.
 
-## Essayer la prochaine mise à jour
+## Revenir en arrière
 
-Ajoute `?essai=1` à l'adresse du jeu. Les interrupteurs `DOMAINE.version` et `FONCIER.ouvert` s'allument dans cet onglet seulement (`js/essai.js`), la partie d'essai a sa propre sauvegarde, et rien n'est envoyé au classement. Le bouton « Essai » donne un village de niveau 3, des jetons, des niveaux. À retirer à l'ouverture (`js/essai.js`, `js/jeu/essai.js`, `tests/essai.js`).
+Dans `js/economy.js`, remettre `DOMAINE.version` à `1` et `FONCIER.ouvert` à `0`, puis pousser : le jeu redevient celui d'avant le 1er janvier 2027. Les parties gardent de côté les territoires, les parcelles et les ouvrages (`plus`, dans la sauvegarde), et les retrouvent à la réouverture. Les essais « :ferme » le contrôlent à chaque push.

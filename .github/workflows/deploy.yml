@@ -29,14 +29,14 @@ jobs:
           node tools/parite.js
           node tools/carte.js
           node tools/cadastre.js --controle
-          node tools/domaine.js --controle
+          node tools/domaine.js --version 1 --controle
           node tools/domaine.js --version 2 --controle
       - name: Simulation d'équilibrage
         # --controle : échoue si l'ouverture des premiers milieux sort de sa fourchette (tools/simulate.js, FOURCHETTES)
         run: node tools/simulate.js 12 --controle
 
   # Les essais dans un vrai navigateur, répartis sur plusieurs machines : même contrôle, en trois à quatre fois moins de temps.
-  # « nom » : le jeu livré ; « nom:v2 » : version 2 du domaine ; « nom:foncier » : ouvrages, parcelles et actions ouverts. Ces deux derniers restent fermés pour les joueurs.
+  # « nom » : le jeu livré ; « nom:ferme » : le jeu d'avant le 1er janvier 2027, interrupteurs fermés, pour qu'un retour en arrière reste possible (tests/ferme.js).
   essais:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -44,11 +44,11 @@ jobs:
       fail-fast: false
       matrix:
         lot:
-          - navigateur lumiere sauvegarde connexion domaine jetons enquete lynx foncier essai
+          - navigateur lumiere sauvegarde connexion domaine jetons enquete lynx foncier
           - domaine-interface domaine-parcours mythes guide neuf-milieux
-          - mobilite menus domaine-parcours:v2 jetons:v2
-          - cadastre ouvrages navigateur:v2 domaine-interface:v2
-          - guide:v2 navigateur:foncier domaine-interface:foncier guide:foncier sauvegarde:foncier menus:foncier
+          - mobilite menus domaine-parcours:ferme jetons:ferme
+          - cadastre ouvrages navigateur:ferme
+          - guide:ferme domaine-interface:ferme sauvegarde:ferme menus:ferme
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -62,7 +62,7 @@ jobs:
           rate=''
           for t in ${{ matrix.lot }}; do
             n=${t%%:*}; mode=''
-            case "$t" in *:v2) mode='-r ./tests/version2.js';; *:foncier) mode='-r ./tests/foncier-ouvert.js';; esac
+            case "$t" in *:ferme) mode='-r ./tests/ferme.js';; esac
             echo "=== $t"; node $mode tests/$n.js || rate="$rate $t"
           done
           if [ -n "$rate" ]; then echo "::error::Essais en échec :$rate"; exit 1; fi

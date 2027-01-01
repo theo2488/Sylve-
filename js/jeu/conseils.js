@@ -38,6 +38,7 @@ const CONSEILS = [
   { id: 'idees', si: () => Object.keys(IDEES_ECO.arbres).some(ideesOuvert), vise: () => $('t-arbre'), connu: () => Object.keys(IDEES_ECO.arbres).some(ideesOuvert) },
   { id: 'objectifs', si: () => ORDER.every(isOpen), vise: () => $('next'), connu: () => G.obj.s > 0 || G.runs > 0 },
   { id: 'jeton', si: () => !!conseilDom() && G.agr.dom.niv >= DOMX.jeton.niveau, vise: () => $('domBtn'), connu: () => !!G.agr.dom && G.agr.dom.niv >= DOMX.jeton.niveau },
+  { id: 'foncier', si: () => !!conseilDom() && foncVisible(), vise: () => $('domBtn'), connu: () => { const f = foncF(); return !!f && Object.keys(f.p).length + Object.keys(f.o).length > 0; } },
   { id: 'bilan', si: () => !!conseilDom() && G.agr.dom.bil.length > 0, vise: () => $('domBtn'), connu: () => !!G.agr.dom && G.agr.dom.bil.length > 0 },
   { id: 'terreau', si: () => terreauOk() && !treePremier(), vise: () => $('t-arbre'), connu: () => G.terreau > 0 },
   { id: 'classement', si: () => palierDe(score(G)) > 3, vise: () => $('t-arbre'), connu: CONSEIL_AVANCE },

@@ -1,4 +1,4 @@
-// Les ouvrages et les niveaux du hameau en 3D (fermés pour les joueurs : DOMAINE.version 1, FONCIER.ouvert 0) : places, chantiers, libération, mises en scène,
+// Les ouvrages et les niveaux du hameau en 3D (DOMAINE.version 2, FONCIER.ouvert 1) : places, chantiers, libération, mises en scène,
 // budgets, et le jeu en version 2 (scène jouée une seule fois, partie enregistrée avant, « Revoir », sans 3D, « moins d'animations »).
 // Usage : PLAYWRIGHT=/chemin/vers/playwright node tests/ouvrages.js   (CAS=mot : ne joue que ces cas ; CAPTURES=dossier : garde des images)
 // Aucun délai fixe : le temps du moteur avance à la main (SylveGfx.debug.pas), ou l'essai attend l'effet.
@@ -7,9 +7,9 @@ const http = require('http'), fs = require('fs'), path = require('path'), { chro
 const racine = path.join(__dirname, '..'), CAP = process.env.CAPTURES || '', verifie = (ok, t) => { if (!ok) throw new Error(t); }; if (CAP) fs.mkdirSync(CAP, { recursive: true });
 const OUVERTES = []; let rate = 0; const cas = async (nom, f) => { if (process.env.CAS && !nom.includes(process.env.CAS)) return; const t = Date.now(); try { await f(); console.log(`réussi : ${nom} (${Math.round((Date.now() - t) / 1000)} s)`); } catch (e) { rate++; console.error('ÉCHEC  : ' + nom + ' : ' + e.message); } while (OUVERTES.length) await OUVERTES.pop().close().catch(() => {}); };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' }, NEUF = ['friche', 'prairie', 'mare', 'bocage', 'foret', 'ripisylve', 'tourbiere', 'marais', 'montagne'];
-// La page est servie en version 1 (le jeu livré) ou en version 2 selon l'adresse : /v2/ remplace l'interrupteur, sans toucher au fichier.
-const enV2 = t => { if (!/version: 1,/.test(t)) throw new Error('interrupteur introuvable dans js/economy.js'); return t.replace(/version: 1,/, 'version: 2,'); };
-const serveur = http.createServer((q, r) => { let u = decodeURIComponent(new URL(q.url, 'http://x').pathname); const v2 = u.startsWith('/v2/'); if (v2) u = u.slice(3); const p = path.join(racine, u.replace(/\/$/, '/index.html')); if (!p.startsWith(racine) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { r.writeHead(404); return r.end(); } let b = fs.readFileSync(p); if (v2 && p.endsWith('economy.js')) b = enV2(b.toString()); r.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' }); r.end(b); });
+// La page est servie tout fermée (le jeu d'avant), ou en version 2 foncier fermé selon l'adresse : /v2/. Les interrupteurs du fichier ne sont pas touchés. Le foncier ouvert dans le jeu : tests/cadastre.js.
+const { regler } = require('./version2.js');
+const serveur = http.createServer((q, r) => { let u = decodeURIComponent(new URL(q.url, 'http://x').pathname); const v2 = u.startsWith('/v2/'); if (v2) u = u.slice(3); const p = path.join(racine, u.replace(/\/$/, '/index.html')); if (!p.startsWith(racine) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { r.writeHead(404); return r.end(); } let b = fs.readFileSync(p); if (p.endsWith('economy.js')) b = regler(b.toString(), v2 ? 2 : 1, 0); r.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' }); r.end(b); });
 global.window = {}; for (const f of ['data', 'data-ouvrages']) require(path.join(racine, 'js', f + '.js')); const F = window.SYLVE.foncier, IDS = Object.keys(F.ouvrages);
 
 (async () => {
@@ -96,8 +96,8 @@ global.window = {}; for (const f of ['data', 'data-ouvrages']) require(path.join
   await nav.close(); nav = await lancer();
 
   // ---------- le jeu ----------
-  await cas('jeu livré (version 1) : rien n’existe et rien ne se dit', async () => {
-    const pg = await jeu({ v1: true }, 3); const r = await pg.evaluate(() => { SylveGfx.debug.pas(1); domUiOuvrir(true, 'hameau'); return { bati: SylveGfx.debug.bati(), niv: SylveGfx.debug.hameau().niveau, revoir: !!document.querySelector('#domaine [data-a="revoir"]'), section: nivSection({ niveau: 3 }), mem: localStorage.getItem('sylve-niveaux'), v: ECO.DOMAINE.version, o: ECO.FONCIER.ouvert }; }); verifie(r.v === 1 && r.o === 0, 'les interrupteurs doivent rester fermés'); verifie(!r.bati && r.niv === 3 && !r.revoir && r.section === '' && !r.mem, JSON.stringify(r)); await fin(pg);
+  await cas('jeu fermé (version 1) : rien n’existe et rien ne se dit', async () => {
+    const pg = await jeu({ v1: true }, 3); const r = await pg.evaluate(() => { SylveGfx.debug.pas(1); domUiOuvrir(true, 'hameau'); return { bati: SylveGfx.debug.bati(), niv: SylveGfx.debug.hameau().niveau, revoir: !!document.querySelector('#domaine [data-a="revoir"]'), section: nivSection({ niveau: 3 }), mem: localStorage.getItem('sylve-niveaux'), v: ECO.DOMAINE.version, o: ECO.FONCIER.ouvert }; }); verifie(r.v === 1 && r.o === 0, 'la page devait être fermée'); verifie(!r.bati && r.niv === 3 && !r.revoir && r.section === '' && !r.mem, JSON.stringify(r)); await fin(pg);
   });
   await cas('jeu, version 2 : la scène attend un moment calme, se joue une fois, la partie enregistrée avant', async () => {
     const pg = await jeu({ url: '/v2/?q=0&debug' }, 3); verifie(await pg.evaluate(() => { const m = JSON.parse(localStorage.getItem('sylve-niveaux')); return m.vu === 3 && m.att === 0 && !nivJoue; }), 'un joueur déjà au niveau 3 ne doit rien voir d’office');

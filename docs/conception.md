@@ -439,9 +439,9 @@ Fichiers : `js/jeu/domaine-interface.js` (ouverture, essais, décisions, annonce
 
 ## Le domaine, version 2 : neuf territoires, niveaux 1 à 6 (29 déc. 2026, fermée)
 
-**L'interrupteur.** `DOMAINE.version` (`js/economy.js`), livré à **1** : le jeu est alors celui de la section précédente, au bit près. À 2, les valeurs de `DOMAINE_2` s'ajoutent. `domVersion(v)` les pose ; le jeu ne l'appelle qu'au chargement, les outils et les tests s'en servent pour essayer l'autre version (`node tools/domaine.js --version 2`, `node tools/parties.js 2 --domaine --version 2`). `tools/parite.js` joue les deux.
+**L'interrupteur.** `DOMAINE.version` (`js/economy.js`), livré à **2** depuis le 1er janvier 2027. À 1, le jeu est celui de la section précédente, au bit près ; à 2, les valeurs de `DOMAINE_2` s'ajoutent. `domVersion(v)` les pose ; le jeu ne l'appelle qu'au chargement, les outils et les tests s'en servent pour essayer l'autre version (`node tools/domaine.js --version 1`, `node tools/parties.js 2 --domaine --version 2`). `tools/parite.js` joue les deux.
 
-**Essayer la version 2.** `node tests/version2.js` sert le jeu en version 2 sur l'ordinateur ; `node -r ./tests/version2.js tests/<essai>.js` joue n'importe quel essai en version 2. Rien de cela n'est dans le site. Essai dédié : `tests/neuf-milieux.js`.
+**Essayer d'autres réglages.** Sans option, un essai joue le jeu livré. `node tests/ferme.js` sert le jeu d'avant le 1er janvier 2027 sur l'ordinateur ; `node -r ./tests/ferme.js tests/<essai>.js` joue n'importe quel essai ainsi (`tests/version2.js` : version 2 sans le foncier). Rien de cela n'est dans le site. Essai dédié : `tests/neuf-milieux.js`.
 
 **Noms des niveaux** : 4 « Grand village », 5 « Petit bourg », 6 « Bourg » (contrôle scientifique, 31 déc. 2026).
 
@@ -495,7 +495,7 @@ Fichiers : `js/jeu/domaine-interface.js` (ouverture, essais, décisions, annonce
 
 ## Le foncier : ouvrages, parcelles, actions, niveaux 4 à 6 (31 déc. 2026, FERMÉ)
 
-**L'interrupteur.** `FONCIER.ouvert` (`js/economy.js`), livré à **0**, et sans effet tant que `DOMAINE.version` vaut 1. Fermé, `D.fo` n'existe pas et le domaine est celui d'avant au bit près : `node tests/foncier.js --reference <autre copie>` le compare sur 48 parties tirées au hasard, et `tools/parite.js` passe.
+**L'interrupteur.** `FONCIER.ouvert` (`js/economy.js`), livré à **1** depuis le 1er janvier 2027, et sans effet tant que `DOMAINE.version` vaut 1. Fermé, `D.fo` n'existe pas et le domaine est celui d'avant au bit près : `node tests/foncier.js --reference <autre copie>` le compare sur 48 parties tirées au hasard, et `tools/parite.js` passe.
 
 | Fichier | Rôle |
 |---|---|

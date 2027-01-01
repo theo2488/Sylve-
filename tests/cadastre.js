@@ -1,16 +1,16 @@
-// Le foncier branché au jeu (encore fermé pour les joueurs) : fermé, rien ne se voit ni ne s'enregistre ; ouvert, la sauvegarde dans les deux sens, le Renouveau, la reprise d'un
+// Le foncier branché au jeu : fermé, rien ne se voit ni ne s'enregistre ; ouvert, la sauvegarde dans les deux sens, le Renouveau, la reprise d'un
 // compte, les jetons à dépenser séparés du classement, les rubriques Ouvrages, Parcelles et Actions par leurs boutons, le plan au doigt et au clavier, et le pays en 3D.
 // Usage : PLAYWRIGHT=/chemin/vers/playwright node tests/cadastre.js   (CAS=mot : ne joue que ces cas ; CAPTURES=dossier : garde une image par écran)
 'use strict';
-const fs = require('fs'), http = require('http'), path = require('path'), racine = path.join(__dirname, '..'), FERMEES = fs.readFileSync(path.join(racine, 'js', 'economy.js'), 'utf8'); // les règles telles que le joueur les a
-require('./foncier-ouvert.js'); // ensuite, la page servie et les règles lues ici ont le foncier ouvert
+const fs = require('fs'), http = require('http'), path = require('path'), racine = path.join(__dirname, '..'), REGLES = fs.readFileSync(path.join(racine, 'js', 'economy.js'), 'utf8');
+require('./foncier-ouvert.js'); const FERMEES = require('./version2.js').regler(REGLES, 1, 0); // ensuite, la page servie et les règles lues ici ont le foncier ouvert
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright'), W = require('../tools/domaine.js'); require('../js/data-ouvrages.js');
 const CAP = process.env.CAPTURES || '', verifie = (ok, t) => { if (!ok) throw new Error(t); }, E = window.SYLVE_ECO, X = E.DOMAINE, F = E.FONCIER, T = window.SYLVE.foncier, SAI = E.SEASON_T; if (CAP) fs.mkdirSync(CAP, { recursive: true });
 let rate = 0; const cas = async (nom, f) => { if (process.env.CAS && !nom.includes(process.env.CAS)) return; const t = Date.now(); try { await f(); console.log(`réussi : ${nom} (${Math.round((Date.now() - t) / 1000)} s)`); } catch (e) { rate++; console.error('ÉCHEC  : ' + nom + ' : ' + e.message.slice(0, 1500)); } };
 const NEUF = ['friche', 'prairie', 'mare', 'bocage', 'foret', 'ripisylve', 'tourbiere', 'marais', 'montagne'], TOUT = { C1: 'foret', D3: 'prairie', D2: 'ripisylve', D4: 'bocage', D1: 'montagne', E3: 'friche', C5: 'mare', B5: 'tourbiere', A4: 'marais', D5: 'foret', E4: 'foret', B1: 'marais', A5: 'marais', E2: 'tourbiere' }, BUDGET = 125000,
   LOURDS = ['port', 'jardins', 'scierie', 'halle', 'moulin', 'abreuvoir', 'saline', 'passe', 'remise', 'eglise', 'ecole', 'vannerie', 'fruitiere', 'ponton', 'lavoir']; // les quinze plus lourds (tests/ouvrages.js)
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
-// Deux serveurs : le jeu foncier ouvert, et le jeu tel qu'il est livré.
+// Deux serveurs : le jeu foncier ouvert, et le jeu fermé (un retour en arrière).
 const servir = ferme => http.createServer((q, r) => { const p = path.join(racine, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html')); if (!p.startsWith(racine) || !fs.existsSync(p)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' }); if (ferme && p.endsWith(path.join('js', 'economy.js'))) return r.end(FERMEES); fs.createReadStream(p).pipe(r); });
 const ouvert = servir(false), ferme = servir(true), url = s => 'http://localhost:' + s.address().port;
 
@@ -61,7 +61,7 @@ function fautes(sel) {
     const p = partie(6, { p: plein, o: Object.keys(F.ouvrages).slice(0, 15), avant: D => { for (const a in F.actions) D.fo.a[a] = 1; D.fo.s = 1.23456e18; D.fo.r = [1.23456e15, 1.23456e15]; } }), lourd = JSON.stringify({ suite: p.agr.suite, parc: p.agr.parc }).length; verifie(lourd < 3900, `suite et parc : ${lourd} caractères, le bagage en garde 4 000`);
     const a = await ouvrir(p), s1 = await enregistre(a); verifie(s1.v === 7 && s1.agr.parc && s1.agr.suite && !s1.agr.dom.fo && s1.agr.dom.niv === 3, 'forme enregistrée : ' + JSON.stringify([s1.v, Object.keys(s1.agr)])); const f1 = await a.evaluate(() => JSON.stringify(ECO.foncierSerre(foncF())));
     await a.evaluate(() => { noSave = true; }); await a.reload(); await a.waitForFunction(() => document.getElementById('load').hidden); verifie(sansHeure(JSON.parse(await a.evaluate(() => JSON.stringify(ECO.foncierSerre(foncF()))))) === sansHeure(JSON.parse(f1)), 'le foncier change au rechargement'); await fin(a);
-    // le code tel qu'il est livré : la partie s'ouvre, joue, enregistre ; puis le foncier ouvert la retrouve
+    // le jeu refermé : la partie s'ouvre, joue, enregistre ; puis le foncier ouvert la retrouve
     const b = await ouvrir(s1, { ferme: true }); await b.evaluate(() => { G.agr.dom.jet += 2; }); const s2 = await enregistre(b); verifie(s2.v === 5 && s2.plus && s2.plus.v === 7 && s2.plus.agr.parc && s2.plus.agr.suite, 'bagage perdu : ' + JSON.stringify(Object.keys(s2.plus || {}))); await fin(b);
     const c = await ouvrir(s2), r = await c.evaluate(() => ({ f: ECO.foncierSerre(foncF()), jet: G.agr.dom.jet, niv: G.agr.dom.niv, dispo: ECO.foncierDispo(G.agr.dom) })); verifie(r.niv === 6 && r.jet === s1.agr.dom.jet + 2 && Object.keys(r.f.p).length === 14 && JSON.stringify(r.f.o) === JSON.stringify(s1.agr.parc.o) && r.f.d === s1.agr.parc.d, 'perte au retour : ' + JSON.stringify([r.niv, r.jet, Object.keys(r.f.p).length]));
     // un village réduit entre-temps : le chantier de niveau s'annule, la réserve revient

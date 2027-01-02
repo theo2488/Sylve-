@@ -136,10 +136,11 @@ function tipTick(dt) {
   }
   usureEnvoi();
   if (document.hidden) return;
+  const actif = Math.min(dt, AGR.gel * speed); // appareil en veille : le compteur « n’avance jamais pendant ton absence », au réveil non plus
   const h = health(), bm = h.maxId ? byId[h.maxId].biome : null;
   if (bm && h.max > TIP.share && G.deg[bm]) { G.tipT = 0; G.tipA = 0; } // ce milieu a déjà basculé : ni compteur ni alerte tant qu'il n'est pas restauré
   else if (h.max > TIP.share && h.maxId) {
-    G.tipT += dt;
+    G.tipT += actif;
     if (G.tipT >= TIP.time) {
       G.tipT = 0; G.tipA = 0;
       G.deg[bm] = { left: null }; agrMilieu(bm).basc++;

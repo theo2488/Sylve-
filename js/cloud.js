@@ -6,6 +6,7 @@
   const enabled = !!(C.supabaseUrl && C.supabaseAnonKey);
   const SDK = 'vendor/supabase.js'; // copie locale de @supabase/supabase-js 2.49.10 (voir vendor/)
   let sb = null, user = null, lienRate = false;
+  const envois = new Set(); // heures (ms) des parties du compte que cette page a lues ou envoyées
   // Retour d'un lien d'e-mail déjà utilisé ou expiré : le serveur le dit dans l'adresse. On le retient, puis on nettoie l'adresse.
   if (enabled && /[#&]error(_code)?=/.test(location.hash)) { lienRate = true; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* rien */ } }
   const subs = [];
@@ -81,13 +82,23 @@
     },
     async save(state) {
       if (!user) return;
-      const { error } = await sb.from('saves').upsert({ user_id: user.id, state, save_version: state.v || 1, updated_at: new Date().toISOString() });
+      const d = new Date(); envois.add(+d); if (envois.size > 20) envois.delete(envois.values().next().value); // noté avant l'envoi : une réponse perdue ne fait pas croire à un autre appareil
+      const { error } = await sb.from('saves').upsert({ user_id: user.id, state, save_version: state.v || 1, updated_at: d.toISOString() });
       if (error) throw error;
+    },
+    // Vrai si la partie du compte a été écrite par un autre appareil depuis que cette page l'a lue ou envoyée. On compare l'heure écrite avec la partie
+    // à celles que cette page connaît, jamais deux horloges entre elles.
+    async ailleurs() {
+      if (!user || !envois.size) return false;
+      const { data, error } = await sb.from('saves').select('updated_at').eq('user_id', user.id).maybeSingle();
+      if (error) throw error;
+      const t = data && Date.parse(data.updated_at); return !!t && !envois.has(t);
     },
     async load() {
       if (!user) return null;
       const { data, error } = await sb.from('saves').select('state, updated_at').eq('user_id', user.id).maybeSingle();
       if (error) throw error;
+      if (data && Date.parse(data.updated_at)) envois.add(Date.parse(data.updated_at));
       return data;
     },
     // Le score passe par une fonction côté serveur qui vérifie que la progression est plausible.

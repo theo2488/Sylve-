@@ -29,7 +29,7 @@ async function ouvrir(nav, base, o = {}) {
       return d.token === '12345678' || d.token_hash === JETON ? rep(200, session()) : rep(403, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' });
     }
     if (u.pathname.endsWith('/user')) return rep(200, user);
-    if (u.pathname.includes('/saves')) { if (q.method() !== 'GET') { vus.push({ save: q.postDataJSON() }); return rep(200, null); } return rep(200, o.ligne ? { state: o.ligne } : null); }
+    if (u.pathname.includes('/saves')) { if (q.method() !== 'GET') { const d = q.postDataJSON(); vus.push({ save: d }); if (o.base) { o.base.state = d.state; o.base.updated_at = d.updated_at; } return rep(200, null); } return rep(200, o.base && o.base.state ? o.base : o.ligne ? { state: o.ligne } : null); }
     if (u.pathname.includes('/profiles')) return rep(200, { pseudo: 'essai' });
     return rep(200, u.pathname.includes('/rpc/') ? null : []);
   });
@@ -99,6 +99,16 @@ const CAS = {
       if (demande) { await j.pg.waitForFunction(() => document.getElementById('choice').open); exige(/plus récente/.test(await j.pg.textContent('#chTxt')), 'la raison n’est pas dite'); exige(!j.vus.some(v => v.save), 'des achats faits ailleurs ont été effacés'); await j.ctx.close(); }
       else { for (let i = 0; i < 40 && !j.vus.some(v => v.save); i++) await j.pg.waitForTimeout(100); exige(j.vus.some(v => v.save) && !await j.pg.evaluate(() => document.getElementById('choice').open), 'question inutile'); }
     }
+    return j;
+  },
+  'deux appareils ouverts : celui qui dormait demande au lieu d’écraser ; seul, il envoie sans déranger': async (n, b) => {
+    const base = {}, j = await ouvrir(n, b, { base }), envoie = () => j.pg.evaluate(() => pushCloud()), demande = () => j.pg.evaluate(() => document.getElementById('choice').open);
+    await demander(j); await saisir(j, '12345678'); await connecte(j); for (let i = 0; i < 50 && !base.state; i++) await j.pg.waitForTimeout(100); exige(base.state, 'la première partie n’est pas envoyée');
+    exige(await envoie() && await envoie() && !await demande(), 'seul sur son compte, il doit envoyer sans question');
+    // l'autre appareil achète et enregistre, avec une horloge en retard et moins de sève : cela ne doit rien changer
+    base.state = Object.assign({}, base.state, { autre: 1, t: base.state.t - 3600e3 }); base.updated_at = new Date(Date.now() - 3600e3).toISOString();
+    await j.pg.evaluate(() => { G.total += 1e4; }); exige(!await envoie() && await demande() && base.state.autre === 1, 'la partie de l’autre appareil a été écrasée'); exige(/autre appareil/.test(await j.pg.textContent('#chTxt')), 'la raison n’est pas dite');
+    await j.pg.click('#choice button[value=device]'); for (let i = 0; i < 50 && base.state.autre; i++) await j.pg.waitForTimeout(100); exige(!base.state.autre, 'le choix « cet appareil » doit être envoyé'); exige(await envoie() && !await demande(), 'la question revient après le choix');
     return j;
   }
 };

@@ -211,12 +211,15 @@ let saveDit = false; // une sauvegarde en ligne qui échoue n'est écrite qu'une
 async function pushCloud(state) {
   if (!cloudOn || !Cloud.user() || cloudHold) return false;
   const s = state || snapshot(); s.uid = G.uid = Cloud.user().id;
+  // un autre appareil a joué pendant que cette page dormait (téléphone en veille, onglet oublié) : on n'écrase pas, on demande
+  try { if (await Cloud.ailleurs()) { if (!state) await pullCloud(true); return false; } } catch (e) { return false; }
   const avant = envoiT; envoiT = s.t || 0;
   try { await Cloud.save(s); saveDit = false; } catch (e) { envoiT = avant; if (!saveDit) { console.warn('Sylve : la sauvegarde en ligne n’a pas abouti, elle sera retentée.', e); saveDit = true; } return false; }
   try { if (!s.fast) { await sendScore(s); await sendJetons(s); } } catch (e) { console.warn(e); }
   return true;
 }
-async function pullCloud() {
+// autre : on sait déjà qu'un autre appareil a écrit la partie du compte.
+async function pullCloud(autre) {
   const u = Cloud.user(); if (!u) return;
   let r = null;
   try { r = await Cloud.load(); } catch (e) { console.warn(e); return; }
@@ -226,7 +229,7 @@ async function pullCloud() {
   const domPlus = cs && cs.agr.accueil && (!G.agr.accueil || (cs.agr.h || 0) > (G.agr.h || 0) + window.SYLVE_ECO.SEASON_T);
   // enregistrée depuis un autre appareil après notre dernière visite : le gain d'absence peut faire passer notre score devant, alors que des achats
   // (parcelles, ouvrages, années du hameau) n'existent que là-bas. On demande.
-  const recent = !!cs && cs.t > Math.max(G.t || 0, envoiT) + RECENT_MS;
+  const recent = !!cs && (!!autre || cs.t > Math.max(G.t || 0, envoiT) + RECENT_MS);
   // même compte, et cet appareil est en avance : la copie en ligne est seulement un peu ancienne, on la met à jour sans déranger
   if (cs && !foreign && G.uid === u.id && score(cs) <= score(G) && !domPlus && !recent) { pushCloud(); return; }
   if ((cs && (differ || foreign || domPlus || recent)) || (!cs && foreign && score(G) > 50)) { cloudHold = true; askChoice(cs, foreign, recent); return; }

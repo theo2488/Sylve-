@@ -101,8 +101,8 @@ function health() { return prodStade(window.SYLVE_ECO.prodSante(PROD_CAT, { mili
 // Le contexte que les règles du domaine attendent (js/economy.js) : milieux ouverts, mode, et ce que le joueur peut dépenser.
 const domCtx = absent => ({ ouverts: [...unlocked], mode: G.mode, absent: !!absent, humus: G.humus, recoltes: G.rec, seve: G.seve, idees: ideesHameau(), acc: G.agr.acc });
 // Facteurs par milieu de la phase agraire, en troisième argument de production(). null tant que le hameau n'est pas accueilli ou quand le domaine dort :
-// le calcul est alors celui d'avant, au bit près.
-const domFacteurs = () => G.agr.dom ? window.SYLVE_ECO.domFacteurs(G.agr, { ouverts: [...unlocked], mode: G.mode }) : null;
+// le calcul est alors celui d'avant, au bit près. Le contexte est complet : les idées et la grande accélération changent les bras qui restent aux parcelles, donc leur bonus.
+const domFacteurs = () => G.agr.dom ? window.SYLVE_ECO.domFacteurs(G.agr, domCtx()) : null;
 // Les mêmes, multipliés par les idées appliquées (sans idée : l'objet du domaine tel quel, donc le même calcul).
 function prodFacteursJeu() {
   const base = domFacteurs(), P = ideesParcelle(), H = base ? ideesHameau() : null; if (!P && !H) return base; // domaine en sommeil : les idées du hameau aussi

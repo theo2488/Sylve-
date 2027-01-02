@@ -1240,19 +1240,20 @@
     return { cre: L, dem, reste };
   }
   const parcArpents = (id, b, cre) => Math.min(FONCIER.terres[id].ar, CARTE.arpents[b] * DOMAINE.part * cre); // surface travaillée
-  // Récolte d'une parcelle : la même fonction que pour un territoire du domaine, sur ses propres jauges.
+  // Récolte d'une parcelle : la même fonction que pour un territoire du domaine, sur ses propres jauges, idées du hameau comprises.
   function parcRendement(D, id, h, T) {
     const q = D.fo.p[id], c = T.parc.cre[id]; if (!c || !DOMAINE.methodes[q.m]) return null;
-    return domRendement({ terres: { [q.b]: { met: q.m, dep: q.fin * SEASON_T } }, mil: { [q.b]: q.x }, si: {} }, q.b, h, { cre: { [q.b]: c }, ja: {}, h, fo: T.fo && { terre: {}, prod: T.fo.prod } });
+    return domRendement({ terres: { [q.b]: { met: q.m, dep: q.fin * SEASON_T } }, mil: { [q.b]: q.x }, si: {} }, q.b, h, { cre: { [q.b]: c }, ja: {}, h, idees: T.idees, intensif: T.intensif, fo: T.fo && { terre: {}, prod: T.fo.prod } });
   }
   // Écoulement des parcelles pendant une saison (rang), par saison. Rend { fin, own, ret, dom: ce qui entre dans les milieux du domaine, cote }.
   function parcFlux(D, C, T, rang) {
     const X = FONCIER, F = D.fo, fin = {}, own = {}, ret = {}, dom = {}, riv = {}, cote = [0, 0, 0], nul = () => [0, 0, 0], vers = (n, o, w) => { const d = n === 'cote' ? cote : n === 'riviere' ? null : X.terres[n] ? fin[n] : dom[n] || (dom[n] = nul()); for (let i = 0; i < 3; i++) d[i] += o[i] * w; };
+    const lecon = C && C.acc && C.acc.on === 2 ? ACC.lecon : 1; // sortie de la grande accélération : « tes terres perdent moins », parcelles comprises
     for (const id of FON_ORDRE) { fin[id] = nul(); own[id] = nul(); ret[id] = nul(); riv[id] = nul(); }
     const filtre = (id, i, f) => { const q = F.p[id]; if (!f) return 0; if (!q || T.h < q.fin * SEASON_T) return f * X.neutre; const R = DOMAINE.retient[q.b][i], P = DOMAINE.capacitePropre[q.b], et = .4 + .006 * (DOMAINE.eauBuf.indexOf(q.b) >= 0 ? q.x.eau : q.x.sol); return f * (1 - DOMAINE.contourne) * domCl(R * et * DOMAINE.tampon[i][rang] / (1 + f / (DOMAINE.capacite[i] * X.terres[id].ar * (P ? P[i] : 1))), 0, 1); };
     for (const id of FON_ORDRE) {
       const q = F.p[id], z = X.terres[id], c = T.parc.cre[id], m = c ? DOMAINE.methodes[q.m] : null, out = nul();
-      if (m) { const a = parcArpents(id, q.b, c); for (let i = 0; i < 3; i++) own[id][i] = m[DOM_K[i]] * a * DOMAINE.fuites[i][rang] * (i ? 1 : 1 - DOMAINE.infiltre[q.b]) * (C && C.idees && C.idees.pertes || 1); if (m.am) for (const b in z.air) vers(b, [m.am * a / 4 * z.air[b], 0, 0], 1); }
+      if (m) { const a = parcArpents(id, q.b, c); for (let i = 0; i < 3; i++) own[id][i] = m[DOM_K[i]] * a * DOMAINE.fuites[i][rang] * (i ? 1 : 1 - DOMAINE.infiltre[q.b]) * (C && C.idees && C.idees.pertes || 1) * lecon; if (m.am) for (const b in z.air) vers(b, [m.am * a / 4 * z.air[b] * lecon, 0, 0], 1); }
       for (let i = 0; i < 3; i++) { ret[id][i] = filtre(id, i, fin[id][i]); out[i] = fin[id][i] - ret[id][i] + own[id][i]; }
       for (const n in z.eau) if (n === 'riviere') for (let i = 0; i < 3; i++) riv[id][i] += out[i] * z.eau[n]; else vers(n, out, z.eau[n]);
     }

@@ -80,7 +80,8 @@ function domPeutAccueillir() { return G.agr.accueil ? domRefus({ ok: false, rais
 const domJetons = () => { const d = domD(); return d ? d.jet : 0; };
 function domJetonEtat() {
   const d = domD(); if (!d) return null; const f = d.an.jr | (d.dort > 1 ? 0 : ECO.domJetonFaute(d, domCtx())), co = d.an.n ? d.an.co / d.an.n : 1, J = DOMX.jeton, mal = ECO.domCritiques(d, domCtx()).map(bName);
-  return { total: d.jet, neuve: !!(f & 8), dort: d.dort > 1, conditions: [
+  // doux : hors du mode Exigeant, l'année peut encore donner sa part de jeton à dépenser (foncierAnnee, js/economy.js)
+  return { total: d.jet, neuve: !!(f & 8), dort: d.dort > 1, doux: foncOn() && f === 2 ? FONX.part : 0, conditions: [
     { ok: !(f & 1), fixe: true, texte: `Hameau au niveau ${J.niveau} toute l’année` }, { ok: !(f & 2), fixe: true, texte: `Mode ${MODES[J.mode].nom} toute l’année` },
     { ok: co >= DOMX.plein && !d.an.cl, texte: 'Besoins couverts sur l’année', detail: d.an.cl ? 'Une cueillette de secours a eu lieu cette année.' : `${fr(Math.floor(co * 100))} % jusqu’ici, il en faut ${fr(Math.round(DOMX.plein * 100))}.` },
     { ok: !(f & 4), fixe: true, texte: 'Aucun milieu en mauvais état de toute l’année', detail: mal.length ? `En mauvais état : ${mal.join(', ')}.` : f & 4 ? 'Un milieu l’a été plus tôt cette année.' : '' },

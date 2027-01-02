@@ -20,7 +20,7 @@ function pisteTick(dt) {
   const id = G.mythes.piste; if (!id || document.hidden || G.mythes.att || mytheJoue) return;
   pisteTick.t = (pisteTick.t || 0) + dt; if (pisteTick.t < mythePas) return; pisteTick.t = 0;
   const px = mythePrixNow(); if (G.emerv < px) return;
-  const r = window.SYLVE_ECO.mytheCherche(id, mytheContexte(), Math.random()); if (r === null) return;
+  const r = window.SYLVE_ECO.mytheCherche(id, mytheContexte(), Math.random(), id === 'kraken' ? foncKraken() : 0); if (r === null) return;
   G.emerv -= px; G.mythes.q[id] = (G.mythes.q[id] || 0) + 1; if (!r) { pisteMaj(); return; }
   G.mythes.att = id; G.mythes.piste = null; drawEnc(); saveLocal(); buildMythes();
   $('encLive').textContent = 'Ta piste aboutit : rencontre mythique. Elle t’attend, prends ton temps.';

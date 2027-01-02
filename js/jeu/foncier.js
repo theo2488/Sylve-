@@ -142,6 +142,8 @@ function foncChantier() { const f = foncF(), d = domD(); if (!f || !f.c) return 
 function foncCauseSeve(b) { const d = domD(); if (!foncF() || d.dort > 1) return []; const T = ECO.domTravail(d, domCtx(), G.agr.h), p = ECO.parcBonus(d, T).seve, o = T.fo.seve[b] || 0; return (p ? [{ nom: 'Tes parcelles, en plus', v: p, unite: 'part' }] : []).concat(o ? [{ nom: 'Tes ouvrages, en plus', v: o, unite: 'part' }] : []); }
 
 // ---------- le temps qui passe (js/jeu/renouveau.js) ----------
+// Le port de l'étang : ce qu'il ajoute à la chance de trouver le Kraken, à chaque recherche (js/jeu/mythes.js). 0 sans port, ou quand le domaine dort.
+const foncKraken = () => { const d = domD(); return foncF() && d.dort < 2 ? ECO.foncierEffets(d, G.agr.h).kraken : 0; };
 // La production de référence, dont les prix en sève dépendent : la meilleure de ce cycle ou du précédent, sans les effets temporaires. r : rates().
 let foncNoteT = 0, foncPrets = null;
 function foncTic(r) {

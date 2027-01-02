@@ -1410,7 +1410,8 @@
   // Prix d'une recherche, d'après l'Émerveillement par seconde du moment.
   const mythePrix = C => Math.ceil(Math.max(MYTHES.prix[0], MYTHES.prix[1] * C));
   // Une recherche. hasard : un nombre de 0 à 1. Rend null hors condition (rien n'est cherché, donc rien n'est payé), sinon vrai ou faux.
-  const mytheCherche = (id, c, hasard) => mythePret(id, c) ? hasard < MYTHES.chance : null;
+  // plus : chance ajoutée (le port de l'étang, pour le Kraken : FONCIER.ouvrages.port.kraken).
+  const mytheCherche = (id, c, hasard, plus) => mythePret(id, c) ? hasard < MYTHES.chance + (plus || 0) : null;
   // L'explosion, d'après la sève par minute du moment : { m, d, limite }. Le plafond échange de la force contre de la durée.
   const mytheExplosion = (id, seveMin) => {
     const M = MYTHES.animaux[id], m = Math.min(M.m, Math.max(MYTHES.mMin, MYTHES.plafond / Math.max(1, seveMin)));

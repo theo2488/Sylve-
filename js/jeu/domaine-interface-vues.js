@@ -137,7 +137,7 @@ function domUiVueAccueil() {
 // Une seule chose à faire, en tête du Suivi. Elle commence par le premier pas : choisir comment cultiver la friche. Rend { titre, t, bouton } ou null en sommeil.
 function domUiProchaine(R) {
   if (R.sommeil !== 'non') return null;
-  const T = G.agr.dom.terres, K = domConditions(), cul = DOMX.terres.filter(b => isOpen(b) && T[b].cr > 0), libre = DOMX.terres.find(b => isOpen(b) && !T[b].cr && !(DOMX.ouvre[b] > R.niveau)), cond = id => K && K.conditions.find(c => c.id === id && !c.ok), nomDe = domUiLe;
+  const T = G.agr.dom.terres, K = foncOn() && foncChantier() ? null : domConditions(), cul = DOMX.terres.filter(b => isOpen(b) && T[b].cr > 0), libre = DOMX.terres.find(b => isOpen(b) && !T[b].cr && !(DOMX.ouvre[b] > R.niveau)), cond = id => K && K.conditions.find(c => c.id === id && !c.ok), nomDe = domUiLe;
   const va = (t, a, v, texte, titre) => ({ titre: titre || 'Prochaine étape', t, a, v, texte });
   if (!cul.length) return va('Choisis comment cultiver la friche. Rien ne s’applique avant que tu confirmes.', 'cultiver', 'friche', 'Choisir pour la friche', 'Premier pas');
   const bras = domUiManqueBras(R.bras.parSaison, R.bras.dispo), manque = R.recolte < R.besoins * .98, ans = manque ? R.vivres / (R.besoins - R.recolte) : 99;
@@ -152,7 +152,7 @@ function domUiProchaine(R) {
   const S = domSavoirs().find(x => x.possible); if (S) return va(`Tu as assez d’Humus pour le savoir « ${S.nom} ».`, 'tab', 'savoirs', 'Voir les savoirs');
   if (manque) return va(`Ta récolte ne couvre pas les besoins. ${domUiNourriture(R.recolte, R.besoins, R.vivres)}`, 'tab', 'terres', 'Voir les terres');
   if (cond('reserve')) { const c = cond('reserve'), n = c.faut - c.a, g = R.recolte - R.besoins; return va(`Mets encore ${domUiN(n)} Vivres de côté pour accueillir de nouveaux foyers.${g > .5 ? ` À ce rythme : ${n / g < 1 ? 'moins d’un an' : domUiAns(n / g) + ' environ'}.` : ' Pour cela, récolte plus que les besoins.'}`, 'tab', g > .5 ? 'hameau' : 'terres', g > .5 ? 'Voir les conditions' : 'Voir les terres'); }
-  if (cond('annees')) { const n = Math.max(1, cond('annees').faut - cond('annees').a); return va(`Couvre les besoins encore ${n > 1 ? n + ' années' : 'une année'}, avec assez de produits différents : le hameau pourra grandir.${cond('annees').actif ? ` Une année compte après ${cond('annees').actif / 60} min de jeu.` : ''}`, 'tab', 'hameau', 'Voir les conditions'); }
+  if (cond('annees')) { const n = Math.max(1, cond('annees').faut - cond('annees').a); return va(`Couvre les besoins encore ${n > 1 ? n + ' années' : 'une année'} : le hameau pourra grandir.${cond('annees').actif ? ` Une année compte après ${cond('annees').actif / 60} min de jeu.` : ''}`, 'tab', 'hameau', 'Voir les conditions'); }
   if (cond('etat')) return va(`Le hameau grandira quand l’état du domaine sera à ${fr(cond('etat').faut)} au moins, en moyenne sur deux années : il est à ${fr(cond('etat').a)}. Ce qui le retient : ${domUiPlusBas(R)}.`, 'tab', 'suivi', 'Voir les quatre piliers');
   if (canRenew()) return va(domUiRenouvTexte(), 'renouveau', '', 'Voir le Renouveau');
   return va(domUi.attention.length || R.situations.length ? 'Regarde ce qui demande ton attention, juste dessous.' : 'Rien ne demande ton attention.', '', '', '');

@@ -90,6 +90,16 @@ const CAS = {
     let j = await ouvrir(n, b); const ligne = await j.pg.evaluate(uid => { const s = snapshot(); s.uid = uid; s.runs = 1; s.agr = Object.assign({}, s.agr, { accueil: 1, h: 9000 }); return s; }, UID); await j.ctx.close();
     j = await ouvrir(n, b, { ligne }); await j.pg.evaluate(uid => { G.uid = uid; G.total += 500; }, UID); await demander(j); await saisir(j, '12345678');
     await j.pg.waitForFunction(() => document.getElementById('choice').open); exige(/hameau de niveau 1/.test(await j.pg.textContent('#chCloud')), 'le hameau n’est pas annoncé'); exige(!j.vus.some(v => v.save), 'la partie en ligne a été remplacée'); return j;
+  },
+  'partie du compte plus récente, mais score d’ici plus haut (gain d’absence) : le jeu demande ; plus ancienne : il envoie sans déranger': async (n, b) => {
+    let j;
+    for (const [retard, demande] of [[3600e3, true], [-3600e3, false]]) {
+      j = await ouvrir(n, b); const ligne = await j.pg.evaluate(([uid, ms]) => { const s = snapshot(); s.uid = uid; s.t = Date.now() + ms; return s; }, [UID, retard]); await j.ctx.close();
+      j = await ouvrir(n, b, { ligne }); await j.pg.evaluate(uid => { G.uid = uid; G.t = Date.now(); G.total += 500; }, UID); await demander(j); await saisir(j, '12345678');
+      if (demande) { await j.pg.waitForFunction(() => document.getElementById('choice').open); exige(/plus récente/.test(await j.pg.textContent('#chTxt')), 'la raison n’est pas dite'); exige(!j.vus.some(v => v.save), 'des achats faits ailleurs ont été effacés'); await j.ctx.close(); }
+      else { for (let i = 0; i < 40 && !j.vus.some(v => v.save); i++) await j.pg.waitForTimeout(100); exige(j.vus.some(v => v.save) && !await j.pg.evaluate(() => document.getElementById('choice').open), 'question inutile'); }
+    }
+    return j;
   }
 };
 (async () => {

@@ -42,7 +42,7 @@ function niveauxEnvoi(net) {
   // tant que la scène attend, le chantier reste tel que le joueur l'a laissé : elle l'achève
   const n = m.att ? m.att - 1 : d.niv, e = m.att ? 3 : nivEtape(d), age = d.niv > 5 ? 1 : .7 + .05 * Math.min(6, Math.max(0, d.plein)), cle = [n, e, d.niv === 5 ? age.toFixed(2) : 1, nivRameau === saison().id ? 1 : 0].join();
   if (cle !== nivVu) { nivVu = cle; scene3('niveau', n, e, { age, net: !!net, rameau: nivRameau === saison().id }); }
-  const F = ECO.foncierOuvert() ? d.fo : null, L = F ? Object.keys(F.o).filter(id => F.o[id][0] > 0).map(id => id === 'saline' ? { id, n: 1, lieu: F.p.A5 ? 'A5' : 'B1' } : { id, n: F.o[id][0] }) : [], kraken = G.mythes.piste === 'kraken', c2 = L.length ? JSON.stringify([L, kraken]) : '';
+  const F = ECO.foncierOuvert() ? d.fo : null, L = F ? Object.keys(F.o).filter(id => F.o[id][0] > 0).map(id => id === 'saline' ? { id, n: 1, lieu: F.p.A5 && F.p.A5.b === 'marais' ? 'A5' : 'B1' } : { id, n: F.o[id][0] }) : [], kraken = G.mythes.piste === 'kraken', c2 = L.length ? JSON.stringify([L, kraken]) : '';
   if (c2 !== ouvVu) { ouvVu = c2; scene3('ouvrages', L, { net: !!net, kraken }); }
 }
 let nivRameau = ''; // la saison où la halle vient d'être levée : le rameau reste au faîte jusqu'à la suivante

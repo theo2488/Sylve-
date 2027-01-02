@@ -80,6 +80,7 @@ function fautes(sel) {
   await cas('corrections du 2 janvier : don de niveau', async () => {
     const pg = await ouvrir(partie(4, { mode: 'equilibre', viv: 110, p: { D3: ['prairie', 2] }, avant: D => { D.niv = 2; D.fo.nv = 0; D.fo.g = 0; D.jet = 0; } })), lit = (f, a) => pg.evaluate(f, a);
     const don = await lit(() => { const L = []; domSuivre(e => { if (e.t === 'don') L.push(e.jetons); }); G.agr.dom.niv = 3; foncTic(rates()); const tout = foncBourse().jetons; agrAvance(1800, false); return [L.join(), tout, foncF().g]; }); verifie(don[0] === '3' && don[1] === 3 && don[2] === 3, 'les jetons du niveau tombent tout de suite, une seule fois, et c’est dit : ' + JSON.stringify(don));
+    const lieu = await lit(() => { const f = foncF(), c = JSON.parse(JSON.stringify(f.p.D3)), L = [], av = scene3; f.p.A5 = Object.assign({}, c, { b: 'prairie' }); f.p.B1 = Object.assign({}, c, { b: 'marais', m: '', cr: 0 }); f.o.saline = [1, 0]; scene3 = (n, x) => { if (n === 'ouvrages') L.push(x); }; niveauxEnvoi(); scene3 = av; return L[0][0].lieu; }); verifie(lieu === 'B1', 'la saline se pose sur le marais, pas sur la prairie d’à côté : ' + lieu);
     await fin(pg);
   });
 

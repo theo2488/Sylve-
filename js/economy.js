@@ -1336,6 +1336,7 @@
       }
       case 'reconvertir': { // une seule fois par parcelle, contre un nouveau chantier : ni jeton ni sève
         const q = F.p[a.id], z = X.terres[a.id]; if (!q) return non('parcelle'); if (q.ch) return non('fait'); if (z.b[a.b] == null || a.b === q.b) return non('milieu'); if (DOMAINE.ouvre[a.b] > D.niv || C.ouverts && C.ouverts.indexOf(a.b) < 0) return non('ferme');
+        for (const x in F.o) if (F.o[x][0] && X.ouvrages[x].terreFaut && X.ouvrages[x].terreFaut.indexOf(a.id) >= 0 && q.b === 'marais' && !X.ouvrages[x].terreFaut.some(id => id !== a.id && F.p[id] && F.p[id].b === 'marais')) return non('requis'); // la saline garde sa rive
         F.p[a.id] = Object.assign(parcNeuve(A, C, a.b, k + X.ouverture[1]), { ch: 1 }); return { ok: true };
       }
       case 'travailler': {

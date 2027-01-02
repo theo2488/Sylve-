@@ -1617,7 +1617,7 @@
     CARTE, carteLongueur, carteVoisins, carteAval, carteAmont, carteOrdre, carteAir, carteControle,
     DOMAINE, DOMAINE_2, domVersion, domSepare, domReunit, domAge, domPlace, domCritiques, domJetonFaute, domNeuf, domRepare, domSocle, domRang, domEtatMilieu, domPire, domTravail, domRendement, domFlux, domCibles, domGardes, domCompte, domHameau, domPlafond, domPiliers, domLisse, domFertilite, domFacteur, domFacteurs,
     domRecoit, domAlgues, domAvance, domCroissance, domAgir, domGrandeurs, domPrevoir, domApercu, domCausesCharge,
-    FONCIER, foncierOuvert, foncierNeuf, foncierDispo, foncierRef, foncierNb, foncierNote, fonPrixOuvrage, fonPrixParcelle, foncierEffets, foncierActionRefus, parcTravail, parcFlux, parcRendement, parcBonus, parcArpents, parcCritiques, foncierSerre, foncierRepare,
+    FONCIER, foncierOuvert, foncierNeuf, foncierDispo, foncierRef, foncierNb, foncierNote, foncierDon, fonPrixOuvrage, fonPrixParcelle, foncierEffets, foncierActionRefus, parcTravail, parcFlux, parcRendement, parcBonus, parcArpents, parcCritiques, foncierSerre, foncierRepare,
     ACC, accNeuf, accA, accActif, accTient, accK, accImpose, accDemarre, accRecoit, accRepare,
     MYTHES, MYTHE_IDS, mythePret, mythePrix, mytheCherche, mytheExplosion, mytheEffets, mytheBonus, IDEES, IDEE_ARBRE, ideesActives, ideesEffets, ideesFacteurs,
     EMERV_K, HV_MILIEUX, LISIERES, FACTEUR_MAX, prodPresents, prodCatalogue, prodSante, production };

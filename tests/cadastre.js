@@ -77,6 +77,12 @@ function fautes(sel) {
     verifie(await pg.evaluate(() => { const s = JSON.parse(JSON.stringify(snapshot())), cs = migrate(s), n = JSON.parse(JSON.stringify(saveForme(Object.assign(cs, { uid: 'x' })))), y = migrate(n); return JSON.stringify(ECO.foncierSerre(y.agr.dom.fo)) === JSON.stringify(ECO.foncierSerre(foncF())); }), 'la reprise d’un compte perd le foncier'); await fin(pg);
   });
 
+  await cas('corrections du 2 janvier : don de niveau', async () => {
+    const pg = await ouvrir(partie(4, { mode: 'equilibre', viv: 110, p: { D3: ['prairie', 2] }, avant: D => { D.niv = 2; D.fo.nv = 0; D.fo.g = 0; D.jet = 0; } })), lit = (f, a) => pg.evaluate(f, a);
+    const don = await lit(() => { const L = []; domSuivre(e => { if (e.t === 'don') L.push(e.jetons); }); G.agr.dom.niv = 3; foncTic(rates()); const tout = foncBourse().jetons; agrAvance(1800, false); return [L.join(), tout, foncF().g]; }); verifie(don[0] === '3' && don[1] === 3 && don[2] === 3, 'les jetons du niveau tombent tout de suite, une seule fois, et c’est dit : ' + JSON.stringify(don));
+    await fin(pg);
+  });
+
   await cas('règles vues du jeu : jetons séparés, terre nommée quand elle retient le domaine, production de référence', async () => {
     const pg = await ouvrir(partie(6, { mode: 'exigeant', p: { D3: ['prairie', 2], C1: ['foret', 0] } }));
     const r = await pg.evaluate(() => {

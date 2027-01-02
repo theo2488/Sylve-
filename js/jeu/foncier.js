@@ -146,6 +146,8 @@ function foncCauseSeve(b) { const d = domD(); if (!foncF() || d.dort > 1) return
 let foncNoteT = 0, foncPrets = null;
 function foncTic(r) {
   const f = foncF(); if (!f) return;
+  // le don d'un niveau tombe dès qu'il est atteint, avec son message : sans cela, il attendait la fin de la saison, un quart d'heure au plus, sans que rien ne le dise
+  if (domD().niv >= FONX.niveau && f.nv < domD().niv) { const E = []; ECO.foncierDon(domD(), E, G.agr.h); saveLocal(); E.forEach(e => domDire(e)); }
   if (!(G.enc.buffs || []).some(x => x.until > G.time)) ECO.foncierNote(domD(), r.S); else if (performance.now() - foncNoteT > 10000) { foncNoteT = performance.now(); ECO.foncierNote(domD(), ECO.production(PROD_CAT, Object.assign(prodEtat(), { effets: {} }), prodFacteursJeu()).S); }
   // une parcelle dont le chantier vient de finir : dite une fois, et montrée en 3D
   const s = foncSaison(), L = Object.keys(f.p).filter(id => s >= f.p[id].fin).map(id => id + f.p[id].b), neuf = foncPrets ? L.filter(x => !foncPrets.includes(x)) : []; foncPrets = L; if (neuf.length) { foncEnvoi(); for (const x of neuf) domDire({ t: 'parcelle', id: x.slice(0, 2), b: x.slice(2) }); }
